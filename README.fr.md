@@ -62,7 +62,7 @@ Les échantillons Guitar, Bass et Piano ainsi que les modèles d'ampli et de baf
 Téléchargez le `.deb` depuis la page [Releases](../../releases) (construit et testé sur Ubuntu 26.04 ; le son passe par JACK, sous PipeWire par `pipewire-jack`) :
 
 ```bash
-sudo apt install ./redwing_0.9.0~alpha_amd64.deb
+sudo apt install ./redwing_0.9.0.alpha_amd64.deb
 redwing
 ```
 

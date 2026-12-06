@@ -62,7 +62,7 @@
 Скачайте `.deb` на странице [Releases](../../releases) (собрано и проверено на Ubuntu 26.04; звук идёт через JACK, на PipeWire — через `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.9.0~alpha_amd64.deb
+sudo apt install ./redwing_0.9.0.alpha_amd64.deb
 redwing
 ```
 

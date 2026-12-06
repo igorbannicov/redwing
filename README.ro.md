@@ -62,7 +62,7 @@ Sample-urile Guitar, Bass și Piano și modelele de amplificator și boxă nu su
 Descărcați `.deb` de pe pagina [Releases](../../releases) (construit și testat pe Ubuntu 26.04; sunetul trece prin JACK, pe PipeWire prin `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.9.0~alpha_amd64.deb
+sudo apt install ./redwing_0.9.0.alpha_amd64.deb
 redwing
 ```
 
