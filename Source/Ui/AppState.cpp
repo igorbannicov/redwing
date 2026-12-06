@@ -812,13 +812,51 @@ void AppState::separateStemsSelected (bool sixStems)
         }
     };
 
-    if (! model.installed())
+    if (model.installed())
     {
-        if (notify)
-            notify (TRANS ("The stem model is missing: ") + model.file().getFullPathName());
+        start();
         return;
     }
-    start();
+    if (downloadingStemModel)
+    {
+        if (notify)
+            notify (TRANS ("The stem model is still downloading"));
+        return;
+    }
+    // Not shipped with Redwing (the licence of its weights is unclear): fetched once, on the first use
+    downloadingStemModel = true;
+    if (notify)
+        notify (TRANS ("Downloading the stem model, ") + juce::String (model.approxBytes / 1000000) + TRANS (" MB, once"));
+    mlPool.addJob ([this, &model, start, weak = std::weak_ptr<bool> (alive)]
+    {
+        int lastPercent = -1;
+        const auto error = downloadStemModel (model, [&] (float p)
+        {
+            const int percent = (int) (p * 100.0f);
+            if (percent == lastPercent)
+                return;
+            lastPercent = percent;
+            juce::MessageManager::callAsync ([this, weak, percent]
+            {
+                if (auto a = weak.lock(); a != nullptr && *a && notify)
+                    notify (TRANS ("Downloading the stem model") + ": " + juce::String (percent) + "%");
+            });
+        });
+        juce::MessageManager::callAsync ([this, weak, error, start]
+        {
+            auto a = weak.lock();
+            if (a == nullptr || ! *a)
+                return;
+            downloadingStemModel = false;
+            if (error.isNotEmpty())
+            {
+                if (notify)
+                    notify (error);
+                return;
+            }
+            start();
+        });
+    });
 }
 
 void AppState::audioToMidiSelected()

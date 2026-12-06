@@ -35,7 +35,7 @@ Maintainer: DarkRooms <noreply@darkrooms.dev>
 Section: sound
 Priority: optional
 Depends: $deps
-Recommends: pipewire-jack, ffmpeg
+Recommends: pipewire-jack, ffmpeg, curl
 Description: Redwing multitrack recording studio with its VST3 effects and instruments
 EOF
 mkdir -p Builds

@@ -154,9 +154,50 @@ std::vector<float> resample (const float* in, int numIn, double ratio, int numOu
 }
 }
 
+juce::File StemModel::downloadFile() const
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Redwing").getChildFile ("Models").getChildFile (id + ".onnx");
+}
+
 juce::File StemModel::file() const
 {
+    const auto downloaded = downloadFile();
+    if (downloaded.existsAsFile())
+        return downloaded;
     return juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("models").getChildFile (id + ".onnx");
+}
+
+juce::String downloadStemModel (const StemModel& m, const std::function<void (float)>& progress)
+{
+    const auto dest = m.downloadFile();
+    const auto part = dest.getSiblingFile (dest.getFileName() + ".part");
+    if (! dest.getParentDirectory().createDirectory())
+        return TRANS ("Cannot create ") + dest.getParentDirectory().getFullPathName();
+
+    if (part.getSize() != m.approxBytes)
+    {
+        juce::ChildProcess curl;
+        const juce::String url = "https://huggingface.co/HRSadeghi/demucs-onnx/resolve/9128f6ee0f1b8e333b5b8d12613aefb3bebc249a/" + m.id + ".onnx";
+        if (! curl.start (juce::StringArray { "curl", "-fsSL", "-C", "-", "--retry", "5", "--retry-all-errors", "-o", part.getFullPathName(), url }))
+            return TRANS ("Cannot start curl. Install it, or put the model here: ") + dest.getFullPathName();
+        while (curl.isRunning())
+        {
+            progress ((float) part.getSize() / (float) m.approxBytes);
+            juce::Thread::sleep (300);
+        }
+        if (curl.getExitCode() != 0)
+            return TRANS ("The download failed. Check the network and try again: it continues where it stopped.");
+    }
+
+    progress (1.0f);
+    if (part.getSize() != m.approxBytes || juce::SHA256 (part).toHexString() != m.sha256)
+    {
+        part.deleteFile();
+        return TRANS ("The downloaded model is damaged. Try again.");
+    }
+    if (! part.moveFileTo (dest))
+        return TRANS ("Cannot write ") + dest.getFullPathName();
+    return {};
 }
 
 bool StemModel::installed() const
@@ -168,9 +209,9 @@ bool StemModel::installed() const
 const StemModel& stemModel (bool sixStems)
 {
     static const StemModel four { "htdemucs", TRANS ("4 stems: drums, bass, vocals, other"),
-                                  { "Drums", "Bass", "Other", "Vocals" }, 168683222 };
+                                  { "Drums", "Bass", "Other", "Vocals" }, 168683222, "abaac48bc8fd55fa672268c8f13228b9b00f52f0c4cd10945048982eca4643bc" };
     static const StemModel six { "htdemucs_6s", TRANS ("6 stems: drums, bass, vocals, guitar, piano, other"),
-                                 { "Drums", "Bass", "Other", "Vocals", "Guitar", "Piano" }, 110396023 };
+                                 { "Drums", "Bass", "Other", "Vocals", "Guitar", "Piano" }, 110396023, "8bf891f10eb208f6fd945f427c8e348ddddef38069d47b8afb7d4aabc24bc15f" };
     return sixStems ? six : four;
 }
 

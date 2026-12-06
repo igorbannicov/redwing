@@ -112,7 +112,7 @@ Details, the project layout and conventions are in [CLAUDE.md](CLAUDE.md); [CONT
 - **Folders**: the chevron folds in two steps: the tracks inside at half height (name, volume, pan, FX), then hidden; and back the same way.
 - **Track height**: drag the bottom edge of a track; double-click the edge for the common height (Ctrl + wheel over the track list changes that one).
 - **Chords**: right-click a track header, "Detect chords": chord names appear over its clips (audio through Basic Pitch, MIDI from its notes), found beat by beat with the project tempo; "Remove chords" takes them away. By hand: double-click a name to change it (empty removes it), right-click a clip for "Add a chord here...".
-- **Stems and audio to MIDI**: right-click a clip to separate it into drums, bass, vocals and other (or 6 stems with guitar and piano; Demucs) or to turn it into MIDI notes (Basic Pitch). Everything runs locally with ONNX Runtime: the Basic Pitch and Demucs models are part of the package.
+- **Stems and audio to MIDI**: right-click a clip to separate it into drums, bass, vocals and other (or 6 stems with guitar and piano; Demucs) or to turn it into MIDI notes (Basic Pitch). Everything runs locally with ONNX Runtime: the Basic Pitch model is part of the package, the Demucs stem models are downloaded the first time you separate stems.
 - **FX window**: the FX button of a track opens a Reaper-style chain window (list, editor, bypass, add, remove, reorder); a double click on a plugin name opens its editor in a window of its own.
 - **Look**: a flat, dense layout like Reaper, a dark theme (View menu), a toolbar you can trim.
 - **Recording**: arm a track (R), pick its input channel, press record; the take lands as a clip, compensated for the device latency.
@@ -131,4 +131,4 @@ Details, the project layout and conventions are in [CLAUDE.md](CLAUDE.md); [CONT
 Redwing is free software under the [GNU Affero General Public License v3.0](LICENSE) (JUCE, the framework it is built on, is
 AGPLv3 as well). Third-party components and their licenses are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
 
-The stem separation models (Demucs) are downloaded by `tools/fetch-onnxruntime.sh`, and the license of their weights is unclear: Demucs says the 6-stem model likely falls under CC BY-NC. Treat stem separation as non-commercial use only (details in [THIRD-PARTY.md](THIRD-PARTY.md)).
+The stem separation models (Demucs) are not shipped with Redwing: the app downloads them on first use (builds from source can also get them with `tools/fetch-onnxruntime.sh`). The license of their weights is unclear: Demucs says the 6-stem model likely falls under CC BY-NC. Treat stem separation as non-commercial use only (details in [THIRD-PARTY.md](THIRD-PARTY.md)).

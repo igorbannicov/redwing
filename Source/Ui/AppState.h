@@ -180,6 +180,7 @@ private:
     void renderStretches (bool wait);
     juce::ThreadPool stretchPool { 1 };
     juce::ThreadPool mlPool { 1 };   // audio to MIDI
+    bool downloadingStemModel = false;
     std::set<juce::String> stretchBusy;   // files being rendered
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
     int stretchGeneration = 0;

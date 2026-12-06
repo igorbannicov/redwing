@@ -13,11 +13,17 @@ struct StemModel
 {
     juce::String id, label;
     std::vector<juce::String> stems;
-    juce::int64 approxBytes = 0;
+    juce::int64 approxBytes = 0;   // the exact size of the file
+    juce::String sha256;           // of the file, lower case
 
-    juce::File file() const;       // the models folder beside the exe: the installer puts it there
+    juce::File downloadFile() const;   // where a download goes: Documents/Redwing/Models
+    juce::File file() const;           // the download if there is one, else the models folder beside the exe (builds from source)
     bool installed() const;
 };
+
+// Fetches the model with the system's curl (it continues a stopped download), checks its SHA-256 and puts it in downloadFile().
+// progress gets 0..1. Returns an error text, empty when the model is there. Blocks: call it from a worker thread.
+juce::String downloadStemModel (const StemModel&, const std::function<void (float)>& progress);
 
 const StemModel& stemModel (bool sixStems);
 

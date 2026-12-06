@@ -93,4 +93,4 @@ Details, Projektaufbau und Konventionen stehen in [CLAUDE.md](CLAUDE.md) (englis
 ## Lizenz
 Redwing ist freie Software unter der [GNU Affero General Public License v3.0](LICENSE) (JUCE, das Framework, auf dem es aufbaut, ist ebenfalls AGPLv3). Komponenten von Drittanbietern und ihre Lizenzen sind in [THIRD-PARTY.md](THIRD-PARTY.md) aufgeführt.
 
-Die Modelle zur Stem-Trennung (Demucs) lädt `tools/fetch-onnxruntime.sh` herunter, und die Lizenz ihrer Gewichte ist unklar: Demucs schreibt, das 6-Stem-Modell falle wahrscheinlich unter CC BY-NC. Betrachten Sie die Stem-Trennung als nur für nichtkommerzielle Nutzung (Details in [THIRD-PARTY.md](THIRD-PARTY.md)).
+Die Modelle zur Stem-Trennung (Demucs) werden nicht mitgeliefert: Die App lädt sie bei der ersten Nutzung herunter (beim Bauen aus dem Quellcode kann sie auch `tools/fetch-onnxruntime.sh` holen), und die Lizenz ihrer Gewichte ist unklar: Demucs schreibt, das 6-Stem-Modell falle wahrscheinlich unter CC BY-NC. Betrachten Sie die Stem-Trennung als nur für nichtkommerzielle Nutzung (Details in [THIRD-PARTY.md](THIRD-PARTY.md)).

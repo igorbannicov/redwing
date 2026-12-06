@@ -111,7 +111,8 @@ if(UNIX AND NOT APPLE)
     install(TARGETS Redwing RUNTIME DESTINATION lib/redwing)
     install(FILES libs/onnxruntime/lib/libonnxruntime.so DESTINATION lib/redwing RENAME libonnxruntime.so.1)
     install(FILES libs/onnxruntime/lib/libonnxruntime_providers_shared.so DESTINATION lib/redwing)
-    install(DIRECTORY Resources/models DESTINATION lib/redwing)
+    # the Demucs stem models are not shipped (the licence of their weights is unclear): the app downloads them on first use
+    install(DIRECTORY Resources/models DESTINATION lib/redwing PATTERN "htdemucs*" EXCLUDE)
     # the plugins go where every host looks: ~/.vst3 for a ~/.local install, <prefix>/lib/vst3 otherwise
     install(CODE "set(_vst3 \"\${CMAKE_INSTALL_PREFIX}/lib/vst3/Redwing\")
         if(CMAKE_INSTALL_PREFIX STREQUAL \"\$ENV{HOME}/.local\")

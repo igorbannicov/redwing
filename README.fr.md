@@ -93,4 +93,4 @@ Les détails, l'organisation du projet et les conventions sont dans [CLAUDE.md](
 ## Licence
 Redwing est un logiciel libre sous [GNU Affero General Public License v3.0](LICENSE) (JUCE, le framework sur lequel il repose, est lui aussi AGPLv3). Les composants tiers et leurs licences sont listés dans [THIRD-PARTY.md](THIRD-PARTY.md).
 
-Les modèles de séparation en stems (Demucs) sont téléchargés par `tools/fetch-onnxruntime.sh`, et la licence de leurs poids n'est pas claire : Demucs indique que le modèle à 6 stems relève probablement de CC BY-NC. Considérez la séparation en stems comme réservée à un usage non commercial (détails dans [THIRD-PARTY.md](THIRD-PARTY.md)).
+Les modèles de séparation en stems (Demucs) ne sont pas fournis avec Redwing : l'application les télécharge à la première utilisation (en compilant depuis les sources, `tools/fetch-onnxruntime.sh` peut aussi les récupérer), et la licence de leurs poids n'est pas claire : Demucs indique que le modèle à 6 stems relève probablement de CC BY-NC. Considérez la séparation en stems comme réservée à un usage non commercial (détails dans [THIRD-PARTY.md](THIRD-PARTY.md)).
