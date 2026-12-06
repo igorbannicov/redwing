@@ -1,6 +1,7 @@
 # Downloads ONNX Runtime (DirectML build) into libs\onnxruntime: headers, onnxruntime.lib/.dll. Run once after cloning.
 # Every download is pinned (an exact package version, a Hugging Face commit) and checked against a SHA-256 kept here;
 # a file that does not match is deleted and the script stops.
+param([switch]$NoModels)   # -NoModels: ONNX Runtime only (the stem models are downloaded by the app on first use)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 
@@ -29,7 +30,8 @@ foreach ($e in $zip.Entries) {
 }
 $zip.Dispose()
 
-# The Demucs models (not in git, about 280 MB): the installer ships them
+# The Demucs models (not in git, about 280 MB). The licence of their weights is unclear, so they are not part of the installer.
+if ($NoModels) { return }
 $hf = '9128f6ee0f1b8e333b5b8d12613aefb3bebc249a'   # commit of HRSadeghi/demucs-onnx
 $models = @{
     'htdemucs'    = 'ABAAC48BC8FD55FA672268C8F13228B9B00F52F0C4CD10945048982ECA4643BC'

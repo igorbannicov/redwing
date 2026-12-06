@@ -1,0 +1,75 @@
+# Builds Redwing for Linux (.deb) and Windows (installer). Runs by hand (Actions tab -> Run workflow) and when a tag
+# v* is pushed; a tag also puts the files into a draft pre-release. Nothing here runs on ordinary pushes.
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake dpkg-dev libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev \
+            libssl-dev libpng-dev
+      - name: ONNX Runtime
+        run: tools/fetch-onnxruntime.sh
+      - name: Package
+        run: bash tools/deb.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: redwing-linux
+          path: Builds/*.deb
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: ONNX Runtime
+        shell: pwsh
+        run: tools/fetch-onnxruntime.ps1 -NoModels
+      - name: Build
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-ninja --parallel
+      - name: Installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $v = (Select-String -Path CMakeLists.txt -Pattern '^set\(REDWING_VERSION "([^"]+)"').Matches[0].Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" tools\windows\redwing.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: redwing-windows
+          path: Builds/Redwing-*-setup.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Draft pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --draft --prerelease --title "Redwing ${GITHUB_REF_NAME#v}" --notes "Alpha build. Windows installers are not code-signed: Windows may warn about an unknown publisher."

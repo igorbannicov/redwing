@@ -32,6 +32,13 @@ juce_add_binary_data(DawFonts SOURCES
     plugins/Resources/lang/ru.txt plugins/Resources/lang/ro.txt plugins/Resources/lang/de.txt
     plugins/Resources/lang/es.txt plugins/Resources/lang/fr.txt)
 
+# ASIO only where its SDK is (libs/ASIOSDK, not in git: its licence does not let us ship it in a build)
+if(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/libs/ASIOSDK/common/asio.h")
+    set(REDWING_ASIO 1)
+else()
+    set(REDWING_ASIO 0)
+endif()
+
 target_compile_definitions(Redwing PRIVATE
     JUCE_APPLICATION_NAME_STRING="Redwing"
     JUCE_APPLICATION_VERSION_STRING="${REDWING_VERSION}"
@@ -45,7 +52,7 @@ target_compile_definitions(Redwing PRIVATE
     JUCE_STRICT_REFCOUNTEDPOINTER=1
     JUCE_DISPLAY_SPLASH_SCREEN=0
     JUCE_REPORT_APP_USAGE=0
-    JUCE_ASIO=1)
+    JUCE_ASIO=${REDWING_ASIO})
 
 if(UNIX AND NOT APPLE)
     # JUCE loads libjack at run time; building needs only its headers (libjack-jackd2-dev)

@@ -1,7 +1,7 @@
 # Redwing
 
 Multitrack DAW (audio + MIDI + VST3 hosting), JUCE 8 (libs/JUCE, a submodule pinned to 8.0.17-security), Linux (Ubuntu), the soft look of
-our plugins. Windows is not built any more (leftover code paths and `tools/fetch-onnxruntime.ps1` are untested). See README.md for what it does.
+our plugins. Windows (MSVC, Ninja) is built by GitHub Actions (`.github/workflows/build.yml`, installer `tools/windows/redwing.iss`, `tools/fetch-onnxruntime.ps1 -NoModels`); it has not been run by hand yet, so treat it as untested. See README.md for what it does.
 
 - `Source/Core`: model (`Model.*`, JSON session), audio engine (`Engine.*`: device, AudioProcessorGraph of track players, plugins
   and strips, record, offline render), audio-thread nodes (`Nodes.*`), media in memory (`Media.*`), `RtSnapshot.h` (hands clip

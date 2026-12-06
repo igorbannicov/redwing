@@ -413,7 +413,12 @@ AppState* keyApp = nullptr;
 }
 
 // Plugins call this for keys their embedded window got (see plugins/Shared/HostKey.h)
-extern "C" __attribute__ ((visibility ("default"))) bool redwing_transport_key (int keyCode, int modifiers, unsigned int textChar)
+#ifdef _WIN32
+ #define REDWING_EXPORT __declspec (dllexport)
+#else
+ #define REDWING_EXPORT __attribute__ ((visibility ("default")))
+#endif
+extern "C" REDWING_EXPORT bool redwing_transport_key (int keyCode, int modifiers, unsigned int textChar)
 {
     return keyApp != nullptr && keyApp->transportKey
         && keyApp->transportKey (juce::KeyPress (keyCode, juce::ModifierKeys (modifiers), (juce::juce_wchar) textChar));
