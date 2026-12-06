@@ -31,6 +31,7 @@ our plugins. Windows (MSVC, Ninja) is built by GitHub Actions (`.github/workflow
 - Screenshot: the `ui.screenshot` method of the remote control.
 - Manual: `docs/manual/redwing.md` (pictures in `docs/manual/img`). After a UI or feature change edit it, then
   `python3 docs/manual/build.py` (→ `docs/Redwing-Manual.pdf`) and `python3 docs/manual/wiki.py` (→ the GitHub wiki; never edit the wiki by hand).
+  The Russian manual is `docs/manual/redwing.ru.md` (UI names stay in English): keep it in step with `redwing.md`, build with `python3 docs/manual/build.py ru` (→ `docs/Redwing-Manual.ru.pdf`); the wiki is English only.
 - ML (ONNX Runtime): `libs/onnxruntime` is not in git, `tools/fetch-onnxruntime.sh` fills it. `Core/AudioToMidi.*` is
   Basic Pitch (model in `Resources/models`, installed with the app); `Core/StemSeparation.*` is Demucs (HTDemucs 4 and 6 stems, models are
   not shipped: the app downloads them once into `~/Documents/Redwing/Models` with the system curl, SHA-256 checked; `tools/fetch-onnxruntime.sh` puts them in `Resources/models` for builds from source). The STFT is ours, the graph has none.
