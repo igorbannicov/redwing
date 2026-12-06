@@ -62,7 +62,7 @@ Las muestras de Guitar, Bass y Piano y los modelos de amplificador y pantalla no
 Descargue el `.deb` de la página [Releases](../../releases) (compilado y probado en Ubuntu 26.04; el audio pasa por JACK, en PipeWire mediante `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.9.0~alpha_amd64.deb
+sudo apt install ./redwing_0.9.0.alpha_amd64.deb
 redwing
 ```
 

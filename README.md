@@ -62,7 +62,7 @@ The Guitar, Bass and Piano samples and the amp and cabinet models are not bundle
 Download the `.deb` from the [Releases](../../releases) page (built and tested on Ubuntu 26.04; audio goes through JACK, on PipeWire via `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.9.0~alpha_amd64.deb
+sudo apt install ./redwing_0.9.0.alpha_amd64.deb
 redwing
 ```
 
