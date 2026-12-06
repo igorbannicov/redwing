@@ -33,7 +33,7 @@ our plugins. Windows (MSVC, Ninja) is built by GitHub Actions (`.github/workflow
   `python3 docs/manual/build.py` (→ `docs/Redwing-Manual.pdf`) and `python3 docs/manual/wiki.py` (→ the GitHub wiki; never edit the wiki by hand).
 - ML (ONNX Runtime): `libs/onnxruntime` is not in git, `tools/fetch-onnxruntime.sh` fills it. `Core/AudioToMidi.*` is
   Basic Pitch (model in `Resources/models`, installed with the app); `Core/StemSeparation.*` is Demucs (HTDemucs 4 and 6 stems, models are
-  downloaded on first use into `models/` beside the binary). The STFT is ours, the graph has none.
+  fetched by `tools/fetch-onnxruntime.sh` into `Resources/models` and installed into `models/` beside the binary; the app does not download them). The STFT is ours, the graph has none.
   `--check` tests both; with `DAW_STEM_TEST_FILE` (a 44.1 kHz wav) the stem check runs on real music.
 - Remote control: `Source/Api` (`Api.*` registry and helpers, `ApiServer.*` HTTP on 127.0.0.1, `ApiState/Edit/Plugins/Mix.cpp` the methods),
   started by `redwing --api`; docs/API.md, MCP server in `tools/redwing-mcp` (bun). A new feature in AppState usually wants a method:
