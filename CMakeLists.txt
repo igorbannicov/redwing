@@ -8,7 +8,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 if(WIN32)
-    add_compile_definitions(NOMINMAX)   # windows.h would turn std::min and std::max into macros
+    # windows.h would turn std::min and std::max into macros, and its rpcndr.h makes "small" a macro (JUCE has an enum value of that name)
+    add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
 add_subdirectory(libs/JUCE EXCLUDE_FROM_ALL)   # keeps JUCE's own files out of "cmake --install"
 
