@@ -1,0 +1,48 @@
+:root { --ink:#2a3140; --dim:#687287; --line:#d3d9e4; --paper:#ffffff; --tint:#f2f5fa; --accent:#3d9bff; }
+@page { size: A4; margin: 22mm 20mm 24mm 20mm;
+  @bottom-center { content: counter(page); font: 9pt "Segoe UI", sans-serif; color: #687287; }
+  @bottom-left { content: string(doctitle); font: 8.5pt "Segoe UI", sans-serif; color: #9aa3b5; }
+  @top-right { content: string(chapter); font: 8.5pt "Segoe UI", sans-serif; color: #9aa3b5; } }
+@page cover { margin: 0; @bottom-center { content: none } @bottom-left { content: none } @top-right { content: none } }
+html { font: 10.5pt/1.55 "Segoe UI", Arial, sans-serif; color: var(--ink); }
+body { margin: 0; }
+.cover { page: cover; height: 297mm; position: relative; background: linear-gradient(160deg, #f7f9fd 0%, #e3e9f4 100%); page-break-after: always; overflow: hidden; }
+.cover .band { position:absolute; left:0; top:0; bottom:0; width: 16mm; background: var(--accent); }
+.cover .band2 { position:absolute; left:16mm; top:0; bottom:0; width: 2mm; background: color-mix(in srgb, var(--accent) 40%, white); }
+.cover .inner { position:absolute; left: 36mm; right: 24mm; top: 80mm; }
+.cover h1 { page-break-before: auto; font-size: 54pt; line-height: 1.05; margin: 0 0 6mm; letter-spacing: -1px; string-set: none; border: none; }
+.cover .logo { width: 120mm; margin: 0 0 8mm; display: block; }
+.cover .sub { font-size: 17pt; color: var(--dim); max-width: 120mm; line-height: 1.35; }
+.cover .kind { text-transform: uppercase; letter-spacing: 4px; font-size: 10pt; color: var(--accent); font-weight: 700; margin-bottom: 8mm; }
+.cover .ver { position:absolute; left: 36mm; bottom: 28mm; font-size: 11pt; color: var(--dim); }
+.cover img.shot { position:absolute; right: 18mm; bottom: 46mm; width: 112mm; border-radius: 6px; box-shadow: 0 8px 30px rgba(40,55,90,.25); }
+.toc { page-break-after: always; }
+.toc h2 { border: none; margin-top: 0; }
+.toc ol { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 12mm; }
+.toc li.chap { padding: 3mm 0 .8mm; font-weight: 700; font-size: 10.5pt; break-after: avoid; }
+.toc li.sub { padding: .3mm 0 .3mm 4mm; font-size: 9pt; color: var(--dim); }
+.toc a { color: inherit; text-decoration: none; }
+h1 { font-size: 24pt; margin: 0 0 6mm; padding-bottom: 3mm; border-bottom: 3px solid var(--accent); page-break-before: always; string-set: chapter content(); break-after: avoid; }
+h1.first { page-break-before: auto; }
+h2 { font-size: 15pt; margin: 9mm 0 3mm; color: var(--ink); break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 6mm 0 2mm; color: var(--accent); break-after: avoid; }
+p { margin: 0 0 3mm; orphans: 3; widows: 3; }
+a { color: var(--accent); text-decoration: none; }
+ul, ol { margin: 0 0 3mm; padding-left: 6mm; } li { margin-bottom: 1mm; }
+code { font: 9.3pt Consolas, monospace; background: var(--tint); padding: 0 1.5mm; border-radius: 3px; }
+pre { background: var(--tint); border-left: 3px solid var(--accent); padding: 3mm 4mm; font: 9pt Consolas, monospace; white-space: pre-wrap; break-inside: avoid; }
+pre code { background: none; padding: 0; }
+kbd { font: 8.8pt "Segoe UI", sans-serif; font-weight: 600; background: #fff; border: 1px solid #b7c0d0; border-bottom-width: 2px; border-radius: 3px; padding: 0 1.6mm; white-space: nowrap; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 5mm; font-size: 9.6pt; break-inside: auto; }
+th { text-align: left; background: var(--tint); border-bottom: 2px solid var(--accent); padding: 1.6mm 2.4mm; }
+td { border-bottom: 1px solid var(--line); padding: 1.6mm 2.4mm; vertical-align: top; }
+tr { break-inside: avoid; }
+img { max-width: 100%; }
+figure { margin: 4mm 0; text-align: center; break-inside: avoid; }
+figure img { border: 1px solid var(--line); border-radius: 4px; max-height: 150mm; }
+figcaption { font-size: 8.8pt; color: var(--dim); margin-top: 1.5mm; }
+.admonition { border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, white); padding: 2.5mm 4mm; margin: 4mm 0; border-radius: 0 4px 4px 0; break-inside: avoid; }
+.admonition p { margin: 0 0 1.5mm; } .admonition p:last-child { margin: 0; }
+.admonition-title { font-weight: 700; text-transform: uppercase; font-size: 8.5pt; letter-spacing: 1px; color: var(--accent); }
+.admonition.warning { border-color: #e5484d; background: #fdeeee; } .admonition.warning .admonition-title { color: #e5484d; }
+.running { string-set: doctitle content(); position: absolute; visibility: hidden; height: 0; }

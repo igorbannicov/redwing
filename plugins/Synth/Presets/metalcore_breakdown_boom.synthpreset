@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Breakdown Boom" category="Metalcore" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="3" />
+  <PARAM id="osc1Oct" value="-1" />
+  <PARAM id="osc2Wave" value="0" />
+  <PARAM id="osc2Level" value="0.25" />
+  <PARAM id="noiseLevel" value="0.15" />
+  <PARAM id="cutoff" value="600" />
+  <PARAM id="filterEnv" value="0.5" />
+  <PARAM id="fAttack" value="0.001" />
+  <PARAM id="fDecay" value="0.4" />
+  <PARAM id="fSustain" value="0" />
+  <PARAM id="fRelease" value="0.4" />
+  <PARAM id="aAttack" value="0.001" />
+  <PARAM id="aDecay" value="2.2" />
+  <PARAM id="aSustain" value="0" />
+  <PARAM id="aRelease" value="1" />
+  <PARAM id="mod2Src" value="14" />
+  <PARAM id="mod2Dst" value="1" />
+  <PARAM id="mod2Amt" value="0.35" />
+  <PARAM id="mDecay" value="0.2" />
+  <PARAM id="distType" value="2" />
+  <PARAM id="distAmount" value="0.5" />
+  <PARAM id="distTone" value="0.35" />
+  <PARAM id="chorusMix" value="0" />
+  <PARAM id="delayMix" value="0" />
+  <PARAM id="delaySync" value="5" />
+  <PARAM id="delayFeedback" value="0.35" />
+  <PARAM id="reverbMix" value="0.3" />
+  <PARAM id="reverbDecay" value="3.5" />
+  <PARAM id="master" value="-13.3" />
+</SynthPreset>

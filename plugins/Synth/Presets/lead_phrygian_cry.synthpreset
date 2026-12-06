@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Phrygian Cry" category="Lead" author="Redwing" version="1">
+  <PARAM id="voiceMode" value="2" />
+  <PARAM id="glide" value="0.15" />
+  <PARAM id="osc1Wave" value="0" />
+  <PARAM id="osc1Unison" value="3" />
+  <PARAM id="osc1Detune" value="0.1" />
+  <PARAM id="osc2Wave" value="2" />
+  <PARAM id="osc2Oct" value="0" />
+  <PARAM id="osc2Level" value="0.4" />
+  <PARAM id="filterType" value="2" />
+  <PARAM id="cutoff" value="1500" />
+  <PARAM id="reso" value="0.5" />
+  <PARAM id="aAttack" value="0.04" />
+  <PARAM id="aRelease" value="0.4" />
+  <PARAM id="lfoShape" value="0" />
+  <PARAM id="lfoRate" value="5.5" />
+  <PARAM id="lfoAmount" value="0.12" />
+  <PARAM id="lfoTarget" value="1" />
+  <PARAM id="distType" value="1" />
+  <PARAM id="distAmount" value="0.35" />
+  <PARAM id="distTone" value="0.55" />
+  <PARAM id="delaySync" value="5" />
+  <PARAM id="delayMix" value="0.25" />
+  <PARAM id="delayFeedback" value="0.4" />
+  <PARAM id="reverbMix" value="0.35" />
+  <PARAM id="master" value="-1" />
+</SynthPreset>

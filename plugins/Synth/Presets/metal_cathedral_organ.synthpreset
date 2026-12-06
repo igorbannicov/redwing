@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Cathedral Organ" category="Metal" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="4" />
+  <PARAM id="osc1Table" value="11" />
+  <PARAM id="osc1Pos" value="0.8" />
+  <PARAM id="osc1Level" value="0.7" />
+  <PARAM id="osc2Wave" value="1" />
+  <PARAM id="osc2Oct" value="1" />
+  <PARAM id="osc2Level" value="0.2" />
+  <PARAM id="subLevel" value="0.35" />
+  <PARAM id="cutoff" value="5000" />
+  <PARAM id="aAttack" value="0.02" />
+  <PARAM id="aDecay" value="0.3" />
+  <PARAM id="aSustain" value="1" />
+  <PARAM id="aRelease" value="0.35" />
+  <PARAM id="distType" value="1" />
+  <PARAM id="distAmount" value="0.25" />
+  <PARAM id="distTone" value="0.55" />
+  <PARAM id="chorusMix" value="0.2" />
+  <PARAM id="delayMix" value="0" />
+  <PARAM id="delaySync" value="5" />
+  <PARAM id="delayFeedback" value="0.35" />
+  <PARAM id="reverbMix" value="0.55" />
+  <PARAM id="reverbDecay" value="5.5" />
+  <PARAM id="master" value="-8.7" />
+</SynthPreset>

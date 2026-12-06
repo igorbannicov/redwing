@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Feedback Howl" category="Punk" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="3" />
+  <PARAM id="osc2Wave" value="3" />
+  <PARAM id="osc2Oct" value="1" />
+  <PARAM id="osc2Semi" value="7" />
+  <PARAM id="osc2Level" value="0.35" />
+  <PARAM id="fmAmount" value="0.08" />
+  <PARAM id="cutoff" value="6000" />
+  <PARAM id="aAttack" value="0.9" />
+  <PARAM id="aDecay" value="1" />
+  <PARAM id="aSustain" value="1" />
+  <PARAM id="aRelease" value="0.6" />
+  <PARAM id="distType" value="2" />
+  <PARAM id="distAmount" value="0.6" />
+  <PARAM id="distTone" value="0.6" />
+  <PARAM id="lfoTarget" value="1" />
+  <PARAM id="lfoRate" value="4.5" />
+  <PARAM id="lfoAmount" value="0.02" />
+  <PARAM id="lfoDelay" value="1.2" />
+  <PARAM id="chorusMix" value="0" />
+  <PARAM id="delayMix" value="0.25" />
+  <PARAM id="delaySync" value="5" />
+  <PARAM id="delayFeedback" value="0.5" />
+  <PARAM id="reverbMix" value="0.35" />
+  <PARAM id="reverbDecay" value="2.5" />
+  <PARAM id="master" value="-15.1" />
+</SynthPreset>

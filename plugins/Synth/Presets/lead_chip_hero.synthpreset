@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Chip Hero" category="Lead" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="4" />
+  <PARAM id="osc1Table" value="15" />
+  <PARAM id="osc1Pos" value="0.2" />
+  <PARAM id="osc1Level" value="0.8" />
+  <PARAM id="osc2Level" value="0.0" />
+  <PARAM id="voiceMode" value="1" />
+  <PARAM id="glide" value="0.05" />
+  <PARAM id="cutoff" value="9000" />
+  <PARAM id="aRelease" value="0.1" />
+  <PARAM id="lfo2Shape" value="3" />
+  <PARAM id="lfo2Rate" value="8.0" />
+  <PARAM id="delaySync" value="3" />
+  <PARAM id="delayMix" value="0.15" />
+  <PARAM id="mod1Src" value="2" />
+  <PARAM id="mod1Dst" value="6" />
+  <PARAM id="mod1Amt" value="0.25" />
+  <PARAM id="mod2Src" value="6" />
+  <PARAM id="mod2Dst" value="6" />
+  <PARAM id="mod2Amt" value="0.6" />
+  <PARAM id="master" value="3" />
+</SynthPreset>

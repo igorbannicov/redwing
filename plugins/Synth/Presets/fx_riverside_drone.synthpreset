@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Riverside Drone" category="FX" author="Redwing" version="1">
+  <PARAM id="osc1Oct" value="-1" />
+  <PARAM id="osc1Unison" value="3" />
+  <PARAM id="osc1Detune" value="0.15" />
+  <PARAM id="osc2Wave" value="1" />
+  <PARAM id="osc2Semi" value="7" />
+  <PARAM id="osc2Level" value="0.4" />
+  <PARAM id="filterType" value="2" />
+  <PARAM id="cutoff" value="700" />
+  <PARAM id="reso" value="0.6" />
+  <PARAM id="lfoShape" value="1" />
+  <PARAM id="lfoRate" value="0.15" />
+  <PARAM id="lfoAmount" value="0.35" />
+  <PARAM id="aAttack" value="2" />
+  <PARAM id="aRelease" value="4" />
+  <PARAM id="chorusMix" value="0.3" />
+  <PARAM id="reverbMix" value="0.7" />
+</SynthPreset>

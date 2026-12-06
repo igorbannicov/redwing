@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Cathedral Ash" category="Pad" author="Redwing" version="1">
+  <PARAM id="osc1Unison" value="7" />
+  <PARAM id="osc1Detune" value="0.35" />
+  <PARAM id="osc2Unison" value="7" />
+  <PARAM id="osc2Detune" value="0.3" />
+  <PARAM id="osc2Level" value="0.6" />
+  <PARAM id="cutoff" value="3000" />
+  <PARAM id="lfoRate" value="0.12" />
+  <PARAM id="lfoAmount" value="0.2" />
+  <PARAM id="aAttack" value="1.2" />
+  <PARAM id="aRelease" value="3.0" />
+  <PARAM id="chorusMix" value="0.4" />
+  <PARAM id="reverbMix" value="0.6" />
+  <PARAM id="width" value="1.0" />
+</SynthPreset>

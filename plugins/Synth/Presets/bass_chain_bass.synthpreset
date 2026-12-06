@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Chain Bass" category="Bass" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="1" />
+  <PARAM id="osc2Level" value="0.4" />
+  <PARAM id="cutoff" value="500" />
+  <PARAM id="reso" value="0.6" />
+  <PARAM id="drive" value="4" />
+  <PARAM id="filterEnv" value="0.4" />
+  <PARAM id="fDecay" value="0.18" />
+  <PARAM id="fSustain" value="0.05" />
+  <PARAM id="aDecay" value="0.25" />
+  <PARAM id="aSustain" value="0.6" />
+  <PARAM id="aRelease" value="0.1" />
+  <PARAM id="width" value="0.1" />
+</SynthPreset>

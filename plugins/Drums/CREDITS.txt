@@ -1,0 +1,6 @@
+Drums
+Drum kits downloaded from inside the plugin are DrumGizmo kits (https://drumgizmo.org). They are not distributed with Redwing.
+  CrocellKit - Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Kit by Crocell, mics by Jacob Olsen (JBOSound), sampled and prepared by Lars Muldjord.
+  DRSKit - Creative Commons Attribution 4.0, the DrumGizmo team.
+  MuldjordKit - Creative Commons Attribution 4.0, Lars Muldjord.
+  The Aasimonster - Creative Commons Attribution 4.0. A deathmetal kit used to record "Rise of the Rotten" by DIE; converted to the DrumGizmo 2.0 format by Chaot4 (https://drumgizmo.org/wiki/doku.php?id=kits:the_aasimonster).

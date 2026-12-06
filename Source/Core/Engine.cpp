@@ -1,0 +1,1424 @@
+#include "Engine.h"
+
+namespace daw
+{
+namespace
+{
+void configureLayout (juce::AudioPluginInstance& p)
+{
+    auto layout = p.getBusesLayout();
+    if (p.getBusCount (true) > 0)
+        layout.getMainInputChannelSet() = juce::AudioChannelSet::stereo();
+    if (p.getBusCount (false) > 0)
+        layout.getMainOutputChannelSet() = juce::AudioChannelSet::stereo();
+    if (p.checkBusesLayoutSupported (layout))
+        p.setBusesLayout (layout);
+
+    // An instrument's extra outputs (separate drums and so on) start disabled: switch them on, so tracks can receive them
+    if (p.acceptsMidi())
+        for (int i = 1; i < p.getBusCount (false); ++i)
+        {
+            auto more = p.getBusesLayout();
+            more.outputBuses.getReference (i) = juce::AudioChannelSet::stereo();
+            if (p.checkBusesLayoutSupported (more))
+                p.setBusesLayout (more);
+        }
+}
+
+// Our plugins have their own switch (the parameter named "Power"): bypass here and in the plugin's window is that one switch
+juce::AudioProcessorParameter* powerParameter (juce::AudioPluginInstance* p)
+{
+    if (p != nullptr && p->getPluginDescription().manufacturerName == "DarkRooms")
+        for (auto* parameter : p->getParameters())
+            if (parameter->getName (64) == "Power")
+                return parameter;
+    return nullptr;
+}
+}
+
+Engine::Engine (Project& p, juce::AudioPluginFormatManager& f, MediaPool& m) : project (p), formats (f), media (m)
+{
+    graph.setPlayConfigDetails (2, 2, sampleRate, blockSize);
+    outNode = graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (
+        juce::AudioProcessorGraph::AudioGraphIOProcessor::audioOutputNode));
+    auto strip = std::make_unique<Strip>();
+    master = strip.get();
+    masterNode = graph.addNode (std::move (strip));
+
+    writerThread.startThread();
+    project.listeners.add (this);
+    rebuildGraph();
+    prepare (sampleRate, blockSize);
+    startTimerHz (2);
+}
+
+Engine::~Engine()
+{
+    *alive = false;
+    stopTimer();
+    project.listeners.remove (this);
+    deviceManager.removeMidiInputDeviceCallback ({}, this);
+    deviceManager.removeAudioCallback (this);
+    if (recording)
+        finishRecording();
+    deviceManager.closeAudioDevice();
+    writerThread.stopThread (3000);
+}
+
+juce::String Engine::start (const juce::XmlElement* savedDeviceState)
+{
+    juce::AudioDeviceManager::AudioDeviceSetup preferred;
+    preferred.sampleRate = 48000.0;
+    preferred.bufferSize = 256;
+#if JUCE_LINUX
+    std::unique_ptr<juce::XmlElement> closed;
+    if (savedDeviceState != nullptr)
+    {
+        closed = std::make_unique<juce::XmlElement> (*savedDeviceState);
+        closed->setAttribute ("audioDeviceInChans", "0");
+    }
+    auto error = deviceManager.initialise (0, 64, closed.get(), true, {}, savedDeviceState == nullptr ? &preferred : nullptr);
+    applyInputGate();
+#else
+    auto error = deviceManager.initialise (64, 64, savedDeviceState, true, {}, savedDeviceState == nullptr ? &preferred : nullptr);
+#endif
+    deviceManager.addAudioCallback (this);
+    for (auto& d : juce::MidiInput::getAvailableDevices())
+        deviceManager.setMidiInputDeviceEnabled (d.identifier, true);
+    deviceManager.addMidiInputDeviceCallback ({}, this);
+    return error;
+}
+
+#if JUCE_LINUX
+bool Engine::inputWanted() const
+{
+    for (auto& t : project.tracks)
+        if (t->armed && t->input == Track::Input::audio)
+            return true;
+    return false;
+}
+
+void Engine::applyInputGate()
+{
+    auto* device = deviceManager.getCurrentAudioDevice();
+    auto* type = deviceManager.getCurrentDeviceTypeObject();
+    if (recording)
+        return;   // the timer tries again afterwards
+    inputRequested = inputWanted();
+    if (device == nullptr || type == nullptr)
+        return;
+    auto setup = deviceManager.getAudioDeviceSetup();
+    const bool open = ! device->getActiveInputChannels().isZero();
+    // the device keeps its input name while closed, so that the track menus can list the channels
+    const bool unnamed = setup.inputDeviceName.isEmpty();
+    if (open == inputRequested && ! unnamed)
+        return;
+    if (unnamed)
+        setup.inputDeviceName = type->getDeviceNames (true)[type->getDefaultDeviceIndex (true)];
+    setup.useDefaultInputChannels = false;
+    setup.inputChannels.clear();
+    if (inputRequested)
+        setup.inputChannels.setRange (0, 64, true);
+    deviceManager.setAudioDeviceSetup (setup, false);   // false: the saved choice stays the user's
+}
+#endif
+
+// ---------------------------------------------------------------- transport
+
+void Engine::togglePlay()
+{
+    if (recording)
+        finishRecording();
+    if (! rt.playing.load())
+        playStart = getPositionSeconds();
+    rt.playing = ! rt.playing.load();
+}
+
+void Engine::stop()
+{
+    if (recording)
+        finishRecording();
+    rt.playing = false;
+}
+
+void Engine::setPosition (double seconds)
+{
+    rt.pos = (juce::int64) std::llround (juce::jmax (0.0, seconds) * sampleRate);
+}
+
+double Engine::recordingLength() const
+{
+    return recording ? (double) recordedSamples.load() / sampleRate : 0.0;
+}
+
+std::vector<float> Engine::recordingPeaks (const juce::Uuid& trackId) const
+{
+    std::vector<float> out;
+    const juce::ScopedLock sl (recLock);
+    for (auto& r : recorders)
+        if (r->trackId == trackId)
+        {
+            const int n = r->numPeaks.load();
+            out.resize ((size_t) n);
+            for (int i = 0; i < n; ++i)
+                out[(size_t) i] = r->peaks[i].load();
+        }
+    return out;
+}
+
+bool Engine::startRecording()
+{
+    if (recording)
+        return true;
+
+    std::vector<std::unique_ptr<Recorder>> list;
+    const auto stamp = juce::Time::getCurrentTime().formatted ("%Y%m%d-%H%M%S");
+    project.mediaFolder().createDirectory();
+    bool anyArmed = false;
+
+    for (auto& t : project.tracks)
+    {
+        if (! t->armed)
+            continue;
+        anyArmed = true;
+        if (t->input != Track::Input::audio)
+            continue;
+
+        auto r = std::make_unique<Recorder>();
+        r->trackId = t->id;
+        r->channel = t->inputChannel;
+        r->numChannels = t->inputStereo ? 2 : 1;
+        r->file = project.mediaFolder().getNonexistentChildFile (juce::File::createLegalFileName (t->name) + " " + stamp, ".wav");
+
+        auto writer = makeWavWriter (r->file, sampleRate, r->numChannels);
+        if (writer == nullptr)
+            continue;
+        r->writer = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (writer.release(), writerThread, 1 << 16);
+        list.push_back (std::move (r));
+    }
+    if (! anyArmed)
+        return false;
+
+    {
+        const juce::ScopedLock sl (recLock);
+        recorders = std::move (list);
+        midiEvents.clear();
+    }
+    recordStart = rt.pos.load();
+    if (project.countInBars > 0)   // clicks for some bars first; the recording starts at recordStart
+        rt.pos = recordStart - (juce::int64) std::llround (project.tempoAt ((double) recordStart / sampleRate).secondsPerBar() * project.countInBars * sampleRate);
+    recordWallStart = juce::Time::getMillisecondCounterHiRes() + (double) (recordStart - rt.pos.load()) / sampleRate * 1000.0;   // the wall time at which the recording itself starts
+    recordedSamples = 0;
+    {
+        // Recording from inside the loop goes round it, every lap a take
+        const auto ls = (juce::int64) std::llround (project.loopStart * sampleRate), le = (juce::int64) std::llround (project.loopEnd * sampleRate);
+        const bool laps = project.loopOn && le > ls && recordStart >= ls && recordStart < le;
+        recLoopStart = laps ? ls : 0;
+        recLoopEnd = laps ? le : 0;
+    }
+    recording = true;
+    rt.playing = true;
+    return true;
+}
+
+void Engine::finishRecording()
+{
+    recording = false;
+    rt.playing = false;
+
+    std::vector<std::unique_ptr<Recorder>> done;
+    std::vector<MidiEvent> events;
+    {
+        const juce::ScopedLock sl (recLock);
+        done = std::move (recorders);
+        recorders.clear();
+        events = std::move (midiEvents);
+        midiEvents.clear();
+    }
+
+    const double startSec = (double) recordStart / sampleRate;
+    const double totalSec = (double) recordedSamples.load() / sampleRate;
+    project.checkpoint();
+
+    for (auto& r : done)
+    {
+        r->writer.reset();   // flushes to disk
+        const auto written = r->written.load();
+        auto* track = project.findTrack (r->trackId);
+        if (track == nullptr || written < (juce::int64) (sampleRate * 0.02))
+        {
+            r->file.deleteFile();
+            continue;
+        }
+
+        // The passes of the recording, oldest first: one, or one per lap when it ran over the loop
+        std::vector<Clip> passes;
+        auto pass = [&] (double start, double length, double offset)
+        {
+            Clip c;
+            c.type = Clip::Type::audio;
+            c.id = juce::Uuid();
+            c.file = r->file;
+            c.name = r->file.getFileNameWithoutExtension();
+            if (start < 0.0)
+            {
+                offset -= start;
+                length += start;
+                start = 0.0;
+            }
+            c.start = start;
+            c.length = length;
+            c.offset = offset;
+            passes.push_back (std::move (c));
+        };
+        const double latency = (double) inputLatency / sampleRate;   // the input arrived late by the device latency
+        const double fileSec = (double) written / sampleRate;
+        const auto ls = recLoopStart.load(), le = recLoopEnd.load();
+        if (le > ls)
+        {
+            const double lapStart = (double) ls / sampleRate, lapLength = (double) (le - ls) / sampleRate;
+            double wrapAt = (double) (le - recordStart) / sampleRate;   // in the file: where the first lap ends
+            pass (startSec, juce::jmin (wrapAt, fileSec - latency), latency);
+            for (; fileSec - (wrapAt + latency) > 0.05; wrapAt += lapLength)
+                pass (lapStart, juce::jmin (lapLength, fileSec - (wrapAt + latency)), wrapAt + latency);
+        }
+        else
+            pass (startSec - latency, fileSec, 0.0);
+
+        // A pass over a clip is added as a new take of it (the one that plays); the clip must begin inside the pass. So the
+        // laps of a loop recording end up as the takes of one clip.
+        for (auto& c : passes)
+        {
+            if (c.length < 0.02)
+                continue;
+            Clip* base = nullptr;
+            for (auto& e : track->clips)
+                if (e.type == Clip::Type::audio && e.start >= c.start - 0.05 && e.start < c.start + c.length - 0.05)
+                {
+                    base = &e;
+                    break;
+                }
+            if (base != nullptr)
+            {
+                base->takes.insert (base->takes.begin(), { base->file, base->offset, base->stretch, base->pitch });
+                base->file = c.file;
+                base->offset = c.offset + juce::jmax (0.0, base->start - c.start);
+                base->stretch.clear();
+                base->pitch = 0.0;
+                track->takeLanes = true;
+            }
+            else
+                track->clips.push_back (std::move (c));
+        }
+    }
+
+    std::map<juce::String, std::vector<MidiEvent>> byTrack;
+    for (auto& e : events)
+        byTrack[e.trackId.toString()].push_back (e);
+
+    for (auto& [key, list] : byTrack)
+    {
+        auto* track = project.findTrack (juce::Uuid (key));
+        if (track == nullptr)
+            continue;
+
+        Clip c;
+        c.type = Clip::Type::midi;
+        c.id = juce::Uuid();
+        c.name = track->name + " take";
+        c.start = startSec;
+        c.length = juce::jmax (totalSec, project.secondsPerBeat());
+
+        std::map<int, std::pair<double, int>> open;   // note -> start, velocity
+        for (auto& e : list)
+        {
+            const double t = e.time - startSec;
+            const auto& m = e.message;
+            if (m.isNoteOn())
+                open[m.getNoteNumber()] = { t, (int) m.getVelocity() };
+            else if (m.isNoteOff())
+                if (auto it = open.find (m.getNoteNumber()); it != open.end())
+                {
+                    c.notes.push_back ({ it->second.first, juce::jmax (0.02, t - it->second.first), it->first, it->second.second });
+                    open.erase (it);
+                }
+        }
+        for (auto& [note, v] : open)
+            c.notes.push_back ({ v.first, juce::jmax (0.02, c.length - v.first), note, v.second });
+        track->clips.push_back (std::move (c));
+    }
+
+    project.sendClips();
+    if (onRecordingFinished)
+        onRecordingFinished();
+}
+
+// ---------------------------------------------------------------- graph
+
+void Engine::connectAudio (const Node::Ptr& src, const Node::Ptr& dst, int dstChannel)
+{
+    const int nOut = src->getProcessor()->getTotalNumOutputChannels();
+    const int nIn = dst->getProcessor()->getTotalNumInputChannels();
+    if (nOut == 0 || nIn == 0)
+        return;
+    for (int c = 0; c < 2; ++c)
+        graph.addConnection ({ { src->nodeID, juce::jmin (c, nOut - 1) }, { dst->nodeID, juce::jmin (dstChannel + c, nIn - 1) } });
+}
+
+PluginSlot* Engine::findSlot (const juce::String& slotId) const
+{
+    for (auto& s : project.masterTrack.plugins)
+        if (s.id.toString() == slotId)
+            return &s;
+    for (auto& t : project.tracks)
+        for (auto& s : t->plugins)
+            if (s.id.toString() == slotId)
+                return &s;
+    return nullptr;
+}
+
+juce::StringArray Engine::extraOutputs (const juce::Uuid& trackId) const
+{
+    juce::StringArray names;
+    if (auto* t = project.findTrack (trackId))
+        for (auto& s : t->plugins)
+            if (auto* p = getPluginInstance (s.id); p != nullptr && p->acceptsMidi() && p->getBusCount (false) > 1)
+            {
+                for (int i = 1; i < p->getBusCount (false); ++i)
+                    names.add (p->getBus (false, i)->getName());
+                break;
+            }
+    return names;
+}
+
+void Engine::loadPlugin (const PluginSlot& slot)
+{
+    const auto key = slot.id.toString();
+    loadingPlugins.insert (key);
+    formats.createPluginInstanceAsync (slot.desc, sampleRate, blockSize,
+        [this, token = alive, key] (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String&)
+        {
+            if (! *token)
+                return;
+            loadingPlugins.erase (key);
+            auto* s = findSlot (key);
+            if (s == nullptr)
+                return;
+            if (instance == nullptr)
+            {
+                failedPlugins.insert (key);
+                project.sendStructure();
+                return;
+            }
+            configureLayout (*instance);
+            if (s->state.getSize() > 0)
+                instance->setStateInformation (s->state.getData(), (int) s->state.getSize());
+            if (auto* power = powerParameter (instance.get()); power != nullptr && s->bypassed)
+            {
+                power->setValueNotifyingHost (0.0f);   // bypassed in an older session: that is its own switch now
+                s->bypassed = false;
+            }
+            pluginNodes[key] = graph.addNode (std::move (instance));
+            rebuildGraph();
+            rebuildAutomation();
+            project.sendStructure();
+        });
+}
+
+void Engine::rebuildGraph()
+{
+    {
+        const juce::ScopedLock sl (midiLock);   // the MIDI thread must not use players that are about to go away
+        armedMidi.clear();
+    }
+
+    std::set<juce::String> liveTracks, liveSlots, liveSends;
+    for (auto& t : project.tracks)
+    {
+        const auto key = t->id.toString();
+        liveTracks.insert (key);
+        for (auto& send : t->sends)
+        {
+            const auto sk = send.id.toString();
+            liveSends.insert (sk);
+            if (sendNodes.count (sk) == 0)
+                sendNodes[sk] = graph.addNode (std::make_unique<SendGain>());
+        }
+        if (trackNodes.count (key) == 0)
+        {
+            auto player = std::make_unique<TrackPlayer> (rt);
+            auto strip = std::make_unique<Strip>();
+            TrackNodes tn;
+            tn.p = player.get();
+            tn.s = strip.get();
+            tn.player = graph.addNode (std::move (player));
+            tn.strip = graph.addNode (std::move (strip));
+            trackNodes[key] = tn;
+        }
+        for (auto& s : t->plugins)
+            liveSlots.insert (s.id.toString());
+    }
+
+    for (auto& s : project.masterTrack.plugins)
+        liveSlots.insert (s.id.toString());
+
+    for (auto it = trackNodes.begin(); it != trackNodes.end();)
+    {
+        if (liveTracks.count (it->first) == 0)
+        {
+            graph.removeNode (it->second.player->nodeID);
+            graph.removeNode (it->second.strip->nodeID);
+            it = trackNodes.erase (it);
+        }
+        else
+            ++it;
+    }
+    for (auto it = sendNodes.begin(); it != sendNodes.end();)
+    {
+        if (liveSends.count (it->first) == 0)
+        {
+            graph.removeNode (it->second->nodeID);
+            it = sendNodes.erase (it);
+        }
+        else
+            ++it;
+    }
+    for (auto it = pluginNodes.begin(); it != pluginNodes.end();)
+    {
+        if (liveSlots.count (it->first) == 0)
+        {
+            graph.removeNode (it->second->nodeID);
+            it = pluginNodes.erase (it);
+        }
+        else
+            ++it;
+    }
+
+    for (auto& t : project.tracks)
+        for (auto& s : t->plugins)
+        {
+            const auto key = s.id.toString();
+            if (pluginNodes.count (key) == 0 && loadingPlugins.count (key) == 0 && failedPlugins.count (key) == 0)
+                loadPlugin (s);
+        }
+    for (auto& s : project.masterTrack.plugins)
+    {
+        const auto key = s.id.toString();
+        if (pluginNodes.count (key) == 0 && loadingPlugins.count (key) == 0 && failedPlugins.count (key) == 0)
+            loadPlugin (s);
+    }
+
+    for (auto& n : graph.getNodes())
+        graph.disconnectNode (n->nodeID);
+
+    // Each track: player -> plugins -> strip. Sends and outputs are connected afterwards, once every track's entry point is known.
+    std::map<juce::String, Node::Ptr> head, tail;   // where a track's sound comes in, and what feeds its strip
+    std::map<juce::String, std::pair<Node::Ptr, Node::Ptr>> multiOut;   // instrument with extra outputs, and what follows it
+    for (auto& t : project.tracks)
+    {
+        auto& tn = trackNodes[t->id.toString()];
+        Node::Ptr prev = tn.player;
+        Node::Ptr first, instrument, afterInstrument;
+        for (auto& s : t->plugins)
+        {
+            auto it = pluginNodes.find (s.id.toString());
+            if (it == pluginNodes.end() || s.bypassed || t->frozen)
+                continue;
+            auto& plugin = it->second;
+            connectAudio (prev, plugin);
+            if (plugin->getProcessor()->acceptsMidi())
+                graph.addConnection ({ { tn.player->nodeID, juce::AudioProcessorGraph::midiChannelIndex },
+                                       { plugin->nodeID, juce::AudioProcessorGraph::midiChannelIndex } });
+            if (first == nullptr)
+                first = plugin;
+            if (instrument != nullptr && prev == instrument)
+                afterInstrument = plugin;
+            if (instrument == nullptr && plugin->getProcessor()->acceptsMidi() && plugin->getProcessor()->getBusCount (false) > 1)
+                instrument = plugin;
+            prev = plugin;
+        }
+        connectAudio (prev, tn.strip);
+        if (instrument != nullptr)
+            multiOut[t->id.toString()] = { instrument, afterInstrument != nullptr ? afterInstrument : tn.strip };
+        head[t->id.toString()] = first != nullptr ? first : tn.strip;
+        tail[t->id.toString()] = prev;
+    }
+
+    // An instrument's extra outputs go to the tracks that receive them; one nobody receives stays in the instrument's track
+    for (auto& [key, nodes] : multiOut)
+    {
+        auto& [instrument, next] = nodes;
+        auto* p = instrument->getProcessor();
+        for (int b = 1; b < p->getBusCount (false); ++b)
+        {
+            if (p->getChannelCountOfBus (false, b) < 2)
+                continue;
+            const int channel = p->getChannelIndexInProcessBlockBuffer (false, b, 0);
+            auto connect = [&] (const Node::Ptr& dst)
+            {
+                for (int c = 0; c < 2; ++c)
+                    graph.addConnection ({ { instrument->nodeID, channel + c }, { dst->nodeID, c } });
+            };
+            bool received = false;
+            for (auto& t : project.tracks)
+                if (t->fedBy.toString() == key && t->fedBus == b)
+                {
+                    received = true;
+                    if (! t->frozen)   // a frozen track plays its file instead
+                        connect (head[t->id.toString()]);
+                }
+            if (! received)
+                connect (next);
+        }
+    }
+
+    // The master's plugins sit between the tracks and the master strip (before its fader, as in Reaper)
+    Node::Ptr masterHead = masterNode;
+    {
+        Node::Ptr prev;
+        for (auto& s : project.masterTrack.plugins)
+        {
+            auto it = pluginNodes.find (s.id.toString());
+            if (it == pluginNodes.end() || s.bypassed)
+                continue;
+            if (prev != nullptr)
+                connectAudio (prev, it->second);
+            else
+                masterHead = it->second;
+            prev = it->second;
+        }
+        if (prev != nullptr)
+            connectAudio (prev, masterNode);
+    }
+
+    masterPair = hwPair (project.masterOut);
+    for (auto& t : project.tracks)
+    {
+        const auto key = t->id.toString();
+        auto& strip = trackNodes[key].strip;
+        if (t->out.kind == Output::Kind::track && head.count (t->out.track.toString()) > 0)
+            connectAudio (strip, head[t->out.track.toString()]);
+        else if (t->out.kind == Output::Kind::hardware)
+            connectAudio (strip, outNode, hwPair (t->out.channel));
+        else
+            connectAudio (strip, masterHead);
+
+        for (auto& send : t->sends)
+            if (auto dest = head.find (send.dest.toString()); dest != head.end())
+            {
+                auto& node = sendNodes[send.id.toString()];
+                connectAudio (send.preFader ? tail[key] : strip, node);
+                connectAudio (node, dest->second);
+            }
+    }
+    connectAudio (masterNode, outNode, masterPair.load());
+}
+
+std::shared_ptr<TrackRT> Engine::buildTrackRT (const std::vector<Clip>& clips)
+{
+    const double sr = sampleRate;
+    auto rtTrack = std::make_shared<TrackRT>();
+    for (auto& c : clips)
+    {
+        ClipRT r;
+        r.type = c.type;
+        r.start = (juce::int64) std::llround (c.start * sr);
+        r.end = (juce::int64) std::llround (c.end() * sr);
+        r.offset = c.offset;
+        r.gain = c.gain;
+        r.id = c.id.hash();
+        r.fadeInShape = c.fadeInShape;
+        r.fadeOutShape = c.fadeOutShape;
+        r.lowPassIn = c.fadeInLowPass;
+        r.lowPassOut = c.fadeOutLowPass;
+        const auto half = (r.end - r.start) / 2;
+        r.fadeIn = juce::jmin (half, (juce::int64) std::llround (c.fadeIn * sr));
+        r.fadeOut = juce::jmin (half, (juce::int64) std::llround (c.fadeOut * sr));
+        if (c.type == Clip::Type::audio)
+        {
+            const auto stretched = ! c.processed() ? juce::File() : project.stretchFile (c);   // made in the background after an edit
+            r.media = media.get (stretched.existsAsFile() ? stretched : c.file);
+            if (stretched.existsAsFile())
+                r.offset = 0.0;
+        }
+        else
+            for (auto& n : c.notes)
+            {
+                const auto on = (juce::int64) std::llround ((c.start + n.start) * sr);
+                if (on >= r.end)
+                    continue;
+                const auto off = juce::jmin (r.end, on + juce::jmax<juce::int64> (1, (juce::int64) std::llround (n.length * sr)));
+                r.notes.push_back ({ on, off, n.note, n.velocity });
+            }
+        if (c.type == Clip::Type::midi)
+            for (auto& e : c.cc)
+            {
+                const auto at = (juce::int64) std::llround ((c.start + e.time) * sr);
+                if (at < r.end)
+                    r.ccs.push_back ({ at, e.controller, e.value });
+            }
+        rtTrack->clips.push_back (std::move (r));
+    }
+
+    // Two audio clips that overlap at the end of the first and the start of the second crossfade over the overlap
+    std::vector<ClipRT*> audio;
+    for (auto& c : rtTrack->clips)
+        if (c.type == Clip::Type::audio)
+            audio.push_back (&c);
+    std::sort (audio.begin(), audio.end(), [] (auto* a, auto* b) { return a->start < b->start; });
+    for (size_t i = 0; i < audio.size(); ++i)
+        for (size_t j = i + 1; j < audio.size(); ++j)
+        {
+            auto& a = *audio[i];
+            auto& b = *audio[j];
+            if (b.start >= a.end)
+                break;
+            if (b.start > a.start && b.end > a.end)
+            {
+                const auto length = a.end - b.start;
+                if (a.fadeOut <= length)
+                {
+                    a.fadeOut = length;
+                    a.crossfadeOut = true;
+                }
+                if (b.fadeIn <= length)
+                {
+                    b.fadeIn = length;
+                    b.crossfadeIn = true;
+                }
+            }
+        }
+    return rtTrack;
+}
+
+void Engine::rebuildSnapshots()
+{
+    for (auto& t : project.tracks)
+    {
+        auto it = trackNodes.find (t->id.toString());
+        if (it == trackNodes.end())
+            continue;
+        if (t->frozen && t->frozenFile.existsAsFile())   // a frozen track plays its rendered sound
+        {
+            Clip frozen;
+            frozen.type = Clip::Type::audio;
+            frozen.file = t->frozenFile;
+            frozen.start = 0.0;
+            frozen.length = t->frozenLength;
+            frozen.fadeIn = frozen.fadeOut = 0.0;
+            it->second.p->snapshot.publish (buildTrackRT ({ frozen }));
+        }
+        else
+            it->second.p->snapshot.publish (buildTrackRT (t->clips));
+    }
+}
+
+bool Engine::renderClips (const std::vector<Clip>& clips, double startSec, double endSec, const juce::File& outFile)
+{
+    auto rt = buildTrackRT (clips);
+    for (auto& c : rt->clips)
+        if (c.type == Clip::Type::audio && (c.media == nullptr || c.media->failed))
+            return false;
+    for (int i = 0; i < 2000; ++i)   // clips on the timeline are loaded already; give a fresh import a moment
+    {
+        bool ready = true;
+        for (auto& c : rt->clips)
+            ready = ready && (c.type != Clip::Type::audio || c.media->ready);
+        if (ready)
+            break;
+        juce::Thread::sleep (5);
+    }
+    for (auto& c : rt->clips)
+        if (c.type == Clip::Type::audio && ! c.media->ready)
+            return false;
+
+    auto writer = makeWavWriter (outFile, sampleRate, 2);
+    if (writer == nullptr)
+        return false;
+
+    RtContext ctx;
+    ctx.sampleRate = sampleRate;
+    ctx.playing = true;
+    TrackPlayer player (ctx);
+    player.setPlayConfigDetails (0, 2, sampleRate, 512);
+    player.prepareToPlay (sampleRate, 512);
+    player.snapshot.publish (rt);
+
+    const auto first = (juce::int64) std::llround (startSec * sampleRate), last = (juce::int64) std::llround (endSec * sampleRate);
+    juce::AudioBuffer<float> buffer (2, 512);
+    juce::MidiBuffer midi;
+    for (auto pos = first; pos < last; pos += 512)
+    {
+        const int n = (int) juce::jmin ((juce::int64) 512, last - pos);
+        juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), 2, 0, n);
+        ctx.pos = pos;
+        midi.clear();
+        player.processBlock (view, midi);
+        writer->writeFromAudioSampleBuffer (view, 0, n);
+    }
+    return true;
+}
+
+void Engine::updateMix()
+{
+    // A soloed track also keeps audible whatever it feeds (its output track and the tracks it sends to)
+    std::set<juce::String> heard;
+    std::vector<juce::Uuid> todo;
+    bool anySolo = false;
+    for (auto& t : project.tracks)
+        if (t->solo)
+        {
+            anySolo = true;
+            todo.push_back (t->id);
+            for (auto& inside : project.tracks)   // soloing a folder solos the tracks inside it
+                if (project.isInside (*inside, t->id))
+                    todo.push_back (inside->id);
+        }
+    while (! todo.empty())
+    {
+        const auto id = todo.back();
+        todo.pop_back();
+        if (! heard.insert (id.toString()).second)
+            continue;
+        if (auto* t = project.findTrack (id))
+        {
+            if (t->out.kind == Output::Kind::track)
+                todo.push_back (t->out.track);
+            for (auto& s : t->sends)
+                todo.push_back (s.dest);
+        }
+        for (auto& fed : project.tracks)   // and the tracks that play its instrument's outputs
+            if (fed->fedBy == id)
+                todo.push_back (fed->id);
+    }
+
+    for (auto& t : project.tracks)
+    {
+        auto it = trackNodes.find (t->id.toString());
+        if (it == trackNodes.end())
+            continue;
+        auto& tn = it->second;
+        const bool audible = ! t->mute && (! anySolo || heard.count (t->id.toString()) > 0);
+        tn.s->volume = juce::Decibels::decibelsToGain (t->volumeDb, -100.0f);
+        tn.s->pan = t->pan;
+        for (int b = 0; b < maxEqBands; ++b)
+        {
+            const bool used = b < (int) t->eq.size();
+            tn.s->eq[b].freq = used ? t->eq[(size_t) b].freq : 1000.0f;
+            tn.s->eq[b].q = used ? t->eq[(size_t) b].q : 1.0f;
+            tn.s->eq[b].gain = used ? t->eq[(size_t) b].gainDb : 0.0f;
+        }
+        tn.s->audible = audible ? 1.0f : 0.0f;
+        for (auto& send : t->sends)
+            if (auto node = sendNodes.find (send.id.toString()); node != sendNodes.end())
+                static_cast<SendGain*> (node->second->getProcessor())->gain
+                    = audible && ! send.mute ? juce::Decibels::decibelsToGain (send.db, -100.0f) : 0.0f;
+        tn.p->inputChannel = t->inputChannel;
+        tn.p->inputStereo = t->inputStereo;
+        tn.p->armed = t->armed;
+        tn.p->inputMidi = t->input == Track::Input::midi;
+    }
+    master->volume = juce::Decibels::decibelsToGain (project.masterDb, -100.0f);
+    for (int b = 0; b < maxEqBands; ++b)
+    {
+        const bool used = b < (int) project.masterEq.size();
+        master->eq[b].freq = used ? project.masterEq[(size_t) b].freq : 1000.0f;
+        master->eq[b].q = used ? project.masterEq[(size_t) b].q : 1.0f;
+        master->eq[b].gain = used ? project.masterEq[(size_t) b].gainDb : 0.0f;
+    }
+    rt.monitor = project.monitor;
+#if JUCE_LINUX
+    if (inputWanted() != inputRequested)   // later: restarting the device from inside a project notification is not safe
+    {
+        juce::MessageManager::callAsync ([this, weak = std::weak_ptr<bool> (alive)]
+        {
+            if (! weak.expired())
+                applyInputGate();
+        });
+    }
+#endif
+
+    const juce::ScopedLock sl (midiLock);
+    armedMidi.clear();
+    for (auto& t : project.tracks)
+        if (t->armed && t->input == Track::Input::midi)
+            if (auto it = trackNodes.find (t->id.toString()); it != trackNodes.end())
+                armedMidi.push_back ({ t->id, it->second.p });
+}
+
+void Engine::structureChanged()
+{
+    rebuildGraph();
+    rebuildSnapshots();
+    rebuildAutomation();
+    updateMix();
+}
+
+void Engine::rebuildAutomation()
+{
+    auto a = std::make_shared<AutoRT>();
+    for (auto& t : project.tracks)
+    {
+        auto it = trackNodes.find (t->id.toString());
+        if (it == trackNodes.end())
+            continue;
+        AutoRT::TrackAuto ta;
+        ta.strip = it->second.strip;
+        ta.absolute = t->autoMode != 0;
+        for (auto& e : t->envelopes)
+        {
+            if (e.points.empty())
+                continue;
+            AutoRT::Lane lane;
+            lane.env = e;
+            if (e.target == "volume")
+                lane.kind = 0;
+            else if (e.target == "pan")
+                lane.kind = 1;
+            else if (e.target == "mute")
+                lane.kind = 2;
+            else if (e.isParam())
+            {
+                const auto parts = juce::StringArray::fromTokens (e.target, ":", "");
+                auto node = parts.size() == 3 ? pluginNodes.find (parts[1]) : pluginNodes.end();
+                if (node == pluginNodes.end())
+                    continue;
+                lane.kind = 3;
+                lane.plugin = node->second;
+                lane.paramIndex = parts[2].getIntValue();
+            }
+            else
+                continue;
+            ta.lanes.push_back (std::move (lane));
+        }
+        if (! ta.lanes.empty() || true)
+            a->tracks.push_back (std::move (ta));
+    }
+    automation.publish (a);
+}
+
+void Engine::applyAutomation (juce::int64 pos, bool playing)
+{
+    auto* a = automation.acquire();
+    if (a == nullptr || (! playing && pos == lastAutoPos && a == lastAuto))   // stopped: only when something moved
+        return;
+    lastAuto = a;
+    lastAutoPos = pos;
+    const double t = (double) pos / sampleRate;
+    for (auto& ta : a->tracks)
+    {
+        auto* strip = static_cast<Strip*> (ta.strip->getProcessor());
+        float gain = 1.0f, pan = 0.0f, mute = 0.0f;
+        bool hasVolume = false, hasPan = false;
+        for (auto& lane : ta.lanes)
+        {
+            const double v = lane.env.valueAt (t);
+            switch (lane.kind)
+            {
+                case 0: gain = juce::Decibels::decibelsToGain ((float) v, -59.5f); hasVolume = true; break;
+                case 1: pan = (float) v; hasPan = true; break;
+                case 2: mute = v > 0.5 ? 1.0f : 0.0f; break;
+                default:
+                    if (auto* instance = dynamic_cast<juce::AudioPluginInstance*> (lane.plugin->getProcessor()))
+                    {
+                        auto& params = instance->getParameters();
+                        if (lane.paramIndex >= 0 && lane.paramIndex < params.size())
+                            if (auto* p = params[lane.paramIndex]; std::abs (p->getValue() - (float) v) > 1.0e-4f)
+                                p->setValue ((float) v);
+                    }
+                    break;
+            }
+        }
+        strip->overrideVolume = ta.absolute && hasVolume;
+        strip->overridePan = ta.absolute && hasPan;
+        strip->autoGain = gain;
+        strip->autoPan = pan;
+        strip->autoMute = mute;
+    }
+}
+
+void Engine::clipsChanged() { rebuildSnapshots(); updateLoop(); }
+
+void Engine::updateLoop()
+{
+    const auto own = project.loopEnd > project.loopStart;
+    loopOn = project.loopOn;
+    loopStart = own ? (juce::int64) std::llround (project.loopStart * sampleRate) : 0;
+    loopEnd = (juce::int64) std::llround ((own ? project.loopEnd : project.length()) * sampleRate);
+}
+void Engine::mixChanged() { updateMix(); }
+
+void Engine::settingsChanged()
+{
+    updateLoop();
+    metronome = project.metronome;
+    clickAccent = project.clickAccent;
+    clickSound = project.clickSound;
+    clickGain = juce::Decibels::decibelsToGain (project.clickDb);
+    auto map = std::make_shared<TempoMapRT>();
+    double ppq = 0.0;
+    for (auto& s : project.tempoSegments())
+    {
+        map->segs.push_back ({ (juce::int64) std::llround (s.start * sampleRate), s.bpm, ppq, s.num, s.den });
+        ppq += (s.end - s.start) * s.bpm / 60.0;
+    }
+    metronomeTempo.publish (map);
+    hostTempo.publish (map);
+    rt.monitor = project.monitor;
+}
+
+void Engine::timerCallback()
+{
+#if JUCE_LINUX
+    if (inputWanted() != inputRequested)
+        applyInputGate();
+#endif
+    for (auto& [key, tn] : trackNodes)
+        tn.p->snapshot.collect();
+    metronomeTempo.collect();
+    hostTempo.collect();
+    automation.collect();
+}
+
+void Engine::prepare (double sr, int bs)
+{
+    sampleRate = sr;
+    blockSize = juce::jmax (bs, 64);
+    rt.sampleRate = sr;
+    const int big = juce::jmax (blockSize, 8192);
+    scratch.setSize (numOutputs, big);
+    silence.assign ((size_t) big, 0.0f);
+    midiScratch.ensureSize (8192);
+    graph.setPlayConfigDetails (2, numOutputs, sr, blockSize);
+    graph.prepareToPlay (sr, blockSize);
+    graph.setPlayHead (this);
+    settingsChanged();
+    rebuildSnapshots();
+    rebuildAutomation();
+    updateMix();
+}
+
+// ---------------------------------------------------------------- plugins
+
+void Engine::addPlugin (const juce::Uuid& trackId, const juce::PluginDescription& desc)
+{
+    auto* t = project.findTrack (trackId);
+    if (t == nullptr)
+        return;
+    PluginSlot s;
+    s.desc = desc;
+    t->plugins.push_back (std::move (s));
+    project.sendStructure();
+}
+
+void Engine::removePlugin (const juce::Uuid& trackId, const juce::Uuid& slotId)
+{
+    auto* t = project.findTrack (trackId);
+    if (t == nullptr)
+        return;
+    std::erase_if (t->plugins, [&] (auto& s) { return s.id == slotId; });
+    failedPlugins.erase (slotId.toString());
+    project.sendStructure();
+}
+
+void Engine::movePlugin (const juce::Uuid& from, const juce::Uuid& slotId, const juce::Uuid& to, int index, bool copy, bool undoStep)
+{
+    auto* source = project.findTrack (from);
+    auto* target = project.findTrack (to);
+    if (source == nullptr || target == nullptr || source->frozen || target->frozen)
+        return;
+    auto it = std::find_if (source->plugins.begin(), source->plugins.end(), [&] (auto& s) { return s.id == slotId; });
+    if (it == source->plugins.end())
+        return;
+    const int old = (int) (it - source->plugins.begin());
+    if (index < 0)
+        index = (int) target->plugins.size();
+    if (! copy && source == target && (index == old || index == old + 1))
+        return;
+    syncPluginStates();
+    if (undoStep)
+        project.checkpoint (true, false, true);
+    auto slot = *it;
+    if (copy)
+        slot.id = juce::Uuid();   // a new instance, loaded with the same state
+    else
+    {
+        source->plugins.erase (it);
+        if (source == target && index > old)
+            --index;
+    }
+    target->plugins.insert (target->plugins.begin() + juce::jlimit (0, (int) target->plugins.size(), index), std::move (slot));
+    if (! copy && source != target)
+    {
+        const auto prefix = "plugin:" + slotId.toString() + ":";
+        auto belongs = [&] (auto& e) { return e.target.startsWith (prefix); };
+        for (auto& e : source->envelopes)
+            if (belongs (e))
+                target->envelopes.push_back (e);
+        std::erase_if (source->envelopes, belongs);
+    }
+    project.sendStructure();
+    rebuildAutomation();
+}
+
+void Engine::moveChain (const juce::Uuid& from, const juce::Uuid& to, bool copy)
+{
+    auto* source = project.findTrack (from);
+    auto* target = project.findTrack (to);
+    if (source == nullptr || target == nullptr || source == target || source->plugins.empty() || source->frozen || target->frozen)
+        return;
+    syncPluginStates();
+    project.checkpoint (true, false, true);
+    std::vector<juce::Uuid> slots;
+    for (auto& s : source->plugins)
+        slots.push_back (s.id);
+    for (auto& slot : slots)
+        movePlugin (from, slot, to, -1, copy, false);
+}
+
+bool Engine::isSlotOn (const PluginSlot& slot) const
+{
+    auto* power = powerParameter (getPluginInstance (slot.id));
+    return ! slot.bypassed && (power == nullptr || power->getValue() >= 0.5f);
+}
+
+void Engine::setBypassed (const juce::Uuid& slotId, bool bypassed)
+{
+    if (auto* s = findSlot (slotId.toString()))
+    {
+        auto* power = powerParameter (getPluginInstance (slotId));
+        if (power != nullptr)
+            power->setValueNotifyingHost (bypassed ? 0.0f : 1.0f);
+        s->bypassed = power == nullptr && bypassed;
+        project.sendStructure();
+    }
+}
+
+juce::AudioPluginInstance* Engine::getPluginInstance (const juce::Uuid& slotId) const
+{
+    auto it = pluginNodes.find (slotId.toString());
+    return it == pluginNodes.end() ? nullptr : dynamic_cast<juce::AudioPluginInstance*> (it->second->getProcessor());
+}
+
+void Engine::syncPluginStates()
+{
+    for (auto& s : project.masterTrack.plugins)
+        if (auto* p = getPluginInstance (s.id))
+        {
+            s.state.reset();
+            p->getStateInformation (s.state);
+        }
+    for (auto& t : project.tracks)
+        for (auto& s : t->plugins)
+            if (auto* p = getPluginInstance (s.id))
+            {
+                s.state.reset();
+                p->getStateInformation (s.state);
+            }
+}
+
+void Engine::sendLiveMidi (const juce::Uuid& trackId, juce::MidiMessage message)
+{
+    if (auto it = trackNodes.find (trackId.toString()); it != trackNodes.end())
+    {
+        message.setTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001);
+        it->second.p->midiIn.addMessageToQueue (message);
+    }
+}
+
+// ---------------------------------------------------------------- meters
+
+std::pair<float, float> Engine::takePeaks (const juce::Uuid& trackId)
+{
+    auto it = trackNodes.find (trackId.toString());
+    if (it == trackNodes.end())
+        return {};
+    return { it->second.s->peakL.exchange (0.0f), it->second.s->peakR.exchange (0.0f) };
+}
+
+std::pair<float, float> Engine::takeMasterPeaks()
+{
+    return { master->peakL.exchange (0.0f), master->peakR.exchange (0.0f) };
+}
+
+// ---------------------------------------------------------------- audio thread
+
+void Engine::setNumOutputs (int n)
+{
+    numOutputs = juce::jlimit (2, 64, n);
+    prepare (sampleRate, blockSize);
+    rebuildGraph();
+    updateMix();   // rebuildGraph empties the list of tracks that get live MIDI
+}
+
+void Engine::audioDeviceAboutToStart (juce::AudioIODevice* device)
+{
+    inputLatency = device->getInputLatencyInSamples();
+    numOutputs = juce::jlimit (2, 64, device->getActiveOutputChannels().countNumberOfSetBits());
+    prepare (device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples());
+    rebuildGraph();
+    updateMix();
+    deviceRunning = true;
+}
+
+void Engine::audioDeviceStopped()
+{
+    deviceRunning = false;
+}
+
+void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn, float* const* out, int numOut, int numSamples,
+                                               const juce::AudioIODeviceCallbackContext&)
+{
+    juce::ScopedNoDenormals noDenormals;
+    numSamples = juce::jmin (numSamples, scratch.getNumSamples());
+
+    const bool playing = rt.playing.load();
+    const bool rec = recording.load();
+    const float* inPtr[64];
+    const int nIn = juce::jmin (numIn, 64);
+    int done = 0;
+
+    while (done < numSamples)
+    {
+        int chunk = juce::jmin (numSamples - done, blockSize);
+        auto pos = rt.pos.load();
+
+        if (playing && (rec ? recLoopEnd.load() > recLoopStart.load() : loopOn.load()))
+        {
+            const auto ls = rec ? recLoopStart.load() : loopStart.load(), le = rec ? recLoopEnd.load() : loopEnd.load();
+            if (le > ls)
+            {
+                if (pos >= le)
+                {
+                    pos = ls;
+                    rt.pos = pos;
+                }
+                chunk = (int) juce::jmin ((juce::int64) chunk, le - pos);
+            }
+        }
+
+        for (int ch = 0; ch < nIn; ++ch)
+            inPtr[ch] = in[ch] != nullptr ? in[ch] + done : silence.data();
+        rt.input = inPtr;
+        rt.numInputs = nIn;
+
+        const bool countingIn = rec && pos < recordStart;   // the clicks before a recording: nothing is recorded or played yet
+        if (countingIn)
+            chunk = (int) juce::jmin ((juce::int64) chunk, recordStart - pos);
+
+        if (rec && ! countingIn)
+        {
+            const juce::ScopedTryLock tl (recLock);
+            if (tl.isLocked())
+            {
+                for (auto& r : recorders)
+                {
+                    const float* ptrs[2];
+                    for (int c = 0; c < r->numChannels; ++c)
+                        ptrs[c] = r->channel + c < nIn ? inPtr[r->channel + c] : silence.data();
+                    r->writer->write (ptrs, chunk);
+                    r->written += chunk;
+                    for (int i = 0; i < chunk; ++i)
+                    {
+                        for (int c = 0; c < r->numChannels; ++c)
+                            r->acc = juce::jmax (r->acc, std::abs (ptrs[c][i]));
+                        if (++r->accCount == peakStep)
+                        {
+                            const int n = r->numPeaks.load();
+                            if (n < maxPeaks)
+                            {
+                                r->peaks[n].store (r->acc);
+                                r->numPeaks.store (n + 1);
+                            }
+                            r->acc = 0.0f;
+                            r->accCount = 0;
+                        }
+                    }
+                }
+                recordedSamples += chunk;
+            }
+        }
+
+        juce::AudioBuffer<float> view (scratch.getArrayOfWritePointers(), numOutputs, done, chunk);
+        view.clear();
+        midiScratch.clear();
+        applyAutomation (pos, playing);
+        graph.processBlock (view, midiScratch);
+        if (countingIn)
+            view.clear();
+
+        int trigger = -1;
+        if (playing && (metronome.load() || countingIn))
+            if (auto* map = metronomeTempo.acquire(); map != nullptr)
+            {
+                auto& segs = map->segs;
+                size_t si = 0;
+                while (si + 1 < segs.size() && segs[si + 1].startSample <= pos)
+                    ++si;
+                const double beat = sampleRate * 60.0 / segs[si].bpm * 4.0 / (double) segs[si].den;
+                double b = std::ceil ((double) (pos - segs[si].startSample) / beat);
+                auto t = segs[si].startSample + (juce::int64) std::llround (b * beat);
+                if (si + 1 < segs.size() && t >= segs[si + 1].startSample)   // the next segment starts a new bar first
+                {
+                    t = segs[si + 1].startSample;
+                    b = 0.0;
+                    ++si;
+                }
+                if (t >= pos && t < pos + chunk)
+                {
+                    trigger = (int) (t - pos);
+                    const bool accent = clickAccent.load() && (((juce::int64) b % segs[si].num) + segs[si].num) % segs[si].num == 0;
+                    clickFreq = clickSound.load() == 1 ? (accent ? 3500.0f : 2500.0f) : (accent ? 1600.0f : 1000.0f);
+                }
+            }
+        if (trigger >= 0 || clickLeft > 0)
+            for (int i = 0; i < chunk; ++i)
+            {
+                if (i == trigger)
+                {
+                    clickTotal = (int) (sampleRate * (clickSound.load() == 1 ? 0.012 : 0.03));
+                    clickLeft = clickTotal;
+                }
+                if (clickLeft > 0)
+                {
+                    const float env = (float) clickLeft / (float) clickTotal;
+                    const float s = clickGain.load() * env * env
+                                    * std::sin (juce::MathConstants<float>::twoPi * clickFreq * (float) (clickTotal - clickLeft) / (float) sampleRate);
+                    view.addSample (masterPair.load(), i, s);
+                    view.addSample (masterPair.load() + 1, i, s);
+                    --clickLeft;
+                }
+            }
+
+        if (playing)
+            rt.pos = pos + chunk;
+        done += chunk;
+    }
+    rt.input = nullptr;
+    rt.numInputs = 0;
+
+    for (int ch = 0; ch < numOut; ++ch)
+    {
+        if (out[ch] == nullptr)
+            continue;
+        if (ch < numOutputs)
+            juce::FloatVectorOperations::copy (out[ch], scratch.getReadPointer (ch), done);
+        else
+            juce::FloatVectorOperations::clear (out[ch], done);
+    }
+}
+
+void Engine::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& message)
+{
+    const juce::ScopedLock sl (midiLock);
+    for (auto& [id, player] : armedMidi)
+    {
+        player->midiIn.addMessageToQueue (message);
+        if (recording && rt.pos.load() >= recordStart)   // not during the count-in
+        {
+            const juce::ScopedLock rl (recLock);
+            midiEvents.push_back ({ id, (double) recordStart / sampleRate + (juce::Time::getMillisecondCounterHiRes() - recordWallStart) / 1000.0, message });
+        }
+    }
+}
+
+juce::Optional<juce::AudioPlayHead::PositionInfo> Engine::getPosition() const
+{
+    PositionInfo info;
+    const auto p = rt.pos.load();
+    const double seconds = (double) p / sampleRate;
+    info.setTimeInSamples (p);
+    info.setTimeInSeconds (seconds);
+    if (auto* map = hostTempo.acquire(); map != nullptr)
+    {
+        size_t si = 0;
+        while (si + 1 < map->segs.size() && map->segs[si + 1].startSample <= p)
+            ++si;
+        auto& s = map->segs[si];
+        info.setBpm (s.bpm);
+        info.setTimeSignature (TimeSignature { s.num, s.den });
+        info.setPpqPosition (s.startPpq + (double) (p - s.startSample) / sampleRate * s.bpm / 60.0);
+    }
+    info.setIsPlaying (rt.playing.load());
+    info.setIsRecording (recording.load());
+    info.setIsLooping (loopOn.load());
+    return info;
+}
+
+// ---------------------------------------------------------------- offline render
+
+Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double startSec, double endSec, double tailSec,
+                                           const std::function<bool (float)>& progress, RenderFormat format)
+{
+    RenderResult result;
+    const bool wasRunning = deviceRunning;
+    if (wasRunning)
+        deviceManager.removeAudioCallback (this);
+
+    const double sr = format.sampleRate > 0.0 ? format.sampleRate : wasRunning ? sampleRate : 48000.0;
+    const auto oldPos = rt.pos.load();
+    prepare (sr, 512);
+    rt.input = nullptr;
+    rt.numInputs = 0;
+
+    outFile.deleteFile();
+    auto writer = makeWavWriter (outFile, sr, 2, format.bits);
+    juce::Random dither;
+    Strip* tapStrip = nullptr;
+    juce::AudioBuffer<float> tapBuffer (2, 512);
+    if (! format.tapTrack.isNull())
+        if (auto it = trackNodes.find (format.tapTrack.toString()); it != trackNodes.end())
+        {
+            tapStrip = it->second.s;
+            tapBuffer.clear();
+            tapStrip->tap = &tapBuffer;
+        }
+
+    if (writer != nullptr)
+    {
+        const auto first = (juce::int64) std::llround (startSec * sr);
+        const auto last = (juce::int64) std::llround ((endSec + tailSec) * sr);
+        auto pos = first;
+        rt.playing = true;
+        bool cancelled = false;
+
+        juce::AudioBuffer<float> buf (numOutputs, 512);
+        juce::MidiBuffer midi;
+        while (pos < last)
+        {
+            const int n = (int) juce::jmin ((juce::int64) 512, last - pos);
+            rt.pos = pos;
+            juce::AudioBuffer<float> view (buf.getArrayOfWritePointers(), numOutputs, 0, n);
+            view.clear();
+            midi.clear();
+            applyAutomation (pos, true);
+            graph.processBlock (view, midi);
+            juce::AudioBuffer<float> mix (tapStrip != nullptr ? tapBuffer.getArrayOfWritePointers() : buf.getArrayOfWritePointers() + masterPair.load(), 2, 0, n);   // the master's channels, or the tapped track
+            result.peak = juce::jmax (result.peak, mix.getMagnitude (0, n));
+            if (format.bits == 16)   // triangular dither of one step of 16 bits
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int i = 0; i < n; ++i)
+                        mix.getWritePointer (ch)[i] += (dither.nextFloat() - dither.nextFloat()) / 32768.0f;
+            writer->writeFromAudioSampleBuffer (mix, 0, n);
+            pos += n;
+            if (((pos - first) / 512) % 32 == 0 && progress && ! progress ((float) (pos - first) / (float) (last - first)))
+            {
+                cancelled = true;
+                break;
+            }
+        }
+        rt.playing = false;
+        writer.reset();
+        result.ok = ! cancelled;
+        if (cancelled)
+            outFile.deleteFile();
+    }
+
+    if (tapStrip != nullptr)
+        tapStrip->tap = nullptr;
+    rt.pos = oldPos;
+    if (wasRunning)
+        deviceManager.addAudioCallback (this);
+    return result;
+}
+}

@@ -1,0 +1,393 @@
+// Offline checks of the effects (DSP only, no plugin framework).
+//   FxRender                       every effect switched on at its defaults: a plucked note (2 s) and 2 s of tail;
+//                                  prints peak / RMS / last 0.25 s / non-finite count; exit code 1 on NaN or peak >= 4
+//   FxRender --wav <dir>           also writes <dir>/<effect>.wav
+//   FxRender --nam <model.nam>     Amp Sim with this model;  --ir <file>  Cab Sim with this impulse response
+
+#include "../NoiseGate/NoiseGate.h"
+#include "../Compressor/Compressor.h"
+#include "../Overdrive/Overdrive.h"
+#include "../AmpSim/AmpSim.h"
+#include "../TubeAmp/TubeAmp.h"
+#include "../CabSim/CabSim.h"
+#include "../Filter/Filter.h"
+#include "../GraphicEQ/GraphicEQ.h"
+#include "../Harmonizer/Harmonizer.h"
+#include "../Delay/Delay.h"
+#include "../Reverb/Reverb.h"
+#include "../Shimmer/Shimmer.h"
+#include "../Tuner/Tuner.h"
+#include "../BitCrusher/BitCrusher.h"
+#include "../Fuzz/Fuzz.h"
+#include "../ParametricEQ/ParametricEQ.h"
+#include "../Modulation/ModDelay.h"
+#include "../Phaser/Phaser.h"
+#include "../Tremolo/Tremolo.h"
+#include "../RingMod/RingMod.h"
+#include "../Limiter/Limiter.h"
+#include "../Multiband/Multiband.h"
+#include "../SpectraEQ/SpectraEQ.h"
+#include <iostream>
+
+std::unique_ptr<Effect> createEffect() { return nullptr; }   // the plugins define it; unused here
+
+namespace
+{
+    constexpr double rate = 48000.0;
+    constexpr int block = 256;
+
+    // A plucked low A: a saw with a fast attack and an exponential decay, plus a little noise
+    std::vector<float> pluck (int length)
+    {
+        std::vector<float> x ((size_t) length, 0.0f);
+        cx::Random random (7);
+        double phase = 0.0;
+        for (int i = 0; i < (int) (2.0 * rate) && i < length; ++i)
+        {
+            phase += 110.0 / rate;
+            phase -= std::floor (phase);
+            const auto env = std::exp (-(double) i / (0.6 * rate)) * std::min (1.0, i / 48.0);
+            x[(size_t) i] = (float) (0.4 * env * (2.0 * phase - 1.0)) + 0.002f * (random.nextFloat() - 0.5f);
+        }
+        return x;
+    }
+
+
+    // Spectra EQ: the response the editor draws must match what the audio does. A sine through a few band setups, the
+    // measured gain against SpectraEqFx::responseDb; also a dynamic band that must cut when loud and not when quiet.
+    int checkSpectra()
+    {
+        using Fx = SpectraEqFx;
+        struct Case { const char* name; int type, slope; float freq, gain, q; };
+        const Case cases[] { { "bell +9 dB 1 kHz", Fx::bell, 1, 1000.0f, 9.0f, 1.0f }, { "bell -12 dB 200 Hz Q4", Fx::bell, 1, 200.0f, -12.0f, 4.0f },
+                             { "low shelf +6 dB", Fx::lowShelf, 1, 300.0f, 6.0f, 0.71f }, { "high shelf -8 dB", Fx::highShelf, 1, 4000.0f, -8.0f, 0.71f },
+                             { "low cut 24 dB/oct", Fx::lowCut, 3, 150.0f, 0.0f, 0.71f }, { "high cut 18 dB/oct", Fx::highCut, 2, 3000.0f, 0.0f, 1.5f },
+                             { "low cut 96 dB/oct", Fx::lowCut, 7, 80.0f, 0.0f, 0.71f }, { "notch", Fx::notch, 1, 1000.0f, 0.0f, 4.0f },
+                             { "band pass", Fx::bandPass, 1, 1000.0f, 0.0f, 2.0f }, { "tilt +6 dB", Fx::tilt, 1, 1000.0f, 6.0f, 0.71f } };
+        int failures = 0;
+        for (auto& c : cases)
+        {
+            double worst = 0.0;
+            for (auto hz : { 60.0, 120.0, 250.0, 500.0, 900.0, 1000.0, 1100.0, 2000.0, 4000.0, 8000.0 })
+            {
+                Fx fx;
+                fx.prepare (rate, block);
+                std::vector<float> v;
+                for (auto& p : fx.params)
+                    v.push_back (p.id == "power" ? 1.0f : p.def);
+                v[(size_t) Fx::at (0, Fx::on)] = 1.0f;
+                v[(size_t) Fx::at (0, Fx::type)] = (float) c.type;
+                v[(size_t) Fx::at (0, Fx::slope)] = (float) c.slope;
+                v[(size_t) Fx::at (0, Fx::freq)] = c.freq;
+                v[(size_t) Fx::at (0, Fx::gain)] = c.gain;
+                v[(size_t) Fx::at (0, Fx::q)] = c.q;
+                const int length = (int) rate;
+                std::vector<float> left ((size_t) length), right ((size_t) length);
+                for (int i = 0; i < length; ++i)
+                    left[(size_t) i] = 0.1f * (float) std::sin (2.0 * cx::pi * hz * i / rate);
+                for (int pos = 0; pos < length; pos += block)
+                    fx.process (left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+                double in = 0.0, out = 0.0;
+                for (int i = length / 2; i < length; ++i)
+                {
+                    in += 0.1 * 0.1 * std::pow (std::sin (2.0 * cx::pi * hz * i / rate), 2.0);
+                    out += (double) left[(size_t) i] * left[(size_t) i];
+                }
+                const auto measured = 10.0 * std::log10 (std::max (out, 1.0e-20) / in);
+                Fx::Settings s;
+                s.type = c.type; s.slope = c.slope; s.freq = c.freq; s.gain = c.gain; s.q = c.q;
+                const auto expected = Fx::responseDb (s, rate, hz);
+                if (expected > -60.0)   // deep in a stop band the 32-bit filters' noise floor decides
+                    worst = std::max (worst, std::abs (measured - expected));
+            }
+            const auto ok = worst < 0.5;
+            failures += ok ? 0 : 1;
+            std::cout << (ok ? "ok    " : "FAIL  ") << "Spectra EQ " << c.name << ": curve vs audio, worst " << cx::fixed ((float) worst, 2) << " dB\n";
+        }
+
+        // Dynamic: a 1 kHz bell of -12 dB that engages above -30 dB
+        auto level = [&] (float amplitude, bool dynamic)
+        {
+            Fx fx;
+            fx.prepare (rate, block);
+            std::vector<float> v;
+            for (auto& p : fx.params)
+                v.push_back (p.id == "power" ? 1.0f : p.def);
+            v[(size_t) Fx::at (0, Fx::on)] = 1.0f;
+            v[(size_t) Fx::at (0, Fx::gain)] = -12.0f;
+            v[(size_t) Fx::at (0, Fx::dyn)] = dynamic ? 1.0f : 0.0f;
+            const int length = (int) (2.0 * rate);
+            std::vector<float> left ((size_t) length), right ((size_t) length);
+            for (int i = 0; i < length; ++i)
+                left[(size_t) i] = amplitude * (float) std::sin (2.0 * cx::pi * 1000.0 * i / rate);
+            for (int pos = 0; pos < length; pos += block)
+                fx.process (left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+            double out = 0.0;
+            for (int i = length * 3 / 4; i < length; ++i)
+                out += (double) left[(size_t) i] * left[(size_t) i];
+            return 10.0 * std::log10 (out / (length / 4) / (0.5 * amplitude * amplitude));
+        };
+        const auto quiet = level (0.001f, true), loud = level (0.5f, true), staticCut = level (0.5f, false);
+        const auto dynOk = quiet > -1.0 && loud < -9.0 && std::abs (staticCut + 12.0) < 0.5;
+        failures += dynOk ? 0 : 1;
+        std::cout << (dynOk ? "ok    " : "FAIL  ") << "Spectra EQ dynamic band: quiet " << cx::fixed ((float) quiet, 1) << " dB, loud " << cx::fixed ((float) loud, 1)
+                  << " dB, static " << cx::fixed ((float) staticCut, 1) << " dB\n";
+        return failures;
+    }
+
+
+    // Ducking: with a loud sidechain the +12 dB band must go away (output = the input); with a silent one it stays.
+    int checkDuck()
+    {
+        auto level = [&] (float sideAmplitude)
+        {
+            ParametricEqFx fx;
+            fx.prepare (rate, block);
+            std::vector<float> v;
+            for (auto& p : fx.params)
+                v.push_back (p.id == "power" ? 1.0f : p.def);
+            v[(size_t) ParametricEqFx::gainOf (1)] = 12.0f;
+            v[(size_t) ParametricEqFx::freqOf (1)] = 1000.0f;
+            v[(size_t) fx.indexOf ("duck")] = 100.0f;
+            const int length = (int) (2.0 * rate);
+            std::vector<float> left ((size_t) length), right ((size_t) length), side ((size_t) length);
+            for (int i = 0; i < length; ++i)
+            {
+                left[(size_t) i] = 0.1f * (float) std::sin (2.0 * cx::pi * 1000.0 * i / rate);
+                side[(size_t) i] = sideAmplitude * (float) std::sin (2.0 * cx::pi * 200.0 * i / rate);
+            }
+            for (int pos = 0; pos < length; pos += block)
+            {
+                fx.sidechain = side.data() + pos;
+                fx.process (left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+            }
+            double out = 0.0;
+            for (int i = length * 3 / 4; i < length; ++i)
+                out += (double) left[(size_t) i] * left[(size_t) i];
+            return 10.0 * std::log10 (out / (length / 4) / (0.5 * 0.1 * 0.1));
+        };
+        const auto quiet = level (0.0f), loud = level (0.5f);
+        const auto ok = quiet > 10.0 && std::abs (loud) < 1.0;
+        std::cout << (ok ? "ok    " : "FAIL  ") << "Ducking (Parametric EQ +12 dB band): silent sidechain " << cx::fixed ((float) quiet, 1)
+                  << " dB, loud sidechain " << cx::fixed ((float) loud, 1) << " dB\n";
+        return ok ? 0 : 1;
+    }
+
+
+    // Stereo in: a 1 kHz sine on one channel with a +9 dB bell at 1 kHz comes out +9 dB on that channel and silent on the other
+    template <typename Fx>
+    int checkStereo (const char* name, Fx& fx, std::vector<float> v)
+    {
+        int failures = 0;
+        for (int side = 0; side < 2; ++side)
+        {
+            fx.prepare (rate, block);
+            fx.stereoInput = true;
+            const int length = (int) rate;
+            std::vector<float> channels[2] { std::vector<float> ((size_t) length, 0.0f), std::vector<float> ((size_t) length, 0.0f) };
+            for (int i = 0; i < length; ++i)
+                channels[side][(size_t) i] = 0.1f * (float) std::sin (2.0 * cx::pi * 1000.0 * i / rate);
+            for (int pos = 0; pos < length; pos += block)
+                fx.process (channels[0].data() + pos, channels[1].data() + pos, std::min (block, length - pos), v.data());
+            double lit = 0.0, dark = 0.0;
+            for (int i = length / 2; i < length; ++i)
+            {
+                lit += (double) channels[side][(size_t) i] * channels[side][(size_t) i];
+                dark += (double) channels[1 - side][(size_t) i] * channels[1 - side][(size_t) i];
+            }
+            const auto gain = 10.0 * std::log10 (lit / (length / 2) / (0.5 * 0.1 * 0.1));
+            const auto ok = gain > 8.0 && gain < 10.0 && dark == 0.0;
+            failures += ok ? 0 : 1;
+            std::cout << (ok ? "ok    " : "FAIL  ") << name << " stereo, " << (side == 0 ? "left" : "right") << " only: " << cx::fixed ((float) gain, 1)
+                      << " dB, other channel " << (dark == 0.0 ? "silent" : "NOT silent") << "\n";
+        }
+        return failures;
+    }
+
+    int checkStereoEffects()
+    {
+        int failures = 0;
+        {
+            SpectraEqFx fx;
+            std::vector<float> v;
+            for (auto& p : fx.params)
+                v.push_back (p.id == "power" ? 1.0f : p.def);
+            v[(size_t) SpectraEqFx::at (0, SpectraEqFx::on)] = 1.0f;
+            v[(size_t) SpectraEqFx::at (0, SpectraEqFx::gain)] = 9.0f;
+            failures += checkStereo ("Spectra EQ", fx, v);
+        }
+        {
+            ParametricEqFx fx;
+            std::vector<float> v;
+            for (auto& p : fx.params)
+                v.push_back (p.id == "power" ? 1.0f : p.def);
+            v[(size_t) ParametricEqFx::gainOf (1)] = 9.0f;
+            v[(size_t) ParametricEqFx::freqOf (1)] = 1000.0f;
+            failures += checkStereo ("Parametric EQ", fx, v);
+        }
+        return failures;
+    }
+
+
+    // A stereo input to a mono effect that dualMono(): each channel must come out exactly as it does through the effect alone
+    template <typename Make>
+    int checkDual (const char* name, Make make)
+    {
+        auto reference = [&] (float hz)
+        {
+            auto fx = make();
+            fx->prepare (rate, block);
+            std::vector<float> v;
+            for (auto& p : fx->params)
+                v.push_back (p.name == "Power" || p.id == "power" ? 1.0f : p.def);
+            const int length = (int) rate;
+            std::vector<float> left ((size_t) length), right ((size_t) length);
+            for (int i = 0; i < length; ++i)
+                left[(size_t) i] = 0.2f * (float) std::sin (2.0 * cx::pi * hz * i / rate);
+            for (int pos = 0; pos < length; pos += block)
+                fx->process (left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+            return left;
+        };
+        auto fx = make();
+        if (! fx->dualMono())
+            return 0;
+        fx->prepare (rate, block);
+        DualMono dual;
+        dual.prepare (make(), rate, block);
+        std::vector<float> v;
+        for (auto& p : fx->params)
+            v.push_back (p.name == "Power" || p.id == "power" ? 1.0f : p.def);
+        const int length = (int) rate;
+        std::vector<float> left ((size_t) length), right ((size_t) length);
+        for (int i = 0; i < length; ++i)
+        {
+            left[(size_t) i] = 0.2f * (float) std::sin (2.0 * cx::pi * 220.0 * i / rate);
+            right[(size_t) i] = 0.2f * (float) std::sin (2.0 * cx::pi * 330.0 * i / rate);
+        }
+        for (int pos = 0; pos < length; pos += block)
+            dual.process (*fx, left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+        const auto wantLeft = reference (220.0), wantRight = reference (330.0);
+        float worst = 0.0f;
+        for (int i = 0; i < length; ++i)
+            worst = std::max ({ worst, std::abs (left[(size_t) i] - wantLeft[(size_t) i]), std::abs (right[(size_t) i] - wantRight[(size_t) i]) });
+        const auto ok = worst < 1.0e-6f;
+        std::cout << (ok ? "ok    " : "FAIL  ") << name << " stereo (an instance per channel): worst difference " << worst << "\n";
+        return ok ? 0 : 1;
+    }
+
+    int checkDualEffects()
+    {
+        return checkDual ("Noise Gate", [] { return std::make_unique<NoiseGateFx>(); }) + checkDual ("Compressor", [] { return std::make_unique<CompressorFx>(); })
+             + checkDual ("Overdrive", [] { return std::make_unique<OverdriveFx>(); }) + checkDual ("Fuzz", [] { return std::make_unique<FuzzFx>(); }) + checkDual ("Tube Amp", [] { return std::make_unique<TubeAmpFx>(); })
+             + checkDual ("Bit Crusher", [] { return std::make_unique<BitCrusherFx>(); }) + checkDual ("Limiter", [] { return std::make_unique<LimiterFx>(); })
+             + checkDual ("Tremolo", [] { return std::make_unique<TremoloFx>(); }) + checkDual ("Ring Mod", [] { return std::make_unique<RingModFx>(); })
+             + checkDual ("Multiband Comp", [] { return std::make_unique<MultibandFx>(); }) + checkDual ("Harmonizer", [] { return std::make_unique<HarmonizerFx>(); });
+    }
+
+    struct Result { float peak = 0, rms = 0, tail = 0; int bad = 0; };
+
+    Result run (Effect& fx, const std::string& name, const fs::path& wavDir)
+    {
+        std::vector<float> v;
+        for (auto& p : fx.params)
+            v.push_back (p.name == "Power" || p.id == "power" ? 1.0f : p.def);
+        if (name == "Tuner")
+            v[0] = 0.0f;   // its switch mutes
+        fx.prepare (rate, block);
+
+        const int length = (int) (4.0 * rate);
+        auto left = pluck (length);
+        std::vector<float> right ((size_t) length, 0.0f);
+        for (int pos = 0; pos < length; pos += block)
+        {
+            const auto n = std::min (block, length - pos);
+            fx.process (left.data() + pos, right.data() + pos, n, v.data());
+        }
+
+        Result r;
+        double sum = 0.0, tail = 0.0;
+        const auto tailStart = length - (int) (0.25 * rate);
+        for (int i = 0; i < length; ++i)
+            for (auto s : { left[(size_t) i], right[(size_t) i] })
+            {
+                if (! std::isfinite (s)) { ++r.bad; continue; }
+                r.peak = std::max (r.peak, std::abs (s));
+                sum += (double) s * s;
+                if (i >= tailStart) tail += (double) s * s;
+            }
+        r.rms = (float) std::sqrt (sum / (2.0 * length));
+        r.tail = (float) std::sqrt (tail / (2.0 * (length - tailStart)));
+        if (! wavDir.empty())
+            Wav::write (wavDir / cx::toPath (name + ".wav"), { left, right }, rate);
+        return r;
+    }
+}
+
+int main (int argc, char* argv[])
+{
+    std::vector<std::string> args (argv + 1, argv + argc);
+    auto arg = [&args] (const std::string& key) -> std::string
+    {
+        for (size_t i = 0; i + 1 < args.size(); ++i)
+            if (args[i] == key) return args[i + 1];
+        return {};
+    };
+    const auto wavDir = cx::toPath (arg ("--wav"));
+    if (! wavDir.empty())
+        fs::create_directories (wavDir);
+
+    std::vector<std::pair<std::string, std::unique_ptr<Effect>>> effects;
+    effects.emplace_back ("Tuner", std::make_unique<TunerFx>());
+    effects.emplace_back ("Noise Gate", std::make_unique<NoiseGateFx>());
+    effects.emplace_back ("Compressor", std::make_unique<CompressorFx>());
+    effects.emplace_back ("Harmonizer", std::make_unique<HarmonizerFx>());
+    effects.emplace_back ("Overdrive", std::make_unique<OverdriveFx>());
+    effects.emplace_back ("Amp Sim", std::make_unique<AmpSimFx>());
+    effects.emplace_back ("Tube Amp", std::make_unique<TubeAmpFx>());
+    effects.emplace_back ("Cab Sim", std::make_unique<CabSimFx>());
+    effects.emplace_back ("High Pass", std::make_unique<FilterFx> (0));
+    effects.emplace_back ("Low Pass", std::make_unique<FilterFx> (1));
+    effects.emplace_back ("Band Pass", std::make_unique<FilterFx> (2));
+    effects.emplace_back ("Graphic EQ", std::make_unique<GraphicEQFx>());
+    effects.emplace_back ("Delay", std::make_unique<DelayFx>());
+    effects.emplace_back ("Reverb", std::make_unique<ReverbFx>());
+    effects.emplace_back ("Shimmer", std::make_unique<ShimmerFx>());
+    effects.emplace_back ("Bit Crusher", std::make_unique<BitCrusherFx>());
+    effects.emplace_back ("Fuzz", std::make_unique<FuzzFx>());
+    effects.emplace_back ("Parametric EQ", std::make_unique<ParametricEqFx>());
+    effects.emplace_back ("Chorus", std::make_unique<ModDelayFx> (0));
+    effects.emplace_back ("Flanger", std::make_unique<ModDelayFx> (1));
+    effects.emplace_back ("Phaser", std::make_unique<PhaserFx>());
+    effects.emplace_back ("Tremolo", std::make_unique<TremoloFx>());
+    effects.emplace_back ("Ring Mod", std::make_unique<RingModFx>());
+    effects.emplace_back ("Limiter", std::make_unique<LimiterFx>());
+    effects.emplace_back ("Multiband Comp", std::make_unique<MultibandFx>());
+    effects.emplace_back ("Spectra EQ", std::make_unique<SpectraEqFx>());
+
+    int failures = 0;
+    for (auto& [name, fx] : effects)
+    {
+        fx->prepare (rate, block);
+        std::string note;
+        if (name == "Amp Sim" && ! arg ("--nam").empty())
+            note = fx->loadFile (cx::toPath (arg ("--nam")));
+        if (name == "Cab Sim" && ! arg ("--ir").empty())
+            note = fx->loadFile (cx::toPath (arg ("--ir")));
+        if (name == "Cab Sim" && ! arg ("--ir2").empty())
+            note += fx->loadFile (cx::toPath (arg ("--ir2")), 1);
+        const auto t0 = cx::millisHiRes();
+        const auto r = run (*fx, name, wavDir);
+        const auto ms = cx::millisHiRes() - t0;
+        const auto ok = r.bad == 0 && r.peak < 4.0f;
+        failures += ok ? 0 : 1;
+        std::cout << (ok ? "ok    " : "FAIL  ") << name << ": peak " << cx::fixed (cx::gainToDb (r.peak, -120.0f), 1) << " dB, RMS "
+                  << cx::fixed (cx::gainToDb (r.rms, -120.0f), 1) << " dB, last 0.25 s " << cx::fixed (cx::gainToDb (r.tail, -120.0f), 1)
+                  << " dB, non-finite " << r.bad << ", latency " << fx->latency() << ", " << cx::fixed (ms, 0) << " ms"
+                  << (note.empty() ? "" : "  (" + note + ")") << "\n";
+    }
+    failures += checkSpectra();
+    failures += checkDuck();
+    failures += checkStereoEffects();
+    failures += checkDualEffects();
+    return failures == 0 ? 0 : 1;
+}

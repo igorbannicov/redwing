@@ -1,0 +1,1434 @@
+#include "Model.h"
+#if ! JUCE_WINDOWS
+ #include <sys/stat.h>
+ #include <unistd.h>
+ #include <cstdlib>
+#endif
+
+namespace daw
+{
+namespace
+{
+struct ByName
+{
+    static int compareElements (const juce::File& a, const juce::File& b) { return a.getFileName().compare (b.getFileName()); }
+};
+
+juce::var noteToVar (const Note& n)
+{
+    juce::Array<juce::var> a;
+    a.add (n.start);
+    a.add (n.length);
+    a.add (n.note);
+    a.add (n.velocity);
+    return a;
+}
+
+juce::var eqToVar (const std::vector<EqBand>& bands)
+{
+    juce::Array<juce::var> a;
+    for (auto& b : bands)
+    {
+        juce::Array<juce::var> one;
+        one.add ((double) b.freq);
+        one.add ((double) b.gainDb);
+        one.add ((double) b.q);
+        a.add (one);
+    }
+    return a;
+}
+
+std::vector<EqBand> eqFromVar (const juce::var& v)
+{
+    std::vector<EqBand> bands;
+    if (auto* a = v.getArray())
+        for (auto& one : *a)
+            if (auto* f = one.getArray(); f != nullptr && f->size() >= 3 && (int) bands.size() < maxEqBands)
+                bands.push_back ({ juce::jlimit (20.0f, 20000.0f, (float) (double) (*f)[0]), juce::jlimit (-24.0f, 12.0f, (float) (double) (*f)[1]),
+                                   juce::jlimit (0.2f, 10.0f, (float) (double) (*f)[2]) });
+    return bands;
+}
+
+juce::String relPath (const juce::File& f, const juce::File& folder)
+{
+    return f.isAChildOf (folder) ? f.getRelativePathFrom (folder) : f.getFullPathName();
+}
+
+juce::File resolvePath (const juce::String& p, const juce::File& folder)
+{
+    return juce::File::isAbsolutePath (p) ? juce::File (p) : folder.getChildFile (p);
+}
+
+juce::var markersToVar (const std::vector<StretchMarker>& markers)
+{
+    juce::Array<juce::var> a;
+    for (auto& m : markers)
+    {
+        juce::Array<juce::var> pair;
+        pair.add (m.src);
+        pair.add (m.pos);
+        a.add (pair);
+    }
+    return a;
+}
+
+std::vector<StretchMarker> markersFromVar (const juce::var& v)
+{
+    std::vector<StretchMarker> markers;
+    if (auto* a = v.getArray())
+        for (auto& m : *a)
+            if (auto* p = m.getArray(); p != nullptr && p->size() == 2)
+            {
+                const double src = (*p)[0], pos = (*p)[1];
+                if (std::isfinite (src) && std::isfinite (pos) && src >= 0.0 && pos > 0.0 && markers.size() < 4096)
+                    markers.push_back ({ src, pos });
+            }
+    std::sort (markers.begin(), markers.end(), [] (auto& x, auto& y) { return x.pos < y.pos; });
+    return markers;
+}
+
+juce::var clipToVar (const Clip& c, const juce::File& folder)
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("id", c.id.toString());
+    o->setProperty ("type", c.type == Clip::Type::audio ? "audio" : "midi");
+    o->setProperty ("name", c.name);
+    o->setProperty ("start", c.start);
+    o->setProperty ("length", c.length);
+    o->setProperty ("offset", c.offset);
+    o->setProperty ("gain", (double) c.gain);
+    o->setProperty ("fadeIn", c.fadeIn);
+    o->setProperty ("fadeOut", c.fadeOut);
+    o->setProperty ("fadeInShape", c.fadeInShape);
+    o->setProperty ("fadeOutShape", c.fadeOutShape);
+    o->setProperty ("fadeInLp", c.fadeInLowPass);
+    o->setProperty ("fadeOutLp", c.fadeOutLowPass);
+    if (! c.stretch.empty())
+        o->setProperty ("stretch", markersToVar (c.stretch));
+    if (std::abs (c.pitch) > 1.0e-6)
+        o->setProperty ("pitch", c.pitch);
+    if (! c.chords.empty())
+    {
+        juce::Array<juce::var> chords;
+        for (auto& m : c.chords)
+            chords.add (juce::var (juce::Array<juce::var> { m.file == juce::File() ? juce::String() : relPath (m.file, folder), m.src, m.srcEnd, m.name }));
+        o->setProperty ("chords", chords);
+    }
+    if (c.type == Clip::Type::audio)
+    {
+        o->setProperty ("file", relPath (c.file, folder));
+        if (! c.takes.empty())
+        {
+            juce::Array<juce::var> takes;
+            for (auto& t : c.takes)
+            {
+                auto* to = new juce::DynamicObject();
+                to->setProperty ("file", relPath (t.file, folder));
+                to->setProperty ("offset", t.offset);
+                if (! t.stretch.empty())
+                    to->setProperty ("stretch", markersToVar (t.stretch));
+                if (std::abs (t.pitch) > 1.0e-6)
+                    to->setProperty ("pitch", t.pitch);
+                takes.add (juce::var (to));
+            }
+            o->setProperty ("takes", takes);
+        }
+    }
+    else
+    {
+        if (c.showChords)
+            o->setProperty ("showChords", true);
+        juce::Array<juce::var> notes;
+        for (auto& n : c.notes)
+            notes.add (noteToVar (n));
+        o->setProperty ("notes", notes);
+        if (! c.cc.empty())
+        {
+            juce::Array<juce::var> ccs;
+            for (auto& e : c.cc)
+            {
+                juce::Array<juce::var> a;
+                a.add (e.time);
+                a.add (e.controller);
+                a.add (e.value);
+                ccs.add (a);
+            }
+            o->setProperty ("cc", ccs);
+        }
+    }
+    return juce::var (o);
+}
+
+Clip clipFromVar (const juce::var& v, const juce::File& folder)
+{
+    Clip c;
+    c.id = juce::Uuid (v["id"].toString());
+    c.type = v["type"].toString() == "midi" ? Clip::Type::midi : Clip::Type::audio;
+    c.name = v["name"].toString();
+    c.start = v["start"];
+    c.length = v["length"];
+    c.offset = v["offset"];
+    c.gain = (float) (double) v["gain"];
+    c.fadeIn = v["fadeIn"];
+    c.fadeOut = v["fadeOut"];
+    c.fadeInShape = juce::jlimit (0, 6, (int) v["fadeInShape"]);
+    c.fadeOutShape = juce::jlimit (0, 6, (int) v["fadeOutShape"]);
+    c.fadeInLowPass = (bool) v["fadeInLp"];
+    c.fadeOutLowPass = (bool) v["fadeOutLp"];
+    c.stretch = markersFromVar (v["stretch"]);
+    c.showChords = (bool) v["showChords"];
+    if (auto* chords = v["chords"].getArray())
+        for (auto& m : *chords)
+            if (auto* a = m.getArray(); a != nullptr && a->size() == 4 && std::isfinite ((double) (*a)[1]) && std::isfinite ((double) (*a)[2]))
+                c.chords.push_back ({ (*a)[0].toString().isEmpty() ? juce::File() : resolvePath ((*a)[0].toString(), folder), (double) (*a)[1], (double) (*a)[2], (*a)[3].toString() });
+    c.pitch = std::isfinite ((double) v["pitch"]) ? juce::jlimit (-24.0, 24.0, (double) v["pitch"]) : 0.0;
+    if (c.type == Clip::Type::audio)
+    {
+        c.file = resolvePath (v["file"].toString(), folder);
+        if (auto* takes = v["takes"].getArray())
+            for (auto& t : *takes)
+                c.takes.push_back ({ resolvePath (t["file"].toString(), folder), (double) t["offset"], markersFromVar (t["stretch"]), juce::jlimit (-24.0, 24.0, (double) t["pitch"]) });
+    }
+    else if (auto* ccs = v["cc"].getArray(); c.cc.empty() && ccs != nullptr && ccs->size() < 200000)
+    {
+        for (auto& e : *ccs)
+            if (auto* a = e.getArray(); a != nullptr && a->size() == 3 && std::isfinite ((double) (*a)[0]))
+            {
+                const int ctl = juce::jlimit (0, 128, (int) (*a)[1]);
+                c.cc.push_back ({ juce::jmax (0.0, (double) (*a)[0]), ctl, juce::jlimit (0, ctl == 128 ? 16383 : 127, (int) (*a)[2]) });
+            }
+        std::sort (c.cc.begin(), c.cc.end(), [] (auto& x, auto& y) { return x.time < y.time; });
+        if (auto* notes = v["notes"].getArray())
+            for (auto& n : *notes)
+                if (auto* a = n.getArray(); a != nullptr && a->size() == 4)
+                    c.notes.push_back ({ juce::jmax (0.0, (double) (*a)[0]), juce::jmax (0.001, (double) (*a)[1]),
+                                         juce::jlimit (0, 127, (int) (*a)[2]), juce::jlimit (1, 127, (int) (*a)[3]) });
+    }
+    else if (auto* notes = v["notes"].getArray())
+        for (auto& n : *notes)
+            if (auto* a = n.getArray(); a != nullptr && a->size() == 4)
+                c.notes.push_back ({ juce::jmax (0.0, (double) (*a)[0]), juce::jmax (0.001, (double) (*a)[1]),
+                                     juce::jlimit (0, 127, (int) (*a)[2]), juce::jlimit (1, 127, (int) (*a)[3]) });
+    return c;
+}
+
+juce::var slotToVar (const PluginSlot& s)
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("id", s.id.toString());
+    if (auto xml = s.desc.createXml())
+        o->setProperty ("desc", xml->toString());
+    o->setProperty ("state", s.state.toBase64Encoding());
+    o->setProperty ("bypassed", s.bypassed);
+    return juce::var (o);
+}
+
+bool slotFromVar (const juce::var& v, PluginSlot& s)
+{
+    s.id = juce::Uuid (v["id"].toString());
+    auto xml = juce::parseXML (v["desc"].toString());
+    if (xml == nullptr || ! s.desc.loadFromXml (*xml))
+        return false;
+    s.state.fromBase64Encoding (v["state"].toString());
+    s.bypassed = (bool) v["bypassed"];
+    return true;
+}
+}
+
+double Envelope::valueAt (double t) const
+{
+    if (points.empty())
+        return neutral();
+    if (t <= points.front().time)
+        return points.front().value;
+    if (t >= points.back().time)
+        return points.back().value;
+    size_t i = 0;
+    while (i + 1 < points.size() && points[i + 1].time <= t)
+        ++i;
+    const auto& a = points[i];
+    const auto& b = points[i + 1];
+    if (a.shape == 1)
+        return a.value;
+    double f = (t - a.time) / juce::jmax (1.0e-9, b.time - a.time);
+    if (a.shape == 2)
+        f = 0.5 - 0.5 * std::cos (f * juce::MathConstants<double>::pi);
+    return a.value + (b.value - a.value) * f;
+}
+
+double Clip::sourceAt (double pos) const
+{
+    if (pos <= 0.0)
+        return offset + pos;
+    double p0 = 0.0, s0 = offset;
+    for (auto& m : stretch)
+    {
+        if (m.pos - p0 < 1.0e-9)
+            continue;
+        if (pos < m.pos)
+            return s0 + (pos - p0) * (m.src - s0) / (m.pos - p0);
+        p0 = m.pos;
+        s0 = m.src;
+    }
+    return s0 + (pos - p0);
+}
+
+double Clip::posAt (double src) const
+{
+    if (src <= offset)
+        return src - offset;
+    double p0 = 0.0, s0 = offset;
+    for (auto& m : stretch)
+    {
+        if (m.src - s0 < 1.0e-9)
+            continue;
+        if (src < m.src)
+            return p0 + (src - s0) * (m.pos - p0) / (m.src - s0);
+        p0 = m.pos;
+        s0 = m.src;
+    }
+    return p0 + (src - s0);
+}
+
+void Clip::trimStart (double d)
+{
+    const double newOffset = sourceAt (d);
+    start += d;
+    length -= d;
+    std::vector<StretchMarker> kept;
+    for (auto m : stretch)
+        if (m.pos > d + 1.0e-6)
+        {
+            m.pos -= d;
+            kept.push_back (m);
+        }
+    stretch = std::move (kept);
+    offset = newOffset;
+}
+
+juce::File Project::stretchFile (const Clip& c) const
+{
+    juce::String key = c.file.getFileName() + "|" + juce::String (c.offset, 6) + "|" + juce::String (c.length, 6);
+    for (auto& m : c.stretch)
+        key << "|" << juce::String (m.src, 6) << ":" << juce::String (m.pos, 6);
+    key << "|p" << juce::String (c.pitch, 3);
+    return folder.getChildFile ("Cache").getChildFile ("stretch-" + c.id.toString().substring (0, 8) + "-" + juce::String::toHexString (key.hashCode64()) + ".wav");
+}
+
+Project::Project()
+{
+    reset (newSessionFolder());
+}
+
+Track* Project::findTrack (const juce::Uuid& id) const
+{
+    if (id == masterTrackId())
+    {
+        masterTrack.id = id;
+        masterTrack.name = "Master";
+        masterTrack.colour = juce::Colour (0xffff7a2e);
+        return &masterTrack;
+    }
+    for (auto& t : tracks)
+        if (t->id == id)
+            return t.get();
+    return nullptr;
+}
+
+Clip* Project::findClip (const juce::Uuid& id, Track** owner) const
+{
+    for (auto& t : tracks)
+        for (auto& c : t->clips)
+            if (c.id == id)
+            {
+                if (owner != nullptr)
+                    *owner = t.get();
+                return &c;
+            }
+    return nullptr;
+}
+
+juce::Colour Project::trackColour (int index)
+{
+    static const juce::uint32 palette[] { 0xff3d9bff, 0xff5fcf6a, 0xffff7a2e, 0xffa35cff, 0xff19c6b7, 0xffff5c8a, 0xffffb020 };
+    return juce::Colour (palette[(size_t) index % std::size (palette)]);
+}
+
+Track& Project::addTrack()
+{
+    checkpoint();
+    auto t = std::make_unique<Track>();
+    t->colour = trackColour ((int) tracks.size());
+    t->name = "Track " + juce::String ((int) tracks.size() + 1);
+    tracks.push_back (std::move (t));
+    sendStructure();
+    return *tracks.back();
+}
+
+void Project::removeTrack (const juce::Uuid& id, bool withContents)
+{
+    auto* removed = findTrack (id);
+    if (removed == nullptr)
+        return;
+    checkpoint (true);
+    std::vector<juce::Uuid> inside;
+    if (withContents)
+        for (auto& t : tracks)
+            if (isInside (*t, id))
+                inside.push_back (t->id);
+    if (trackWillBeRemoved)
+    {
+        trackWillBeRemoved (id);
+        for (auto& x : inside)
+            trackWillBeRemoved (x);
+    }
+    std::erase_if (tracks, [&] (auto& t) { return std::find (inside.begin(), inside.end(), t->id) != inside.end(); });
+    for (auto& t : tracks)   // the tracks inside a deleted folder move up one level
+        if (t->parent == id)
+        {
+            t->parent = removed->parent;
+            if (t->out.kind == Output::Kind::track && t->out.track == id)
+            {
+                t->out = {};
+                if (! removed->parent.isNull())
+                {
+                    t->out.kind = Output::Kind::track;
+                    t->out.track = removed->parent;
+                }
+            }
+        }
+    std::erase_if (tracks, [&] (auto& t) { return t->id == id; });
+    for (auto& t : tracks)
+    {
+        auto gone = [&] (const juce::Uuid& x) { return x == id || std::find (inside.begin(), inside.end(), x) != inside.end(); };
+        if (t->out.kind == Output::Kind::track && gone (t->out.track))
+            t->out = {};
+        std::erase_if (t->sends, [&] (auto& s) { return gone (s.dest); });
+    }
+    sendStructure();
+}
+
+int Project::depth (const Track& t) const
+{
+    int d = 0;
+    for (auto* p = findTrack (t.parent); p != nullptr && d < 32; p = findTrack (p->parent))
+        ++d;
+    return d;
+}
+
+bool Project::isInside (const Track& t, const juce::Uuid& folder) const
+{
+    int guard = 0;
+    for (auto* p = findTrack (t.parent); p != nullptr && guard < 32; p = findTrack (p->parent), ++guard)
+        if (p->id == folder)
+            return true;
+    return false;
+}
+
+bool Project::isFolder (const juce::Uuid& id) const
+{
+    return std::any_of (tracks.begin(), tracks.end(), [&] (auto& t) { return t->parent == id; });
+}
+
+bool Project::hiddenByFolder (const Track& t) const
+{
+    int guard = 0;
+    for (auto* p = findTrack (t.parent); p != nullptr && guard < 32; p = findTrack (p->parent), ++guard)
+        if (p->collapsed)
+            return true;
+    return false;
+}
+
+bool Project::halvedByFolder (const Track& t) const
+{
+    int guard = 0;
+    for (auto* p = findTrack (t.parent); p != nullptr && guard < 32; p = findTrack (p->parent), ++guard)
+        if (p->halfFolded)
+            return true;
+    return false;
+}
+
+int Project::visibleRow (int index) const
+{
+    if (index < 0 || index >= (int) tracks.size() || hiddenByFolder (*tracks[(size_t) index]))
+        return -1;
+    int row = 0;
+    for (int i = 0; i < index; ++i)
+        if (! hiddenByFolder (*tracks[(size_t) i]))
+            ++row;
+    return row;
+}
+
+int Project::visibleCount() const
+{
+    int n = 0;
+    for (auto& t : tracks)
+        if (! hiddenByFolder (*t))
+            ++n;
+    return n;
+}
+
+int Project::trackAtRow (int row) const
+{
+    for (int i = 0; i < (int) tracks.size(); ++i)
+        if (! hiddenByFolder (*tracks[(size_t) i]) && row-- == 0)
+            return i;
+    return -1;
+}
+
+void Project::setFolder (const juce::Uuid& id, const juce::Uuid& folder) { moveTrack (id, folder, juce::Uuid::null(), false); }
+
+void Project::moveBeside (const juce::Uuid& id, const juce::Uuid& target, bool after)
+{
+    if (auto* other = findTrack (target))
+        moveTrack (id, other->parent, target, after);
+}
+
+// A null target puts the track at the end of the folder (or after the folder it leaves); otherwise next to the target
+void Project::moveTrack (const juce::Uuid& id, const juce::Uuid& folder, const juce::Uuid& target, bool after)
+{
+    auto* t = findTrack (id);
+    if (t == nullptr || id == folder || (! folder.isNull() && (findTrack (folder) == nullptr || isInside (*findTrack (folder), id))))
+        return;
+    if (! target.isNull() && (target == id || findTrack (target) == nullptr || isInside (*findTrack (target), id)))
+        return;
+    const auto oldParent = t->parent;
+
+    // take the track and everything inside it out of the list
+    size_t first = 0;
+    while (tracks[first]->id != id)
+        ++first;
+    size_t last = first + 1;
+    while (last < tracks.size() && isInside (*tracks[last], id))
+        ++last;
+    std::vector<std::unique_ptr<Track>> block;
+    for (size_t i = first; i < last; ++i)
+        block.push_back (std::move (tracks[i]));
+    tracks.erase (tracks.begin() + (std::ptrdiff_t) first, tracks.begin() + (std::ptrdiff_t) last);
+
+    // and put them back: next to the target, or after the last track of the folder (or of the folder they leave)
+    auto indexOf = [this] (const juce::Uuid& x) { size_t i = 0; while (i < tracks.size() && tracks[i]->id != x) ++i; return i; };
+    auto endOfBlock = [this] (size_t i, const juce::Uuid& x) { ++i; while (i < tracks.size() && isInside (*tracks[i], x)) ++i; return i; };
+    size_t at = tracks.size();
+    if (! target.isNull())
+    {
+        const auto i = indexOf (target);
+        at = after ? endOfBlock (i, target) : i;
+    }
+    else
+    {
+        const auto& anchor = folder.isNull() ? oldParent : folder;
+        if (const auto i = indexOf (anchor); ! anchor.isNull() && i < tracks.size())
+            at = endOfBlock (i, anchor);
+    }
+    tracks.insert (tracks.begin() + (std::ptrdiff_t) at, std::make_move_iterator (block.begin()), std::make_move_iterator (block.end()));
+
+    t = findTrack (id);
+    t->parent = folder;
+    if (folder != oldParent)
+    {
+        if (! folder.isNull() && canRoute (id, folder))
+        {
+            t->out.kind = Output::Kind::track;
+            t->out.track = folder;
+        }
+        else if (folder.isNull() && t->out.kind == Output::Kind::track && t->out.track == oldParent)
+            t->out = {};
+    }
+    sendStructure();
+}
+
+bool Project::addSend (const juce::Uuid& from, const juce::Uuid& to)
+{
+    auto* t = findTrack (from);
+    if (t == nullptr || findTrack (to) == nullptr || ! canRoute (from, to)
+        || std::any_of (t->sends.begin(), t->sends.end(), [&] (auto& s) { return s.dest == to; }))
+        return false;
+    Send s;
+    s.dest = to;
+    t->sends.push_back (s);
+    sendStructure();
+    return true;
+}
+
+bool Project::routeOutput (const juce::Uuid& from, const juce::Uuid& to)
+{
+    auto* t = findTrack (from);
+    if (t == nullptr || (! to.isNull() && (findTrack (to) == nullptr || ! canRoute (from, to))))
+        return false;
+    t->out = {};
+    if (! to.isNull())
+    {
+        t->out.kind = Output::Kind::track;
+        t->out.track = to;
+    }
+    sendStructure();
+    return true;
+}
+
+Track& Project::addTrackInFolder (const juce::Uuid& folder)
+{
+    auto& t = addTrack();   // one undo step: addTrack's checkpoint
+    const auto id = t.id;
+    setFolder (id, folder);
+    return *findTrack (id);
+}
+
+Track& Project::addOutputTrack (const juce::Uuid& source, int bus, const juce::String& name)
+{
+    auto& t = addTrack();   // one undo step: addTrack's checkpoint
+    const auto id = t.id;
+    t.name = name;
+    t.fedBy = source;
+    t.fedBus = bus;
+    if (auto* src = findTrack (source))
+    {
+        t.colour = src->colour;
+        moveBeside (id, source, true);
+    }
+    sendStructure();
+    return *findTrack (id);
+}
+
+Track& Project::addDrumKit()
+{
+    checkpoint();
+    auto folder = std::make_unique<Track>();
+    folder->colour = trackColour ((int) tracks.size());
+    folder->name = "Drums";
+    const auto folderId = folder->id;
+    const auto colour = folder->colour;
+    tracks.push_back (std::move (folder));
+
+    static const struct { const char* name; float pan; } drums[] {
+        { "Kick", 0.0f }, { "Snare", 0.0f }, { "Hi-hat", 0.0f }, { "Tom 1", 0.0f }, { "Tom 2", 0.0f }, { "Floor tom", 0.0f },
+        { "Overhead L", -0.8f }, { "Overhead R", 0.8f } };
+    for (auto& d : drums)
+    {
+        auto t = std::make_unique<Track>();
+        t->colour = colour;
+        t->name = d.name;
+        t->pan = d.pan;
+        t->parent = folderId;
+        t->out.kind = Output::Kind::track;
+        t->out.track = folderId;
+        tracks.push_back (std::move (t));
+    }
+    sendStructure();
+    return *findTrack (folderId);
+}
+
+bool Project::canRoute (const juce::Uuid& from, const juce::Uuid& to) const
+{
+    if (from == to)
+        return false;
+    std::vector<juce::Uuid> todo { to }, seen;   // does `to` already lead back to `from`?
+    while (! todo.empty())
+    {
+        const auto id = todo.back();
+        todo.pop_back();
+        if (id == from)
+            return false;
+        if (std::find (seen.begin(), seen.end(), id) != seen.end())
+            continue;
+        seen.push_back (id);
+        if (auto* t = findTrack (id))
+        {
+            if (t->out.kind == Output::Kind::track)
+                todo.push_back (t->out.track);
+            for (auto& s : t->sends)
+                todo.push_back (s.dest);
+        }
+        for (auto& fed : tracks)
+            if (fed->fedBy == id)
+                todo.push_back (fed->id);
+    }
+    return true;
+}
+
+void Project::moveClipToTrack (const juce::Uuid& clipId, const juce::Uuid& trackId)
+{
+    Track* from = nullptr;
+    auto* c = findClip (clipId, &from);
+    auto* to = findTrack (trackId);
+    if (c == nullptr || to == nullptr || from == to)
+        return;
+    auto copy = *c;
+    std::erase_if (from->clips, [&] (auto& x) { return x.id == clipId; });
+    to->clips.push_back (std::move (copy));
+}
+
+juce::String Project::savePackage (const juce::File& dest) const
+{
+    juce::ZipFile::Builder zip;
+    zip.addFile (projectFile(), 6, "session.redwing");
+    for (auto& f : mediaFolder().findChildFiles (juce::File::findFiles, true))
+        zip.addFile (f, 1, "Media/" + f.getRelativePathFrom (mediaFolder()).replaceCharacter ('\\', '/'));
+    for (auto& f : folder.getChildFile ("Cache").findChildFiles (juce::File::findFiles, false, "stretch-*.wav"))   // the stretched sounds
+        zip.addFile (f, 1, "Cache/" + f.getFileName());
+    dest.deleteFile();
+    juce::FileOutputStream out (dest);
+    if (out.failedToOpen())
+        return TRANS ("Cannot write ") + dest.getFileName();
+    return zip.writeToStream (out, nullptr) ? juce::String() : TRANS ("Could not write the package");
+}
+
+juce::File Project::unpackPackage (const juce::File& package)
+{
+    juce::ZipFile zip (package);
+    const auto target = sessionsRoot().getNonexistentChildFile (package.getFileNameWithoutExtension(), {});
+    if (zip.getNumEntries() == 0 || ! zip.uncompressTo (target).wasOk() || ! target.getChildFile ("session.redwing").existsAsFile())
+    {
+        target.deleteRecursively();
+        return {};
+    }
+    return target.getChildFile ("session.redwing");
+}
+
+std::vector<TempoSegment> Project::tempoSegments() const
+{
+    std::vector<TempoSegment> segs;
+    TempoSegment first;
+    first.start = 0.0;
+    first.bpm = bpm;
+    first.num = timeSigNum;
+    first.den = timeSigDen;
+    segs.push_back (first);
+    for (auto& m : tempoMarkers)
+    {
+        auto& prev = segs.back();
+        TempoSegment s;
+        s.start = m.time;
+        s.bpm = m.bpm;
+        s.num = m.num;
+        s.den = m.den;
+        prev.end = m.time;
+        s.firstBar = prev.firstBar + (juce::int64) std::llround ((m.time - prev.start) / prev.secondsPerBar());
+        segs.push_back (s);
+    }
+    return segs;
+}
+
+TempoSegment Project::tempoAt (double seconds) const
+{
+    const auto segs = tempoSegments();
+    for (size_t i = segs.size(); i-- > 0;)
+        if (seconds >= segs[i].start)
+            return segs[i];
+    return segs.front();
+}
+
+double Project::length() const
+{
+    double end = 0.0;
+    for (auto& t : tracks)
+        for (auto& c : t->clips)
+            end = std::max (end, c.end());
+    return end;
+}
+
+Project::Snapshot Project::capture (bool withPluginStates, bool withMix, bool withChains) const
+{
+    Snapshot s;
+    s.mix = withMix;
+    s.chains = withChains;
+    if (withChains)
+        s.masterPlugins = masterTrack.plugins;
+    if (withMix)
+    {
+        for (auto& t : tracks)
+            s.mixTracks.push_back ({ t->id, t->volumeDb, t->pan, t->eq });
+        s.masterDb = masterDb;
+        s.masterEq = masterEq;
+    }
+    s.tempoMarkers = tempoMarkers;
+    s.markers = markers;
+    s.bpm = bpm;
+    s.num = timeSigNum;
+    s.den = timeSigDen;
+    s.loopStart = loopStart;
+    s.loopEnd = loopEnd;
+    for (auto& t : tracks)
+    {
+        s.tracks.push_back (*t);
+        if (! withPluginStates)
+            for (auto& slot : s.tracks.back().plugins)
+                slot.state.reset();
+    }
+    return s;
+}
+
+void Project::restore (const Snapshot& snap)
+{
+    // Tracks that still exist keep their live values (volume, plugins...) and only get their clips back; tracks that were
+    // removed come back whole; tracks that were added since are dropped.
+    std::vector<std::unique_ptr<Track>> next;
+    for (auto& st : snap.tracks)
+    {
+        std::unique_ptr<Track> mine;
+        for (auto& t : tracks)
+            if (t != nullptr && t->id == st.id)
+            {
+                mine = std::move (t);
+                break;
+            }
+        if (mine != nullptr)
+        {
+            mine->clips = st.clips;
+            if (snap.chains)
+                mine->plugins = st.plugins;
+            mine->envelopes = st.envelopes;
+            mine->autoMode = st.autoMode;
+            mine->takeLanes = st.takeLanes;
+            mine->frozen = st.frozen;
+            mine->frozenFile = st.frozenFile;
+            mine->frozenLength = st.frozenLength;
+            if (mine->parent != st.parent)   // the list order comes back from the snapshot, so the folders do too
+            {
+                mine->parent = st.parent;
+                mine->out = st.out;
+            }
+            next.push_back (std::move (mine));
+        }
+        else
+            next.push_back (std::make_unique<Track> (st));
+    }
+
+    for (auto& t : tracks)
+        if (t != nullptr && trackWillBeRemoved)
+            trackWillBeRemoved (t->id);
+    tracks = std::move (next);
+    if (snap.chains)
+        masterTrack.plugins = snap.masterPlugins;
+    if (snap.mix)
+    {
+        for (auto& mv : snap.mixTracks)
+            if (auto* t = findTrack (mv.track))
+            {
+                t->volumeDb = mv.volumeDb;
+                t->pan = mv.pan;
+                t->eq = mv.eq;
+            }
+        masterDb = snap.masterDb;
+        masterEq = snap.masterEq;
+    }
+    tempoMarkers = snap.tempoMarkers;
+    markers = snap.markers;
+    bpm = snap.bpm;
+    timeSigNum = snap.num;
+    timeSigDen = snap.den;
+    loopStart = snap.loopStart;
+    loopEnd = snap.loopEnd;
+    sendStructure();
+    sendClips();
+    sendMix();
+    sendSettings();
+    sendAutomation();
+}
+
+void Project::ripple (const juce::Uuid& trackId, double from, double delta, const std::vector<juce::Uuid>& except)
+{
+    if (rippleMode == 0 || std::abs (delta) < 1.0e-9)
+        return;
+    for (auto& t : tracks)
+        if (rippleMode == 2 || t->id == trackId)
+            for (auto& c : t->clips)
+                if (c.start >= from - 1.0e-6 && std::find (except.begin(), except.end(), c.id) == except.end())
+                    c.start = juce::jmax (0.0, c.start + delta);
+}
+
+void Project::followTempo (double t0, double t1, double f, bool stretchAudio)
+{
+    if (std::abs (f - 1.0) < 1.0e-9)
+        return;
+    const bool open = t1 > 1.0e11;
+    auto map = [=] (double t)
+    {
+        if (t <= t0)
+            return t;
+        return open || t < t1 ? t0 + (t - t0) * f : t + (t1 - t0) * (f - 1.0);
+    };
+
+    for (auto& track : tracks)
+        for (auto& c : track->clips)
+        {
+            if (c.end() <= t0)
+                continue;
+            const double oldLength = c.length, newStart = map (c.start), newLength = juce::jmax (0.02, map (c.end()) - newStart);
+            const double r = newLength / oldLength;
+            if (c.type == Clip::Type::midi)
+            {
+                for (auto& n : c.notes)
+                {
+                    n.start *= r;
+                    n.length *= r;
+                }
+                for (auto& e : c.cc)
+                    e.time *= r;
+                for (auto& m : c.chords)
+                {
+                    m.src = c.offset + (m.src - c.offset) * r;
+                    m.srcEnd = c.offset + (m.srcEnd - c.offset) * r;
+                }
+                c.length = newLength;
+            }
+            else if (stretchAudio)
+            {
+                // the whole clip plays over its new length; so do its other takes, each from its own place in its file
+                auto stretchTo = [&] (std::vector<StretchMarker>& markers, double offset)
+                {
+                    Clip probe;
+                    probe.offset = offset;
+                    probe.stretch = markers;
+                    const double endSrc = probe.sourceAt (oldLength);
+                    for (auto& m : markers)
+                        m.pos *= r;
+                    if (markers.empty() || markers.back().pos < newLength - 0.01)
+                        markers.push_back ({ endSrc, newLength });
+                };
+                stretchTo (c.stretch, c.offset);
+                for (auto& take : c.takes)
+                    stretchTo (take.stretch, take.offset);
+                c.length = newLength;
+            }
+            c.start = newStart;
+        }
+
+    if (! open)
+        for (auto& m : tempoMarkers)
+            if (m.time >= t1)
+                m.time += (t1 - t0) * (f - 1.0);
+    loopStart = map (loopStart);
+    loopEnd = map (loopEnd);
+    for (auto& track : tracks)
+        for (auto& e : track->envelopes)
+            for (auto& p : e.points)
+                p.time = map (p.time);
+    for (auto& m : markers)
+    {
+        if (m.isRegion())
+            m.end = map (m.end);
+        m.time = map (m.time);
+    }
+    sendAutomation();
+}
+
+void Project::setStartTempo (double newBpm)
+{
+    if (std::abs (newBpm - bpm) < 1.0e-6)
+        return;
+    checkpoint();
+    followTempo (0.0, tempoMarkers.empty() ? 1.0e12 : tempoMarkers.front().time, bpm / newBpm, true);
+    bpm = newBpm;
+    sendClips();
+    sendSettings();
+}
+
+void Project::checkpoint (bool withPluginStates, bool withMix, bool withChains)
+{
+    undoStack.push_back (capture (withPluginStates, withMix, withChains));
+    if (undoStack.size() > 100)
+        undoStack.erase (undoStack.begin());
+    redoStack.clear();
+}
+
+bool Project::undo()
+{
+    if (undoStack.empty())
+        return false;
+    redoStack.push_back (capture (undoStack.back().chains, undoStack.back().mix, undoStack.back().chains));
+    auto s = std::move (undoStack.back());
+    undoStack.pop_back();
+    restore (s);
+    return true;
+}
+
+bool Project::redo()
+{
+    if (redoStack.empty())
+        return false;
+    undoStack.push_back (capture (redoStack.back().chains, redoStack.back().mix, redoStack.back().chains));
+    auto s = std::move (redoStack.back());
+    redoStack.pop_back();
+    restore (s);
+    return true;
+}
+
+juce::File& Project::sessionsRoot()
+{
+    static juce::File root = juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("Redwing");
+    return root;
+}
+
+juce::File Project::unsavedRoot()
+{
+#if JUCE_WINDOWS
+    return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Redwing unsaved");
+#else
+    // /tmp (JUCE's temp folder is on the disk) is shared: the folder must be a real one, ours and closed to others
+    static const juce::File root = []
+    {
+        const auto path = "/tmp/redwing-" + juce::String ((int) getuid());
+        mkdir (path.toRawUTF8(), 0700);
+        struct stat info;
+        if (lstat (path.toRawUTF8(), &info) == 0 && S_ISDIR (info.st_mode) && info.st_uid == getuid() && chmod (path.toRawUTF8(), 0700) == 0)
+            return juce::File (path);
+        char fresh[] = "/tmp/redwing-XXXXXX";   // someone else took the name
+        if (mkdtemp (fresh) != nullptr)
+            return juce::File (fresh);
+        return juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".cache/Redwing/unsaved");
+    }();
+    return root;
+#endif
+}
+
+juce::File Project::newSessionFolder()
+{
+    return unsavedRoot().getChildFile (juce::Time::getCurrentTime().formatted ("Session %Y-%m-%d %H-%M-%S"));
+}
+
+void Project::reset (const juce::File& newFolder)
+{
+    tracks.clear();
+    undoStack.clear();
+    redoStack.clear();
+    folder = newFolder;
+    name = newFolder.getFileName();
+    bpm = 120.0;
+    timeSigNum = timeSigDen = 4;
+    tempoMarkers.clear();
+    markers.clear();
+    masterDb = 0.0f;
+    masterEq.clear();
+    masterTrack.plugins.clear();
+    masterOut = 0;
+    loopOn = false;
+    loopStart = 0.0;
+    loopEnd = 0.0;   // no region of its own: Repeat loops the whole project
+    snap = true;
+    gridDiv = 0;
+    metronome = false;
+    rippleMode = 0;
+    countInBars = 0;
+    clickSound = 0;
+    clickDb = -9.0f;
+    clickAccent = true;
+    monitor = true;
+}
+
+bool Project::rename (const juce::String& newName)
+{
+    const auto trimmed = newName.trim();
+    if (trimmed.isEmpty())
+        return false;
+    if (trimmed == folder.getFileName())   // no change
+    {
+        name = trimmed;
+        return true;
+    }
+    const auto legal = juce::File::createLegalFileName (trimmed);
+    const auto parent = folder.exists() && ! isUntitled() ? folder.getParentDirectory() : sessionsRoot();
+    const auto target = parent.getNonexistentChildFile (legal, {});
+    if (isUntitled())
+    {
+        const auto old = folder;
+        if (! saveAs (target))
+            return false;
+        old.deleteRecursively();
+    }
+    else
+    {
+        if (folder.isDirectory() && ! folder.moveFileTo (target))
+            return false;
+        relocate (target);
+    }
+    name = trimmed;
+    return true;
+}
+
+bool Project::saveAs (const juce::File& target)
+{
+    if (target == folder)
+        return save();
+    if (target.isAChildOf (folder) || target.isAChildOf (unsavedRoot()) || target.existsAsFile()
+        || target.getNumberOfChildFiles (juce::File::findFilesAndDirectories) > 0)
+        return false;
+    if (! target.createDirectory().wasOk())
+        return false;
+    if (folder.isDirectory() && ! folder.copyDirectoryTo (target))
+    {
+        target.deleteRecursively();
+        return false;
+    }
+    relocate (target);
+    name = target.getFileName();
+    return save();
+}
+
+void Project::relocate (const juce::File& newFolder)
+{
+    const auto old = folder;
+    folder = newFolder;
+    auto follow = [&] (juce::File& f)
+    {
+        if (f.isAChildOf (old))
+            f = folder.getChildFile (f.getRelativePathFrom (old));
+    };
+    auto followTrack = [&] (Track& t)
+    {
+        follow (t.frozenFile);
+        for (auto& c : t.clips)
+        {
+            follow (c.file);
+            for (auto& take : c.takes)
+                follow (take.file);
+        }
+    };
+    for (auto& t : tracks)
+        followTrack (*t);
+    for (auto* stack : { &undoStack, &redoStack })
+        for (auto& snapshot : *stack)
+            for (auto& t : snapshot.tracks)
+                followTrack (t);
+}
+
+juce::var Project::toVar() const
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("version", 1);
+    o->setProperty ("bpm", bpm);
+    o->setProperty ("timeSigNum", timeSigNum);
+    o->setProperty ("timeSigDen", timeSigDen);
+    if (! markers.empty())
+    {
+        juce::Array<juce::var> ms;
+        for (auto& m : markers)
+        {
+            auto* mo = new juce::DynamicObject();
+            mo->setProperty ("id", m.id.toString());
+            mo->setProperty ("time", m.time);
+            mo->setProperty ("end", m.end);
+            mo->setProperty ("name", m.name);
+            ms.add (juce::var (mo));
+        }
+        o->setProperty ("markers", ms);
+    }
+    if (! tempoMarkers.empty())
+    {
+        juce::Array<juce::var> marks;
+        for (auto& m : tempoMarkers)
+        {
+            auto* mo = new juce::DynamicObject();
+            mo->setProperty ("time", m.time);
+            mo->setProperty ("bpm", m.bpm);
+            mo->setProperty ("num", m.num);
+            mo->setProperty ("den", m.den);
+            marks.add (juce::var (mo));
+        }
+        o->setProperty ("tempoMarkers", marks);
+    }
+    o->setProperty ("masterDb", (double) masterDb);
+    o->setProperty ("masterEq", eqToVar (masterEq));
+    {
+        juce::Array<juce::var> master;
+        for (auto& p : masterTrack.plugins)
+            master.add (slotToVar (p));
+        o->setProperty ("masterPlugins", master);
+    }
+    o->setProperty ("masterOut", masterOut);
+    o->setProperty ("loopOn", loopOn);
+    o->setProperty ("loopStart", loopStart);
+    o->setProperty ("loopEnd", loopEnd);
+    o->setProperty ("snap", snap);
+    o->setProperty ("grid", gridDiv);
+    o->setProperty ("metronome", metronome);
+    o->setProperty ("ripple", rippleMode);
+    o->setProperty ("countIn", countInBars);
+    o->setProperty ("clickSound", clickSound);
+    o->setProperty ("clickDb", (double) clickDb);
+    o->setProperty ("clickAccent", clickAccent);
+    o->setProperty ("monitor", monitor);
+
+    juce::Array<juce::var> ts;
+    for (auto& t : tracks)
+    {
+        auto* to = new juce::DynamicObject();
+        to->setProperty ("id", t->id.toString());
+        to->setProperty ("input", t->input == Track::Input::audio ? "audio" : "midi");
+        to->setProperty ("name", t->name);
+        to->setProperty ("colour", t->colour.toString());
+        to->setProperty ("volumeDb", (double) t->volumeDb);
+        to->setProperty ("pan", (double) t->pan);
+        to->setProperty ("eq", eqToVar (t->eq));
+        to->setProperty ("mute", t->mute);
+        to->setProperty ("solo", t->solo);
+        to->setProperty ("inputChannel", t->inputChannel);
+        to->setProperty ("inputStereo", t->inputStereo);
+        to->setProperty ("parent", t->parent.toString());
+        to->setProperty ("collapsed", t->collapsed);
+        if (t->halfFolded)
+            to->setProperty ("halfFolded", true);
+        if (t->takeLanes)
+            to->setProperty ("takeLanes", true);
+        if (t->height > 0)
+            to->setProperty ("height", t->height);
+        if (t->frozen)
+        {
+            to->setProperty ("frozen", relPath (t->frozenFile, folder));
+            to->setProperty ("frozenLength", t->frozenLength);
+        }
+        if (t->autoMode != 0)
+            to->setProperty ("autoMode", t->autoMode);
+        to->setProperty ("outKind", t->out.kind == Output::Kind::master ? "master" : t->out.kind == Output::Kind::track ? "track" : "hardware");
+        to->setProperty ("outTrack", t->out.track.toString());
+        to->setProperty ("outChannel", t->out.channel);
+        juce::Array<juce::var> sends;
+        for (auto& s : t->sends)
+        {
+            auto* so = new juce::DynamicObject();
+            so->setProperty ("id", s.id.toString());
+            so->setProperty ("dest", s.dest.toString());
+            so->setProperty ("db", (double) s.db);
+            so->setProperty ("pre", s.preFader);
+            so->setProperty ("mute", s.mute);
+            sends.add (juce::var (so));
+        }
+        to->setProperty ("sends", sends);
+        if (! t->fedBy.isNull())
+        {
+            to->setProperty ("fedBy", t->fedBy.toString());
+            to->setProperty ("fedBus", t->fedBus);
+        }
+        juce::Array<juce::var> clips, plugins;
+        for (auto& c : t->clips)
+            clips.add (clipToVar (c, folder));
+        for (auto& p : t->plugins)
+            plugins.add (slotToVar (p));
+        to->setProperty ("clips", clips);
+        to->setProperty ("plugins", plugins);
+        if (! t->envelopes.empty())
+        {
+            juce::Array<juce::var> envs;
+            for (auto& e : t->envelopes)
+            {
+                auto* eo = new juce::DynamicObject();
+                eo->setProperty ("id", e.id.toString());
+                eo->setProperty ("target", e.target);
+                eo->setProperty ("name", e.name);
+                eo->setProperty ("shown", e.shown);
+                if (e.height > 0)
+                    eo->setProperty ("height", e.height);
+                juce::Array<juce::var> pts;
+                for (auto& p : e.points)
+                {
+                    juce::Array<juce::var> pv;
+                    pv.add (p.time);
+                    pv.add (p.value);
+                    pv.add (p.shape);
+                    pts.add (pv);
+                }
+                eo->setProperty ("points", pts);
+                envs.add (juce::var (eo));
+            }
+            to->setProperty ("envelopes", envs);
+        }
+        ts.add (juce::var (to));
+    }
+    o->setProperty ("tracks", ts);
+    return juce::var (o);
+}
+
+bool Project::fromVar (const juce::var& v)
+{
+    if (! v.isObject())
+        return false;
+    bpm = juce::jlimit (20.0, 400.0, (double) v["bpm"]);
+    timeSigNum = v.hasProperty ("timeSigNum") ? juce::jlimit (1, 32, (int) v["timeSigNum"]) : 4;
+    { const int den = (int) v["timeSigDen"]; timeSigDen = (den == 1 || den == 2 || den == 4 || den == 8 || den == 16 || den == 32) ? den : 4; }
+    markers.clear();
+    if (auto* ms = v["markers"].getArray())
+        for (auto& mv : *ms)
+            if (std::isfinite ((double) mv["time"]) && std::isfinite ((double) mv["end"]) && markers.size() < 4096)
+                markers.push_back ({ juce::Uuid (mv["id"].toString()), juce::jmax (0.0, (double) mv["time"]), juce::jmax (0.0, (double) mv["end"]), mv["name"].toString() });
+    std::sort (markers.begin(), markers.end(), [] (auto& a, auto& b) { return a.time < b.time; });
+    tempoMarkers.clear();
+    if (auto* marks = v["tempoMarkers"].getArray())
+        for (auto& m : *marks)
+        {
+            const int den = (int) m["den"];
+            tempoMarkers.push_back ({ juce::jmax (0.001, (double) m["time"]), juce::jlimit (20.0, 400.0, (double) m["bpm"]),
+                                      juce::jlimit (1, 32, (int) m["num"]),
+                                      (den == 1 || den == 2 || den == 4 || den == 8 || den == 16 || den == 32) ? den : 4 });
+        }
+    std::sort (tempoMarkers.begin(), tempoMarkers.end(), [] (auto& a, auto& b) { return a.time < b.time; });
+    masterDb = (float) (double) v["masterDb"];
+    masterEq = eqFromVar (v["masterEq"]);
+    masterTrack.plugins.clear();
+    if (auto* ps = v["masterPlugins"].getArray())
+        for (auto& pv : *ps)
+        {
+            PluginSlot s;
+            if (slotFromVar (pv, s))
+                masterTrack.plugins.push_back (std::move (s));
+        }
+    masterOut = juce::jlimit (0, 62, (int) v["masterOut"]);
+    loopOn = (bool) v["loopOn"];
+    loopStart = loopEnd = 0.0;   // Repeat follows the time selection; an old session's saved region is dropped
+    snap = (bool) v["snap"];
+    gridDiv = isGridDiv ((int) v["grid"]) ? (int) v["grid"] : 0;
+    metronome = (bool) v["metronome"];
+    rippleMode = juce::jlimit (0, 2, (int) v["ripple"]);
+    countInBars = juce::jlimit (0, 8, (int) v["countIn"]);
+    clickSound = juce::jlimit (0, 1, (int) v["clickSound"]);
+    clickDb = v.hasProperty ("clickDb") ? juce::jlimit (-40.0f, 0.0f, (float) (double) v["clickDb"]) : -9.0f;
+    clickAccent = ! v.hasProperty ("clickAccent") || (bool) v["clickAccent"];
+    monitor = (bool) v["monitor"];
+
+    tracks.clear();
+    if (auto* ts = v["tracks"].getArray())
+        for (auto& tv : *ts)
+        {
+            auto t = std::make_unique<Track>();
+            t->id = juce::Uuid (tv["id"].toString());
+            t->input = (tv["input"].toString() == "midi" || tv["kind"].toString() == "midi") ? Track::Input::midi : Track::Input::audio;
+            t->name = tv["name"].toString();
+            t->colour = juce::Colour::fromString (tv["colour"].toString());
+            t->volumeDb = (float) (double) tv["volumeDb"];
+            t->pan = (float) (double) tv["pan"];
+            t->eq = eqFromVar (tv["eq"]);
+            t->mute = (bool) tv["mute"];
+            t->solo = (bool) tv["solo"];
+            t->inputChannel = juce::jlimit (0, 62, (int) tv["inputChannel"]);
+            t->inputStereo = (bool) tv["inputStereo"];
+            t->parent = juce::Uuid (tv["parent"].toString());
+            t->collapsed = (bool) tv["collapsed"];
+            t->halfFolded = (bool) tv["halfFolded"] && ! t->collapsed;
+            t->autoMode = juce::jlimit (0, 4, (int) tv["autoMode"]);
+            t->takeLanes = (bool) tv["takeLanes"];
+            t->height = juce::jlimit (0, 400, (int) tv["height"]);
+            if (tv["frozen"].toString().isNotEmpty())
+            {
+                t->frozenFile = resolvePath (tv["frozen"].toString(), folder);
+                t->frozenLength = juce::jmax (0.0, (double) tv["frozenLength"]);
+                t->frozen = t->frozenFile.existsAsFile() && t->frozenLength > 0.0;
+            }
+            {
+                const auto kind = tv["outKind"].toString();
+                t->out.kind = kind == "track" ? Output::Kind::track : kind == "hardware" ? Output::Kind::hardware : Output::Kind::master;
+                t->out.track = juce::Uuid (tv["outTrack"].toString());
+                t->out.channel = juce::jlimit (0, 62, (int) tv["outChannel"]);
+            }
+            if (tv.hasProperty ("fedBy"))
+            {
+                t->fedBy = juce::Uuid (tv["fedBy"].toString());
+                t->fedBus = juce::jmax (1, (int) tv["fedBus"]);
+            }
+            if (auto* ss = tv["sends"].getArray())
+                for (auto& sv : *ss)
+                {
+                    Send s;
+                    s.id = juce::Uuid (sv["id"].toString());
+                    s.dest = juce::Uuid (sv["dest"].toString());
+                    s.db = (float) (double) sv["db"];
+                    s.preFader = (bool) sv["pre"];
+                    s.mute = (bool) sv["mute"];
+                    t->sends.push_back (s);
+                }
+            if (auto* cs = tv["clips"].getArray())
+                for (auto& cv : *cs)
+                    t->clips.push_back (clipFromVar (cv, folder));
+            if (auto* ps = tv["plugins"].getArray())
+                for (auto& pv : *ps)
+                {
+                    PluginSlot s;
+                    if (slotFromVar (pv, s))
+                        t->plugins.push_back (std::move (s));
+                }
+            if (auto* es = tv["envelopes"].getArray())
+                for (auto& ev : *es)
+                {
+                    Envelope e;
+                    e.id = juce::Uuid (ev["id"].toString());
+                    e.target = ev["target"].toString();
+                    e.name = ev["name"].toString();
+                    e.shown = ! ev.hasProperty ("shown") || (bool) ev["shown"];
+                    e.height = (int) ev["height"] > 0 ? juce::jlimit (24, 600, (int) ev["height"]) : 0;
+                    if (auto* pts = ev["points"].getArray())
+                        for (auto& pv : *pts)
+                            if (auto* a = pv.getArray(); a != nullptr && a->size() == 3 && std::isfinite ((double) (*a)[0]) && std::isfinite ((double) (*a)[1]))
+                                e.points.push_back ({ juce::jmax (0.0, (double) (*a)[0]), juce::jlimit (e.minValue(), e.maxValue(), (double) (*a)[1]),
+                                                      juce::jlimit (0, 2, (int) (*a)[2]) });
+                    std::sort (e.points.begin(), e.points.end(), [] (auto& x, auto& y) { return x.time < y.time; });
+                    if (e.target.isNotEmpty() && t->envelopes.size() < 256)
+                        t->envelopes.push_back (std::move (e));
+                }
+            tracks.push_back (std::move (t));
+        }
+
+    // A file can hold anything: drop folders that do not exist or loop, and put the tracks inside a folder right after it
+    for (auto& t : tracks)
+    {
+        int guard = 0;
+        auto* up = findTrack (t->parent);
+        for (; up != nullptr && up != t.get() && guard < 64; up = findTrack (up->parent))
+            ++guard;
+        if (up != nullptr || (! t->parent.isNull() && findTrack (t->parent) == nullptr))
+            t->parent = juce::Uuid::null();
+    }
+    std::vector<std::unique_ptr<Track>> ordered;
+    std::function<void (const juce::Uuid&)> addWithChildren = [&] (const juce::Uuid& parent)
+    {
+        for (auto& t : tracks)
+            if (t != nullptr && t->parent == parent)
+            {
+                const auto id = t->id;
+                ordered.push_back (std::move (t));
+                addWithChildren (id);
+            }
+    };
+    addWithChildren (juce::Uuid::null());
+    tracks = std::move (ordered);
+    return true;
+}
+
+double Project::backupIntervalSeconds = 60.0;
+
+bool Project::save() const
+{
+    folder.createDirectory();
+
+    // Autosave overwrites the session within seconds, so keep dated copies of the previous version as a safety net
+    if (projectFile().existsAsFile())
+    {
+        auto dir = folder.getChildFile ("Backups");
+        auto backups = dir.findChildFiles (juce::File::findFiles, false, "*.redwing");
+        ByName byName;
+        backups.sort (byName);   // names start with the date: oldest first
+        if (backups.isEmpty() || (juce::Time::getCurrentTime() - backups.getLast().getLastModificationTime()).inSeconds() >= backupIntervalSeconds)
+        {
+            dir.createDirectory();
+            projectFile().copyFileTo (dir.getChildFile (juce::Time::getCurrentTime().formatted ("session %Y-%m-%d %H-%M-%S.redwing")));
+            backups = dir.findChildFiles (juce::File::findFiles, false, "*.redwing");
+            backups.sort (byName);
+            while (backups.size() > 40)
+            {
+                backups.getFirst().deleteFile();
+                backups.remove (0);
+            }
+        }
+    }
+    return projectFile().replaceWithText (juce::JSON::toString (toVar(), false), false, false, "\n");
+}
+
+bool Project::load (const juce::File& file)
+{
+    auto v = juce::JSON::parse (file);
+    if (! v.isObject())
+        return false;
+    auto dir = file.getParentDirectory();
+    if (dir.getFileName() == "Backups")   // opening a backup restores it into the session folder it belongs to
+        dir = dir.getParentDirectory();
+    reset (dir);
+    return fromVar (v);
+}
+}

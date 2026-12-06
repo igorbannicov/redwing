@@ -1,0 +1,391 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <functional>
+#include <map>
+#include <memory>
+#include <vector>
+
+namespace daw
+{
+// A MIDI note inside a clip; times are seconds from the clip's start
+struct Note
+{
+    double start = 0.0, length = 0.25;
+    int note = 60, velocity = 100;
+};
+
+// A stretch marker: the sound at src seconds in the file plays pos seconds after the start of the clip. Between two markers the
+// audio is stretched (pitch kept) so that it fits; after the last one it plays at its own speed.
+struct StretchMarker
+{
+    double src = 0.0, pos = 0.0;
+};
+
+// An audio clip's source: the file and where in it the clip begins
+struct Take
+{
+    juce::File file;
+    double offset = 0.0;
+    std::vector<StretchMarker> stretch;
+    double pitch = 0.0;
+};
+
+// A MIDI controller change inside a clip (seconds from its start). controller 0..127 is a control change (value 0..127),
+// controller 128 is the pitch bend (value 0..16383, 8192 is the middle)
+struct CcEvent
+{
+    double time = 0.0;
+    int controller = 1, value = 0;
+    static constexpr int pitchBend = 128;
+};
+
+// One bell filter of a track's (or the master's) EQ: the mix doctor cuts a band with it. Up to maxEqBands of them.
+struct EqBand
+{
+    float freq = 1000.0f, gainDb = 0.0f, q = 1.0f;
+};
+constexpr int maxEqBands = 6;
+
+// A chord written over a clip: from src to srcEnd seconds of that file, so moving, trimming and splitting keep it in place
+// (MIDI: no file, seconds of the clip plus its offset)
+struct ChordMark
+{
+    juce::File file;
+    double src = 0.0, srcEnd = 0.0;
+    juce::String name;
+};
+
+struct Clip
+{
+    enum class Type { audio, midi };
+
+    Type type = Type::audio;
+    juce::Uuid id;
+    juce::String name;
+    double start = 0.0;    // on the timeline, seconds
+    double length = 1.0;   // seconds
+    double offset = 0.0;   // audio: where in the file the clip begins, seconds
+    float gain = 1.0f;
+    double fadeIn = 0.003, fadeOut = 0.003;
+    int fadeInShape = 0, fadeOutShape = 0;            // see Fade.h
+    bool fadeInLowPass = false, fadeOutLowPass = false;   // the fade also closes a low-pass filter
+    juce::File file;               // audio
+    std::vector<Note> notes;       // midi
+    std::vector<CcEvent> cc;       // midi: controllers and pitch bend, in time order
+    std::vector<Take> takes;       // audio: the other takes, "Next take" swaps one in
+    std::vector<StretchMarker> stretch;   // audio: in time order (pos and src both rise)
+    double pitch = 0.0;                   // audio: semitones, the length stays
+    std::vector<ChordMark> chords;        // see Chords.h
+    bool showChords = false;              // midi: the chords are read from its notes (until one is edited by hand)
+    bool processed() const { return ! stretch.empty() || std::abs (pitch) > 1.0e-6; }   // plays a rendered copy (Project::stretchFile)
+
+    double end() const { return start + length; }
+    double sourceAt (double pos) const;
+    double posAt (double src) const;      // audio: where in the clip (seconds after its start) the sound at src seconds of the file plays   // audio: seconds in the file that play pos seconds after the clip start
+    void trimStart (double d);            // audio: the start moves d seconds later (earlier when negative); offset and markers follow
+};
+
+struct PluginSlot
+{
+    juce::Uuid id;
+    juce::PluginDescription desc;
+    juce::MemoryBlock state;   // saved with the project; refreshed from the live plugin before saving
+    bool bypassed = false;
+};
+
+// Where a track's sound goes: the master, another track (a bus or group), or a pair of device output channels
+struct Output
+{
+    enum class Kind { master, track, hardware };
+
+    Kind kind = Kind::master;
+    juce::Uuid track;   // Kind::track
+    int channel = 0;    // Kind::hardware: first of two active device output channels
+};
+
+// A copy of a track's sound sent to another track
+struct Send
+{
+    juce::Uuid id, dest;
+    float db = 0.0f;
+    bool preFader = false, mute = false;
+};
+
+// A point of an automation envelope. shape is how the value gets to the next point: 0 straight, 1 jumps there at once (square),
+// 2 smooth (slow start and end)
+struct EnvPoint
+{
+    double time = 0.0, value = 0.0;   // seconds; the value in the units of the envelope
+    int shape = 0;
+};
+
+// An automation envelope of a track, as in Reaper. It drives one thing while the project plays: the volume (dB, added to the
+// fader), the pan (-1..1, added to the pan knob), the mute (0 or 1, above half mutes) or one parameter of a plugin of the track
+// (0..1, as the plugin reports it). An envelope without points does nothing.
+struct Envelope
+{
+    juce::Uuid id;
+    juce::String target;   // "volume", "pan", "mute" or "plugin:<slot id>:<parameter index>"
+    juce::String name;
+    std::vector<EnvPoint> points;   // in time order
+    bool shown = true;               // its lane is open under the track
+    int height = 0;                  // the height of its lane in pixels; 0 is the usual one
+
+    bool isParam() const { return target.startsWith ("plugin:"); }
+    double minValue() const { return target == "volume" ? -60.0 : target == "pan" ? -1.0 : 0.0; }
+    double maxValue() const { return target == "volume" ? 12.0 : 1.0; }
+    double neutral() const { return target == "volume" || target == "pan" || target == "mute" ? 0.0 : 0.5; }
+    double valueAt (double t) const;   // neutral() when there are no points
+};
+
+// One kind of track, as in Reaper: it holds audio and MIDI clips, a plugin chain, and records from an audio input or from MIDI
+struct Track
+{
+    enum class Input { audio, midi };
+
+    Input input = Input::audio;   // what recording captures on this track
+    juce::Uuid id;
+    juce::String name;
+    juce::Colour colour;
+    float volumeDb = 0.0f;
+    float pan = 0.0f;   // -1 .. 1
+    bool mute = false, solo = false, armed = false;
+    // How the track follows and records its automation: 0 Trim/Read (the envelopes are added to the fader and knob), 1 Read
+    // (the envelopes drive the volume and pan), 2 Touch (a moved control writes while it is held), 3 Latch (from the first
+    // touch to the stop), 4 Write (every shown envelope writes all the time). 1..4 are absolute: the fader is overridden.
+    int autoMode = 0;
+    int inputChannel = 0;       // audio input: first device channel
+    bool inputStereo = false;   // audio input: record channels inputChannel and inputChannel + 1
+    Output out;
+    std::vector<Send> sends;
+    // The track also plays one extra output of another track's instrument (fedBus 1 is its second output); null: none
+    juce::Uuid fedBy = juce::Uuid::null();
+    int fedBus = 0;
+    juce::Uuid parent = juce::Uuid::null();   // the folder track this track is inside (its children follow it in the track list)
+    bool collapsed = false;                   // folder: the tracks inside are hidden
+    bool halfFolded = false;                  // folder: the tracks inside are shown at half height
+    bool unfolding = false;                   // folder at half height: the next click opens it rather than closes (not saved)
+    // The folder's chevron: open, half height, closed, half height, open
+    void clickFold()
+    {
+        if (halfFolded)
+        {
+            halfFolded = false;
+            collapsed = ! unfolding;
+        }
+        else
+        {
+            unfolding = collapsed;
+            halfFolded = true;
+            collapsed = false;
+        }
+    }
+    // Freeze: the track as it sounds before its fader (clips and plugins) rendered to a file; it plays that instead, and its
+    // plugins are bypassed, until it is unfrozen. The clips are kept.
+    bool frozen = false;
+    juce::File frozenFile;
+    double frozenLength = 0.0;
+    int height = 0;                           // of its lane in the timeline, pixels; 0 is the common one
+    bool takeLanes = false;                   // the other takes of the clips are shown in lanes under the track
+    std::vector<Clip> clips;
+    std::vector<PluginSlot> plugins;
+    std::vector<Envelope> envelopes;
+    std::vector<EqBand> eq;                   // built-in bell cuts before the fader (mix doctor)
+};
+
+// A marker on the ruler, or a region (a marker with an end): for finding places and for choosing what to render
+struct Marker
+{
+    juce::Uuid id;
+    double time = 0.0, end = 0.0;   // seconds; end above time makes it a region
+    juce::String name;
+    bool isRegion() const { return end > time; }
+};
+
+// A change of tempo and time signature somewhere in the project (the project's own bpm and time signature hold from time 0).
+// The bar lines are counted from it: a marker starts a new bar.
+struct TempoMarker
+{
+    double time = 0.0;   // seconds
+    double bpm = 120.0;
+    int num = 4, den = 4;
+};
+
+// A stretch of the project with one tempo and time signature
+struct TempoSegment
+{
+    double start = 0.0, end = 1.0e12;   // seconds
+    double bpm = 120.0;
+    int num = 4, den = 4;
+    juce::int64 firstBar = 0;   // bar number (from 0) of its first bar
+
+    double secondsPerBeat() const { return 60.0 / bpm * 4.0 / (double) den; }
+    double secondsPerBar() const { return secondsPerBeat() * (double) num; }
+};
+
+class Project
+{
+public:
+    struct Listener
+    {
+        virtual ~Listener() = default;
+        virtual void structureChanged() {}   // tracks or plugins added/removed/reordered
+        virtual void clipsChanged() {}       // clips added/removed/edited
+        virtual void mixChanged() {}         // volume, pan, mute, solo, arm, input
+        virtual void settingsChanged() {}    // tempo, loop, snap, grid, metronome, monitor
+        virtual void foldersChanged() {}     // a folder was opened or closed
+        virtual void automationChanged() {}  // an envelope was added, removed or edited
+    };
+
+    juce::File folder;
+    juce::String name { "Untitled" };
+    double bpm = 120.0;                  // quarter notes per minute
+    int timeSigNum = 4, timeSigDen = 4;   // beats per bar, and the note value of a beat (1, 2, 4, 8, 16)
+    float masterDb = 0.0f;
+    std::vector<EqBand> masterEq;
+    int masterOut = 0;                   // first of the two device output channels the master plays on
+    bool loopOn = false;
+    double loopStart = 0.0, loopEnd = 0.0;   // loopEnd <= loopStart: no region, the whole project loops
+    bool snap = true, metronome = false, monitor = true;
+    int gridDiv = 0;                     // timeline grid as 1/gridDiv of a whole note (2..64); 0 = follows the zoom
+    int rippleMode = 0;                  // 0 off; 1 deleting or shortening a clip pulls the later clips of its track back; 2 all tracks
+    int countInBars = 0;                 // recording starts after this many bars of clicks (0 = at once)
+    int clickSound = 0;                  // 0 beep, 1 short click
+    float clickDb = -9.0f;
+    bool clickAccent = true;             // a higher click on the first beat of a bar
+    std::vector<TempoMarker> tempoMarkers;   // changes after time 0, in time order
+    std::vector<Marker> markers;             // in time order
+
+    std::vector<TempoSegment> tempoSegments() const;   // always at least one
+    TempoSegment tempoAt (double seconds) const;
+    // The tempo from t0 to t1 (1e12: to the end) is about to change by factor (old bpm / new bpm; above 1 is slower): what comes
+    // after t0 moves with it, keeping its bars and beats. MIDI clips are scaled; audio clips only move, or with stretchAudio are
+    // also stretched (stretch markers) to keep their length in bars. No checkpoint.
+    void followTempo (double t0, double t1, double factor, bool stretchAudio);
+    // The tempo at the start, as the toolbar sets it: clips up to the first tempo change keep their bars, audio is stretched. One undo step.
+    void setStartTempo (double newBpm);
+    // Ripple editing: the clips of the track (or of every track, in mode 2) that start at or after from move by delta seconds
+    void ripple (const juce::Uuid& track, double from, double delta, const std::vector<juce::Uuid>& except = {});
+
+    std::vector<std::unique_ptr<Track>> tracks;
+    juce::ListenerList<Listener> listeners;
+
+    Project();
+
+    // The master channel's plugin chain is the plugins of a hidden track that findTrack (masterTrackId()) returns, so the plugin
+    // menus and windows work on it like on any track. It is not in `tracks`.
+    static const juce::Uuid& masterTrackId() { static const juce::Uuid id ("0000000000000000000000000000fa11"); return id; }
+    mutable Track masterTrack;
+    Track* findTrack (const juce::Uuid& id) const;
+    Clip* findClip (const juce::Uuid& id, Track** owner = nullptr) const;
+
+    Track& addTrack();
+    void removeTrack (const juce::Uuid& id, bool withContents = false);   // a folder: also the tracks inside it
+    // True when a track can send or output to another without making a loop
+    bool canRoute (const juce::Uuid& from, const juce::Uuid& to) const;
+    // Folders (as in Reaper): a folder is a track with other tracks inside it. The tracks inside follow it in the list, play
+    // through it (their output is the folder, so its fader, plugins, mute and solo act on all of them) and can be hidden.
+    int depth (const Track&) const;
+    bool isInside (const Track&, const juce::Uuid& folder) const;   // the folder is somewhere above the track
+    bool isFolder (const juce::Uuid&) const;
+    bool hiddenByFolder (const Track&) const;                       // inside a closed folder
+    bool halvedByFolder (const Track&) const;                       // inside a half folded folder
+    int visibleRow (int index) const;                               // row of a track in the lists, -1 when hidden
+    int visibleCount() const;
+    int trackAtRow (int row) const;
+    // Moves the track (with the tracks inside it) into a folder (at its end), or out of its folder when the folder is null.
+    // No checkpoint.
+    void setFolder (const juce::Uuid& id, const juce::Uuid& folder);
+    // Moves the track (with the tracks inside it) next to another track, into that track's folder. No checkpoint.
+    void moveBeside (const juce::Uuid& id, const juce::Uuid& target, bool after);
+    // Drag and drop routing: a send from one track to another, or an output to a track (a null target is the master).
+    // False when it would make a loop or already exists.
+    bool addSend (const juce::Uuid& from, const juce::Uuid& to);
+    bool routeOutput (const juce::Uuid& from, const juce::Uuid& to);
+    Track& addTrackInFolder (const juce::Uuid& folder);
+    // A new track beside the source that plays output `bus` (from 1) of the source's instrument
+    Track& addOutputTrack (const juce::Uuid& source, int bus, const juce::String& name);
+    Track& addDrumKit();   // a "Drums" folder with a track for every drum of a multitrack kit (one undo step); returns the folder
+
+    void moveClipToTrack (const juce::Uuid& clipId, const juce::Uuid& trackId);
+
+    double length() const;   // end of the last clip, seconds
+    double secondsPerBeat() const { return 60.0 / bpm * 4.0 / (double) timeSigDen; }   // a beat is 1/timeSigDen of a whole note
+    double secondsPerBar() const { return secondsPerBeat() * (double) timeSigNum; }
+    static bool isGridDiv (int d) { return d == 0 || d == 2 || d == 4 || d == 8 || d == 16 || d == 32 || d == 64; }
+
+    // Undo/redo of the arrangement: clip edits and adding/removing tracks (a removed track comes back with its clips, mix settings
+    // and plugins). Call checkpoint() before changing something; withPluginStates also keeps the plugin states in the snapshot
+    // (needed when a track is removed; the engine must have synced them into the slots first).
+    void checkpoint (bool withPluginStates = false, bool withMix = false, bool withChains = false);
+    void discardCheckpoint() { if (! undoStack.empty()) undoStack.pop_back(); }   // the last checkpoint was not needed after all
+    bool undo();
+    bool redo();
+
+    juce::File mediaFolder() const { return folder.getChildFile ("Media"); }
+    // Where the stretched audio of a clip with markers is kept once it has been rendered (it is made again when it is missing)
+    juce::File stretchFile (const Clip&) const;
+    juce::File projectFile() const { return folder.getChildFile ("session.redwing"); }
+
+    juce::var toVar() const;
+    bool fromVar (const juce::var& v);
+    bool save() const;
+    bool load (const juce::File& projectFile);
+    // One .redwingz file (a zip) with the session file and all the media. unpackPackage makes a new session folder and returns
+    // its session.redwing (a file that does not exist when it failed).
+    juce::String savePackage (const juce::File& dest) const;   // an error text, empty when done
+    static juce::File unpackPackage (const juce::File& package);
+    void reset (const juce::File& newFolder);
+    // Gives the session a human name: its folder goes under sessionsRoot() by that name, adding " (2)" etc. on a clash (a saved
+    // session is moved, an unsaved one is copied). False (no change) on an empty name or if the folder couldn't be moved.
+    bool rename (const juce::String& newName);
+    // Copies the session folder to another (new or empty) one, goes on there and saves; the old folder stays.
+    bool saveAs (const juce::File& target);
+    // A session that was never saved lives under unsavedRoot() (/tmp), not among the user's sessions
+    bool isUntitled() const { return folder.isAChildOf (unsavedRoot()); }
+    static juce::File unsavedRoot();
+
+    static juce::File newSessionFolder();
+    static juce::File& sessionsRoot();   // where new sessions are created
+    static juce::Colour trackColour (int index);
+
+    std::function<void (const juce::Uuid&)> trackWillBeRemoved;   // so the UI can close the plugin windows of the track
+
+    static double backupIntervalSeconds;   // a session backup is made at most this often when saving
+
+    void sendStructure() { listeners.call (&Listener::structureChanged); }
+    void sendClips() { listeners.call (&Listener::clipsChanged); }
+    void sendMix() { listeners.call (&Listener::mixChanged); }
+    void sendSettings() { listeners.call (&Listener::settingsChanged); }
+    void sendFolders() { listeners.call (&Listener::foldersChanged); }
+    void sendAutomation() { listeners.call (&Listener::automationChanged); }
+
+private:
+    void moveTrack (const juce::Uuid& id, const juce::Uuid& folder, const juce::Uuid& target, bool after);
+
+    struct Snapshot
+    {
+        std::vector<Track> tracks;
+        std::vector<TempoMarker> tempoMarkers;   // the tempo map and the markers come back with undo too
+        std::vector<Marker> markers;
+        double bpm = 120.0, loopStart = 0.0, loopEnd = 0.0;
+        int num = 4, den = 4;
+        // Only when the checkpoint asked for it (the mix doctor): the faders, pans and EQ cuts, and the master's. Other undo steps leave
+        // the mix as it is now.
+        bool mix = false;
+        bool chains = false;   // the plugin chains come back too (a plugin was moved or copied)
+        std::vector<PluginSlot> masterPlugins;
+        struct MixValues { juce::Uuid track; float volumeDb = 0.0f, pan = 0.0f; std::vector<EqBand> eq; };
+        std::vector<MixValues> mixTracks;
+        float masterDb = 0.0f;
+        std::vector<EqBand> masterEq;
+    };
+    void relocate (const juce::File& newFolder);   // the folder changed: every file inside the old one follows
+    Snapshot capture (bool withPluginStates, bool withMix = false, bool withChains = false) const;
+    void restore (const Snapshot&);
+
+    std::vector<Snapshot> undoStack, redoStack;
+};
+}

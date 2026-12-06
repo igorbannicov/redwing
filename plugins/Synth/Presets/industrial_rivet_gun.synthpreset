@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Rivet Gun" category="Industrial" author="Redwing" version="1">
+  <PARAM id="osc2Wave" value="1" />
+  <PARAM id="osc2Level" value="0.6" />
+  <PARAM id="cutoff" value="900" />
+  <PARAM id="reso" value="0.35" />
+  <PARAM id="filterEnv" value="0.5" />
+  <PARAM id="fDecay" value="0.15" />
+  <PARAM id="fSustain" value="0.1" />
+  <PARAM id="aDecay" value="0.2" />
+  <PARAM id="aSustain" value="0.6" />
+  <PARAM id="aRelease" value="0.02" />
+  <PARAM id="distType" value="1" />
+  <PARAM id="distAmount" value="0.55" />
+  <PARAM id="distTone" value="0.5" />
+  <PARAM id="arpOn" value="1" />
+  <PARAM id="arpMode" value="0" />
+  <PARAM id="arpRate" value="3" />
+  <PARAM id="arpOctaves" value="1" />
+  <PARAM id="arpLength" value="0.6" />
+  <PARAM id="width" value="0.5" />
+  <PARAM id="velocity" value="0.9" />
+  <PARAM id="arpStep1" value="2" />
+  <PARAM id="arpStep2" value="1" />
+  <PARAM id="arpStep3" value="1" />
+  <PARAM id="arpStep4" value="2" />
+  <PARAM id="arpStep5" value="1" />
+  <PARAM id="arpStep6" value="1" />
+  <PARAM id="arpStep7" value="2" />
+  <PARAM id="arpStep8" value="1" />
+  <PARAM id="arpStep9" value="2" />
+  <PARAM id="arpStep10" value="1" />
+  <PARAM id="arpStep11" value="1" />
+  <PARAM id="arpStep12" value="2" />
+  <PARAM id="arpStep13" value="1" />
+  <PARAM id="arpStep14" value="1" />
+  <PARAM id="arpStep15" value="2" />
+  <PARAM id="arpStep16" value="1" />
+  <PARAM id="arpTrans3" value="12" />
+  <PARAM id="arpTrans6" value="12" />
+  <PARAM id="arpTrans11" value="12" />
+  <PARAM id="arpTrans14" value="12" />
+</SynthPreset>

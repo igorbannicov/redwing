@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Pinch Squeal" category="Metal" author="Redwing" version="1">
+  <PARAM id="osc2Sync" value="1" />
+  <PARAM id="osc2Semi" value="7" />
+  <PARAM id="osc2Oct" value="1" />
+  <PARAM id="osc2Level" value="0.8" />
+  <PARAM id="osc1Level" value="0.3" />
+  <PARAM id="voiceMode" value="2" />
+  <PARAM id="glide" value="0.05" />
+  <PARAM id="cutoff" value="5000" />
+  <PARAM id="reso" value="0.45" />
+  <PARAM id="mod2Src" value="14" />
+  <PARAM id="mod2Dst" value="3" />
+  <PARAM id="mod2Amt" value="0.25" />
+  <PARAM id="mDecay" value="0.35" />
+  <PARAM id="mSustain" value="0.25" />
+  <PARAM id="aAttack" value="0.002" />
+  <PARAM id="aDecay" value="0.6" />
+  <PARAM id="aSustain" value="0.8" />
+  <PARAM id="aRelease" value="0.25" />
+  <PARAM id="distType" value="2" />
+  <PARAM id="distAmount" value="0.55" />
+  <PARAM id="distTone" value="0.65" />
+  <PARAM id="chorusMix" value="0" />
+  <PARAM id="delayMix" value="0.2" />
+  <PARAM id="delaySync" value="5" />
+  <PARAM id="delayFeedback" value="0.35" />
+  <PARAM id="reverbMix" value="0.3" />
+  <PARAM id="reverbDecay" value="2.5" />
+  <PARAM id="lfoTarget" value="1" />
+  <PARAM id="lfoRate" value="6.5" />
+  <PARAM id="lfoAmount" value="0.05" />
+  <PARAM id="lfoDelay" value="0.2" />
+  <PARAM id="master" value="-13.8" />
+</SynthPreset>

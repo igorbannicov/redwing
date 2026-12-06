@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Eighth Note Drive" category="Punk" author="Redwing" version="1">
+  <PARAM id="osc2Wave" value="1" />
+  <PARAM id="osc2Level" value="0.45" />
+  <PARAM id="voiceMode" value="1" />
+  <PARAM id="cutoff" value="900" />
+  <PARAM id="reso" value="0.25" />
+  <PARAM id="filterEnv" value="0.35" />
+  <PARAM id="fAttack" value="0.001" />
+  <PARAM id="fDecay" value="0.12" />
+  <PARAM id="fSustain" value="0.2" />
+  <PARAM id="fRelease" value="0.08" />
+  <PARAM id="aAttack" value="0.001" />
+  <PARAM id="aDecay" value="0.2" />
+  <PARAM id="aSustain" value="0.7" />
+  <PARAM id="aRelease" value="0.05" />
+  <PARAM id="arpOn" value="1" />
+  <PARAM id="arpRate" value="1" />
+  <PARAM id="arpOctaves" value="1" />
+  <PARAM id="arpLength" value="0.6" />
+  <PARAM id="distType" value="1" />
+  <PARAM id="distAmount" value="0.6" />
+  <PARAM id="distTone" value="0.55" />
+  <PARAM id="master" value="-9.8" />
+</SynthPreset>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Grinder" category="Industrial" author="Redwing" version="1">
+  <PARAM id="voiceMode" value="1" />
+  <PARAM id="glide" value="0.03" />
+  <PARAM id="osc1Wave" value="1" />
+  <PARAM id="osc1Unison" value="3" />
+  <PARAM id="osc1Detune" value="0.2" />
+  <PARAM id="osc2Level" value="0.8" />
+  <PARAM id="cutoff" value="900" />
+  <PARAM id="reso" value="0.35" />
+  <PARAM id="lfoShape" value="2" />
+  <PARAM id="lfoRate" value="4.0" />
+  <PARAM id="lfoAmount" value="0.25" />
+  <PARAM id="aRelease" value="0.08" />
+  <PARAM id="distType" value="3" />
+  <PARAM id="distAmount" value="0.45" />
+  <PARAM id="distTone" value="0.5" />
+  <PARAM id="width" value="0.4" />
+</SynthPreset>

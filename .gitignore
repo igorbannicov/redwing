@@ -1,0 +1,9 @@
+build-ninja/
+build/
+Builds/
+*.user
+libs/ASIOSDK/
+libs/onnxruntime/
+Resources/models/htdemucs*.onnx
+check.log
+build-deb/

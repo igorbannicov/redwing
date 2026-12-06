@@ -1,0 +1,497 @@
+#include "PluginWindows.h"
+#include "PluginMenu.h"
+#include "Theme.h"
+
+namespace daw
+{
+using namespace theme;
+
+namespace
+{
+constexpr int listW = 230, buttonsH = 34, minEditorH = 300;
+
+juce::AudioProcessorEditor* makeEditor (juce::AudioPluginInstance& instance)
+{
+    auto* e = instance.hasEditor() ? instance.createEditorIfNeeded() : nullptr;
+    return e != nullptr ? e : new juce::GenericAudioProcessorEditor (instance);
+}
+}
+
+// One plugin's editor in a window of its own
+class PluginWindows::Float : public juce::DocumentWindow
+{
+public:
+    Float (PluginWindows& o, const juce::Uuid& track, const juce::Uuid& slot, juce::AudioPluginInstance& instance)
+        : juce::DocumentWindow (instance.getName(), bodyTop, juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton),
+          trackId (track), slotId (slot), owner (o), editor (makeEditor (instance))
+    {
+        setUsingNativeTitleBar (true);
+        setContentNonOwned (editor.get(), true);
+        setResizable (editor->isResizable(), false);
+        centreWithSize (getWidth(), getHeight());
+        setVisible (true);
+    }
+
+    ~Float() override { clearContentComponent(); }
+
+    void closeButtonPressed() override
+    {
+        juce::MessageManager::callAsync ([&o = owner, slot = slotId]
+        {
+            std::erase_if (o.floats, [&] (auto& f) { return f->slotId == slot; });
+        });
+    }
+
+    bool keyPressed (const juce::KeyPress& k) override { return owner.app.transportKey && owner.app.transportKey (k); }
+
+    const juce::Uuid trackId, slotId;
+
+private:
+    PluginWindows& owner;
+    std::unique_ptr<juce::AudioProcessorEditor> editor;
+};
+
+class PluginWindows::Panel : public juce::Component,
+                             public juce::DragAndDropContainer,   // rows are dragged to other tracks
+                             public juce::DragAndDropTarget,
+                             private juce::ListBoxModel,
+                             private Project::Listener,
+                             private juce::Timer
+{
+public:
+    Panel (PluginWindows& o, const juce::Uuid& track) : owner (o), app (o.app), trackId (track)
+    {
+        list.setModel (this);
+        list.setRowHeight (28);
+        list.setColour (juce::ListBox::backgroundColourId, cardTop);
+        list.setColour (juce::ListBox::outlineColourId, groove);
+        list.setOutlineThickness (1);
+        addAndMakeVisible (list);
+
+        for (auto* b : { &addBtn, &removeBtn, &upBtn, &downBtn })
+            addAndMakeVisible (*b);
+        addBtn.onClick = [this] { pluginmenu::showAddMenu (app, trackId, &addBtn); };
+        removeBtn.onClick = [this] { removePicked(); };
+        upBtn.onClick = [this] { move (-1); };
+        downBtn.onClick = [this] { move (1); };
+
+        count = slotCount();
+        list.updateContent();
+        pick (slotAt (0));
+        app.project.listeners.add (this);
+        startTimer (300);
+    }
+
+    ~Panel() override
+    {
+        app.project.listeners.remove (this);
+        editor.reset();   // before the plugin can go
+    }
+
+    std::function<void (int w, int h)> onWantsSize;
+
+    void release (const juce::Uuid& slot)
+    {
+        if (slot != picked)
+            return;
+        editor.reset();
+        picked = {};
+    }
+
+    // A plugin dropped on the chain goes where it is dropped, elsewhere in the window to the end
+    bool isInterestedInDragSource (const SourceDetails& d) override { return pluginmenu::isDrag (d.description); }
+    void itemDropped (const SourceDetails& d) override
+    {
+        const auto p = list.getLocalPoint (this, d.localPosition);
+        pluginmenu::drop (app, d.description, trackId, list.getLocalBounds().contains (p) ? list.getInsertionIndexForPosition (p.x, p.y) : -1);
+    }
+
+    juce::String title() const
+    {
+        auto* t = app.project.findTrack (trackId);
+        return TRANS ("FX: ") + (t != nullptr ? t->name : juce::String());
+    }
+
+    void pick (const juce::Uuid& slot)
+    {
+        if (slot == picked && (editor != nullptr || slot.isNull()))
+            return;
+        picked = slot;
+        editor.reset();
+        const int row = rowOf (slot);
+        picking = true;   // the list tells us about the selection we are making
+        if (row >= 0)
+            list.selectRow (row, false, true);
+        else
+            list.deselectAllRows();
+        picking = false;
+        ensureEditor();
+        updateButtons();
+        repaint();
+    }
+
+    void reportSize()
+    {
+        if (editor != nullptr && onWantsSize)
+            onWantsSize (listW + editor->getWidth(), juce::jmax (minEditorH, editor->getHeight()));
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds();
+        auto left = r.removeFromLeft (listW);
+        auto buttons = left.removeFromBottom (buttonsH).reduced (2, 4);
+        list.setBounds (left.reduced (4, 4));
+        const int w = buttons.getWidth() / 4;
+        addBtn.setBounds (buttons.removeFromLeft (w).reduced (2, 0));
+        removeBtn.setBounds (buttons.removeFromLeft (w).reduced (2, 0));
+        upBtn.setBounds (buttons.removeFromLeft (w).reduced (2, 0));
+        downBtn.setBounds (buttons.reduced (2, 0));
+        layoutEditor();
+    }
+
+    void lookAndFeelChanged() override
+    {
+        list.setColour (juce::ListBox::backgroundColourId, cardTop);
+        list.setColour (juce::ListBox::outlineColourId, groove);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (bodyTop);
+        if (editor == nullptr)
+        {
+            g.setColour (inkDim);
+            g.setFont (font (14.0f));
+            auto* t = app.project.findTrack (trackId);
+            const auto text = t == nullptr || t->plugins.empty() ? TRANS ("No plugins yet: click Add")
+                              : picked.isNull()                  ? TRANS ("Pick a plugin")
+                              : app.engine->pluginFailed (picked) ? TRANS ("This plugin is missing")
+                              : owner.findFloat (picked) != nullptr ? TRANS ("Open in its own window")
+                                                                  : TRANS ("Loading...");
+            g.drawText (text, getLocalBounds().withTrimmedLeft (listW), juce::Justification::centred);
+        }
+    }
+
+private:
+    // ListBoxModel
+    int getNumRows() override
+    {
+        auto* t = app.project.findTrack (trackId);
+        return t != nullptr ? (int) t->plugins.size() : 0;
+    }
+
+    void paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected) override
+    {
+        auto* t = app.project.findTrack (trackId);
+        if (t == nullptr || row >= (int) t->plugins.size())
+            return;
+        auto& s = t->plugins[(size_t) row];
+        const bool missing = app.engine->pluginFailed (s.id);
+        if (selected)
+        {
+            g.setColour (blue.withAlpha (0.2f));
+            g.fillRect (0, 0, w, h);
+        }
+        const bool on = app.engine->isSlotOn (s) && ! missing;
+        const float d = 12.0f, cy = (float) h * 0.5f;
+        g.setColour (on ? green : red);
+        g.fillEllipse (10.0f, cy - d * 0.5f, d, d);
+        g.setColour (ink.withAlpha (0.35f));
+        g.drawEllipse (10.0f, cy - d * 0.5f, d, d, 1.2f);
+        g.setColour (on ? ink : inkDim);
+        g.setFont (font (13.0f));
+        g.drawFittedText (s.desc.name + (missing ? TRANS ("  (missing)") : ""), 30, 0, w - 36, h, juce::Justification::centredLeft, 1);
+    }
+
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        auto* t = app.project.findTrack (trackId);
+        if (t == nullptr || row < 0 || row >= (int) t->plugins.size())
+            return;
+        if (e.x < 28)   // the dot: bypass
+        {
+            app.engine->setBypassed (t->plugins[(size_t) row].id, app.engine->isSlotOn (t->plugins[(size_t) row]));
+            list.repaint();
+        }
+    }
+
+    void selectedRowsChanged (int row) override
+    {
+        if (auto id = slotAt (row); ! id.isNull() && ! picking)
+            pick (id);
+    }
+
+    void listBoxItemDoubleClicked (int row, const juce::MouseEvent& e) override
+    {
+        const auto slot = slotAt (row);
+        if (slot.isNull() || e.x < 28)
+            return;
+        pick (slot);
+        if (owner.findFloat (slot) == nullptr)
+            editor.reset();   // a plugin has one editor at a time
+        owner.openFloat (trackId, slot);
+        repaint();
+    }
+
+    juce::var getDragSourceDescription (const juce::SparseSet<int>& rows) override
+    {
+        const auto slot = slotAt (rows[0]);
+        return slot.isNull() ? juce::var() : juce::var (pluginmenu::dragText (trackId, slot));
+    }
+
+    void deleteKeyPressed (int) override { removePicked(); }
+
+    // Project::Listener
+    void structureChanged() override { sync(); }
+
+    void timerCallback() override
+    {
+        list.repaint();   // the switch may have been clicked in the plugin's own window
+        if (editor == nullptr && ! picked.isNull())
+        {
+            ensureEditor();
+            repaint();
+        }
+    }
+
+    int slotCount() const
+    {
+        auto* t = app.project.findTrack (trackId);
+        return t != nullptr ? (int) t->plugins.size() : 0;
+    }
+
+    juce::Uuid slotAt (int row) const
+    {
+        auto* t = app.project.findTrack (trackId);
+        return t != nullptr && row >= 0 && row < (int) t->plugins.size() ? t->plugins[(size_t) row].id : juce::Uuid::null();
+    }
+
+    int rowOf (const juce::Uuid& slot) const
+    {
+        if (auto* t = app.project.findTrack (trackId))
+            for (size_t i = 0; i < t->plugins.size(); ++i)
+                if (t->plugins[i].id == slot)
+                    return (int) i;
+        return -1;
+    }
+
+    // The list changed (add, remove, move): follow the pick, or the newest plugin when one was added
+    void sync()
+    {
+        const int now = slotCount();
+        list.updateContent();
+        const auto want = now > count ? slotAt (now - 1) : picked;
+        count = now;
+        if (rowOf (want) < 0)
+        {
+            editor.reset();
+            picked = {};
+            pick (slotAt (0));
+        }
+        else
+        {
+            const bool same = want == picked;
+            pick (want);
+            if (same)
+                list.selectRow (rowOf (picked), false, false);
+        }
+        updateButtons();
+        list.repaint();
+        repaint();
+    }
+
+    void ensureEditor()
+    {
+        if (editor != nullptr || picked.isNull() || owner.findFloat (picked) != nullptr)
+            return;
+        auto* instance = app.engine->getPluginInstance (picked);
+        if (instance == nullptr)
+            return;
+        editor.reset (makeEditor (*instance));
+        addAndMakeVisible (*editor);
+        if (onWantsSize)
+            onWantsSize (listW + editor->getWidth(), juce::jmax (minEditorH, editor->getHeight()));
+        layoutEditor();
+        repaint();
+    }
+
+    void layoutEditor()
+    {
+        if (editor == nullptr)
+            return;
+        auto area = getLocalBounds().withTrimmedLeft (listW);
+        if (editor->isResizable() && ! area.isEmpty())   // before the panel has a size it would squash the editor to nothing
+            editor->setBounds (area);
+        else
+            editor->setTopLeftPosition (area.getX(), area.getY());
+    }
+
+    void updateButtons()
+    {
+        const bool any = rowOf (picked) >= 0;
+        removeBtn.setEnabled (any);
+        upBtn.setEnabled (any && rowOf (picked) > 0);
+        downBtn.setEnabled (any && rowOf (picked) + 1 < slotCount());
+    }
+
+    void removePicked()
+    {
+        const auto slot = picked;
+        if (rowOf (slot) < 0)
+            return;
+        editor.reset();   // the editor goes before its plugin
+        std::erase_if (owner.floats, [&] (auto& f) { return f->slotId == slot; });
+        picked = {};
+        app.engine->removePlugin (trackId, slot);
+        sync();
+    }
+
+    void move (int by)
+    {
+        auto* t = app.project.findTrack (trackId);
+        const int i = rowOf (picked);
+        if (t == nullptr || i < 0 || i + by < 0 || i + by >= (int) t->plugins.size())
+            return;
+        std::swap (t->plugins[(size_t) i], t->plugins[(size_t) (i + by)]);
+        app.project.sendStructure();
+    }
+
+    PluginWindows& owner;
+    AppState& app;
+    juce::Uuid trackId, picked;
+    int count = 0;
+    bool picking = false;
+    juce::ListBox list;
+    juce::TextButton addBtn { TRANS ("Add") }, removeBtn { TRANS ("Remove") }, upBtn { TRANS ("Up") }, downBtn { TRANS ("Down") };
+    std::unique_ptr<juce::AudioProcessorEditor> editor;
+};
+
+class PluginWindows::Window : public juce::DocumentWindow
+{
+public:
+    Window (PluginWindows& o, const juce::Uuid& track)
+        : juce::DocumentWindow ({}, bodyTop, juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton),
+          trackId (track), owner (o)
+    {
+        setUsingNativeTitleBar (true);
+        auto* p = new Panel (o, track);
+        panel = p;
+        // Sized from the editor before any layout: a resizable editor would otherwise be squashed to a default size
+        p->onWantsSize = [p] (int w, int h) { p->setSize (w, h); };
+        p->reportSize();   // the editor was made before anyone listened
+        if (p->getWidth() == 0)
+            p->setSize (listW + 480, minEditorH);
+        setContentOwned (p, true);
+        setResizable (true, false);
+        p->onWantsSize = [this] (int w, int h) { setContentComponentSize (w, h); };
+        setName (p->title());
+        centreWithSize (getWidth(), getHeight());
+        setVisible (true);
+    }
+
+    void closeButtonPressed() override
+    {
+        juce::MessageManager::callAsync ([this]
+        {
+            std::erase_if (owner.windows, [&] (auto& w) { return w.get() == this; });
+        });
+    }
+
+    bool keyPressed (const juce::KeyPress& k) override { return owner.app.transportKey && owner.app.transportKey (k); }
+
+    juce::Uuid trackId;
+    Panel* panel = nullptr;
+
+private:
+    PluginWindows& owner;
+};
+
+namespace
+{
+AppState* keyApp = nullptr;
+}
+
+// Plugins call this for keys their embedded window got (see plugins/Shared/HostKey.h)
+extern "C" __attribute__ ((visibility ("default"))) bool redwing_transport_key (int keyCode, int modifiers, unsigned int textChar)
+{
+    return keyApp != nullptr && keyApp->transportKey
+        && keyApp->transportKey (juce::KeyPress (keyCode, juce::ModifierKeys (modifiers), (juce::juce_wchar) textChar));
+}
+
+PluginWindows::PluginWindows (AppState& a) : app (a) { keyApp = &a; }
+
+PluginWindows::~PluginWindows() { closeAll(); keyApp = nullptr; }
+
+void PluginWindows::closeAll()
+{
+    floats.clear();
+    windows.clear();
+}
+
+void PluginWindows::themeChanged()
+{
+    for (auto& w : windows)
+    {
+        w->setBackgroundColour (bodyTop);
+        w->sendLookAndFeelChange();
+    }
+    for (auto& f : floats)
+    {
+        f->setBackgroundColour (bodyTop);
+        f->sendLookAndFeelChange();
+    }
+}
+
+PluginWindows::Float* PluginWindows::findFloat (const juce::Uuid& slotId) const
+{
+    for (auto& f : floats)
+        if (f->slotId == slotId)
+            return f.get();
+    return nullptr;
+}
+
+void PluginWindows::openFloat (const juce::Uuid& trackId, const juce::Uuid& slotId)
+{
+    if (auto* f = findFloat (slotId))
+        f->toFront (true);
+    else if (auto* instance = app.engine->getPluginInstance (slotId))
+        floats.push_back (std::make_unique<Float> (*this, trackId, slotId, *instance));
+}
+
+void PluginWindows::show (const juce::Uuid& trackId, const juce::Uuid& slotId)
+{
+    if (app.project.findTrack (trackId) == nullptr)
+        return;
+    for (auto& w : windows)
+        if (w->trackId == trackId)
+        {
+            if (! slotId.isNull())
+                w->panel->pick (slotId);
+            w->toFront (true);
+            return;
+        }
+
+    windows.push_back (std::make_unique<Window> (*this, trackId));
+    if (! slotId.isNull())
+        windows.back()->panel->pick (slotId);
+}
+
+void PluginWindows::release (const juce::Uuid& slotId)
+{
+    std::erase_if (floats, [&] (auto& f) { return f->slotId == slotId; });
+    for (auto& w : windows)
+        w->panel->release (slotId);
+}
+
+void PluginWindows::closeFor (const juce::Uuid& trackId)
+{
+    if (trackId.isNull())
+    {
+        closeAll();
+        return;
+    }
+    std::erase_if (floats, [&] (auto& f) { return f->trackId == trackId; });
+    std::erase_if (windows, [&] (auto& w) { return w->trackId == trackId; });
+}
+}

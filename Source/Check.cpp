@@ -1,0 +1,1547 @@
+#include "Check.h"
+#include "Api/Api.h"
+#include "Core/AudioToMidi.h"
+#include "Core/Chords.h"
+#include "Core/Engine.h"
+#include "Core/Glue.h"
+#include "Core/MixAnalysis.h"
+#include "Ui/Shortcuts.h"
+#include "Ui/Theme.h"
+#include "Core/Mp3.h"
+#include "Core/StemSeparation.h"
+#include "Core/Stretch.h"
+#include "Core/TempoDetect.h"
+#include "Core/PluginScan.h"
+
+namespace daw
+{
+namespace
+{
+struct Reporter
+{
+    juce::String log;
+    int failures = 0;
+
+    void check (bool ok, const juce::String& what)
+    {
+        log << (ok ? "ok    " : "FAIL  ") << what << "\n";
+        if (! ok)
+            ++failures;
+    }
+};
+
+// Writes a mono sine wave file
+juce::File makeSine (const juce::File& folder, double rate, double seconds, double freq, float amp, const juce::String& name = "sine.wav")
+{
+    folder.createDirectory();
+    auto file = folder.getChildFile (name);
+    file.deleteFile();
+    auto writer = makeWavWriter (file, rate, 1);
+    juce::AudioBuffer<float> b (1, (int) (rate * seconds));
+    for (int i = 0; i < b.getNumSamples(); ++i)
+        b.setSample (0, i, amp * (float) std::sin (juce::MathConstants<double>::twoPi * freq * i / rate));
+    writer->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    return file;
+}
+
+struct Rendered
+{
+    juce::AudioBuffer<float> data;
+    double rate = 48000.0;
+
+    float peak (int ch, double from, double to) const
+    {
+        const int a = juce::jmax (0, (int) (from * rate)), b = juce::jmin (data.getNumSamples(), (int) (to * rate));
+        return b > a ? data.getMagnitude (ch, a, b - a) : 0.0f;
+    }
+
+    int zeroCrossings (double from, double to) const
+    {
+        const int a = (int) (from * rate), b = (int) (to * rate);
+        int n = 0;
+        auto* p = data.getReadPointer (0);
+        for (int i = a + 1; i < b; ++i)
+            if ((p[i - 1] < 0.0f) != (p[i] < 0.0f))
+                ++n;
+        return n;
+    }
+};
+
+bool read (const juce::File& f, juce::AudioFormatManager& fm, Rendered& out)
+{
+    std::unique_ptr<juce::AudioFormatReader> r (fm.createReaderFor (f));
+    if (r == nullptr)
+        return false;
+    out.rate = r->sampleRate;
+    out.data.setSize (2, (int) r->lengthInSamples);
+    r->read (&out.data, 0, (int) r->lengthInSamples, 0, true, true);
+    return true;
+}
+
+bool waitForMedia (MediaPool& pool, const juce::File& file)
+{
+    auto m = pool.get (file);
+    for (int i = 0; i < 500 && ! m->ready && ! m->failed; ++i)
+        juce::Thread::sleep (10);
+    return m->ready;
+}
+
+// One HTTP POST to the remote control; the whole answer (head and body)
+juce::String httpPost (int port, const juce::String& token, const juce::String& body)
+{
+    juce::StreamingSocket s;
+    if (! s.connect ("127.0.0.1", port, 5000))
+        return "connect failed";
+    const auto request = "POST /call HTTP/1.1\r\nHost: 127.0.0.1:" + juce::String (port) + "\r\n"
+                         + (token.isNotEmpty() ? "Authorization: Bearer " + token + "\r\n" : juce::String())
+                         + "Content-Type: application/json\r\nContent-Length: " + juce::String ((int) body.getNumBytesAsUTF8())
+                         + "\r\nConnection: close\r\n\r\n" + body;
+    s.write (request.toRawUTF8(), (int) request.getNumBytesAsUTF8());
+    juce::MemoryBlock in;
+    char buffer[4096];
+    while (s.waitUntilReady (true, 20000))
+    {
+        const int n = s.read (buffer, (int) sizeof (buffer), false);
+        if (n <= 0)
+            break;
+        in.append (buffer, (size_t) n);
+    }
+    return juce::String::fromUTF8 ((const char*) in.getData(), (int) in.getSize());
+}
+}
+
+int runChecks (const juce::File& logFile)
+{
+    Reporter rep;
+    const auto work = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("DawCheck");
+    work.deleteRecursively();
+
+    juce::AudioPluginFormatManager plugins;
+    MediaPool pool;
+    Project project;
+    project.reset (work);
+    Engine engine (project, plugins, pool);
+
+    const auto sine = makeSine (work.getChildFile ("Media"), 44100.0, 2.0, 1000.0, 0.5f);   // 44.1 kHz on purpose: the engine runs at 48 kHz
+    rep.check (waitForMedia (pool, sine), "media loads");
+
+    auto& a = project.addTrack();
+    Clip c;
+    c.file = sine;
+    c.name = "sine";
+    c.start = 1.0;
+    c.length = 1.0;
+    c.offset = 0.5;
+    a.clips.push_back (c);
+    project.sendClips();
+
+    Rendered r;
+    const auto out = work.getChildFile ("out.wav");
+    auto res = engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+    rep.check (res.ok && read (out, pool.formatManager(), r), "render writes a file");
+    rep.check (std::abs (r.data.getNumSamples() - 3 * 48000) <= 512, "render length is 3 s");
+    rep.check (r.peak (0, 0.0, 0.99) < 1.0e-4f, "silent before the clip");
+    rep.check (r.peak (0, 2.01, 2.99) < 1.0e-4f, "silent after the clip");
+    rep.check (std::abs (r.peak (0, 1.1, 1.9) - 0.5f) < 0.02f, "clip plays at unity gain (peak " + juce::String (r.peak (0, 1.1, 1.9), 3) + ")");
+    rep.check (r.peak (0, 1.1, 1.9) == r.peak (1, 1.1, 1.9), "mono clip is centred");
+    const int zc = r.zeroCrossings (1.2, 1.7);
+    rep.check (std::abs (zc - 1000) <= 4, "resampled 44.1 kHz file keeps its pitch (" + juce::String (zc) + " crossings in 0.5 s)");
+    rep.check (r.peak (0, 1.0, 1.0005) < 0.2f, "clip starts with a fade-in");
+
+    // render options: part of the project, other sample rates and bit depths
+    for (auto [rate, bits] : { std::pair<double, int> { 96000.0, 16 }, { 44100.0, 32 } })
+    {
+        const auto file = work.getChildFile ("fmt-" + juce::String (bits) + ".wav");
+        const auto part = engine.renderToFile (file, 1.0, 2.0, 0.0, {}, { rate, bits });
+        std::unique_ptr<juce::AudioFormatReader> reader (pool.formatManager().createReaderFor (file));
+        rep.check (part.ok && reader != nullptr && std::abs (reader->sampleRate - rate) < 1.0 && (int) reader->bitsPerSample == bits
+                       && std::abs ((double) reader->lengthInSamples - rate) <= 600.0,
+                   "render of 1 s at " + juce::String (rate) + " Hz, " + juce::String (bits) + " bit");
+    }
+
+    a.volumeDb = -6.0f;
+    project.sendMix();
+    engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+    read (out, pool.formatManager(), r);
+    rep.check (std::abs (r.peak (0, 1.1, 1.9) - 0.25f) < 0.02f, "volume -6 dB halves the level");
+
+    a.volumeDb = 0.0f;
+    a.pan = -1.0f;
+    project.sendMix();
+    engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+    read (out, pool.formatManager(), r);
+    rep.check (r.peak (0, 1.1, 1.9) > 0.45f && r.peak (1, 1.1, 1.9) < 1.0e-4f, "pan left silences the right channel");
+
+    a.pan = 0.0f;
+    a.eq = { { 1000.0f, -12.0f, 1.0f } };
+    project.sendMix();
+    engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+    read (out, pool.formatManager(), r);
+    rep.check (std::abs (r.peak (0, 1.3, 1.9) - 0.5f * 0.251f) < 0.02f, "a -12 dB bell at 1 kHz cuts a 1 kHz tone to a quarter (peak " + juce::String (r.peak (0, 1.3, 1.9), 3) + ")");
+    a.eq.clear();
+    project.sendMix();
+
+    // undo of the mix values, when the checkpoint asks for them
+    project.checkpoint (false, true);
+    a.volumeDb = -9.0f;
+    a.eq = { { 500.0f, -3.0f, 1.0f } };
+    project.masterDb = -3.0f;
+    project.sendMix();
+    project.undo();
+    rep.check (a.volumeDb == 0.0f && a.eq.empty() && project.masterDb == 0.0f, "undo brings back the faders and EQ cuts of a mix checkpoint");
+    project.redo();
+    rep.check (a.volumeDb == -9.0f && project.masterDb == -3.0f, "redo does it again");
+    project.undo();
+
+    a.mute = true;
+    project.sendMix();
+    engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+    read (out, pool.formatManager(), r);
+    rep.check (r.peak (0, 0.0, 3.0) < 1.0e-4f, "mute silences the track");
+
+    a.mute = false;
+    auto& b = project.addTrack();
+    Clip c2 = c;
+    c2.id = juce::Uuid();
+    c2.start = 0.0;
+    b.clips.push_back (c2);
+    project.sendClips();
+    b.solo = true;
+    project.sendMix();
+    engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+    read (out, pool.formatManager(), r);
+    rep.check (r.peak (0, 0.1, 0.9) > 0.45f && r.peak (0, 1.1, 1.9) < 1.0e-4f, "solo plays only the soloed track");
+
+    b.solo = false;
+    project.sendMix();
+    engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+    read (out, pool.formatManager(), r);
+    rep.check (r.peak (0, 0.1, 0.9) > 0.45f && r.peak (0, 1.1, 1.9) > 0.45f, "both tracks play without solo");
+
+    // routing: through a bus, sends (post and pre fader), solo, device outputs, save/load, deleting the bus
+    {
+        auto& bus = project.addTrack();
+        const auto busId = bus.id;
+        b.mute = true;   // only track a plays: 0.5 from 1 s to 2 s
+        auto render = [&]
+        {
+            engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+            read (out, pool.formatManager(), r);
+            return r.peak (0, 1.1, 1.9);
+        };
+        auto near = [] (float v, float want) { return std::abs (v - want) < 0.02f; };
+
+        a.out.kind = Output::Kind::track;
+        a.out.track = busId;
+        bus.volumeDb = -6.0f;
+        project.sendStructure();
+        rep.check (near (render(), 0.25f), "a track plays through a bus (bus fader -6 dB halves it)");
+        rep.check (! project.canRoute (busId, a.id) && project.canRoute (a.id, busId), "a routing loop is refused");
+
+        bus.volumeDb = 0.0f;
+        a.out = {};
+        Send send;
+        send.dest = busId;
+        send.db = -6.0f;
+        a.sends.push_back (send);
+        project.sendStructure();
+        rep.check (near (render(), 0.75f), "post-fader send adds the bus to the direct sound");
+        a.volumeDb = -6.0f;
+        project.sendMix();
+        rep.check (near (render(), 0.375f), "post-fader send follows the track fader");
+        a.sends[0].preFader = true;
+        project.sendStructure();
+        rep.check (near (render(), 0.5f), "pre-fader send ignores the track fader");
+        a.sends[0].mute = true;
+        project.sendMix();
+        rep.check (near (render(), 0.25f), "a muted send is silent");
+        a.sends[0].mute = false;
+        a.volumeDb = 0.0f;
+        project.sendMix();
+
+        project.save();
+        Project again;
+        again.load (project.projectFile());
+        rep.check (again.tracks[0]->sends.size() == 1 && again.tracks[0]->sends[0].dest == busId && again.tracks[0]->sends[0].preFader
+                       && std::abs (again.tracks[0]->sends[0].db + 6.0f) < 1.0e-4f,
+                   "sends save and load");
+
+        a.sends.clear();
+        a.out.kind = Output::Kind::track;
+        a.out.track = busId;
+        a.solo = true;
+        project.sendStructure();
+        rep.check (near (render(), 0.5f), "soloing a track keeps the bus it plays through audible");
+        a.solo = false;
+        project.sendMix();
+
+        engine.setNumOutputs (4);
+        a.out = {};
+        a.out.kind = Output::Kind::hardware;
+        a.out.channel = 2;
+        project.sendStructure();
+        rep.check (render() < 1.0e-4f, "a track on another device output is not in the master mix");
+        project.masterOut = 2;
+        project.sendStructure();
+        rep.check (near (render(), 0.5f), "the master can play on another device output pair");
+        a.out = {};
+        project.sendStructure();
+        rep.check (near (render(), 0.5f), "the master mix is rendered from its own channels");
+
+        a.out.kind = Output::Kind::track;
+        a.out.track = busId;
+        project.masterOut = 0;
+        engine.setNumOutputs (2);
+        project.removeTrack (busId);
+        rep.check (a.out.kind == Output::Kind::master, "deleting a bus sends its tracks back to the master");
+        b.mute = false;
+        project.sendMix();
+
+        // folders: tracks inside play through the folder, can be hidden, solo with it, and move up when it is deleted
+        auto& folder = project.addTrack();
+        const auto folderId = folder.id;
+        project.setFolder (b.id, folderId);
+        rep.check (project.tracks.size() == 3 && project.tracks[1]->id == folderId && project.tracks[2]->id == b.id
+                       && b.parent == folderId && b.out.kind == Output::Kind::track && b.out.track == folderId,
+                   "a track moved into a folder follows it and plays through it");
+        rep.check (project.isFolder (folderId) && project.depth (b) == 1 && ! project.isFolder (b.id), "folder and depth are known");
+        folder.volumeDb = -6.0f;
+        project.sendMix();
+        render();
+        rep.check (near (r.peak (0, 0.1, 0.9), 0.25f) && near (r.peak (0, 1.1, 1.9), 0.5f), "the folder fader scales the tracks inside, not the others");
+        folder.solo = true;
+        folder.volumeDb = 0.0f;
+        project.sendMix();
+        render();
+        rep.check (near (r.peak (0, 0.1, 0.9), 0.5f) && r.peak (0, 1.1, 1.9) < 1.0e-4f, "soloing a folder solos the tracks inside it");
+        folder.solo = false;
+        project.sendMix();
+        folder.collapsed = true;
+        rep.check (project.visibleCount() == 2 && project.visibleRow (2) == -1 && project.visibleRow (1) == 1 && project.trackAtRow (1) == 1,
+                   "a closed folder hides the tracks inside");
+        folder.collapsed = false;
+        project.save();
+        Project again2;
+        again2.load (project.projectFile());
+        rep.check (again2.tracks.size() == 3 && again2.tracks[2]->parent == folderId, "folders save and load");
+        project.removeTrack (folderId);
+        rep.check (project.tracks.size() == 2 && project.tracks[1]->id == b.id && b.parent.isNull() && b.out.kind == Output::Kind::master,
+                   "deleting a folder moves the tracks inside it up");
+
+        {
+            const auto x = project.addTrack().id, y = project.addTrack().id;
+            PluginSlot first, second;
+            first.desc.name = "first";
+            second.desc.name = "second";
+            project.findTrack (x)->plugins = { first, second };
+            Envelope env;
+            env.target = "plugin:" + first.id.toString() + ":0";
+            project.findTrack (x)->envelopes.push_back (env);
+            engine.movePlugin (x, first.id, y, -1, false);
+            auto* tx = project.findTrack (x);
+            auto* ty = project.findTrack (y);
+            rep.check (tx->plugins.size() == 1 && ty->plugins.size() == 1 && ty->plugins[0].id == first.id && tx->envelopes.empty() && ty->envelopes.size() == 1,
+                       "a plugin moves to another track with its envelopes");
+            engine.movePlugin (x, second.id, y, 0, true);
+            rep.check (tx->plugins.size() == 1 && ty->plugins.size() == 2 && ty->plugins[0].desc.name == "second" && ty->plugins[0].id != second.id,
+                       "a copied plugin is a new one at the place it was dropped");
+            engine.movePlugin (y, first.id, y, 0, false);
+            rep.check (ty->plugins[0].id == first.id, "a plugin can be dragged up its own chain");
+            engine.moveChain (y, x, false);
+            rep.check (ty->plugins.empty() && tx->plugins.size() == 3 && tx->envelopes.size() == 1, "the FX button carries the whole chain");
+            rep.check (project.undo() && project.findTrack (y)->plugins.size() == 2 && project.findTrack (x)->plugins.size() == 1 && project.findTrack (y)->envelopes.size() == 1,
+                       "and one undo brings it back");
+            rep.check (project.redo() && project.findTrack (x)->plugins.size() == 3 && project.findTrack (y)->plugins.empty(), "and redo moves it again");
+            project.undo();
+            for (int i = 0; i < 3; ++i)
+                project.undo();
+            project.removeTrack (x);
+            project.removeTrack (y);
+        }
+
+        const auto before = project.tracks.size();
+        auto& kit = project.addDrumKit();
+        rep.check (project.tracks.size() == before + 9 && project.isFolder (kit.id) && project.tracks.back()->name == "Overhead R"
+                       && project.tracks.back()->out.track == kit.id && project.tracks.back()->pan > 0.0f,
+                   "a drum kit is a folder with eight tracks playing through it");
+        rep.check (project.undo() && project.tracks.size() == before, "undo removes the whole drum kit at once");
+        const auto kitId = project.addDrumKit().id;
+        project.removeTrack (kitId, true);
+        rep.check (project.tracks.size() == before, "deleting a folder with its tracks removes them all");
+        rep.check (project.undo() && project.tracks.size() == before + 9, "and one undo brings them back");
+        project.undo();
+        auto& fed = project.addOutputTrack (a.id, 2, "Out 3");
+        const auto fedId = fed.id;
+        rep.check (fed.fedBy == a.id && fed.fedBus == 2 && ! project.canRoute (fedId, a.id), "a track for an instrument output cannot feed back");
+        project.undo();
+        project.checkpoint();
+        project.setFolder (b.id, a.id);
+        rep.check (project.undo() && b.parent.isNull() && b.out.kind == Output::Kind::master, "undo takes a track out of the folder it was moved into");
+
+        // what drag and drop does: place a track next to another, into a folder, and route by dropping
+        auto& c3 = project.addTrack();
+        const auto c3Id = c3.id;
+        project.moveBeside (c3Id, a.id, false);
+        rep.check (project.tracks[0]->id == c3Id && project.tracks[1]->id == a.id, "a track can be dropped before another");
+        project.moveBeside (c3Id, b.id, true);
+        rep.check (project.tracks[1]->id == b.id && project.tracks[2]->id == c3Id, "a track can be dropped after another");
+        project.setFolder (c3Id, a.id);
+        project.moveBeside (b.id, c3Id, false);
+        rep.check (project.tracks[0]->id == a.id && project.tracks[1]->id == b.id && project.tracks[2]->id == c3Id
+                       && b.parent == a.id && c3.parent == a.id,
+                   "dropping beside a track in a folder puts the track in that folder");
+        project.moveBeside (a.id, c3Id, true);
+        rep.check (project.tracks[0]->id == a.id && a.parent.isNull(), "a folder cannot be dropped into itself");
+        project.setFolder (b.id, juce::Uuid::null());
+        project.removeTrack (c3Id);
+        rep.check (project.tracks.size() == 2 && project.tracks[0]->id == a.id && b.parent.isNull() && b.out.kind == Output::Kind::master,
+                   "dropping out of a folder returns the track to the master");
+
+        rep.check (project.addSend (a.id, b.id) && ! project.addSend (a.id, b.id) && ! project.addSend (b.id, a.id),
+                   "dropping a send: made once, and not when it would loop");
+        a.sends.clear();
+        rep.check (project.routeOutput (a.id, b.id) && a.out.track == b.id && ! project.routeOutput (b.id, a.id)
+                       && project.routeOutput (a.id, juce::Uuid::null()) && a.out.kind == Output::Kind::master,
+                   "dropping an output: to a track, refused when it would loop, and to the master");
+
+        // a damaged project file must not break the track list
+        auto damaged = project.toVar();
+        auto* list = damaged["tracks"].getArray();
+        list->getReference (0).getDynamicObject()->setProperty ("parent", b.id.toString());
+        list->getReference (1).getDynamicObject()->setProperty ("parent", a.id.toString());
+        Project loopy;
+        rep.check (loopy.fromVar (damaged) && loopy.tracks.size() == 2 && loopy.depth (*loopy.tracks[0]) + loopy.depth (*loopy.tracks[1]) <= 1,
+                   "a folder loop in a project file is broken on load");
+        list->getReference (0).getDynamicObject()->setProperty ("parent", juce::Uuid().toString());
+        list->getReference (1).getDynamicObject()->setProperty ("parent", a.id.toString());
+        Project orphan;
+        rep.check (orphan.fromVar (damaged) && orphan.tracks.size() == 2 && orphan.tracks[0]->parent.isNull() && orphan.tracks[1]->parent == a.id,
+                   "a missing folder in a project file is dropped on load");
+    }
+
+    // undo restores the arrangement
+    project.checkpoint();
+    a.clips.clear();
+    project.sendClips();
+    rep.check (project.undo() && a.clips.size() == 1, "undo brings the clip back");
+    rep.check (project.redo() && a.clips.empty(), "redo removes it again");
+    project.undo();
+
+    // deleting a track can be undone: it comes back in place with its clips and settings
+    {
+        a.volumeDb = -3.0f;
+        a.pan = 0.25f;
+        project.sendMix();
+        const auto victim = a.id;
+        const auto count = project.tracks.size();
+        const auto clipCount = a.clips.size();
+        project.removeTrack (victim);
+        rep.check (project.tracks.size() == count - 1 && project.findTrack (victim) == nullptr, "a track can be deleted");
+        rep.check (project.undo() && project.tracks.size() == count && project.tracks[0]->id == victim, "undo brings the deleted track back in place");
+        auto* back = project.findTrack (victim);
+        rep.check (back != nullptr && back->clips.size() == clipCount && back->volumeDb == -3.0f && back->pan == 0.25f,
+                   "the restored track keeps its clips, volume and pan");
+        rep.check (project.redo() && project.findTrack (victim) == nullptr, "redo deletes it again");
+        project.undo();
+        project.tracks[0]->volumeDb = 0.0f;
+        project.tracks[0]->pan = 0.0f;
+        project.sendMix();
+
+        const auto before = project.tracks.size();
+        project.addTrack();
+        rep.check (project.undo() && project.tracks.size() == before, "undo removes a track that was just added");
+    }
+
+    // takes of a clip survive a round trip
+    project.tracks[0]->clips[0].takes.push_back ({ sine, 0.25, { { 0.5, 0.75 } } });
+    project.tracks[0]->clips[0].stretch = { { 0.9, 1.0 }, { 1.2, 1.5 } };
+    // save and load
+    project.save();
+    Project loaded;
+    rep.check (loaded.load (project.projectFile()) && loaded.tracks.size() == 2 && loaded.tracks[0]->clips.size() == 1
+                   && std::abs (loaded.tracks[0]->clips[0].offset - 0.5) < 1.0e-9,
+               "project saves and loads");
+    rep.check (loaded.tracks[0]->clips[0].takes.size() == 1 && loaded.tracks[0]->clips[0].takes[0].file == sine
+                   && std::abs (loaded.tracks[0]->clips[0].takes[0].offset - 0.25) < 1.0e-9
+                   && loaded.tracks[0]->clips[0].takes[0].stretch.size() == 1 && loaded.tracks[0]->clips[0].stretch.size() == 2
+                   && std::abs (loaded.tracks[0]->clips[0].stretch[1].pos - 1.5) < 1.0e-9,
+               "takes and stretch markers of a clip save and load");
+    project.tracks[0]->clips[0].stretch.clear();   // the sound is rendered later by the app, not by this check
+
+    Project::backupIntervalSeconds = 0.0;   // every save makes a backup in this test
+    // MIDI clip survives a round trip
+    auto& m = project.addTrack();
+    Clip mc;
+    mc.type = Clip::Type::midi;
+    mc.start = 0.0;
+    mc.length = 2.0;
+    mc.notes.push_back ({ 0.5, 0.25, 64, 90 });
+    m.clips.push_back (mc);
+    project.save();
+    Project loaded2;
+    loaded2.load (project.projectFile());
+    rep.check (loaded2.tracks.size() == 3 && loaded2.tracks[2]->clips.size() == 1 && loaded2.tracks[2]->clips[0].notes.size() == 1
+                   && loaded2.tracks[2]->clips[0].notes[0].note == 64,
+               "MIDI clip saves and loads");
+    m.clips[0].cc = { { 0.5, 1, 100 }, { 1.0, CcEvent::pitchBend, 12000 } };
+    project.save();
+    Project loaded3;
+    loaded3.load (project.projectFile());
+    rep.check (loaded3.tracks[2]->clips[0].cc.size() == 2 && loaded3.tracks[2]->clips[0].cc[1].controller == CcEvent::pitchBend
+                   && loaded3.tracks[2]->clips[0].cc[1].value == 12000 && loaded3.tracks[2]->clips[0].notes.size() == 1,
+               "MIDI controllers and pitch bend save and load");
+    m.clips[0].cc.clear();
+    project.save();
+
+    // an unsaved session lives in /tmp; Save as and Rename take the media along
+    {
+        const auto oldRoot = Project::sessionsRoot();
+        Project::sessionsRoot() = work.getChildFile ("Named");
+        Project p;
+        rep.check (p.isUntitled(), "a new session is unsaved, under " + Project::unsavedRoot().getFullPathName());
+        const auto temp = p.folder;
+        p.mediaFolder().createDirectory();
+        const auto wav = p.mediaFolder().getChildFile ("a.wav");
+        wav.replaceWithText ("x");
+        Clip clip;
+        clip.file = wav;
+        p.addTrack().clips.push_back (clip);
+        p.checkpoint();
+        const auto song = Project::sessionsRoot().getChildFile ("Song");
+        auto follows = [&] (const juce::File& dir)
+        {
+            Project again;
+            return p.folder == dir && p.tracks[0]->clips[0].file == dir.getChildFile ("Media/a.wav")
+                && again.load (p.projectFile()) && again.tracks[0]->clips[0].file.existsAsFile();
+        };
+        rep.check (p.saveAs (song) && ! p.isUntitled() && follows (song), "save as moves the media paths");
+        rep.check (p.rename ("Other") && follows (Project::sessionsRoot().getChildFile ("Other")), "renaming keeps the media");
+        rep.check (p.undo() && p.tracks[0]->clips[0].file.existsAsFile(), "undo after renaming still finds the media");
+        Project taken;
+        rep.check (! taken.saveAs (p.folder), "save as refuses a folder with something in it");
+        temp.deleteRecursively();
+        Project::sessionsRoot() = oldRoot;
+    }
+
+    // one-file package with the media inside
+    {
+        const auto oldRoot = Project::sessionsRoot();
+        Project::sessionsRoot() = work.getChildFile ("Unpacked");
+        const auto pkg = work.getChildFile ("pack.redwingz");
+        const auto error = project.savePackage (pkg);
+        const auto unpacked = Project::unpackPackage (pkg);
+        Project fromPackage;
+        rep.check (error.isEmpty() && unpacked.existsAsFile() && fromPackage.load (unpacked) && fromPackage.tracks.size() == project.tracks.size()
+                       && fromPackage.tracks[0]->clips[0].file.existsAsFile() && fromPackage.tracks[0]->clips[0].file.isAChildOf (unpacked.getParentDirectory()),
+                   "a package unpacks into a session with its media");
+        Project::sessionsRoot() = oldRoot;
+    }
+    const auto backups = work.getChildFile ("Backups").findChildFiles (juce::File::findFiles, false, "*.redwing");
+    rep.check (! backups.isEmpty(), "saving keeps backups of the previous session file (" + juce::String (backups.size()) + ")");
+    if (! backups.isEmpty())
+    {
+        Project fromBackup;
+        rep.check (fromBackup.load (backups[0]) && fromBackup.folder == work && ! fromBackup.tracks.empty(), "a backup opens into its own session folder");
+    }
+
+    // Plugin scan and VST3 hosting: scan our plugins' builds, load its Compressor on a track and render through it
+    plugins.addFormat (new juce::VST3PluginFormat());
+    juce::KnownPluginList known;
+    juce::StringArray failed;
+    // Redwing is built into Builds/, the plugins into Builds/VST3
+    const auto ours = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("VST3");
+    if (! ours.isDirectory())
+        rep.log << "skip  no plugin build found, scanning and hosting not checked\n";
+    else
+    {
+        const int added = scanForPlugins (plugins, known, { ours.getFullPathName() }, work.getChildFile ("pedal.txt"), {}, failed);
+        rep.check (added > 5, "plugin scan finds the VST3 plugins in a folder (" + juce::String (added) + " found, " + juce::String (failed.size()) + " failed)");
+
+        juce::PluginDescription compressor;
+        for (auto& d : known.getTypes())
+            if (d.name == "Compressor")
+                compressor = d;
+        rep.check (compressor.name == "Compressor", "scan result contains the Compressor");
+
+        project.undo();
+        auto& hostTrack = *project.tracks[0];
+        hostTrack.volumeDb = 0.0f;
+        hostTrack.mute = false;
+        project.tracks[1]->mute = true;
+        project.sendMix();
+        engine.addPlugin (hostTrack.id, compressor);
+        for (int i = 0; i < 300 && engine.getPluginInstance (hostTrack.plugins[0].id) == nullptr; ++i)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+        auto* instance = engine.getPluginInstance (hostTrack.plugins[0].id);
+        rep.check (instance != nullptr, "VST3 loads: " + compressor.name);
+        if (instance != nullptr)
+        {
+            engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+            read (out, pool.formatManager(), r);
+            rep.check (r.peak (0, 1.1, 1.9) > 0.01f, "audio passes through the plugin (peak " + juce::String (r.peak (0, 1.1, 1.9), 3) + ")");
+            engine.syncPluginStates();
+            rep.check (hostTrack.plugins[0].state.getSize() > 0, "plugin state is captured for saving");
+            engine.removePlugin (hostTrack.id, hostTrack.plugins[0].id);
+            rep.check (hostTrack.plugins.empty(), "plugin removed");
+
+            // the same plugin on the master channel
+            engine.addPlugin (Project::masterTrackId(), compressor);
+            for (int i = 0; i < 300 && (project.masterTrack.plugins.empty() || engine.getPluginInstance (project.masterTrack.plugins[0].id) == nullptr); ++i)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+            rep.check (! project.masterTrack.plugins.empty() && engine.getPluginInstance (project.masterTrack.plugins[0].id) != nullptr, "a plugin loads on the master channel");
+            engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+            read (out, pool.formatManager(), r);
+            rep.check (r.peak (0, 1.1, 1.9) > 0.01f, "audio passes through the master's plugin (peak " + juce::String (r.peak (0, 1.1, 1.9), 3) + ")");
+            const auto saved = project.save();
+            rep.check (saved, "project with a master plugin saves");
+            engine.removePlugin (Project::masterTrackId(), project.masterTrack.plugins[0].id);
+            rep.check (project.masterTrack.plugins.empty(), "master plugin removed");
+        }
+    }
+
+    // Two overlapping takes on one track crossfade over the overlap (equal power)
+    {
+        auto& xf = project.addTrack();
+        xf.solo = true;
+        Clip first;
+        first.file = sine;
+        first.name = "take 1";
+        first.start = 0.0;
+        first.length = 1.8;
+        first.offset = 0.0;
+        Clip second = first;
+        second.id = juce::Uuid();
+        second.name = "take 2";
+        second.start = 1.5;
+        second.length = 0.5;
+        second.offset = 1.5;   // same source position as the first take: they are in phase
+        xf.clips.push_back (first);
+        xf.clips.push_back (second);
+        project.sendClips();
+        project.sendMix();
+
+        engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+        read (out, pool.formatManager(), r);
+        rep.check (std::abs (r.peak (0, 1.0, 1.45) - 0.5f) < 0.02f, "first take plays alone before the overlap");
+        rep.check (std::abs (r.peak (0, 1.5, 1.5015) - 0.5f) < 0.03f, "the overlap starts with the first take only (peak " + juce::String (r.peak (0, 1.5, 1.5015), 3) + ")");
+        rep.check (std::abs (r.peak (0, 1.7985, 1.8) - 0.5f) < 0.05f, "the overlap ends with the second take only (peak " + juce::String (r.peak (0, 1.7985, 1.8), 3) + ")");
+        const float mid = r.peak (0, 1.645, 1.655);
+        rep.check (mid > 0.55f && mid < 0.75f, "equal-power crossfade in the middle (peak " + juce::String (mid, 3) + ")");
+        rep.check (std::abs (r.peak (0, 1.85, 1.95) - 0.5f) < 0.02f, "second take plays alone after the overlap");
+        xf.solo = false;
+        project.sendMix();
+    }
+
+    // Fade shapes and the low-pass fade
+    {
+        auto& ft = project.addTrack();
+        ft.solo = true;
+        project.sendMix();
+        const auto high = makeSine (work.getChildFile ("Media"), 48000.0, 2.0, 8000.0, 0.5f, "high.wav");
+        waitForMedia (pool, high);
+
+        auto render = [&] (const juce::File& file, int shape, bool lowPass)
+        {
+            Clip fc;
+            fc.file = file;
+            fc.start = 0.0;
+            fc.length = 2.0;
+            fc.fadeIn = 1.0;
+            fc.fadeInShape = shape;
+            fc.fadeInLowPass = lowPass;
+            ft.clips.clear();
+            ft.clips.push_back (fc);
+            project.sendClips();
+            engine.renderToFile (out, 0.0, 2.0, 0.0, {});
+            read (out, pool.formatManager(), r);
+            return r.peak (0, 0.495, 0.505);
+        };
+
+        const float linear = render (sine, 0, false);
+        rep.check (std::abs (linear - 0.25f) < 0.03f, "a linear fade-in is at half level in the middle (" + juce::String (linear, 3) + ")");
+        const float slow = render (sine, 4, false);
+        rep.check (std::abs (slow - 0.0625f) < 0.02f, "the slow-start shape is much lower in the middle (" + juce::String (slow, 3) + ")");
+        const float fast = render (sine, 2, false);
+        rep.check (fast > 0.4f, "the fast-start shape is already loud in the middle (" + juce::String (fast, 3) + ")");
+
+        const float open = render (high, 0, false);
+        const float closed = render (high, 0, true);
+        rep.check (open > 0.2f && closed < open * 0.4f && closed > 0.01f,
+                   "a low-pass fade takes the highs out first (8 kHz at the middle: " + juce::String (open, 3) + " -> " + juce::String (closed, 3) + ")");
+        ft.solo = false;
+        project.sendMix();
+    }
+
+    // Time signature: a 6/8 bar is six eighth notes; the saved session remembers it
+    {
+        project.bpm = 120.0;
+        project.timeSigNum = 6;
+        project.timeSigDen = 8;
+        rep.check (std::abs (project.secondsPerBeat() - 0.25) < 1.0e-9 && std::abs (project.secondsPerBar() - 1.5) < 1.0e-9,
+                   "at 120 bpm a 6/8 beat is 0.25 s and a bar 1.5 s");
+        project.save();
+        Project again;
+        again.load (project.projectFile());
+        rep.check (again.timeSigNum == 6 && again.timeSigDen == 8, "the time signature is saved with the session");
+        project.timeSigNum = project.timeSigDen = 4;
+        rep.check (std::abs (project.secondsPerBar() - 2.0) < 1.0e-9, "a 4/4 bar is 2 s at 120 bpm");
+
+        // a tempo change after two bars: 60 bpm in 3/4 (a bar of 3 s)
+        project.tempoMarkers = { { 4.0, 60.0, 3, 4 } };
+        const auto segs = project.tempoSegments();
+        rep.check (segs.size() == 2 && segs[1].firstBar == 2 && std::abs (segs[0].end - 4.0) < 1.0e-9, "a tempo change starts a new segment at the right bar");
+        rep.check (std::abs (project.tempoAt (3.9).secondsPerBar() - 2.0) < 1.0e-9 && std::abs (project.tempoAt (4.0).secondsPerBar() - 3.0) < 1.0e-9,
+                   "the tempo at a time comes from the change before it");
+        project.save();
+        Project withTempo;
+        withTempo.load (project.projectFile());
+        rep.check (withTempo.tempoMarkers.size() == 1 && std::abs (withTempo.tempoMarkers[0].bpm - 60.0) < 1.0e-9 && withTempo.tempoMarkers[0].num == 3,
+                   "tempo changes are saved with the session");
+        project.tempoMarkers.clear();
+
+        // markers and regions are saved, and undo brings them back
+        project.markers = { { juce::Uuid(), 2.0, 0.0, "Verse" }, { juce::Uuid(), 4.0, 8.0, "Chorus" } };
+        project.save();
+        Project withMarks;
+        withMarks.load (project.projectFile());
+        rep.check (withMarks.markers.size() == 2 && withMarks.markers[0].name == "Verse" && ! withMarks.markers[0].isRegion()
+                       && withMarks.markers[1].isRegion() && std::abs (withMarks.markers[1].end - 8.0) < 1.0e-9,
+                   "markers and regions are saved with the session");
+        project.checkpoint();
+        project.markers.clear();
+        project.undo();
+        rep.check (project.markers.size() == 2, "undo brings the markers back");
+        project.markers.clear();
+    }
+
+    // A tempo change that clips follow: 120 -> 60 bpm from 2 s on doubles what comes after
+    {
+        Project tp;
+        tp.reset (work.getChildFile ("Follow"));
+        auto& ft = tp.addTrack();
+        Clip a, b;
+        a.type = b.type = Clip::Type::midi;
+        a.start = 1.0; a.length = 2.0;                       // across the change point
+        b.start = 4.0; b.length = 1.0; b.notes.push_back ({ 0.5, 0.25, 60, 100 });
+        ft.clips = { a, b };
+        tp.tempoMarkers = { { 6.0, 100.0, 4, 4 } };
+        tp.checkpoint();
+        tp.followTempo (2.0, 6.0, 2.0, false);
+        rep.check (std::abs (ft.clips[0].length - 3.0) < 1.0e-9 && std::abs (ft.clips[1].start - 6.0) < 1.0e-9
+                       && std::abs (ft.clips[1].length - 2.0) < 1.0e-9 && std::abs (ft.clips[1].notes[0].start - 1.0) < 1.0e-9
+                       && std::abs (tp.tempoMarkers[0].time - 10.0) < 1.0e-9,
+                   "clips and later tempo changes move with a slower tempo");
+        tp.undo();
+        rep.check (std::abs (tp.tracks[0]->clips[1].start - 4.0) < 1.0e-9 && std::abs (tp.tempoMarkers[0].time - 6.0) < 1.0e-9,
+                   "undo brings the clips and the tempo map back");
+
+        Clip audio;
+        audio.type = Clip::Type::audio;
+        audio.start = 2.0; audio.length = 2.0;
+        audio.takes.push_back ({ {}, 5.0, {}, 0.0 });
+        Clip midi;
+        midi.type = Clip::Type::midi;
+        midi.start = 4.0; midi.length = 2.0;
+        midi.cc = { { 1.0, 1, 100 } };
+        tp.tracks[0]->clips = { audio, midi };
+        tp.tempoMarkers.clear();
+        tp.bpm = 120.0;
+        Envelope curve;
+        curve.target = "volume";
+        curve.points = { { 3.0, -6.0, 0 } };
+        tp.tracks[0]->envelopes = { curve };
+        tp.markers = { { {}, 2.0, 3.0, "region" } };
+        tp.setStartTempo (60.0);
+        rep.check (std::abs (tp.tracks[0]->envelopes[0].points[0].time - 6.0) < 1.0e-9 && std::abs (tp.markers[0].time - 4.0) < 1.0e-9
+                       && std::abs (tp.markers[0].end - 6.0) < 1.0e-9,
+                   "automation points and markers move with the tempo");
+        auto& slow = tp.tracks[0]->clips;
+        rep.check (std::abs (slow[0].start - 4.0) < 1.0e-9 && std::abs (slow[0].length - 4.0) < 1.0e-9 && std::abs (slow[0].sourceAt (4.0) - 2.0) < 1.0e-9
+                       && slow[0].takes[0].stretch.size() == 1 && std::abs (slow[0].takes[0].stretch[0].src - 7.0) < 1.0e-9
+                       && std::abs (slow[0].takes[0].stretch[0].pos - 4.0) < 1.0e-9 && std::abs (slow[1].cc[0].time - 2.0) < 1.0e-9,
+                   "the toolbar tempo stretches clips, their takes and MIDI controllers");
+        rep.check (tp.undo() && std::abs (tp.bpm - 120.0) < 1.0e-9 && std::abs (tp.tracks[0]->clips[0].length - 2.0) < 1.0e-9
+                       && tp.tracks[0]->clips[0].takes[0].stretch.empty()
+                       && std::abs (tp.tracks[0]->envelopes[0].points[0].time - 3.0) < 1.0e-9 && std::abs (tp.markers[0].end - 3.0) < 1.0e-9,
+                   "and one undo brings the old tempo back");
+    }
+
+    // Stretch markers: the timing follows the markers, the pitch stays
+    {
+        const double rate = 48000.0;
+        juce::AudioBuffer<float> tone (1, (int) (rate * 4.0));
+        for (int i = 0; i < tone.getNumSamples(); ++i)
+            tone.setSample (0, i, 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 1000.0 * i / rate));
+
+        Clip sc;
+        sc.length = 3.0;
+        const auto plain = stretchRender (tone, rate, sc);
+        float maxDiff = 0.0f;
+        for (int i = 2000; i < (int) (2.9 * rate); ++i)
+            maxDiff = juce::jmax (maxDiff, std::abs (plain.getSample (0, i) - tone.getSample (0, i)));
+        rep.check (plain.getNumSamples() == 144000 && maxDiff < 0.02f, "a clip without markers renders as it is (largest difference " + juce::String (maxDiff, 4) + ")");
+
+        sc.length = 4.0;
+        sc.stretch = { { 2.0, 3.0 } };   // the first 2 s of the file play over 3 s
+        const auto slow = stretchRender (tone, rate, sc);
+        int crossings = 0;
+        float peak = 0.0f;
+        for (int i = (int) (0.5 * rate) + 1; i < (int) (2.5 * rate); ++i)
+        {
+            crossings += (slow.getSample (0, i - 1) < 0.0f) != (slow.getSample (0, i) < 0.0f) ? 1 : 0;
+            peak = juce::jmax (peak, std::abs (slow.getSample (0, i)));
+        }
+        rep.check (slow.getNumSamples() == 192000 && std::abs (crossings - 4000) < 120 && peak > 0.45f && peak < 0.56f,
+                   "a stretched section keeps its pitch and level (" + juce::String (crossings) + " zero crossings in 2 s, peak " + juce::String (peak, 3) + ")");
+        rep.check (std::abs (sc.sourceAt (1.5) - 1.0) < 1.0e-9 && std::abs (sc.sourceAt (3.5) - 2.5) < 1.0e-9, "the markers map clip time to file time");
+
+        // pitch: an octave up doubles the frequency and keeps the length
+        Clip pc;
+        pc.length = 3.0;
+        pc.pitch = 12.0;
+        const auto up = stretchRender (tone, rate, pc);
+        int upCrossings = 0;
+        for (int i = (int) (0.5 * rate) + 1; i < (int) (1.5 * rate); ++i)
+            upCrossings += (up.getSample (0, i - 1) < 0.0f) != (up.getSample (0, i) < 0.0f) ? 1 : 0;
+        rep.check (up.getNumSamples() == 144000 && std::abs (upCrossings - 4000) < 150, "pitch +12 semitones doubles the frequency (" + juce::String (upCrossings) + " zero crossings in 1 s)");
+
+        // ripple editing pulls the later clips back
+        {
+            Project rp;
+            rp.reset (work.getChildFile ("Ripple"));
+            auto& rt = rp.addTrack();
+            Clip a, b;
+            a.start = 0.0; a.length = 2.0;
+            b.start = 3.0; b.length = 1.0;
+            rt.clips = { a, b };
+            rp.rippleMode = 1;
+            rp.ripple (rt.id, 2.0, -2.0, { a.id });
+            rep.check (std::abs (rt.clips[0].start) < 1.0e-9 && std::abs (rt.clips[1].start - 1.0) < 1.0e-9, "ripple editing moves the later clips of the track");
+            rp.rippleMode = 0;
+            rp.ripple (rt.id, 0.0, 5.0);
+            rep.check (std::abs (rt.clips[1].start - 1.0) < 1.0e-9, "no ripple when it is off");
+        }
+        {
+            Clip cut = sc;
+            cut.start = 5.0;
+            cut.trimStart (1.5);   // the clip loses its first 1.5 s: it now starts 1 s into the file, with the marker 1.5 s later
+            rep.check (std::abs (cut.offset - 1.0) < 1.0e-9 && cut.stretch.size() == 1 && std::abs (cut.stretch[0].pos - 1.5) < 1.0e-9
+                           && std::abs (cut.start - 6.5) < 1.0e-9 && std::abs (cut.length - 2.5) < 1.0e-9,
+                       "cutting the start of a stretched clip keeps its markers in place");
+        }
+
+        // the engine plays the rendered copy of a clip with markers: a burst at 1 s, marker 1 s -> 2 s, lands at 2 s
+        {
+            Project p2;
+            p2.reset (work.getChildFile ("Stretched"));
+            Engine e2 (p2, plugins, pool);
+            juce::AudioBuffer<float> burst (1, (int) (rate * 3.0));
+            burst.clear();
+            for (int i = (int) rate; i < (int) (1.2 * rate); ++i)
+                burst.setSample (0, i, 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 1000.0 * i / rate));
+            const auto burstFile = work.getChildFile ("Stretched").getChildFile ("Media").getChildFile ("burst.wav");
+            burstFile.getParentDirectory().createDirectory();
+            {
+                auto w = makeWavWriter (burstFile, rate, 1);
+                w->writeFromAudioSampleBuffer (burst, 0, burst.getNumSamples());
+            }
+            auto& tr = p2.addTrack();
+            Clip bc;
+            bc.file = burstFile;
+            bc.name = "burst";
+            bc.length = 3.0;
+            bc.stretch = { { 1.0, 2.0 } };
+            tr.clips.push_back (bc);
+            waitForMedia (pool, burstFile);
+            const auto cache = p2.stretchFile (bc);
+            cache.getParentDirectory().createDirectory();
+            {
+                auto w = makeWavWriter (cache, rate, 1);
+                const auto st = stretchRender (burst, rate, bc);
+                w->writeFromAudioSampleBuffer (st, 0, st.getNumSamples());
+            }
+            waitForMedia (pool, cache);
+            p2.sendClips();
+            Rendered played;
+            const auto playedFile = work.getChildFile ("stretched-out.wav");
+            const auto ok = e2.renderToFile (playedFile, 0.0, 3.0, 0.0, {});
+            rep.check (ok.ok && read (playedFile, pool.formatManager(), played) && played.peak (0, 0.0, 1.9) < 0.01f && played.peak (0, 2.0, 2.2) > 0.4f,
+                       "the engine plays the rendered copy of a clip with stretch markers");
+        }
+
+        // automation: a volume envelope that drops to silence at 1 s (and the values between points)
+        {
+            Envelope env;
+            env.target = "volume";
+            env.points = { { 0.0, 0.0, 1 }, { 1.0, -60.0, 0 }, { 2.0, 0.0, 2 }, { 3.0, 12.0, 0 } };
+            rep.check (std::abs (env.valueAt (0.5)) < 1.0e-9 && std::abs (env.valueAt (1.5) + 30.0) < 1.0e-9 && std::abs (env.valueAt (2.5) - 6.0) < 1.0e-9
+                           && std::abs (env.valueAt (9.0) - 12.0) < 1.0e-9,
+                       "envelope values: square, straight and smooth segments");
+
+            Project p3;
+            p3.reset (work.getChildFile ("Automated"));
+            Engine e3 (p3, plugins, pool);
+            auto& at = p3.addTrack();
+            Clip ac;
+            ac.file = sine;
+            ac.length = 2.0;
+            at.clips.push_back (ac);
+            Envelope ve;
+            ve.target = "volume";
+            ve.points = { { 0.0, 0.0, 1 }, { 1.0, -60.0, 0 } };
+            at.envelopes.push_back (ve);
+            p3.sendClips();
+            p3.sendAutomation();
+            Rendered auto3;
+            const auto autoFile = work.getChildFile ("automated-out.wav");
+            const auto okA = e3.renderToFile (autoFile, 0.0, 2.0, 0.0, {});
+            rep.check (okA.ok && read (autoFile, pool.formatManager(), auto3) && auto3.peak (0, 0.1, 0.9) > 0.4f && auto3.peak (0, 1.1, 1.9) < 0.01f,
+                       "a volume envelope shapes the rendered track");
+
+            // Trim/Read adds the envelope to the fader; Read (and Touch, Latch, Write) uses the envelope instead of it
+            at.envelopes[0].points = { { 0.0, 0.0, 0 } };   // 0 dB all along
+            at.volumeDb = -20.0f;
+            p3.sendMix();
+            p3.sendAutomation();
+            Rendered trim, absolute;
+            e3.renderToFile (work.getChildFile ("trim.wav"), 0.0, 1.0, 0.0, {});
+            read (work.getChildFile ("trim.wav"), pool.formatManager(), trim);
+            at.autoMode = 1;
+            p3.sendAutomation();
+            e3.renderToFile (work.getChildFile ("absolute.wav"), 0.0, 1.0, 0.0, {});
+            read (work.getChildFile ("absolute.wav"), pool.formatManager(), absolute);
+            rep.check (trim.peak (0, 0.2, 0.8) < 0.1f && absolute.peak (0, 0.2, 0.8) > 0.4f,
+                       "Read mode uses the envelope instead of the fader (" + juce::String (trim.peak (0, 0.2, 0.8), 3) + " with the fader, "
+                           + juce::String (absolute.peak (0, 0.2, 0.8), 3) + " without)");
+        }
+
+        // freeze: the track before its fader is rendered to a file, which then plays in place of the clips
+        {
+            Project p4;
+            p4.reset (work.getChildFile ("Frozen"));
+            Engine e4 (p4, plugins, pool);
+            auto& ft = p4.addTrack();
+            Clip fc;
+            fc.file = sine;
+            fc.length = 2.0;
+            ft.clips.push_back (fc);
+            ft.volumeDb = -20.0f;
+            p4.sendClips();
+            p4.sendMix();
+            Engine::RenderFormat fmt;
+            fmt.bits = 32;
+            fmt.tapTrack = ft.id;
+            const auto frozenFile = work.getChildFile ("frozen.wav");
+            const auto tapped = e4.renderToFile (frozenFile, 0.0, 2.0, 0.0, {}, fmt);
+            Rendered pre, post;
+            read (frozenFile, pool.formatManager(), pre);
+            ft.frozen = true;
+            ft.frozenFile = frozenFile;
+            ft.frozenLength = 2.0;
+            ft.clips.clear();   // the clips are not needed to play it
+            p4.sendStructure();
+            p4.sendClips();
+            waitForMedia (pool, frozenFile);
+            e4.renderToFile (work.getChildFile ("frozen-out.wav"), 0.0, 2.0, 0.0, {});
+            read (work.getChildFile ("frozen-out.wav"), pool.formatManager(), post);
+            rep.check (tapped.ok && pre.peak (0, 0.2, 1.8) > 0.4f && post.peak (0, 0.2, 1.8) > 0.04f && post.peak (0, 0.2, 1.8) < 0.06f,
+                       "a frozen track is rendered before its fader and plays from the file (" + juce::String (pre.peak (0, 0.2, 1.8), 3)
+                           + " frozen, " + juce::String (post.peak (0, 0.2, 1.8), 3) + " played through the fader)");
+        }
+
+        // plugin delay compensation: a path with a plugin that reports latency stays aligned with the direct path (JUCE's graph)
+        {
+            struct Delayed : juce::AudioProcessor
+            {
+                Delayed() : AudioProcessor (BusesProperties().withInput ("In", juce::AudioChannelSet::mono()).withOutput ("Out", juce::AudioChannelSet::mono()))
+                {
+                    setLatencySamples (200);
+                }
+                const juce::String getName() const override { return "Delayed"; }
+                void prepareToPlay (double, int) override { line.assign (200, 0.0f); pos = 0; }
+                void releaseResources() override {}
+                void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override
+                {
+                    auto* d = b.getWritePointer (0);
+                    for (int i = 0; i < b.getNumSamples(); ++i)
+                    {
+                        std::swap (d[i], line[(size_t) pos]);
+                        pos = (pos + 1) % (int) line.size();
+                    }
+                }
+                double getTailLengthSeconds() const override { return 0.0; }
+                bool acceptsMidi() const override { return false; }
+                bool producesMidi() const override { return false; }
+                juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+                bool hasEditor() const override { return false; }
+                int getNumPrograms() override { return 1; }
+                int getCurrentProgram() override { return 0; }
+                void setCurrentProgram (int) override {}
+                const juce::String getProgramName (int) override { return {}; }
+                void changeProgramName (int, const juce::String&) override {}
+                void getStateInformation (juce::MemoryBlock&) override {}
+                void setStateInformation (const void*, int) override {}
+                std::vector<float> line;
+                int pos = 0;
+            };
+            struct Source : Delayed
+            {
+                Source() { setLatencySamples (0); }
+                void prepareToPlay (double, int) override {}
+                void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override { b.clear(); b.setSample (0, 0, 1.0f); }   // an impulse in every block's first sample
+            };
+            juce::AudioProcessorGraph graph;
+            graph.setPlayConfigDetails (0, 1, 48000.0, 480);
+            auto in = graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (juce::AudioProcessorGraph::AudioGraphIOProcessor::audioOutputNode));
+            auto src = graph.addNode (std::make_unique<Source>());
+            auto del = graph.addNode (std::make_unique<Delayed>());
+            graph.addConnection ({ { src->nodeID, 0 }, { in->nodeID, 0 } });     // direct
+            graph.addConnection ({ { src->nodeID, 0 }, { del->nodeID, 0 } });    // through the delay
+            graph.addConnection ({ { del->nodeID, 0 }, { in->nodeID, 0 } });
+            graph.prepareToPlay (48000.0, 480);
+            juce::AudioBuffer<float> block (1, 480);
+            juce::MidiBuffer midi;
+            int peaks = 0;
+            for (int b = 0; b < 4; ++b)
+            {
+                block.clear();
+                graph.processBlock (block, midi);
+                for (int i = 0; i < 480; ++i)
+                    if (std::abs (block.getSample (0, i)) > 1.5f)   // both impulses on the same sample add up to 2
+                        ++peaks;
+            }
+            rep.check (peaks >= 2, "the graph delays the direct path to match a plugin with latency (" + juce::String (peaks) + " aligned impulses)");
+        }
+
+        // drum hits a little off the beat go to the grid (120 bpm: a beat is 0.5 s)
+        juce::AudioBuffer<float> hits (1, (int) (rate * 5.0));
+        hits.clear();
+        juce::Random random (7);
+        const double jitter[] { 0.02, -0.025, 0.015, -0.01, 0.03, -0.02, 0.01 };
+        for (int k = 1; k <= 7; ++k)
+            for (int i = 0; i < (int) (0.03 * rate); ++i)
+            {
+                const auto at = (int) ((0.5 * k + jitter[k - 1]) * rate) + i;
+                hits.setSample (0, at, 0.8f * (random.nextFloat() * 2.0f - 1.0f) * std::exp (-(float) i / (0.006f * (float) rate)));
+            }
+        Clip dc;
+        dc.length = 4.5;
+        const auto onsets = detectOnsets (hits, rate, 0.0, dc.length);
+        int found = 0;
+        for (int k = 1; k <= 7; ++k)
+            for (auto& o : onsets)
+                if (std::abs (o.time - (0.5 * k + jitter[k - 1])) < 0.015)
+                {
+                    ++found;
+                    break;
+                }
+        rep.check (found >= 6 && (int) onsets.size() <= 9, "drum hits are found (" + juce::String (found) + " of 7, " + juce::String ((int) onsets.size()) + " onsets)");
+        project.bpm = 120.0;
+        const auto markers = autoStretchMarkers (project, dc, onsets, 0.0, dc.length);
+        bool onGrid = ! markers.empty();
+        for (auto& m : markers)
+            onGrid = onGrid && std::abs (m.pos - std::round (m.pos / 0.5) * 0.5) < 1.0e-6;
+        rep.check (markers.size() >= 5 && onGrid, "auto stretch puts the hits on the beats (" + juce::String ((int) markers.size()) + " markers)");
+
+        // only a part of the clip: markers appear inside it only
+        const auto part = autoStretchMarkers (project, dc, onsets, 1.9, 3.6);
+        bool inside = part.size() >= 2;
+        for (auto& m : part)
+            inside = inside && m.pos >= 1.9 && m.pos <= 3.6;
+        rep.check (inside, "auto stretch of a selected part marks only that part (" + juce::String ((int) part.size()) + " markers)");
+        // Smart Tempo: a pattern at 100 bpm (quarter notes with eighths between), starting a little after the start of the file
+        {
+            juce::AudioBuffer<float> groove (1, (int) (rate * 20.0));
+            groove.clear();
+            juce::Random r2 (11);
+            const double beat = 0.6, first = 0.37;
+            for (int k = 0; k < 64; ++k)
+                for (int half = 0; half < 2; ++half)
+                {
+                    const double t = first + beat * k + beat * 0.5 * half;
+                    const float level = half == 0 ? (k % 4 == 0 ? 0.9f : 0.6f) : 0.3f;
+                    for (int i = 0; i < (int) (0.03 * rate) && (int) (t * rate) + i < groove.getNumSamples(); ++i)
+                        groove.setSample (0, (int) (t * rate) + i, level * (r2.nextFloat() * 2.0f - 1.0f) * std::exp (-(float) i / (0.006f * (float) rate)));
+                }
+            const auto tempo = detectTempo (groove, rate, 0.0, 20.0);
+            rep.check (tempo.ok && std::abs (tempo.bpm - 100.0) < 0.5, "Smart Tempo finds 100 bpm (" + juce::String (tempo.bpm, 2) + ")");
+            rep.check (tempo.ok && std::abs (tempo.beats.front() - first) < 0.03, "Smart Tempo finds the first beat (" + juce::String (tempo.ok ? tempo.beats.front() : -1.0, 3) + " s)");
+        }
+        Clip warped;
+        warped.length = 4.0;
+        warped.stretch = { { 2.0, 3.0 } };
+        rep.check (std::abs (warped.posAt (warped.sourceAt (1.7)) - 1.7) < 1.0e-9 && std::abs (warped.posAt (warped.sourceAt (3.4)) - 3.4) < 1.0e-9,
+                   "the position of a sound is the inverse of the sound at a position");
+    }
+
+    // Heal splits and glue
+    {
+        auto& gt = project.addTrack();
+        gt.solo = true;
+        project.sendMix();
+        Clip left;
+        left.file = sine;
+        left.name = "piece";
+        left.start = 0.0;
+        left.length = 1.0;
+        left.offset = 0.0;
+        Clip right = left;
+        right.id = juce::Uuid();
+        right.start = 1.0;
+        right.offset = 1.0;
+        gt.clips = { left, right };
+        project.sendClips();
+
+        const auto healed = healSplits (project, { left.id, right.id });
+        rep.check (healed == 1 && gt.clips.size() == 1 && std::abs (gt.clips[0].length - 2.0) < 1.0e-6 && std::abs (gt.clips[0].offset) < 1.0e-9,
+                   "heal splits joins two touching pieces of one recording");
+        rep.check (project.undo() && gt.clips.size() == 2, "healing is one undo step");
+
+        // pieces that do not match are left alone
+        right.offset = 0.5;
+        gt.clips = { left, right };
+        rep.check (healSplits (project, { left.id, right.id }) == 0 && gt.clips.size() == 2, "pieces that do not continue each other are not healed");
+
+        // glue: two clips with a gap and different gains become one rendered clip that sounds the same
+        Clip g1 = left;
+        g1.start = 0.2;
+        g1.length = 0.8;
+        g1.offset = 0.2;
+        Clip g2 = left;
+        g2.id = juce::Uuid();
+        g2.start = 1.5;
+        g2.length = 0.4;
+        g2.offset = 1.5;
+        g2.gain = 0.5f;
+        gt.clips = { g1, g2 };
+        project.sendClips();
+        engine.renderToFile (out, 0.0, 2.0, 0.0, {});
+        read (out, pool.formatManager(), r);
+        const float before1 = r.peak (0, 0.3, 0.9), beforeGap = r.peak (0, 1.1, 1.4), before2 = r.peak (0, 1.55, 1.85);
+
+        auto glued = glueClips (project, engine, { g1.id, g2.id });
+        rep.check (glued.error.isEmpty() && glued.glued == 2 && gt.clips.size() == 1, "glue replaces the clips with one");
+        if (gt.clips.size() == 1)
+        {
+            auto& gc = gt.clips[0];
+            rep.check (std::abs (gc.start - 0.2) < 1.0e-6 && std::abs (gc.length - 1.7) < 1.0e-6 && gc.file.existsAsFile(), "the glued clip spans both and has its own file");
+            pool.get (gc.file);
+            waitForMedia (pool, gc.file);
+            project.sendClips();
+            engine.renderToFile (out, 0.0, 2.0, 0.0, {});
+            read (out, pool.formatManager(), r);
+            rep.check (std::abs (r.peak (0, 0.3, 0.9) - before1) < 0.01f && r.peak (0, 1.1, 1.4) <= beforeGap + 0.001f && std::abs (r.peak (0, 1.55, 1.85) - before2) < 0.01f,
+                       "the glued clip sounds like the original (" + juce::String (r.peak (0, 0.3, 0.9), 3) + ", gap " + juce::String (r.peak (0, 1.1, 1.4), 3) + ", " + juce::String (r.peak (0, 1.55, 1.85), 3) + ")");
+        }
+        rep.check (project.undo() && gt.clips.size() == 2, "glue is one undo step");
+
+        // two MIDI clips merge
+        Clip m1;
+        m1.type = Clip::Type::midi;
+        m1.name = "m";
+        m1.start = 0.0;
+        m1.length = 1.0;
+        m1.notes.push_back ({ 0.5, 0.25, 60, 90 });
+        Clip m2 = m1;
+        m2.id = juce::Uuid();
+        m2.start = 2.0;
+        m2.notes = { { 0.25, 0.25, 64, 100 } };
+        gt.clips = { m1, m2 };
+        auto merged = glueClips (project, engine, { m1.id, m2.id });
+        rep.check (merged.glued == 2 && gt.clips.size() == 1 && gt.clips[0].notes.size() == 2 && std::abs (gt.clips[0].length - 3.0) < 1.0e-6
+                       && std::abs (gt.clips[0].notes[1].start - 2.25) < 1.0e-6,
+                   "gluing MIDI clips merges their notes at the right times");
+        gt.solo = false;
+        project.sendMix();
+    }
+
+    // Key bindings: Reaper's defaults, rebinding steals a key from its old owner, changes persist
+    {
+        using KP = juce::KeyPress;
+        const auto ctrlMod = juce::ModifierKeys (juce::ModifierKeys::ctrlModifier);
+        const auto shiftMod = juce::ModifierKeys (juce::ModifierKeys::shiftModifier);
+        juce::PropertiesFile::Options options;
+        options.applicationName = "DawCheck";
+        options.filenameSuffix = ".settings";
+        options.folderName = work.getFullPathName();
+        juce::PropertiesFile settings (work.getChildFile ("keys.settings"), options);
+
+        Shortcuts keys;
+        keys.load (&settings);
+        rep.check (keys.find (KP (KP::spaceKey)) == miPlayPause && keys.find (KP ('Z', ctrlMod, 0)) == miUndo, "default keys: Space pauses, Ctrl+Z undoes");
+        rep.check (keys.find (KP ('Z', ctrlMod.withFlags (juce::ModifierKeys::shiftModifier), 0)) == miRedo && keys.find (KP ('R', ctrlMod, 0)) == miRecord && keys.find (KP ('R', juce::ModifierKeys(), 0)) == miLoop,
+                   "default keys: Ctrl+Shift+Z redoes, Ctrl+R records, R repeats");
+        rep.check (keys.find (KP ('=', shiftMod, '+')) == miZoomIn, "a shifted '+' finds the zoom-in command");
+
+        keys.assign (miSplit, KP ('Q', juce::ModifierKeys(), 0), true);
+        rep.check (keys.find (KP ('Q', juce::ModifierKeys(), 0)) == miSplit && ! keys.find (KP ('S', juce::ModifierKeys(), 0)), "a command can be moved to another key");
+        keys.assign (miSplit, KP ('X', ctrlMod, 0), false);
+        rep.check (keys.find (KP ('X', ctrlMod, 0)) == miSplit && keys.keysFor (miCut).empty(), "taking a key from another command unbinds it there");
+
+        Shortcuts again;
+        again.load (&settings);
+        rep.check (again.find (KP ('X', ctrlMod, 0)) == miSplit && again.find (KP ('Q', juce::ModifierKeys(), 0)) == miSplit && again.keysFor (miCut).empty(),
+                   "changed keys are remembered");
+
+        again.resetAll();
+        Shortcuts third;
+        third.load (&settings);
+        rep.check (third.find (KP ('S', juce::ModifierKeys(), 0)) == miSplit && third.find (KP ('X', ctrlMod, 0)) == miCut, "reset all brings the defaults back");
+    }
+
+    // Audio to MIDI: A3 from 0.5 s to 1.5 s, then E4 from 1.5 s to 2.5 s
+    {
+        const double rate = 44100.0;
+        juce::AudioBuffer<float> tones (1, (int) (rate * 3.0));
+        tones.clear();
+        for (int i = 0; i < tones.getNumSamples(); ++i)
+        {
+            const double t = i / rate;
+            const double f = t >= 0.5 && t < 1.5 ? 220.0 : t >= 1.5 && t < 2.5 ? 329.63 : 0.0;
+            if (f > 0.0)
+                tones.setSample (0, i, 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * f * t));
+        }
+        juce::String error;
+        const auto notes = audioToMidi (tones, 0, tones.getNumSamples(), rate, error);
+        rep.check (error.isEmpty(), "audio to MIDI runs " + error);
+        auto find = [&] (int n) { return std::find_if (notes.begin(), notes.end(), [n] (auto& d) { return d.note == n; }); };
+        const auto a = find (57), e = find (64);
+        rep.check (a != notes.end() && std::abs (a->start - 0.5) < 0.1 && std::abs (a->length - 1.0) < 0.25,
+                   "audio to MIDI finds A3 at 0.5 s for 1 s (" + juce::String (notes.size()) + " notes)");
+        rep.check (e != notes.end() && std::abs (e->start - 1.5) < 0.1 && std::abs (e->length - 1.0) < 0.25, "audio to MIDI finds E4 at 1.5 s for 1 s");
+    }
+
+    // A folder's chevron goes through half height both ways
+    {
+        Track f;
+        juce::String seen;
+        for (int i = 0; i < 5; ++i)
+        {
+            f.clickFold();
+            seen << (f.halfFolded ? "half " : f.collapsed ? "closed " : "open ");
+        }
+        rep.check (seen == "half closed half open half ", "folder folds in two steps: " + seen);
+    }
+
+    // Chords: a progression of one chord per second, then the same through Basic Pitch from sine tones
+    {
+        const std::vector<std::vector<int>> progression { { 48, 52, 55 }, { 45, 48, 52 }, { 41, 45, 48 }, { 43, 47, 50, 53 }, { 40, 47, 52 }, { 52, 55, 60 } };
+        const juce::StringArray expected { "C", "Am", "F", "G7", "E5", "C/E" };
+        std::vector<DetectedNote> notes;
+        std::vector<double> beats;
+        for (size_t i = 0; i < progression.size(); ++i)
+        {
+            for (int n : progression[i])
+                notes.push_back ({ (double) i, 1.0, n, 100 });
+            beats.push_back ((double) i);
+        }
+        beats.push_back ((double) progression.size());
+        auto names = [] (const std::vector<Chord>& chords)
+        {
+            juce::StringArray list;
+            for (auto& c : chords)
+                list.add (c.name);
+            return list;
+        };
+        const auto exact = names (chordsFromNotes (notes, beats));
+        rep.check (exact == expected, "chords from notes: " + exact.joinIntoString (" "));
+
+        const double rate = 44100.0;
+        juce::AudioBuffer<float> tones (1, (int) (rate * 4.0));
+        tones.clear();
+        for (int i = 0; i < tones.getNumSamples(); ++i)
+        {
+            const double t = i / rate;
+            for (int n : progression[(size_t) t])
+                tones.addSample (0, i, 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * juce::MidiMessage::getMidiNoteInHertz (n + 12) * t));
+        }
+        juce::String error;
+        const auto heard = names (chordsFromNotes (audioToMidi (tones, 0, tones.getNumSamples(), rate, error), { 0.0, 1.0, 2.0, 3.0, 4.0 }));
+        rep.check (error.isEmpty() && heard == juce::StringArray { "C", "Am", "F", "G7" }, "chords from audio: " + heard.joinIntoString (" ") + error);
+
+        // stored in the source's seconds: they stay with the sound when the clip is trimmed, and go with their take
+        Project pr;
+        Clip c;
+        c.file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("a.wav");
+        c.start = 2.0;
+        c.length = 4.0;
+        c.chords = { { c.file, 0.0, 2.0, "C" }, { c.file, 2.0, 4.0, "Am" } };
+        c.trimStart (3.0);
+        const auto left = clipChords (pr, c);
+        rep.check (left.size() == 1 && left[0].name == "Am" && left[0].start == 0.0 && std::abs (left[0].end - 1.0) < 1.0e-6, "chords follow a trimmed clip");
+        c.file = c.file.getSiblingFile ("b.wav");
+        rep.check (clipChords (pr, c).empty(), "chords of another take are not shown");
+
+        auto text = [&] (const Clip& clip)
+        {
+            juce::String s;
+            for (auto& ch : clipChords (pr, clip))
+                s << ch.name << " " << juce::String (ch.start, 1) << "-" << juce::String (ch.end, 1) << ";";
+            return s;
+        };
+        Clip m;
+        m.type = Clip::Type::midi;
+        m.length = 4.0;
+        m.showChords = true;
+        for (int n : { 60, 64, 67 })
+            m.notes.push_back ({ 0.0, 4.0, n, 100 });
+        setChord (pr, m, 0.0, "Cadd9");
+        setChord (pr, m, 2.0, "G");
+        rep.check (! m.showChords && text (m) == "Cadd9 0.0-2.0;G 2.0-4.0;", "a chord renamed and one added by hand: " + text (m));
+        setChord (pr, m, 0.0, {});
+        rep.check (text (m) == "G 2.0-4.0;", "a chord removed by hand: " + text (m));
+    }
+
+    // Stem separation: the stems of a mix add up to the mix (needs the model, which is a download)
+    if (! stemModel (false).installed())
+        rep.log << "skip  the stem model is not downloaded, stem separation not checked\n";
+    else
+    {
+        const double rate = 44100.0;
+        juce::AudioBuffer<float> mix (2, (int) (rate * 12.0));
+        juce::Random rng (7);
+        for (int i = 0; i < mix.getNumSamples(); ++i)
+        {
+            const double t = i / rate;
+            const float bass = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 55.0 * t);
+            const float lead = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * (440.0 + 20.0 * std::sin (t * 5.0)) * t);
+            const float hit = std::fmod (t, 0.5) < 0.05 ? 0.4f * (rng.nextFloat() * 2.0f - 1.0f) * (float) std::exp (-std::fmod (t, 0.5) * 60.0) : 0.0f;
+            mix.setSample (0, i, bass + lead + hit);
+            mix.setSample (1, i, bass + 0.8f * lead + hit);
+        }
+        if (const auto path = juce::SystemStats::getEnvironmentVariable ("DAW_STEM_TEST_FILE", {}); path.isNotEmpty())   // real music, when given
+        {
+            juce::AudioFormatManager fm;
+            fm.registerBasicFormats();
+            if (std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (juce::File (path))); reader != nullptr && reader->sampleRate == rate)
+            {
+                mix.setSize (2, (int) reader->lengthInSamples);
+                reader->read (&mix, 0, mix.getNumSamples(), 0, true, true);
+            }
+        }
+        Stems stems;
+        const auto began = juce::Time::getMillisecondCounterHiRes();
+        const auto error = separateStems (stemModel (false), mix, 0, mix.getNumSamples(), rate, stems);
+        rep.log << "info  stem separation of " << juce::String (mix.getNumSamples() / rate, 0) << " s took " << juce::String ((juce::Time::getMillisecondCounterHiRes() - began) / 1000.0, 1) << " s\n";
+        rep.check (error.isEmpty() && stems.audio.size() == 4, "stem separation runs " + error);
+        if (error.isEmpty() && stems.audio.size() == 4)
+        {
+            double err = 0.0, ref = 0.0;
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < mix.getNumSamples(); ++i)
+                {
+                    float sum = 0.0f;
+                    for (auto& s : stems.audio)
+                        sum += s.getSample (c, i);
+                    const double d = sum - mix.getSample (c, i);
+                    err += d * d;
+                    ref += (double) mix.getSample (c, i) * mix.getSample (c, i);
+                }
+            const double snr = 10.0 * std::log10 (ref / juce::jmax (err, 1.0e-12));
+            rep.check (snr > 15.0, "the stems add up to the mix (" + juce::String (snr, 1) + " dB)");
+        }
+    }
+
+    // Mix doctor: loudness, clipping, phase, and what it says about a mix
+    {
+        const double rate = 48000.0;
+        auto tone = [&] (double freq, float amp, float rightSign = 1.0f, int seconds = 6)
+        {
+            juce::AudioBuffer<float> b (2, (int) (rate * seconds));
+            for (int i = 0; i < b.getNumSamples(); ++i)
+            {
+                const float v = amp * (float) std::sin (juce::MathConstants<double>::twoPi * freq * i / rate);
+                b.setSample (0, i, v);
+                b.setSample (1, i, rightSign * v);
+            }
+            return b;
+        };
+        const auto a = analyzeSignal (tone (1000.0, 0.1f), rate);
+        rep.check (std::abs (a.lufs + 20.0f) < 0.6f, "mix doctor: a 0.1 stereo sine at 1 kHz is about -20 LUFS (" + juce::String (a.lufs, 2) + ")");
+        rep.check (std::abs (a.peakDb + 20.0f) < 0.1f && a.clippedRuns == 0 && a.correlation > 0.99f, "mix doctor: peak -20 dB, no clipping, mono");
+        rep.check (a.share[4] > 0.95f, "mix doctor: 1 kHz lands in the 500 Hz-2 kHz band");
+        rep.check (analyzeSignal (tone (1000.0, 0.1f, -1.0f), rate).correlation < -0.99f, "mix doctor: opposite phase gives correlation -1");
+        auto loud = tone (1000.0, 2.0f);
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < loud.getNumSamples(); ++i)
+                loud.setSample (c, i, juce::jlimit (-1.0f, 1.0f, loud.getSample (c, i)));
+        rep.check (analyzeSignal (loud, rate).clippedRuns >= 1, "mix doctor: a hard-clipped sine is found clipping");
+
+        std::vector<NamedSignal> tracks;
+        tracks.push_back ({ "Kick", 0.0f, analyzeSignal (tone (80.0, 0.3f), rate) });
+        tracks.push_back ({ "Bass", 0.0f, analyzeSignal (tone (90.0, 0.3f), rate) });
+        tracks.push_back ({ "Lead", 0.0f, analyzeSignal (tone (1000.0, 0.3f), rate) });
+        tracks.push_back ({ "Pad", 0.0f, analyzeSignal (tone (2000.0, 0.3f), rate) });
+        tracks.push_back ({ "Ghost", 0.0f, analyzeSignal (tone (1500.0, 0.005f), rate) });
+        tracks.push_back ({ "Shout", 0.0f, analyzeSignal (tone (3000.0, 0.9f), rate) });
+        const auto findings = diagnoseMix (tracks, analyzeSignal (tone (1000.0, 0.3f), rate));
+        auto has = [&] (const juce::String& text) { return std::any_of (findings.begin(), findings.end(), [&] (auto& f) { return f.text.contains (text); }); };
+        rep.check (has ("Kick and Bass"), "mix doctor: the kick and the bass masking each other are found");
+        rep.check (has ("Ghost is far quieter"), "mix doctor: a track far under the rest is found");
+        rep.check (has ("Shout sticks out"), "mix doctor: a track far above the rest is found");
+        rep.check (std::any_of (findings.begin(), findings.end(), [] (auto& f) { return f.text.startsWith ("Ghost") && f.fix == Finding::Fix::gain && f.fixValue > 0.0f; }),
+                   "mix doctor: the quiet track gets a gain fix upwards");
+        rep.check (std::any_of (findings.begin(), findings.end(), [] (auto& f) { return f.fix == Finding::Fix::eqCut && f.fixValue < 0.0f && f.fixFreq > 60.0f && f.fixFreq < 120.0f; }),
+                   "mix doctor: the masking of kick and bass gets an EQ cut in their band");
+        rep.check (analyzeSignal (loud, rate).clipTimes.size() >= 1 && analyzeSignal (loud, rate).clipTimes.front() < 0.01f, "mix doctor: the clipped places are timed");
+
+        const auto faders = autoBalance (tracks);
+        float sumPower = 0.0f;
+        for (size_t i = 0; i < tracks.size(); ++i)
+            if (! tracks[i].metrics.silent)
+                sumPower += std::pow (10.0f, (tracks[i].metrics.lufs + faders[i]) / 10.0f);
+        rep.check (std::abs (-0.691f + 10.0f * std::log10 (sumPower) - (-14.0f - 0.0f)) < 6.0f && faders[4] > 5.9f && faders[5] < -5.0f,
+                   "mix doctor: auto-balance brings the quiet track up (limit +6), the loud one down, and the sum near -14 LUFS (" + juce::String (-0.691f + 10.0f * std::log10 (sumPower), 1) + ", faders "
+                       + juce::String (faders[4], 1) + " / " + juce::String (faders[5], 1) + ")");
+        auto chord = [&] (float lowAmp)   // a tone in the middle of every third-octave band from 40 Hz up; the one at 90 Hz has lowAmp
+        {
+            juce::AudioBuffer<float> sum (2, (int) (rate * 6.0));
+            sum.clear();
+            for (int k = 3; k <= 28; ++k)
+            {
+                auto t = tone ((double) fineCentre (k) * 1.003, k == 6 ? lowAmp : 0.02f);
+                for (int c = 0; c < 2; ++c)
+                    sum.addFrom (c, 0, t, c, 0, sum.getNumSamples());
+            }
+            return analyzeSignal (sum, rate);
+        };
+        const auto fit = fitEq (chord (0.05f), chord (0.02f));
+        rep.check (! fit.bands.empty() && fit.bands.front().gainDb < -3.0f && fit.bands.front().freq > 70.0f && fit.bands.front().freq < 115.0f && fit.rmsAfter < fit.rmsBefore * 0.6f,
+                   "mix doctor: matching a mix with too much at 100 Hz gives a cut there (" + juce::String (fit.bands.empty() ? 0.0f : fit.bands.front().gainDb, 1) + " dB at "
+                       + juce::String (fit.bands.empty() ? 0.0f : fit.bands.front().freq, 0) + " Hz, distance " + juce::String (fit.rmsBefore, 1) + " -> " + juce::String (fit.rmsAfter, 1) + ")");
+        rep.check (fitEq (chord (0.02f), chord (0.02f)).bands.empty(), "mix doctor: two equal spectra need no EQ");
+        const auto against = compareWithReference (analyzeSignal (tone (1000.0, 0.3f), rate), analyzeSignal (tone (80.0, 0.1f), rate));
+        rep.check (std::any_of (against.begin(), against.end(), [] (auto& f) { return f.fix == Finding::Fix::masterEq; })
+                       && std::any_of (against.begin(), against.end(), [] (auto& f) { return f.fix == Finding::Fix::masterGain && f.fixValue < 0.0f; }),
+                   "mix doctor: a reference with another balance and level gives a master EQ and a gain fix");
+    }
+
+    // MP3 export through ffmpeg
+    if (findFfmpeg() == juce::File())
+        rep.log << "skip  ffmpeg not installed, mp3 export not checked\n";
+    else
+    {
+        const auto mp3 = work.getChildFile ("out.mp3");
+        const auto error = encodeMp3 (out, mp3);
+        rep.check (error.isEmpty() && mp3.getSize() > 10000, "mp3 export works " + error);
+    }
+
+    // Our plugins loaded in this process follow the theme through DAW_DARK
+    for (const bool on : { true, false })
+    {
+        theme::setDark (on);
+        rep.check (juce::SystemStats::getEnvironmentVariable ("DAW_DARK", {}) == (on ? "1" : "0"),
+                   juce::String ("theme: the plugins are told it is ") + (on ? "dark" : "light"));
+    }
+
+    // The remote control: the methods, the errors, the HTTP door and its secret
+    {
+        using apijson::Obj;
+        const auto dir = work.getChildFile ("api");
+        dir.createDirectory();
+#if JUCE_WINDOWS
+        _putenv_s ("DAW_SETTINGS_DIR", dir.getChildFile ("settings").getFullPathName().toRawUTF8());   // its own settings, not the user's
+#else
+        setenv ("DAW_SETTINGS_DIR", dir.getChildFile ("settings").getFullPathName().toRawUTF8(), 1);
+#endif
+        Project::sessionsRoot() = dir.getChildFile ("sessions");
+        const auto apiSine = makeSine (dir, 44100.0, 2.0, 1000.0, 0.5f);
+        {
+            AppState state;
+            Api api (state, {});
+            auto call = [&] (const char* method, juce::var params = {}) { return api.call (method, params); };
+            auto fails = [&] (const char* method, juce::var params)
+            {
+                try { api.call (method, params); }
+                catch (const ApiError&) { return true; }
+                return false;
+            };
+            call ("session.new");
+            rep.check (call ("api.methods").size() > 100, "api: lists its methods");
+
+            call ("track.add", Obj().set ("name", "Scrap"));
+            call ("session.save");
+            const auto scrap = state.project.folder;
+            state.discardUntitled();
+            rep.check (! scrap.exists() && state.project.tracks.empty() && state.project.isUntitled(), "discarding an unsaved session deletes it");
+            call ("track.add", Obj().set ("name", "Scrap"));
+            call ("session.save");
+            const auto temp = state.project.folder;
+            call ("session.saveAs", Obj().set ("name", "Kept"));
+            rep.check (! temp.exists() && state.project.folder.getFileName() == "Kept" && state.project.projectFile().existsAsFile(),
+                       "api: session.saveAs takes the session out of /tmp");
+            call ("session.new");
+
+            const auto track = call ("track.add", Obj().set ("name", "Guitar"));
+            rep.check (track["name"].toString() == "Guitar" && state.project.tracks.size() == 1, "api: track.add");
+            const auto renamed = call ("session.rename", Obj().set ("name", "My Song"));
+            rep.check (renamed["name"].toString() == "My Song" && state.project.folder.getFileName() == "My Song"
+                           && state.project.projectFile().existsAsFile(), "api: session.rename moves the folder and saves it");
+            const auto clip = call ("clip.importAudio", Obj().set ("file", apiSine.getFullPathName()).set ("track", "Guitar"));
+            rep.check (std::abs ((double) clip["length"] - 2.0) < 0.01, "api: clip.importAudio waits for the audio and reports its length");
+            const auto cut = call ("clip.split", Obj().set ("time", 1.0));
+            rep.check (cut["clips"].size() == 1 && state.project.tracks[0]->clips.size() == 2, "api: clip.split cuts at the time");
+            call ("clip.set", Obj().set ("clip", cut["clips"][0]["id"]).set ("gainDb", -6.0));
+
+            const auto mixFile = dir.getChildFile ("mix.wav");
+            call ("render", Obj().set ("file", mixFile.getFullPathName()));
+            const auto whole = call ("file.analyze", Obj().set ("file", mixFile.getFullPathName()));
+            const auto quiet = call ("file.analyze", Obj().set ("file", mixFile.getFullPathName()).set ("start", 1.2).set ("end", 1.9));
+            rep.check (std::abs ((double) whole["peakDb"] + 6.02) < 0.5 && std::abs ((double) quiet["peakDb"] + 12.04) < 0.5,
+                       "api: render and file.analyze agree with the gain set (" + juce::String ((double) whole["peakDb"], 2) + " dB, then "
+                           + juce::String ((double) quiet["peakDb"], 2) + " dB)");
+
+            const auto midi = call ("midi.addClip", Obj().set ("track", call ("track.add", Obj().set ("name", "Keys").set ("type", "midi"))["id"])
+                                                        .set ("notes", juce::Array<juce::var> { juce::var (Obj().set ("note", "C4").set ("length", 0.5)),
+                                                                                                 juce::var (Obj().set ("note", 64).set ("start", 0.5)) }));
+            const auto notes = call ("midi.notes.get", Obj().set ("clip", midi["id"]));
+            rep.check (notes.size() == 2 && (int) notes[0]["note"] == 60 && (int) notes[1]["note"] == 64, "api: midi notes by name and number");
+            call ("midi.transpose", Obj().set ("clip", midi["id"]).set ("semitones", 12));
+            rep.check ((int) call ("midi.notes.get", Obj().set ("clip", midi["id"]))[0]["note"] == 72, "api: midi.transpose");
+
+            call ("automation.set", Obj().set ("track", "Guitar").set ("target", "volume")
+                                        .set ("points", juce::Array<juce::var> { juce::var (juce::Array<juce::var> { 0.0, 99.0 }) }));
+            rep.check (std::abs (state.project.tracks[0]->envelopes[0].points[0].value - 12.0) < 1.0e-9, "api: automation values are clamped to the envelope's range");
+            call ("project.set", Obj().set ("bpm", 90.0));
+            rep.check (std::abs (state.project.bpm - 90.0) < 1.0e-9, "api: project.set");
+            rep.check ((bool) call ("edit.undo")["done"] && std::abs (state.project.bpm - 120.0) < 1.0e-9, "api: edit.undo takes the tempo change back");
+            const auto bar = call ("time.convert", Obj().set ("bar", 3).set ("beat", 1));
+            rep.check (std::abs ((double) bar["seconds"] - 4.0) < 1.0e-6, "api: time.convert bar 3 at 120 bpm is 4 s");
+
+            call ("project.set", Obj().set ("grid", 64));
+            rep.check (state.project.gridDiv == 64 && fails ("project.set", Obj().set ("grid", 3)), "api: project.set grid takes 1/2..1/64 only");
+
+            rep.check (fails ("no.such.method", {}), "api: an unknown method is an error");
+            rep.check (fails ("track.set", Obj().set ("track", "Nobody").set ("mute", true)), "api: an unknown track is an error");
+            rep.check (fails ("midi.notes.add", Obj().set ("clip", midi["id"]).set ("notes", juce::Array<juce::var> { juce::var (Obj().set ("note", "H9")) })), "api: a bad note name is an error");
+            rep.check (fails ("clip.delete", {}), "api: clip.delete needs the clips named");
+            rep.check (fails ("render", Obj().set ("file", "relative.wav")), "api: file paths must be full paths");
+            rep.check (fails ("send.add", Obj().set ("track", "Guitar").set ("to", "Guitar")), "api: a send to itself is refused");
+
+            // the HTTP door: a request with the secret is answered, one without is not
+            juce::String error;
+            rep.check (api.startServer (0, error) && api.serverPort() > 0 && api.infoFile().existsAsFile(), "api: the server starts and writes api.json " + error);
+            struct Replies { std::atomic<bool> done { false }; juce::String good, bad, wrongHost; };
+            auto replies = std::make_shared<Replies>();
+            const int port = api.serverPort();
+            const auto token = api.token();
+            juce::Thread::launch ([replies, port, token]
+            {
+                replies->good = httpPost (port, token, "{\"method\":\"transport.get\"}");
+                replies->bad = httpPost (port, {}, "{\"method\":\"transport.get\"}");
+                replies->done = true;
+            });
+            for (int i = 0; i < 1000 && ! replies->done; ++i)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (10);   // the request is handed to this thread
+            rep.check (replies->good.contains ("\"ok\": true") && replies->good.contains ("\"position\""), "api: a request with the secret is answered");
+            rep.check (replies->bad.contains ("401") && ! replies->bad.contains ("position"), "api: a request without the secret is refused");
+            api.stopServer();
+            rep.check (! api.infoFile().existsAsFile(), "api: api.json goes when the server stops");
+        }
+    }
+
+    rep.log << (rep.failures == 0 ? "ALL OK" : juce::String (rep.failures) + " FAILED") << "\n";
+    logFile.replaceWithText (rep.log);
+    return rep.failures == 0 ? 0 : 1;
+}
+}

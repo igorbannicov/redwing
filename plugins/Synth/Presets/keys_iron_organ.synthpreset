@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Iron Organ" category="Keys" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="1" />
+  <PARAM id="osc1Level" value="0.6" />
+  <PARAM id="osc2Wave" value="1" />
+  <PARAM id="osc2Oct" value="1" />
+  <PARAM id="osc2Level" value="0.4" />
+  <PARAM id="cutoff" value="4000" />
+  <PARAM id="aRelease" value="0.08" />
+  <PARAM id="chorusMix" value="0.45" />
+  <PARAM id="reverbMix" value="0.15" />
+</SynthPreset>

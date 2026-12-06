@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Black Choir" category="Metal" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="4" />
+  <PARAM id="osc1Table" value="9" />
+  <PARAM id="osc1Pos" value="0.3" />
+  <PARAM id="osc1Unison" value="4" />
+  <PARAM id="osc1Detune" value="0.18" />
+  <PARAM id="osc2Wave" value="4" />
+  <PARAM id="osc2Table" value="9" />
+  <PARAM id="osc2Pos" value="0.7" />
+  <PARAM id="osc2Oct" value="-1" />
+  <PARAM id="osc2Level" value="0.55" />
+  <PARAM id="cutoff" value="3000" />
+  <PARAM id="noiseLevel" value="0.04" />
+  <PARAM id="aAttack" value="0.5" />
+  <PARAM id="aDecay" value="1.5" />
+  <PARAM id="aSustain" value="0.85" />
+  <PARAM id="aRelease" value="1.8" />
+  <PARAM id="chorusMix" value="0.2" />
+  <PARAM id="delayMix" value="0" />
+  <PARAM id="delaySync" value="5" />
+  <PARAM id="delayFeedback" value="0.35" />
+  <PARAM id="reverbMix" value="0.65" />
+  <PARAM id="reverbDecay" value="7" />
+  <PARAM id="mod2Src" value="2" />
+  <PARAM id="mod2Dst" value="6" />
+  <PARAM id="mod2Amt" value="0.35" />
+  <PARAM id="lfo2Rate" value="0.12" />
+  <PARAM id="width" value="1" />
+  <PARAM id="master" value="-2.5" />
+</SynthPreset>

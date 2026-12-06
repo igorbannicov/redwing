@@ -1,0 +1,213 @@
+#pragma once
+
+#include "Core/AudioToMidi.h"
+#include "Core/Chords.h"
+#include "Core/Engine.h"
+#include "Core/Glue.h"
+#include "Core/Media.h"
+#include "Core/MixAnalysis.h"
+#include "Core/StemSeparation.h"
+#include "Core/Model.h"
+#include "Core/Mp3.h"
+#include "Core/Stretch.h"
+#include "Core/TempoDetect.h"
+#include "Shortcuts.h"
+#include "Core/PluginScan.h"
+#include <functional>
+
+namespace daw
+{
+// Everything the windows share: the project, the engine, the plugin list, the selection and a few callbacks into the main window
+class AppState : private juce::Timer,
+                 private Project::Listener,
+                 private juce::ChangeListener
+{
+public:
+    AppState();
+    ~AppState() override;
+
+    Project project;
+    juce::AudioPluginFormatManager formats;
+    juce::KnownPluginList knownPlugins;
+    MediaPool media;
+    std::unique_ptr<Engine> engine;
+    juce::ApplicationProperties props;
+    Shortcuts shortcuts;   // key bindings, defaults as in Reaper
+    juce::String deviceError;   // from opening the audio device at start-up
+    juce::StringArray pluginFolders;   // extra folders to scan for plugins, besides the default VST3 folders
+
+    // Selection (clips) and the track the user is working on
+    juce::ChangeBroadcaster selectionChanged;
+    juce::ChangeBroadcaster mediaLoaded;
+    std::vector<juce::Uuid> selectedClips;
+    juce::Uuid selectedTrack;
+    double selStart = 0.0, selEnd = 0.0;   // the time selection (drag on an empty part of the lanes): operations apply to it only
+    bool hasTimeSelection() const { return selEnd - selStart > 0.01; }
+
+    bool isSelected (const juce::Uuid& clip) const;
+    void select (const juce::Uuid& clip, bool additive);
+    void clearSelection();
+    void selectTrack (const juce::Uuid& track);
+
+    // Latest meter peaks, polled by the timeline for everyone
+    std::map<juce::String, std::pair<float, float>> peaks;
+    std::pair<float, float> masterPeaks;
+
+    // Callbacks the main window fills in
+    std::function<void (const juce::Uuid& clipId)> openPianoRoll;
+    std::function<void (const juce::Uuid& trackId, const juce::Uuid& slotId)> openPluginEditor;
+    std::function<void (const juce::Uuid& slotId)> releasePluginEditor;   // before a plugin goes to another chain
+    std::function<void (const juce::Uuid& trackId)> closePluginWindows;   // null id = all
+    std::function<bool (const juce::KeyPress&)> transportKey;   // play / record keys pressed in a plugin window; true if used
+    std::function<void()> showPluginManager;
+    std::function<void()> showAudioSettings;
+    std::function<juce::String (bool on)> setRemoteControl;   // starts or stops the remote control API; returns an error text or empty
+    std::function<int()> remoteControlPort;   // 0 = the API is off
+    std::function<void (const juce::Uuid& regionId)> renderRegion;   // opens the render options for a region
+    std::function<void (const juce::String&)> notify;   // short message for the user
+
+    // Editing helpers (all create an undo step)
+    Clip* importAudio (const juce::File& file, Track& track, double atTime);
+    Track* importMidiFile (const juce::File& file, double atTime);
+    void splitAt (double time);
+    void deleteSelected();
+    void duplicateSelected();
+    void copySelected();
+    void cutSelected();
+    void glueSelected();   // renders the selected clips into one (or merges MIDI clips)
+    void healSelected();   // joins neighbouring pieces of one recording again, without rendering
+    void paste (double atTime);
+    void normalizeSelected();
+    void separateStemsSelected (bool sixStems);   // the stems of each selected audio clip, in a folder of new tracks
+    void audioToMidiSelected();   // the notes of each selected audio clip, on a new MIDI track
+    void detectChords (const juce::Uuid& track);   // writes the chords over the track's clips (audio: in the background)
+    void removeChords (const juce::Uuid& track);
+    void setChord (const juce::Uuid& clip, double pos, const juce::String& name);   // by hand, see Chords.h
+    void reverseSelectedAsTake();   // a reversed copy of the audio becomes a new take of each selected audio clip
+    void renderAsNewTake (const juce::Uuid& clip, int takeIndex);   // renders a take (-1: the one that plays) with its stretch and pitch to a new take
+    void useTake (const juce::Uuid& clip, int takeIndex);   // the clip plays its other take number takeIndex (the one it played goes into that place)
+    void useTakeForRange (const juce::Uuid& clip, int takeIndex, double from, double to);   // only from..to (comping): the clip is split there
+    void swapTakes (const juce::Uuid& clip, int a, int b);   // two take lanes change places
+    // The take leaves its clip and becomes a clip of its own on the track, starting at `at`
+    void moveTake (const juce::Uuid& clip, int takeIndex, const juce::Uuid& track, double at);
+    void combineAsTakes();   // the selected clips of a track become the takes of the first one
+    void previousTakeSelected();    // the other way round
+    void nextTakeSelected();      // switches the selected audio clips to their next take
+    void addStretchMarker (double time);   // a marker at a time of the project on each selected audio clip that covers it; nothing moves yet
+    void insertMarker (double time);   // an undoable marker on the ruler
+    void insertRegion();               // a region over the time selection
+    void goToMarker (bool next);       // moves the playhead to the next or previous marker or region edge
+    // Automation recording (Touch, Latch, Write): while the project plays, a track in one of these modes writes its controls into
+    // their envelopes. down: a fader, knob or plugin control was grabbed (true) or let go (false).
+    void automationTouch (const juce::Uuid& track, const juce::String& target, bool down);
+    // Item properties: playback rate (a factor of the current speed; the clip gets shorter or longer) and pitch (semitones, absolute)
+    void setItemProperties (double rateFactor, double pitchSemitones);
+    // Writes the selected MIDI clips to a .mid file (one track each, placed as in the project, with the tempo map)
+    juce::String exportMidi (const juce::File& dest);
+    void freezeTrack (const juce::Uuid& track);     // renders the track (clips and plugins, before the fader) to a file; it plays that from then on
+    void unfreezeTrack (const juce::Uuid& track);
+    void stackTrack (const juce::Uuid& track);   // a summing stack: a new folder track where the track is, with the track inside it
+    void bounceInPlace (const juce::Uuid& track);   // renders the track (the time selection, or all its clips) with its plugins to a new track next to it; the original is muted
+    // The mix doctor: renders the master and every track with clips (before its fader) and measures them. Asks for a render, so it
+    // takes a moment; the time selection, or the whole project. Returns an error text, empty when done.
+    struct MixReport
+    {
+        std::vector<juce::Uuid> trackIds;   // the same order as the tracks in `signals`
+        std::vector<NamedSignal> signals;
+        SignalMetrics master;
+        std::vector<Finding> findings;
+        double startSec = 0.0;   // where the analysed part starts in the project
+    };
+    juce::String analyzeMix (MixReport& report, bool masterOnly = false);   // masterOnly: just the master (the tracks are left out)
+    void changeMasterGain (float deltaDb, bool newUndoStep = true);   // undoable
+    void balanceMix (const MixReport&);   // faders of the tracks to a sensible balance (autoBalance), master fader to 0; one undo step
+    void addMarkers (const juce::String& name, const std::vector<float>& times, double offset);   // on the ruler, one undo step
+    void addTrackEq (const juce::Uuid& track, EqBand band);   // a bell cut; a band near the same frequency is replaced; undoable
+    void addMasterEq (EqBand band, bool accumulate = false, bool newUndoStep = true);   // accumulate: a band near the same frequency adds its gain
+    // Fits the master's EQ to the reference's spectrum: bell cuts and boosts are added, the master is measured again, and the next round
+    // goes on from there (up to three), until the distance stops shrinking. One undo step. Returns an error text, empty when done.
+    struct MatchResult { std::vector<float> before, after; float rmsBefore = 0.0f, rmsAfter = 0.0f; int bands = 0; };
+    juce::String matchMasterEq (const SignalMetrics& reference, MixReport& current, MatchResult& result);
+    void clearTrackEq (const juce::Uuid& track);
+    void changeTrackGain (const juce::Uuid& track, float deltaDb);   // undoable (Ctrl+Z)
+    void trimMedia();   // lets go of the audio no clip, take or frozen track uses any more
+    // Track templates: a track with its plugins (and their states), volume, pan and colour, without clips, kept in a file
+    static juce::File templatesFolder();
+    juce::String saveTrackTemplate (const juce::Uuid& track, const juce::String& name);   // an error text, empty when done
+    void addTrackFromTemplate (const juce::File& file);
+    void smartTempo();              // finds the tempo of the selected audio clip; the project tempo (or its tempo map) can follow it
+    void autoStretchSelected();    // stretch markers that put the beats of the selected audio clips on the grid
+    void renderStretchesNow();      // makes every stretched sound that is still missing, and waits (before an export)
+    void deleteTrack (const juce::Uuid& trackId, bool withContents = false);   // undoable (Ctrl+Z); keeps the plugin states
+
+    // Sessions
+    void newSession();
+    bool openSession (const juce::File& projectFile);   // a session.redwing, or a .redwingz package (unpacked into a new session folder first)
+    // Packs the session (settings, plugin states and all the media) into one .redwingz file; returns an error text, empty when done
+    juce::String savePackage (const juce::File& dest);
+    void saveNow();
+    juce::StringArray recentSessions();   // session files, the newest first, only those that still exist
+    void rememberSession();                     // sets the last session and puts a saved one at the head of the recent list
+    // A copy of the session in another folder, which becomes the open one; an unsaved session leaves /tmp. An error text, empty when done.
+    juce::String saveAs (const juce::File& folder);
+    void discardUntitled();   // deletes the unsaved session and starts an empty one
+    // Renders part of the project (or each track) to .wav or .mp3 (the extension decides); done gets an error text when it failed
+    struct RenderSettings
+    {
+        double start = 0.0, end = 0.0;   // seconds; end 0 is the end of the project
+        double sampleRate = 0.0;         // 0: as the audio device
+        int bits = 24;                   // 16, 24 or 32 (float); a .mp3 ignores it
+        bool stems = false;              // one file per track instead of the mix
+    };
+    void renderMix (const juce::File& out, const RenderSettings&, std::function<void (bool ok, float peak, const juce::String& error)> done);
+
+    // Scans the plugin folders with a progress window; returns a one-line result
+    juce::String scanPlugins();
+    void savePluginFolders();
+    void saveSessionsRoot();
+
+private:
+    void timerCallback() override;
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;
+    void structureChanged() override { dirty = true; }
+    void clipsChanged() override { dirty = true; scheduleStretch (400); }
+    void mixChanged() override { dirty = true; }
+    void settingsChanged() override { dirty = true; }
+    void automationChanged() override { dirty = true; syncWatchers(); }
+
+    // A clip with stretch markers plays a rendered copy (Project::stretchFile); it is made in the background shortly after an edit
+    void scheduleStretch (int delayMs);
+    void renderStretches (bool wait);
+    juce::ThreadPool stretchPool { 1 };
+    juce::ThreadPool mlPool { 1 };   // audio to MIDI
+    std::set<juce::String> stretchBusy;   // files being rendered
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+    int stretchGeneration = 0;
+
+    struct WriterState
+    {
+        bool active = false, latched = false, gesture = false;
+        double lastTime = -1.0, lastValue = 0.0;
+        juce::uint32 lastMove = 0;   // when a plugin control last moved (plugins without gestures)
+    };
+    class SlotWatcher;
+    std::map<juce::String, WriterState> writers;                 // track id + "|" + target
+    std::map<juce::String, std::unique_ptr<SlotWatcher>> watchers;   // plugin slot id: hears the plugin's own controls move
+    struct Poller : juce::Timer
+    {
+        std::function<void()> tick;
+        void timerCallback() override { tick(); }
+    } poller;
+    int pollCount = 0;
+    void pollAutomation();
+    void syncWatchers();
+    double controlValue (const Track&, const juce::String& target) const;
+    void writeAutomationPoint (Track&, const juce::String& target, double time, double value, WriterState&, bool force);
+    void paramMoved (const juce::Uuid& track, const juce::Uuid& slot, int index);
+    void paramGesture (const juce::Uuid& track, const juce::Uuid& slot, int index, bool down);
+    static juce::String paramTarget (const juce::Uuid& slot, int index) { return "plugin:" + slot.toString() + ":" + juce::String (index); }
+
+    bool dirty = false;
+    std::vector<std::pair<juce::Uuid, Clip>> clipboard;   // source track id, clip
+};
+}

@@ -1,0 +1,91 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Resources/logo/logo-for-dark.png">
+    <img src="Resources/logo/logo-for-light.png" alt="Redwing" width="420">
+  </picture>
+</p>
+
+<p align="center"><a href="README.md">English</a> · <a href="README.ru.md">Русский</a> · <a href="README.ro.md">Română</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a></p>
+
+<p align="center"><b>Ein Mehrspur-Aufnahmestudio für Linux mit eigenen Effekten und Instrumenten.</b><br>
+Audio- und MIDI-Spuren, Mixer, Piano Roll, VST3-Hosting und eine Reihe mitgelieferter Plugins.</p>
+
+<p align="center">
+  <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-orange">
+  <img alt="Version 0.9.0-alpha" src="https://img.shields.io/badge/version-0.9.0--alpha-blue">
+  <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
+  <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
+  <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
+  <img alt="Plugins: VST3" src="https://img.shields.io/badge/plugins-VST3-informational">
+  <a href="docs/Redwing-Manual.pdf"><img alt="Manual" src="https://img.shields.io/badge/manual-PDF-red"></a>
+</p>
+
+<p align="center">
+  <img src="docs/manual/img/main.png" alt="Redwing: die Timeline mit dem Mixer darunter" width="900">
+</p>
+
+> **Alpha.** Redwing ist noch jung. Aufnahme von einem Audioeingang, eine MIDI-Tastatur live und Instrument-Plugins wurden bisher auf wenig Hardware getestet. Sichern Sie wichtige Sessions und [melden Sie bitte, was kaputtgeht](../../issues).
+
+## Highlights
+- **Eine vollständige Mehrspur-Timeline**: Audio- und MIDI-Clips, Takes mit Swipe-Comping, Fades und Crossfades, Marker und Regionen, Tempo- und Taktwechsel, Stretch-Marker, Ripple-Editing, Spur-Freeze, Ordner, Vorlagen.
+- **Mixing-Werkzeuge**: Mixer mit Sends und Routing-Graph, Automation (Trim / Read / Touch / Latch / Write), ein **Mix Doctor**, der Lautheit, Spitzen, Phase und Maskierung misst und umkehrbare Korrekturen vorschlägt, Auto-Balance, Vergleich mit einer Referenz.
+- **VST3-Hosting**: Effekte und Instrumente auf jeder Spur, ein FX-Kettenfenster im Reaper-Stil, der Zustand wird mit der Session gespeichert.
+- **Audio-Intelligenz, lokal**: Akkorderkennung, Audio zu MIDI (Basic Pitch), Stem-Trennung (Demucs), Smart Tempo. Nichts verlässt Ihren Rechner.
+- **Eigene Plugins**: 34 Effekte und Instrumente im gleichen weichen Look, in jedem VST3-Host nutzbar (siehe unten).
+- **Fernsteuerung**: `redwing --api` lässt ein Skript oder einen KI-Assistenten alles über eine lokale, per Token geschützte HTTP-API steuern ([docs/API.md](docs/API.md)).
+- **Helles und dunkles Design**, die Standard-Tastenkürzel von Reaper (alle belegbar), Sessions sind einfache Ordner.
+
+<p align="center">
+  <img src="docs/manual/img/takes.png" alt="Takes" width="445">
+  <img src="docs/manual/img/chords.png" alt="Akkorderkennung" width="445">
+</p>
+
+## Plugins
+Mit Redwing gebaut und zusammen mit ihm installiert, als gewöhnliche VST3 (jeder andere Host lädt sie ebenfalls).
+
+<p align="center">
+  <img src="docs/manual/img/synth.png" alt="Synth" width="445">
+  <img src="docs/manual/img/drums-kit.png" alt="Drums" width="445">
+</p>
+
+| Gruppe | Plugins |
+|---|---|
+| **Instrumente** | Synth, Drums (Multi-Mikrofon-Sampler mit eigenem Mixer), Bass, Guitar, Piano |
+| **Verstärker und Drive** | Amp Sim (NAM-Modelle), Tube Amp (vier schaltungsmodellierte High-Gain-Köpfe), Cab Sim, Overdrive, Fuzz, Tuner |
+| **Dynamik und EQ** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
+| **Raum und Modulation** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer |
+| **Sonstiges** | Vocal Strip (ein kompletter Kanalzug für Sprache und Gesang), Bit Crusher, Lo-Fi |
+
+Die Samples für Guitar, Bass und Piano sowie die Amp- und Boxenmodelle sind nicht enthalten: Die Plugins bieten an, freie, offen lizenzierte Sets herunterzuladen, oder Sie geben Ihren eigenen Ordner an.
+
+## Installation
+Laden Sie die `.deb` von der Seite [Releases](../../releases) herunter (gebaut und getestet unter Ubuntu 26.04; der Ton läuft über JACK, unter PipeWire über `pipewire-jack`):
+
+```bash
+sudo apt install ./redwing_0.9.0~alpha_amd64.deb
+redwing
+```
+
+## Aus dem Quellcode bauen
+Benötigt werden ein C++20-Compiler, CMake, Ninja und die üblichen JUCE-Entwicklungspakete für Linux (ALSA, JACK, FreeType, X11 usw.).
+
+```bash
+git clone --recurse-submodules https://github.com/igorbannicov/redwing.git
+cd redwing
+tools/fetch-onnxruntime.sh
+cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-ninja --parallel
+Builds/Redwing --check      # Offline-Test mit kleinen Projekten; muss mit ALL OK enden
+```
+
+Details, Projektaufbau und Konventionen stehen in [CLAUDE.md](CLAUDE.md) (englisch); wie Sie eine Änderung einreichen, in [CONTRIBUTING.md](CONTRIBUTING.md). `tools/deb.sh` baut das Ubuntu-Paket.
+
+## Handbuch
+[docs/Redwing-Manual.pdf](docs/Redwing-Manual.pdf) (englisch), auch als [Wiki](../../wiki).
+
+[Vollständige Funktionsliste (englisch)](README.md#all-features)
+
+## Lizenz
+Redwing ist freie Software unter der [GNU Affero General Public License v3.0](LICENSE) (JUCE, das Framework, auf dem es aufbaut, ist ebenfalls AGPLv3). Komponenten von Drittanbietern und ihre Lizenzen sind in [THIRD-PARTY.md](THIRD-PARTY.md) aufgeführt.
+
+Die Modelle zur Stem-Trennung (Demucs) lädt `tools/fetch-onnxruntime.sh` herunter, und die Lizenz ihrer Gewichte ist unklar: Demucs schreibt, das 6-Stem-Modell falle wahrscheinlich unter CC BY-NC. Betrachten Sie die Stem-Trennung als nur für nichtkommerzielle Nutzung (Details in [THIRD-PARTY.md](THIRD-PARTY.md)).

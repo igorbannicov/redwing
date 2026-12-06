@@ -1,0 +1,159 @@
+#pragma once
+
+#include "Fade.h"
+#include "Media.h"
+#include "Model.h"
+#include "RtSnapshot.h"
+#include <juce_audio_devices/juce_audio_devices.h>
+#include <bitset>
+#include <cmath>
+
+namespace daw
+{
+// Shared state the audio thread reads: where the transport is and what the device delivers this block
+struct RtContext
+{
+    std::atomic<juce::int64> pos { 0 };   // samples
+    std::atomic<bool> playing { false };
+    std::atomic<bool> monitor { true };
+    double sampleRate = 48000.0;
+    const float* const* input = nullptr;
+    int numInputs = 0;
+};
+
+struct ClipRT
+{
+    Clip::Type type = Clip::Type::audio;
+    juce::int64 start = 0, end = 0;   // samples
+    double offset = 0.0;              // seconds into the source file at the clip start
+    float gain = 1.0f;
+    juce::int64 fadeIn = 0, fadeOut = 0;
+    bool crossfadeIn = false, crossfadeOut = false;   // the fade is a crossfade with a neighbour: equal-power curve
+    int fadeInShape = 0, fadeOutShape = 0;
+    bool lowPassIn = false, lowPassOut = false;
+    juce::uint64 id = 0;
+    std::shared_ptr<Media> media;
+    struct NoteRT { juce::int64 on, off; int note, velocity; };
+    std::vector<NoteRT> notes;
+    struct CcRT { juce::int64 at; int controller, value; };
+    std::vector<CcRT> ccs;
+};
+
+struct TrackRT
+{
+    std::vector<ClipRT> clips;
+};
+
+class NodeBase : public juce::AudioProcessor
+{
+public:
+    using juce::AudioProcessor::AudioProcessor;
+
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+};
+
+// Plays the clips of a track (audio into the buffer, MIDI notes into the MIDI buffer) and passes live input/MIDI of an armed track
+class TrackPlayer : public NodeBase
+{
+public:
+    explicit TrackPlayer (RtContext& c);
+
+    const juce::String getName() const override { return "Track"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return true; }
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void prepareToPlay (double sr, int) override { midiIn.reset (sr); }
+
+    RtSnapshot<TrackRT> snapshot;
+    std::atomic<bool> armed { false };
+    std::atomic<int> inputChannel { 0 };
+    std::atomic<bool> inputStereo { false };
+    std::atomic<bool> inputMidi { false };   // recording input is MIDI (otherwise audio)
+    juce::MidiMessageCollector midiIn;
+
+private:
+    void releaseHeld (juce::MidiBuffer&);
+
+    struct LowPassState
+    {
+        juce::uint64 id = 0;
+        juce::int64 lastSample = -2;
+        float z[2] { 0.0f, 0.0f };
+    };
+    LowPassState* lowPassFor (juce::uint64 id);
+
+    RtContext& ctx;
+    LowPassState lowPass[16];
+    int lowPassNext = 0;
+    bool wasPlaying = false;
+    juce::int64 expected = 0;
+    std::bitset<128> held;
+};
+
+// Volume, balance, mute/solo and a peak meter
+class Strip : public NodeBase
+{
+public:
+    Strip() : NodeBase (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo()).withOutput ("Out", juce::AudioChannelSet::stereo())) {}
+
+    const juce::String getName() const override { return "Strip"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void prepareToPlay (double sr, int) override { rate = sr; }
+
+    // Bell cuts before the tap and the fader (the mix doctor's EQ): a band with a gain of 0 does nothing
+    struct EqParams { std::atomic<float> freq { 1000.0f }, gain { 0.0f }, q { 1.0f }; };
+    EqParams eq[maxEqBands];
+
+    std::atomic<float> volume { 1.0f }, pan { 0.0f }, audible { 1.0f };
+    std::atomic<float> autoGain { 1.0f }, autoPan { 0.0f }, autoMute { 0.0f };   // from the automation envelopes, on top of the fader
+    std::atomic<juce::AudioBuffer<float>*> tap { nullptr };   // a render copies what comes in here (before the fader) to this
+    std::atomic<bool> overrideVolume { false }, overridePan { false };           // ... or instead of it (Read, Touch, Latch, Write)
+    std::atomic<float> peakL { 0.0f }, peakR { 0.0f };
+
+private:
+    struct Biquad
+    {
+        float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+        float x1[2] {}, x2[2] {}, y1[2] {}, y2[2] {};
+        float seenFreq = -1.0f, seenGain = 0.0f, seenQ = 0.0f;
+    };
+    Biquad bands[maxEqBands];
+    double rate = 48000.0;
+    float lastL = 1.0f, lastR = 1.0f;
+};
+
+// The level of a send, smoothed
+class SendGain : public NodeBase
+{
+public:
+    SendGain() : NodeBase (BusesProperties().withInput ("In", juce::AudioChannelSet::stereo()).withOutput ("Out", juce::AudioChannelSet::stereo())) {}
+
+    const juce::String getName() const override { return "Send"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+    {
+        const float g = gain.load();
+        buffer.applyGainRamp (0, buffer.getNumSamples(), last, g);
+        last = g;
+    }
+
+    std::atomic<float> gain { 1.0f };
+
+private:
+    float last = 1.0f;
+};
+}

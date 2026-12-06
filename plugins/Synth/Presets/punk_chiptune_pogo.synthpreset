@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Chiptune Pogo" category="Punk" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="4" />
+  <PARAM id="osc1Table" value="15" />
+  <PARAM id="osc1Pos" value="0.3" />
+  <PARAM id="osc2Level" value="0.0" />
+  <PARAM id="voiceMode" value="0" />
+  <PARAM id="cutoff" value="12000" />
+  <PARAM id="aAttack" value="0.001" />
+  <PARAM id="aDecay" value="0.12" />
+  <PARAM id="aSustain" value="0.6" />
+  <PARAM id="aRelease" value="0.04" />
+  <PARAM id="arpOn" value="1" />
+  <PARAM id="arpRate" value="3" />
+  <PARAM id="arpOctaves" value="2" />
+  <PARAM id="arpMode" value="0" />
+  <PARAM id="arpLength" value="0.55" />
+  <PARAM id="master" value="6" />
+</SynthPreset>

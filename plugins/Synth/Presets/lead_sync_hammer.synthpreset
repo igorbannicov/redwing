@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Sync Hammer" category="Lead" author="Redwing" version="1">
+  <PARAM id="voiceMode" value="2" />
+  <PARAM id="glide" value="0.08" />
+  <PARAM id="osc1Level" value="0.0" />
+  <PARAM id="osc2Wave" value="0" />
+  <PARAM id="osc2Oct" value="0" />
+  <PARAM id="osc2Level" value="0.9" />
+  <PARAM id="osc2Sync" value="1" />
+  <PARAM id="osc2Unison" value="2" />
+  <PARAM id="osc2Detune" value="0.1" />
+  <PARAM id="cutoff" value="5000" />
+  <PARAM id="reso" value="0.25" />
+  <PARAM id="fAttack" value="0.005" />
+  <PARAM id="fDecay" value="0.6" />
+  <PARAM id="fSustain" value="0.2" />
+  <PARAM id="aRelease" value="0.25" />
+  <PARAM id="distType" value="1" />
+  <PARAM id="distAmount" value="0.3" />
+  <PARAM id="delaySync" value="5" />
+  <PARAM id="delayMix" value="0.2" />
+  <PARAM id="reverbMix" value="0.2" />
+  <PARAM id="master" value="-8" />
+  <PARAM id="mod1Src" value="3" />
+  <PARAM id="mod1Dst" value="3" />
+  <PARAM id="mod1Amt" value="0.9" />
+  <PARAM id="mod2Src" value="6" />
+  <PARAM id="mod2Dst" value="3" />
+  <PARAM id="mod2Amt" value="0.5" />
+</SynthPreset>

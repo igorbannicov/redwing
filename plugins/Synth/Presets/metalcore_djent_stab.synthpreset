@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Djent Stab" category="Metalcore" author="Redwing" version="1">
+  <PARAM id="osc2Wave" value="1" />
+  <PARAM id="osc2Oct" value="-1" />
+  <PARAM id="osc2Level" value="0.7" />
+  <PARAM id="voiceMode" value="1" />
+  <PARAM id="cutoff" value="800" />
+  <PARAM id="reso" value="0.4" />
+  <PARAM id="subLevel" value="0.2" />
+  <PARAM id="filterEnv" value="0.6" />
+  <PARAM id="fAttack" value="0.001" />
+  <PARAM id="fDecay" value="0.12" />
+  <PARAM id="fSustain" value="0.1" />
+  <PARAM id="fRelease" value="0.06" />
+  <PARAM id="aAttack" value="0.001" />
+  <PARAM id="aDecay" value="0.2" />
+  <PARAM id="aSustain" value="0.5" />
+  <PARAM id="aRelease" value="0.04" />
+  <PARAM id="distType" value="2" />
+  <PARAM id="distAmount" value="0.75" />
+  <PARAM id="distTone" value="0.55" />
+  <PARAM id="compOn" value="1" />
+  <PARAM id="compThreshold" value="-16" />
+  <PARAM id="compRatio" value="6" />
+  <PARAM id="eqMid" value="3" />
+  <PARAM id="eqMidFreq" value="1400" />
+  <PARAM id="master" value="-6.8" />
+</SynthPreset>

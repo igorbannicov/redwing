@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Redwing
+GenericName=Digital Audio Workstation
+Comment=Multitrack recording studio
+Exec="@CMAKE_INSTALL_PREFIX@/bin/redwing" %f
+Icon=redwing
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupWMClass=Redwing

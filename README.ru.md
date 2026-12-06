@@ -1,0 +1,91 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Resources/logo/logo-for-dark.png">
+    <img src="Resources/logo/logo-for-light.png" alt="Redwing" width="420">
+  </picture>
+</p>
+
+<p align="center"><a href="README.md">English</a> · <a href="README.ru.md">Русский</a> · <a href="README.ro.md">Română</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a></p>
+
+<p align="center"><b>Студия многодорожечной записи для Linux со своими эффектами и инструментами.</b><br>
+Аудио- и MIDI-дорожки, микшер, piano roll, хостинг VST3 и набор плагинов в комплекте.</p>
+
+<p align="center">
+  <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-orange">
+  <img alt="Version 0.9.0-alpha" src="https://img.shields.io/badge/version-0.9.0--alpha-blue">
+  <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
+  <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
+  <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
+  <img alt="Plugins: VST3" src="https://img.shields.io/badge/plugins-VST3-informational">
+  <a href="docs/Redwing-Manual.pdf"><img alt="Manual" src="https://img.shields.io/badge/manual-PDF-red"></a>
+</p>
+
+<p align="center">
+  <img src="docs/manual/img/main.png" alt="Redwing: таймлайн и микшер" width="900">
+</p>
+
+> **Альфа-версия.** Redwing ещё молод. Запись с аудиовхода, живая MIDI-клавиатура и плагины-инструменты пока проверены на малом числе оборудования. Делайте резервные копии важных сессий и, пожалуйста, [сообщайте о проблемах](../../issues).
+
+## Главное
+- **Полноценный многодорожечный таймлайн**: аудио- и MIDI-клипы, дубли со свайп-комплингом, фейды и кроссфейды, маркеры и регионы, смена темпа и размера, stretch-маркеры, ripple-редактирование, заморозка дорожек, папки, шаблоны.
+- **Инструменты сведения**: микшер с посылами и граф маршрутизации, автоматизация (Trim / Read / Touch / Latch / Write), **Mix doctor** (измеряет громкость, пики, фазу и маскировку и предлагает обратимые исправления), авто-баланс, сравнение с референсом.
+- **Хостинг VST3**: эффекты и инструменты на любой дорожке, окно цепочки FX в стиле Reaper, состояние сохраняется в сессии.
+- **Аудио-интеллект, локально**: распознавание аккордов, аудио в MIDI (Basic Pitch), разделение на стемы (Demucs), Smart Tempo. Ничего не уходит с вашего компьютера.
+- **Собственные плагины**: 34 эффекта и инструмента в едином мягком стиле, работают в любом хосте VST3 (см. ниже).
+- **Удалённое управление**: `redwing --api` позволяет скрипту или ИИ-ассистенту управлять всем через локальный HTTP API с токеном ([docs/API.md](docs/API.md)).
+- **Светлая и тёмная темы**, стандартные сочетания клавиш Reaper (все переназначаются), сессии — обычные папки.
+
+<p align="center">
+  <img src="docs/manual/img/takes.png" alt="Дубли (takes)" width="445">
+  <img src="docs/manual/img/chords.png" alt="Распознавание аккордов" width="445">
+</p>
+
+## Плагины
+Собираются вместе с Redwing и устанавливаются с ним как обычные VST3 (любой другой хост их тоже загрузит).
+
+<p align="center">
+  <img src="docs/manual/img/synth.png" alt="Synth" width="445">
+  <img src="docs/manual/img/drums-kit.png" alt="Drums" width="445">
+</p>
+
+| Группа | Плагины |
+|---|---|
+| **Инструменты** | Synth, Drums (многомикрофонный сэмплер со своим микшером), Bass, Guitar, Piano |
+| **Усилители и драйв** | Amp Sim (модели NAM), Tube Amp (четыре ламповые «головы» с моделированием схем), Cab Sim, Overdrive, Fuzz, Tuner |
+| **Динамика и эквалайзеры** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
+| **Пространство и модуляция** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer |
+| **Прочее** | Vocal Strip (целый канальный процессор для речи и пения), Bit Crusher, Lo-Fi |
+
+Сэмплы Guitar, Bass и Piano и модели усилителей и кабинетов в комплект не входят: плагины предложат скачать бесплатные наборы с открытыми лицензиями, либо укажите свою папку.
+
+## Установка
+Скачайте `.deb` на странице [Releases](../../releases) (собрано и проверено на Ubuntu 26.04; звук идёт через JACK, на PipeWire — через `pipewire-jack`):
+
+```bash
+sudo apt install ./redwing_0.9.0~alpha_amd64.deb
+redwing
+```
+
+## Сборка из исходников
+Нужны компилятор C++20, CMake, Ninja и обычные пакеты разработки JUCE для Linux (ALSA, JACK, FreeType, X11 и т. д.).
+
+```bash
+git clone --recurse-submodules https://github.com/igorbannicov/redwing.git
+cd redwing
+tools/fetch-onnxruntime.sh
+cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-ninja --parallel
+Builds/Redwing --check      # # офлайн-проверка на небольших проектах; должна закончиться ALL OK
+```
+
+Подробности, устройство проекта и соглашения — в [CLAUDE.md](CLAUDE.md) (на английском); как предложить изменение — в [CONTRIBUTING.md](CONTRIBUTING.md). `tools/deb.sh` собирает пакет для Ubuntu.
+
+## Руководство
+[docs/Redwing-Manual.pdf](docs/Redwing-Manual.pdf) (на английском), также в виде [wiki](../../wiki).
+
+[Полный список возможностей (на английском)](README.md#all-features)
+
+## Лицензия
+Redwing — свободное ПО под [GNU Affero General Public License v3.0](LICENSE) (JUCE, фреймворк, на котором он построен, тоже AGPLv3). Сторонние компоненты и их лицензии перечислены в [THIRD-PARTY.md](THIRD-PARTY.md).
+
+Модели разделения на стемы (Demucs) скачивает `tools/fetch-onnxruntime.sh`, и лицензия на их веса неясна: авторы Demucs пишут, что 6-стемовая модель, вероятно, подпадает под CC BY-NC. Считайте разделение на стемы пригодным только для некоммерческого использования (подробности в [THIRD-PARTY.md](THIRD-PARTY.md)).

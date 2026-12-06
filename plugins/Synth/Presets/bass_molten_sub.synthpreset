@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Molten Sub" category="Bass" author="Redwing" version="1">
+  <PARAM id="voiceMode" value="1" />
+  <PARAM id="osc1Wave" value="3" />
+  <PARAM id="osc2Oct" value="0" />
+  <PARAM id="osc2Level" value="0.35" />
+  <PARAM id="cutoff" value="500" />
+  <PARAM id="aRelease" value="0.1" />
+  <PARAM id="distType" value="1" />
+  <PARAM id="distAmount" value="0.4" />
+  <PARAM id="distTone" value="0.3" />
+  <PARAM id="width" value="0.0" />
+</SynthPreset>

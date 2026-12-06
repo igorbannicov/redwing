@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Lantern Keys" category="Keys" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="1" />
+  <PARAM id="osc1Level" value="0.6" />
+  <PARAM id="osc2Wave" value="2" />
+  <PARAM id="osc2Oct" value="1" />
+  <PARAM id="osc2Level" value="0.4" />
+  <PARAM id="cutoff" value="2500" />
+  <PARAM id="filterEnv" value="0.25" />
+  <PARAM id="fDecay" value="0.8" />
+  <PARAM id="fSustain" value="0.3" />
+  <PARAM id="aAttack" value="0.003" />
+  <PARAM id="aDecay" value="1.5" />
+  <PARAM id="aSustain" value="0.4" />
+  <PARAM id="aRelease" value="0.5" />
+  <PARAM id="chorusMix" value="0.35" />
+  <PARAM id="reverbMix" value="0.2" />
+</SynthPreset>

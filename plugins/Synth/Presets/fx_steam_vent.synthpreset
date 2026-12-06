@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Steam Vent" category="FX" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="1" />
+  <PARAM id="osc1Oct" value="2" />
+  <PARAM id="osc1Unison" value="7" />
+  <PARAM id="osc1Detune" value="1.0" />
+  <PARAM id="filterType" value="1" />
+  <PARAM id="cutoff" value="3000" />
+  <PARAM id="reso" value="0.6" />
+  <PARAM id="lfoRate" value="0.3" />
+  <PARAM id="lfoAmount" value="0.6" />
+  <PARAM id="aAttack" value="1.5" />
+  <PARAM id="aRelease" value="2.0" />
+  <PARAM id="distType" value="3" />
+  <PARAM id="distAmount" value="0.7" />
+  <PARAM id="distTone" value="0.7" />
+  <PARAM id="reverbMix" value="0.5" />
+  <PARAM id="width" value="1.0" />
+</SynthPreset>

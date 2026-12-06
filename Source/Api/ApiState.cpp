@@ -1,0 +1,736 @@
+#include "Api.h"
+#include "Ui/Theme.h"
+
+namespace daw
+{
+using apijson::Obj;
+
+namespace
+{
+juce::var markerJson (const Marker& m, int index)
+{
+    return juce::var (Obj().set ("id", m.id.toString()).set ("index", index).set ("name", m.name).set ("time", m.time)
+                          .set ("end", m.isRegion() ? juce::var (m.end) : juce::var()).set ("isRegion", m.isRegion()));
+}
+
+juce::var tempoMarkerJson (const TempoMarker& m, int index)
+{
+    return juce::var (Obj().set ("index", index).set ("time", m.time).set ("bpm", m.bpm).set ("num", m.num).set ("den", m.den));
+}
+
+bool validDen (int den) { return den == 1 || den == 2 || den == 4 || den == 8 || den == 16 || den == 32; }
+
+// The time of a bar and beat (both counted from 1, the beat may have a fraction) and the other way round, following the tempo map
+double barsToSeconds (const Project& p, double bar, double beat)
+{
+    const double b0 = bar - 1.0;
+    const auto segments = p.tempoSegments();
+    const TempoSegment* seg = &segments.front();
+    for (auto& s : segments)
+        if ((double) s.firstBar <= b0)
+            seg = &s;
+    return seg->start + ((b0 - (double) seg->firstBar) * seg->num + (beat - 1.0)) * seg->secondsPerBeat();
+}
+
+juce::var secondsToBars (const Project& p, double seconds)
+{
+    const auto seg = p.tempoAt (seconds);
+    const double beats = juce::jmax (0.0, seconds - seg.start) / seg.secondsPerBeat();
+    const double bars = std::floor (beats / seg.num);
+    return juce::var (Obj().set ("bar", (int) (seg.firstBar + (juce::int64) bars) + 1).set ("beat", beats - bars * seg.num + 1.0));
+}
+
+Marker& findMarker (Project& p, const juce::var& v)
+{
+    if (v.isInt() || v.isInt64() || v.isDouble())
+    {
+        const int i = (int) v;
+        if (i < 0 || i >= (int) p.markers.size())
+            throw ApiError ("No marker with index " + juce::String (i));
+        return p.markers[(size_t) i];
+    }
+    const auto s = v.toString().trim();
+    for (auto& m : p.markers)
+        if (m.id.toString() == s.toLowerCase())
+            return m;
+    Marker* found = nullptr;
+    for (auto& m : p.markers)
+        if (m.name.equalsIgnoreCase (s))
+        {
+            if (found != nullptr)
+                throw ApiError ("More than one marker is named \"" + s + "\"; use its id");
+            found = &m;
+        }
+    if (found == nullptr)
+        throw ApiError ("No marker \"" + s + "\"");
+    return *found;
+}
+
+void sortMarkers (Project& p)
+{
+    std::sort (p.markers.begin(), p.markers.end(), [] (auto& a, auto& b) { return a.time < b.time; });
+}
+}
+
+void registerStateMethods (Api& api)
+{
+    auto* self = &api;
+
+    auto transportJson = [self]
+    {
+        auto& e = *self->app.engine;
+        auto& p = self->app.project;
+        return juce::var (Obj().set ("position", e.getPositionSeconds()).set ("playing", e.isPlaying()).set ("recording", e.isRecording())
+                              .set ("sampleRate", e.getSampleRate()).set ("bars", secondsToBars (p, e.getPositionSeconds()))
+                              .set ("loop", juce::var (Obj().set ("on", p.loopOn).set ("start", p.loopStart).set ("end", p.loopEnd)))
+                              .set ("length", p.length()));
+    };
+    auto selectionJson = [self]
+    {
+        auto& a = self->app;
+        juce::Array<juce::var> clips;
+        for (auto& id : a.selectedClips)
+            clips.add (id.toString());
+        return juce::var (Obj().set ("clips", clips).set ("track", a.selectedTrack.isNull() ? juce::var() : juce::var (a.selectedTrack.toString()))
+                              .set ("timeStart", a.selStart).set ("timeEnd", a.selEnd));
+    };
+
+    // ---------------------------------------------------------------- the project
+
+    api.add ("project.get", "The whole project: settings, tempo map, markers, tracks (with plugins, sends, envelopes, clips), transport and selection. params: clips (default true), notes (include the notes of MIDI clips, default false)",
+             [self, transportJson, selectionJson] (const juce::var& p)
+    {
+        auto& a = self->app;
+        auto& pr = a.project;
+        const bool clips = Api::flag (p, "clips", true), notes = Api::flag (p, "notes", false);
+        Obj o;
+        o.set ("name", pr.name).set ("folder", pr.folder.getFullPathName()).set ("bpm", pr.bpm)
+            .set ("timeSignature", juce::var (Obj().set ("num", pr.timeSigNum).set ("den", pr.timeSigDen)))
+            .set ("masterDb", (double) pr.masterDb).set ("masterOut", pr.masterOut)
+            .set ("loop", juce::var (Obj().set ("on", pr.loopOn).set ("start", pr.loopStart).set ("end", pr.loopEnd)))
+            .set ("snap", pr.snap).set ("grid", pr.gridDiv).set ("metronome", pr.metronome).set ("monitor", pr.monitor).set ("ripple", pr.rippleMode)
+            .set ("countInBars", pr.countInBars)
+            .set ("click", juce::var (Obj().set ("sound", pr.clickSound).set ("db", (double) pr.clickDb).set ("accent", pr.clickAccent)))
+            .set ("length", pr.length());
+        juce::Array<juce::var> eq;
+        for (auto& b : pr.masterEq)
+            eq.add (juce::var (Obj().set ("freq", (double) b.freq).set ("gainDb", (double) b.gainDb).set ("q", (double) b.q)));
+        o.set ("masterEq", eq);
+        juce::Array<juce::var> master;
+        for (auto& s : pr.masterTrack.plugins)
+            master.add (apijson::slotJson (s, a.engine.get()));
+        o.set ("masterPlugins", master);
+        juce::Array<juce::var> tempo, markers, tracks;
+        for (size_t i = 0; i < pr.tempoMarkers.size(); ++i)
+            tempo.add (tempoMarkerJson (pr.tempoMarkers[i], (int) i));
+        for (size_t i = 0; i < pr.markers.size(); ++i)
+            markers.add (markerJson (pr.markers[i], (int) i));
+        for (size_t i = 0; i < pr.tracks.size(); ++i)
+            tracks.add (apijson::trackJson (pr, *pr.tracks[i], (int) i, a.engine.get(), clips, notes));
+        o.set ("tempoMarkers", tempo).set ("markers", markers).set ("tracks", tracks)
+            .set ("transport", transportJson()).set ("selection", selectionJson());
+        return juce::var (o);
+    });
+
+    api.add ("project.set", "Project settings (any of): name, bpm, timeSigNum, timeSigDen, masterDb, masterOut, loop (bool), loopStart, loopEnd, snap, grid (timeline grid 1/N: 2, 4, 8, 16, 32, 64; 0 follows the zoom), metronome, monitor, ripple (0 off, 1 track, 2 all tracks), countInBars (0..8), clickSound (0 beep, 1 click), clickDb, clickAccent",
+             [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        const bool arrangement = Api::has (p, "bpm") || Api::has (p, "timeSigNum") || Api::has (p, "timeSigDen")
+                                 || Api::has (p, "loop") || Api::has (p, "loopStart") || Api::has (p, "loopEnd");
+        if (arrangement)
+            pr.checkpoint();
+        if (Api::has (p, "name"))
+            pr.name = Api::str (p, "name");
+        if (Api::has (p, "bpm"))
+            pr.bpm = juce::jlimit (20.0, 400.0, Api::num (p, "bpm", pr.bpm));
+        if (Api::has (p, "timeSigNum"))
+            pr.timeSigNum = juce::jlimit (1, 32, Api::integer (p, "timeSigNum", pr.timeSigNum));
+        if (Api::has (p, "timeSigDen"))
+        {
+            const int den = Api::integer (p, "timeSigDen", pr.timeSigDen);
+            if (! validDen (den))
+                throw ApiError ("timeSigDen must be 1, 2, 4, 8, 16 or 32");
+            pr.timeSigDen = den;
+        }
+        if (Api::has (p, "loop"))
+            pr.loopOn = Api::flag (p, "loop", pr.loopOn);
+        if (Api::has (p, "loopStart"))
+            pr.loopStart = juce::jmax (0.0, Api::num (p, "loopStart", pr.loopStart));
+        if (Api::has (p, "loopEnd"))
+            pr.loopEnd = juce::jmax (0.0, Api::num (p, "loopEnd", pr.loopEnd));
+        if (pr.loopEnd <= pr.loopStart && pr.loopOn)
+            throw ApiError ("The loop must end after it starts");
+        if (Api::has (p, "snap"))
+            pr.snap = Api::flag (p, "snap", pr.snap);
+        if (Api::has (p, "grid"))
+        {
+            const int div = Api::integer (p, "grid", pr.gridDiv);
+            if (! Project::isGridDiv (div))
+                throw ApiError ("grid must be 0, 2, 4, 8, 16, 32 or 64");
+            pr.gridDiv = div;
+        }
+        if (Api::has (p, "metronome"))
+            pr.metronome = Api::flag (p, "metronome", pr.metronome);
+        if (Api::has (p, "monitor"))
+            pr.monitor = Api::flag (p, "monitor", pr.monitor);
+        if (Api::has (p, "ripple"))
+            pr.rippleMode = juce::jlimit (0, 2, Api::integer (p, "ripple", pr.rippleMode));
+        if (Api::has (p, "countInBars"))
+            pr.countInBars = juce::jlimit (0, 8, Api::integer (p, "countInBars", pr.countInBars));
+        if (Api::has (p, "clickSound"))
+            pr.clickSound = juce::jlimit (0, 1, Api::integer (p, "clickSound", pr.clickSound));
+        if (Api::has (p, "clickDb"))
+            pr.clickDb = (float) juce::jlimit (-40.0, 0.0, Api::num (p, "clickDb", pr.clickDb));
+        if (Api::has (p, "clickAccent"))
+            pr.clickAccent = Api::flag (p, "clickAccent", pr.clickAccent);
+        const bool mix = Api::has (p, "masterDb") || Api::has (p, "masterOut");
+        if (Api::has (p, "masterDb"))
+            pr.masterDb = (float) juce::jlimit (-60.0, 12.0, Api::num (p, "masterDb", pr.masterDb));
+        if (Api::has (p, "masterOut"))
+            pr.masterOut = juce::jlimit (0, 62, Api::integer (p, "masterOut", pr.masterOut));
+        pr.sendSettings();
+        if (mix)
+        {
+            pr.sendMix();
+            pr.sendStructure();
+        }
+        return Api::ok();
+    });
+
+    // ---------------------------------------------------------------- transport
+
+    api.add ("transport.get", "Position, playing, recording, loop", [transportJson] (const juce::var&) { return transportJson(); });
+
+    api.add ("transport.play", "Starts playing. params: from (seconds; where to start, default where it is)", [self, transportJson] (const juce::var& p)
+    {
+        auto& e = *self->app.engine;
+        if (Api::has (p, "from"))
+            e.setPosition (juce::jmax (0.0, Api::num (p, "from", 0.0)));
+        if (! e.isPlaying())
+            e.togglePlay();
+        return transportJson();
+    });
+
+    api.add ("transport.stop", "Stops playing or recording. params: to (seconds; move the position there afterwards)", [self, transportJson] (const juce::var& p)
+    {
+        auto& e = *self->app.engine;
+        e.stop();
+        if (Api::has (p, "to"))
+            e.setPosition (juce::jmax (0.0, Api::num (p, "to", 0.0)));
+        return transportJson();
+    });
+
+    api.add ("transport.seek", "Moves the position. params: seconds, or bar and beat (counted from 1)", [self, transportJson] (const juce::var& p)
+    {
+        const double t = Api::has (p, "bar") ? barsToSeconds (self->app.project, Api::needNum (p, "bar"), Api::num (p, "beat", 1.0)) : Api::needNum (p, "seconds");
+        self->app.engine->setPosition (juce::jmax (0.0, t));
+        return transportJson();
+    });
+
+    api.add ("transport.record", "Starts recording on the armed tracks (arm them with track.set armed:true)", [self, transportJson] (const juce::var&)
+    {
+        if (! self->app.engine->startRecording())
+            throw ApiError ("Arm a track first (track.set with armed: true)");
+        return transportJson();
+    });
+
+    api.add ("time.convert", "Seconds to bars and back, along the tempo map. params: seconds, or bar and beat (from 1)", [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        const double t = Api::has (p, "bar") ? barsToSeconds (pr, Api::needNum (p, "bar"), Api::num (p, "beat", 1.0)) : Api::needNum (p, "seconds");
+        return juce::var (Obj().set ("seconds", t).set ("bars", secondsToBars (pr, t)));
+    });
+
+    // ---------------------------------------------------------------- tempo map and markers
+
+    api.add ("tempo.add", "A tempo / time signature change. params: time (seconds, above 0), bpm, num and den (default the project's)", [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        const int den = Api::integer (p, "den", pr.timeSigDen);
+        if (! validDen (den))
+            throw ApiError ("den must be 1, 2, 4, 8, 16 or 32");
+        pr.checkpoint();
+        pr.tempoMarkers.push_back ({ juce::jmax (0.001, Api::needNum (p, "time")), juce::jlimit (20.0, 400.0, Api::needNum (p, "bpm")),
+                                     juce::jlimit (1, 32, Api::integer (p, "num", pr.timeSigNum)), den });
+        std::sort (pr.tempoMarkers.begin(), pr.tempoMarkers.end(), [] (auto& a, auto& b) { return a.time < b.time; });
+        pr.sendSettings();
+        return Api::ok();
+    });
+
+    api.add ("tempo.remove", "Removes a tempo change. params: index (as project.get lists them), or all: true", [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        pr.checkpoint();
+        if (Api::flag (p, "all", false))
+            pr.tempoMarkers.clear();
+        else
+        {
+            const int i = Api::integer (p, "index", -1);
+            if (i < 0 || i >= (int) pr.tempoMarkers.size())
+                throw ApiError ("No tempo change with this index");
+            pr.tempoMarkers.erase (pr.tempoMarkers.begin() + i);
+        }
+        pr.sendSettings();
+        return Api::ok();
+    });
+
+    api.add ("tempo.follow", "After changing the tempo from `from` to `to` (default the end) by `factor` (old bpm / new bpm), moves what comes after with it, keeping bars and beats. params: from, to, factor, stretchAudio (default false)",
+             [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        const double factor = Api::needNum (p, "factor");
+        if (factor < 0.1 || factor > 10.0)
+            throw ApiError ("factor must be between 0.1 and 10");
+        pr.checkpoint();
+        pr.followTempo (Api::needNum (p, "from"), Api::num (p, "to", 1.0e12), factor, Api::flag (p, "stretchAudio", false));
+        pr.sendClips();
+        pr.sendSettings();
+        return Api::ok();
+    });
+
+    api.add ("marker.add", "A marker, or a region when `end` is given. params: time, end (optional), name (optional). Returns the marker", [self] (const juce::var& p)
+    {
+        auto& a = self->app;
+        auto& pr = a.project;
+        const double time = juce::jmax (0.0, Api::needNum (p, "time")), end = Api::num (p, "end", 0.0);
+        if (end != 0.0 && end <= time)
+            throw ApiError ("end must be after time");
+        pr.checkpoint();
+        Marker m { juce::Uuid(), time, end, Api::str (p, "name", (end > time ? "Region " : "Marker ") + juce::String ((int) pr.markers.size() + 1)) };
+        pr.markers.push_back (m);
+        sortMarkers (pr);
+        pr.sendSettings();
+        for (size_t i = 0; i < pr.markers.size(); ++i)
+            if (pr.markers[i].id == m.id)
+                return markerJson (pr.markers[i], (int) i);
+        return Api::ok();
+    });
+
+    api.add ("marker.set", "Edits a marker. params: marker (id, index or name), time, end (0 makes it a plain marker), name", [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        auto& m = findMarker (pr, p["marker"]);
+        pr.checkpoint();
+        if (Api::has (p, "time"))
+            m.time = juce::jmax (0.0, Api::num (p, "time", m.time));
+        if (Api::has (p, "end"))
+            m.end = juce::jmax (0.0, Api::num (p, "end", m.end));
+        if (Api::has (p, "name"))
+            m.name = Api::str (p, "name");
+        if (m.end != 0.0 && m.end <= m.time)
+            m.end = 0.0;
+        sortMarkers (pr);
+        pr.sendSettings();
+        return Api::ok();
+    });
+
+    api.add ("marker.remove", "Deletes a marker. params: marker (id, index or name)", [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        const auto id = findMarker (pr, p["marker"]).id;
+        pr.checkpoint();
+        std::erase_if (pr.markers, [&] (auto& m) { return m.id == id; });
+        pr.sendSettings();
+        return Api::ok();
+    });
+
+    api.add ("marker.goTo", "Moves the position to a marker, or to the next / previous marker edge. params: marker (id, index or name), or direction (\"next\" or \"previous\")",
+             [self, transportJson] (const juce::var& p)
+    {
+        auto& a = self->app;
+        if (Api::has (p, "marker"))
+            a.engine->setPosition (findMarker (a.project, p["marker"]).time);
+        else
+        {
+            const auto d = Api::str (p, "direction");
+            if (d != "next" && d != "previous")
+                throw ApiError ("Give marker, or direction: \"next\" or \"previous\"");
+            a.goToMarker (d == "next");
+        }
+        return transportJson();
+    });
+
+    // ---------------------------------------------------------------- selection
+
+    api.add ("selection.get", "The selected clips, the working track and the time selection", [selectionJson] (const juce::var&) { return selectionJson(); });
+
+    api.add ("selection.set", "params (any of): clips (list of ids), track, timeStart and timeEnd (the time selection; equal values clear it)", [self, selectionJson] (const juce::var& p)
+    {
+        auto& a = self->app;
+        if (Api::has (p, "clips"))
+        {
+            std::vector<juce::Uuid> ids;
+            if (auto* list = p["clips"].getArray())
+                for (auto& v : *list)
+                    ids.push_back (self->clipFrom (v).id);
+            else
+                ids.push_back (self->clipFrom (p["clips"]).id);
+            a.selectedClips = ids;
+        }
+        if (Api::has (p, "track"))
+            a.selectedTrack = self->track (p).id;
+        if (Api::has (p, "timeStart") || Api::has (p, "timeEnd"))
+        {
+            a.selStart = juce::jmax (0.0, Api::num (p, "timeStart", a.selStart));
+            a.selEnd = juce::jmax (0.0, Api::num (p, "timeEnd", a.selEnd));
+        }
+        a.selectionChanged.sendChangeMessage();
+        return selectionJson();
+    });
+
+    api.add ("selection.clear", "Selects nothing", [self, selectionJson] (const juce::var&)
+    {
+        self->app.selectedClips.clear();
+        self->app.selStart = self->app.selEnd = 0.0;
+        self->app.selectionChanged.sendChangeMessage();
+        return selectionJson();
+    });
+
+    // ---------------------------------------------------------------- sessions
+
+    api.add ("session.info", "The open session: folder, file, name, length", [self] (const juce::var&)
+    {
+        auto& pr = self->app.project;
+        return juce::var (Obj().set ("name", pr.name).set ("folder", pr.folder.getFullPathName()).set ("file", pr.projectFile().getFullPathName())
+                              .set ("saved", pr.projectFile().existsAsFile()).set ("sessionsRoot", Project::sessionsRoot().getFullPathName())
+                              .set ("length", pr.length()));
+    });
+
+    api.add ("session.save", "Saves the session (the plugin states too)", [self] (const juce::var&)
+    {
+        if (self->app.project.tracks.empty())
+            throw ApiError ("An empty session is not saved; add a track first");
+        self->app.saveNow();
+        return juce::var (Obj().set ("file", self->app.project.projectFile().getFullPathName()));
+    });
+
+    api.add ("session.saveAs", "Saves the session into a new folder and goes on there. params: name (under the sessions folder) or folder",
+             [self] (const juce::var& p)
+    {
+        const auto target = Api::has (p, "folder") ? self->file (p, "folder")
+                                                   : Project::sessionsRoot().getChildFile (juce::File::createLegalFileName (Api::needStr (p, "name")));
+        if (const auto error = self->app.saveAs (target); error.isNotEmpty())
+            throw ApiError (error);
+        return juce::var (Obj().set ("name", self->app.project.name).set ("folder", self->app.project.folder.getFullPathName()));
+    });
+
+    api.add ("session.rename", "Gives the session a human name, moving its folder. params: name", [self] (const juce::var& p)
+    {
+        if (! self->app.project.rename (Api::needStr (p, "name")))
+            throw ApiError ("Couldn't rename the session");
+        self->app.saveNow();
+        return juce::var (Obj().set ("name", self->app.project.name).set ("folder", self->app.project.folder.getFullPathName()));
+    });
+
+    api.add ("session.new", "Saves the open session and starts a new empty one", [self] (const juce::var&)
+    {
+        self->app.newSession();
+        return juce::var (Obj().set ("folder", self->app.project.folder.getFullPathName()));
+    });
+
+    api.add ("session.open", "Opens a session. params: file (a session.redwing, a backup, or a .redwingz package)", [self] (const juce::var& p)
+    {
+        const auto f = self->file (p);
+        if (! f.existsAsFile())
+            throw ApiError ("No such file: " + f.getFullPathName());
+        if (! self->app.openSession (f))
+            throw ApiError ("Cannot open " + f.getFileName());
+        return juce::var (Obj().set ("name", self->app.project.name).set ("folder", self->app.project.folder.getFullPathName()));
+    });
+
+    api.add ("session.package", "Packs the session with its media into one .redwingz file. params: file", [self] (const juce::var& p)
+    {
+        const auto error = self->app.savePackage (self->file (p));
+        if (error.isNotEmpty())
+            throw ApiError (error);
+        return Api::ok();
+    });
+
+    api.add ("session.list", "The sessions in the sessions folder, newest first. params: limit (default 30)", [self] (const juce::var& p)
+    {
+        auto dirs = Project::sessionsRoot().findChildFiles (juce::File::findDirectories, false);
+        struct Item { juce::File file; juce::Time time; };
+        std::vector<Item> items;
+        for (auto& d : dirs)
+            if (auto f = d.getChildFile ("session.redwing"); f.existsAsFile())
+                items.push_back ({ f, f.getLastModificationTime() });
+        std::sort (items.begin(), items.end(), [] (auto& a, auto& b) { return a.time > b.time; });
+        juce::Array<juce::var> list;
+        for (size_t i = 0; i < items.size() && (int) i < Api::integer (p, "limit", 30); ++i)
+            list.add (juce::var (Obj().set ("name", items[i].file.getParentDirectory().getFileName()).set ("file", items[i].file.getFullPathName())
+                                      .set ("modified", items[i].time.toISO8601 (true))));
+        return juce::var (list);
+    });
+
+    api.add ("session.backups", "The automatic backups of the open session, newest first (open one with session.open)", [self] (const juce::var&)
+    {
+        auto files = self->app.project.folder.getChildFile ("Backups").findChildFiles (juce::File::findFiles, false, "*.redwing");
+        std::sort (files.begin(), files.end(), [] (auto& a, auto& b) { return a.getFileName() > b.getFileName(); });
+        juce::Array<juce::var> list;
+        for (auto& f : files)
+            list.add (juce::var (Obj().set ("file", f.getFullPathName()).set ("modified", f.getLastModificationTime().toISO8601 (true))));
+        return juce::var (list);
+    });
+
+    api.add ("template.list", "The saved track templates", [] (const juce::var&)
+    {
+        juce::Array<juce::var> list;
+        for (auto& f : AppState::templatesFolder().findChildFiles (juce::File::findFiles, false, "*.aptrack"))
+            list.add (juce::var (Obj().set ("name", f.getFileNameWithoutExtension()).set ("file", f.getFullPathName())));
+        return juce::var (list);
+    });
+
+    api.add ("template.save", "Saves a track with its plugins as a template. params: track, name", [self] (const juce::var& p)
+    {
+        const auto error = self->app.saveTrackTemplate (self->realTrack (p).id, Api::needStr (p, "name"));
+        if (error.isNotEmpty())
+            throw ApiError (error);
+        return Api::ok();
+    });
+
+    api.add ("template.add", "A new track from a template. params: name (as template.list gives it) or file", [self] (const juce::var& p)
+    {
+        auto& a = self->app;
+        juce::File f = Api::has (p, "file") ? self->file (p) : AppState::templatesFolder().getChildFile (juce::File::createLegalFileName (Api::needStr (p, "name")) + ".aptrack");
+        if (! f.existsAsFile())
+            throw ApiError ("No such template");
+        const auto before = a.project.tracks.size();
+        a.addTrackFromTemplate (f);
+        if (a.project.tracks.size() == before)
+            throw ApiError ("Cannot read the template");
+        return apijson::trackJson (a.project, *a.project.tracks.back(), (int) a.project.tracks.size() - 1, a.engine.get(), false, false);
+    });
+
+    // ---------------------------------------------------------------- render and files
+
+    api.add ("render", "Renders the project to a .wav or .mp3. params: file (full path), start, end (seconds; 0 = to the end), region (a marker, instead of start and end), sampleRate (0 = the device's), bits (16, 24, 32), stems (one file per track)",
+             [self] (const juce::var& p)
+    {
+        auto& a = self->app;
+        AppState::RenderSettings s;
+        const auto out = self->file (p);
+        if (! out.hasFileExtension ("wav;mp3"))
+            throw ApiError ("file must end in .wav or .mp3");
+        out.getParentDirectory().createDirectory();
+        if (Api::has (p, "region"))
+        {
+            const auto& m = findMarker (a.project, p["region"]);
+            if (! m.isRegion())
+                throw ApiError ("That marker is not a region");
+            s.start = m.time;
+            s.end = m.end;
+        }
+        else
+        {
+            s.start = Api::num (p, "start", 0.0);
+            s.end = Api::num (p, "end", 0.0);
+        }
+        s.sampleRate = Api::num (p, "sampleRate", 0.0);
+        s.bits = Api::integer (p, "bits", 24);
+        if (s.bits != 16 && s.bits != 24 && s.bits != 32)
+            throw ApiError ("bits must be 16, 24 or 32");
+        s.stems = Api::flag (p, "stems", false);
+        if (a.project.length() <= 0.0)
+            throw ApiError ("The project is empty");
+        self->waitForMedia();
+        bool ok = false;
+        float peak = 0.0f;
+        juce::String error;
+        a.renderMix (out, s, [&] (bool done, float pk, const juce::String& e) { ok = done; peak = pk; error = e; });
+        if (! ok)
+            throw ApiError (error.isEmpty() ? "The render failed" : error);
+        juce::Array<juce::var> files;
+        if (s.stems)
+        {
+            for (auto& f : out.getParentDirectory().findChildFiles (juce::File::findFiles, false, out.getFileNameWithoutExtension() + " - *" + out.getFileExtension()))
+                files.add (f.getFullPathName());
+        }
+        else
+            files.add (out.getFullPathName());
+        return juce::var (Obj().set ("files", files).set ("peakDb", (double) juce::Decibels::gainToDecibels (peak, -120.0f)));
+    });
+
+    api.add ("file.analyze", "Measures an audio file: peak, loudness (LUFS), crest, stereo correlation, clipping, energy per band. params: file, start and end (seconds, optional)",
+             [self] (const juce::var& p)
+    {
+        auto& media = self->app.media;
+        const auto f = self->file (p);
+        if (! f.existsAsFile())
+            throw ApiError ("No such file: " + f.getFullPathName());
+        std::unique_ptr<juce::AudioFormatReader> reader (media.formatManager().createReaderFor (f));
+        if (reader == nullptr || reader->sampleRate <= 0.0)
+            throw ApiError ("Cannot read " + f.getFileName());
+        const auto first = (juce::int64) (juce::jmax (0.0, Api::num (p, "start", 0.0)) * reader->sampleRate);
+        const auto last = Api::has (p, "end") ? (juce::int64) (Api::num (p, "end", 0.0) * reader->sampleRate) : reader->lengthInSamples;
+        const int length = (int) juce::jmin (juce::jmax ((juce::int64) 0, juce::jmin (last, reader->lengthInSamples) - first), (juce::int64) (reader->sampleRate * 600.0));
+        if (length <= 0)
+            throw ApiError ("Nothing to measure in that range");
+        juce::AudioBuffer<float> audio ((int) juce::jmin (2u, reader->numChannels), length);
+        reader->read (&audio, 0, length, first, true, true);
+        auto json = apijson::metricsJson (analyzeSignal (audio, reader->sampleRate));
+        json.getDynamicObject()->setProperty ("seconds", (double) length / reader->sampleRate);
+        json.getDynamicObject()->setProperty ("sampleRate", reader->sampleRate);
+        return json;
+    });
+
+    api.add ("meters.get", "The loudest meter reading of each track and the master since the last reset (the meters follow what plays). params: reset (default true)",
+             [self] (const juce::var& p)
+    {
+        auto& a = self->app;
+        juce::Array<juce::var> tracks;
+        for (auto& t : a.project.tracks)
+        {
+            const float v = self->peakHold.count (t->id.toString()) ? self->peakHold[t->id.toString()] : 0.0f;
+            tracks.add (juce::var (Obj().set ("id", t->id.toString()).set ("name", t->name).set ("peakDb", (double) juce::Decibels::gainToDecibels (v, -120.0f))));
+        }
+        const auto master = (double) juce::Decibels::gainToDecibels (self->masterHold, -120.0f);
+        if (Api::flag (p, "reset", true))
+        {
+            self->peakHold.clear();
+            self->masterHold = 0.0f;
+        }
+        return juce::var (Obj().set ("master", master).set ("tracks", tracks));
+    });
+
+    // ---------------------------------------------------------------- the audio device
+
+    api.add ("audio.get", "The audio device in use: name, type, sample rate, buffer size, channels, and the error from opening it", [self] (const juce::var&)
+    {
+        auto& dm = self->app.engine->deviceManager;
+        Obj o;
+        o.set ("error", self->app.deviceError);
+        if (auto* d = dm.getCurrentAudioDevice())
+        {
+            o.set ("type", d->getTypeName()).set ("name", d->getName()).set ("sampleRate", d->getCurrentSampleRate())
+                .set ("bufferSize", d->getCurrentBufferSizeSamples()).set ("inputLatencySamples", d->getInputLatencyInSamples())
+                .set ("outputLatencySamples", d->getOutputLatencyInSamples());
+            juce::Array<juce::var> in, out;
+            for (auto& n : d->getInputChannelNames())
+                in.add (n);
+            for (auto& n : d->getOutputChannelNames())
+                out.add (n);
+            o.set ("inputs", in).set ("outputs", out);
+        }
+        else
+            o.set ("name", juce::var());
+        return juce::var (o);
+    });
+
+    api.add ("audio.devices", "The audio device types and their devices", [self] (const juce::var&)
+    {
+        auto& dm = self->app.engine->deviceManager;
+        juce::Array<juce::var> types;
+        for (auto* t : dm.getAvailableDeviceTypes())
+        {
+            t->scanForDevices();
+            juce::Array<juce::var> in, out;
+            for (auto& n : t->getDeviceNames (true))
+                in.add (n);
+            for (auto& n : t->getDeviceNames (false))
+                out.add (n);
+            types.add (juce::var (Obj().set ("type", t->getTypeName()).set ("inputs", in).set ("outputs", out)));
+        }
+        return juce::var (types);
+    });
+
+    api.add ("audio.set", "Changes the audio device. params (any of): type, output, input (device names), sampleRate, bufferSize",
+             [self] (const juce::var& p)
+    {
+        auto& dm = self->app.engine->deviceManager;
+        if (Api::has (p, "type"))
+            dm.setCurrentAudioDeviceType (Api::str (p, "type"), true);
+        auto setup = dm.getAudioDeviceSetup();
+        if (Api::has (p, "output"))
+            setup.outputDeviceName = Api::str (p, "output");
+        if (Api::has (p, "input"))
+            setup.inputDeviceName = Api::str (p, "input");
+        if (Api::has (p, "sampleRate"))
+            setup.sampleRate = Api::num (p, "sampleRate", setup.sampleRate);
+        if (Api::has (p, "bufferSize"))
+            setup.bufferSize = Api::integer (p, "bufferSize", setup.bufferSize);
+        const auto error = dm.setAudioDeviceSetup (setup, true);
+        if (error.isNotEmpty())
+            throw ApiError (error);
+        if (auto device = dm.createStateXml())
+        {
+            self->app.props.getUserSettings()->setValue ("audioDevice", device.get());
+            self->app.props.saveIfNeeded();
+        }
+        return Api::ok();
+    });
+
+    // ---------------------------------------------------------------- the window
+
+    api.add ("ui.screenshot", "A picture of the main window. params: file (full path, default a temp file). Returns the path", [self] (const juce::var& p)
+    {
+        if (! self->hooks.screenshot)
+            throw ApiError ("No window");
+        auto image = self->hooks.screenshot();
+        if (! image.isValid())
+            throw ApiError ("Cannot take a picture of the window");
+        const auto f = Api::has (p, "file") ? self->file (p) : juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("redwing-shot-" + juce::String (juce::Time::currentTimeMillis()) + ".png");
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        if (! out.openedOk() || ! juce::PNGImageFormat().writeImageToStream (image, out))
+            throw ApiError ("Cannot write " + f.getFullPathName());
+        return juce::var (Obj().set ("file", f.getFullPathName()).set ("width", image.getWidth()).set ("height", image.getHeight()));
+    });
+
+    api.add ("ui.dock", "Shows the mixer, the piano roll, the routing view or hides the dock. params: dock (\"mixer\", \"roll\", \"routing\", \"hidden\"); without it, tells which is showing",
+             [self] (const juce::var& p)
+    {
+        if (Api::has (p, "dock"))
+        {
+            const auto d = Api::str (p, "dock");
+            if (d != "mixer" && d != "roll" && d != "routing" && d != "hidden")
+                throw ApiError ("dock must be mixer, roll, routing or hidden");
+            if (self->hooks.setDock)
+                self->hooks.setDock (d);
+        }
+        return juce::var (Obj().set ("dock", self->hooks.dock ? self->hooks.dock() : juce::String()));
+    });
+
+    api.add ("ui.openPianoRoll", "Opens a MIDI clip in the piano roll. params: clip", [self] (const juce::var& p)
+    {
+        auto& c = self->clip (p);
+        if (c.type != Clip::Type::midi)
+            throw ApiError ("That is not a MIDI clip");
+        if (self->app.openPianoRoll)
+            self->app.openPianoRoll (c.id);
+        return Api::ok();
+    });
+
+    api.add ("ui.zoom", "Zooms the timeline. params: action (\"in\", \"out\", \"fit\")", [self] (const juce::var& p)
+    {
+        const auto action = Api::str (p, "action");
+        const int command = action == "in" ? miZoomIn : action == "out" ? miZoomOut : action == "fit" ? miZoomFit : 0;
+        if (command == 0)
+            throw ApiError ("action must be in, out or fit");
+        if (self->hooks.menuCommand)
+            self->hooks.menuCommand (command);
+        return Api::ok();
+    });
+
+    api.add ("ui.follow", "Toggles \"the timeline follows the playhead\"", [self] (const juce::var&)
+    {
+        if (self->hooks.menuCommand)
+            self->hooks.menuCommand (miFollow);
+        return Api::ok();
+    });
+
+    api.add ("ui.theme", "The dark or the light look. params: dark (bool)", [self] (const juce::var& p)
+    {
+        const bool dark = Api::flag (p, "dark", theme::dark);
+        if (dark != theme::dark && self->hooks.menuCommand)
+            self->hooks.menuCommand (miDarkTheme);
+        return juce::var (Obj().set ("dark", theme::dark));
+    });
+
+    api.add ("app.quit", "Saves and closes Redwing (the API goes away with it)", [] (const juce::var&)
+    {
+        juce::Timer::callAfterDelay (400, [] { juce::JUCEApplication::quit(); });   // no question about an unsaved session: it stays in /tmp
+        return Api::ok();
+    });
+}
+}

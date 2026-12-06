@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Cold Iron" category="Pad" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="1" />
+  <PARAM id="osc1Unison" value="5" />
+  <PARAM id="osc1Detune" value="0.25" />
+  <PARAM id="osc2Wave" value="1" />
+  <PARAM id="osc2Unison" value="3" />
+  <PARAM id="osc2Level" value="0.5" />
+  <PARAM id="cutoff" value="1800" />
+  <PARAM id="reso" value="0.2" />
+  <PARAM id="aAttack" value="0.5" />
+  <PARAM id="aRelease" value="1.8" />
+  <PARAM id="chorusMix" value="0.35" />
+  <PARAM id="reverbMix" value="0.4" />
+</SynthPreset>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Hand Drawn" category="Pluck" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="4" />
+  <PARAM id="osc1Table" value="22" />
+  <PARAM id="osc1Pos" value="0.3" />
+  <PARAM id="osc1Level" value="0.8" />
+  <PARAM id="osc2Level" value="0.0" />
+  <PARAM id="cutoff" value="4000" />
+  <PARAM id="filterEnv" value="0.3" />
+  <PARAM id="fDecay" value="0.2" />
+  <PARAM id="fSustain" value="0.0" />
+  <PARAM id="aDecay" value="0.4" />
+  <PARAM id="aSustain" value="0.0" />
+  <PARAM id="aRelease" value="0.25" />
+  <PARAM id="reverbMix" value="0.25" />
+  <PARAM id="mod1Src" value="9" />
+  <PARAM id="mod1Dst" value="6" />
+  <PARAM id="mod1Amt" value="0.6" />
+  <PARAM id="mod2Src" value="5" />
+  <PARAM id="mod2Dst" value="12" />
+  <PARAM id="mod2Amt" value="0.3" />
+  <PARAM id="master" value="6" />
+</SynthPreset>

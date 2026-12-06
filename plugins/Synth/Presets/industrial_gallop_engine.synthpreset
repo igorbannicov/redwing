@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Gallop Engine" category="Industrial" author="Redwing" version="1">
+  <PARAM id="osc1Unison" value="3" />
+  <PARAM id="osc1Detune" value="0.2" />
+  <PARAM id="osc2Level" value="0.8" />
+  <PARAM id="cutoff" value="1400" />
+  <PARAM id="reso" value="0.3" />
+  <PARAM id="aRelease" value="0.1" />
+  <PARAM id="distType" value="1" />
+  <PARAM id="distAmount" value="0.7" />
+  <PARAM id="distTone" value="0.45" />
+  <PARAM id="gatePattern" value="1" />
+  <PARAM id="gateRate" value="3" />
+  <PARAM id="gateDepth" value="1.0" />
+  <PARAM id="width" value="0.6" />
+</SynthPreset>

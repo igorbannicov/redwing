@@ -1,0 +1,188 @@
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+namespace daw
+{
+// The soft look of our plugins: a light body, raised cards with soft shadows, round knobs,
+// one accent colour per module.
+namespace theme
+{
+inline juce::Colour rgb (juce::uint32 argb) { return juce::Colour (argb); }
+
+// The palette can be switched between the light look and a dark one (setDark), so these are variables
+inline bool dark = false;
+inline juce::Colour frameTop = rgb (0xffe4e9f2), frameBottom = rgb (0xffcdd5e3);
+inline juce::Colour bodyTop = rgb (0xfff2f5fa), bodyBottom = rgb (0xffdbe1ec);
+inline juce::Colour cardTop = rgb (0xfffcfdff), cardBottom = rgb (0xffe7ebf3);
+inline juce::Colour ink = rgb (0xff2a3140), inkDim = rgb (0xff687287), groove = rgb (0xffbcc4d3);
+inline juce::Colour screenTop = rgb (0xffdfe5ef), screenBottom = rgb (0xfff2f5fa);
+inline juce::Colour shade = rgb (0xff1b2438);
+void setDark (bool on);   // the colours of the light or the dark look; the look and feel must apply them again
+
+const juce::Colour orange = rgb (0xffff7a2e), amber = rgb (0xffffb020), green = rgb (0xff5fcf6a), blue = rgb (0xff3d9bff);
+const juce::Colour violet = rgb (0xffa35cff), teal = rgb (0xff19c6b7), pink = rgb (0xffff5c8a), red = rgb (0xffe5484d);
+
+// A soft shadow: stacked translucent rounded rectangles, each a bit larger than the last
+void shadow (juce::Graphics& g, juce::Rectangle<float> r, float radius, float size, float strength, float dy);
+void fillGradient (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour top, juce::Colour bottom);
+// A card standing on the body
+void raised (juce::Graphics& g, juce::Rectangle<float> r, float radius = 8.0f, float opacity = 1.0f);
+// A recess in the body
+void inset (juce::Graphics& g, juce::Rectangle<float> r, float radius = 6.0f);
+// A light recessed display
+void screen (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour accent);
+void body (juce::Graphics& g, juce::Rectangle<int> r);
+
+juce::Font font (float height, bool bold = false);
+juce::Font mono (float height, bool bold = false);
+}
+
+class SoftLookAndFeel : public juce::LookAndFeel_V4
+{
+public:
+    SoftLookAndFeel();
+    void applyColours();   // the colours of the current palette, for the standard components
+
+    juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;   // the built-in fonts
+
+    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool highlighted, bool down) override;
+    void drawButtonText (juce::Graphics&, juce::TextButton&, bool highlighted, bool down) override;
+    void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float min, float max,
+                           juce::Slider::SliderStyle, juce::Slider&) override;
+    void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos, float start, float end, juce::Slider&) override;
+    void drawPopupMenuBackground (juce::Graphics&, int w, int h) override;
+    void drawScrollbar (juce::Graphics&, juce::ScrollBar&, int x, int y, int w, int h, bool vertical, int thumbStart, int thumbSize,
+                        bool over, bool down) override;
+    juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
+    juce::Font getPopupMenuFont() override { return theme::font (14.5f); }
+    juce::Font getLabelFont (juce::Label&) override { return theme::font (13.0f); }
+
+    // A slim menu bar in the colours of the transport bar
+    juce::Font getMenuBarFont (juce::MenuBarComponent&, int, const juce::String&) override { return theme::font (13.0f); }
+    int getMenuBarItemWidth (juce::MenuBarComponent&, int, const juce::String& text) override
+    {
+        return (int) juce::GlyphArrangement::getStringWidthInt (theme::font (13.0f), text) + 22;
+    }
+    void drawMenuBarBackground (juce::Graphics&, int w, int h, bool isMouseOverBar, juce::MenuBarComponent&) override;
+    void drawMenuBarItem (juce::Graphics&, int w, int h, int itemIndex, const juce::String& text, bool over, bool open, bool overBar,
+                          juce::MenuBarComponent&) override;
+};
+
+// A slider that works finer while Shift is held: the wheel steps ten times smaller, and a drag moves the value at about a tenth
+// of the usual speed (slower still when the mouse moves slowly)
+class FineSlider : public juce::Slider
+{
+public:
+    FineSlider() { fine(); }
+    FineSlider (SliderStyle style, TextEntryBoxPosition text) : juce::Slider (style, text) { fine(); }
+
+    bool wheelNeedsCtrl = false;   // without Ctrl the wheel goes to the parent, which scrolls
+
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
+    {
+        if (wheelNeedsCtrl && ! e.mods.isCtrlDown())
+        {
+            juce::Component::mouseWheelMove (e, w);
+            return;
+        }
+
+        auto d = w;
+        if (e.mods.isShiftDown())
+        {
+            d.deltaX *= 0.1f;
+            d.deltaY *= 0.1f;
+        }
+        juce::Slider::mouseWheelMove (e, d);
+    }
+
+private:
+    void fine() { setVelocityModeParameters (0.1, 1, 0.0, true, juce::ModifierKeys::shiftModifier); }
+};
+
+// Draws a button as one of the transport icons; toggled buttons light up in the accent colour
+class IconButton : public juce::Button
+{
+public:
+    enum class Icon { rewind, play, stop, record, loop, metronome, snap, monitor, plus, menu };
+
+    IconButton (Icon i, juce::Colour accentColour, const juce::String& tip) : juce::Button (tip), icon (i), accent (accentColour)
+    {
+        setTooltip (tip);
+    }
+
+    void setIcon (Icon i) { icon = i; repaint(); }
+
+    std::function<void()> onRightClick;   // a right click does this instead of clicking the button
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+        {
+            if (onRightClick)
+                onRightClick();
+            return;
+        }
+        juce::Button::mouseDown (e);
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            juce::Button::mouseUp (e);
+    }
+
+private:
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+    Icon icon;
+    juce::Colour accent;
+};
+
+// The round record-arm button: very dark red when off, crimson when armed. A right click calls onRightClick instead.
+class ArmButton : public juce::Button
+{
+public:
+    ArmButton() : juce::Button (TRANS ("Arm"))
+    {
+        setClickingTogglesState (true);
+    }
+
+    std::function<void()> onRightClick;
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+        {
+            if (onRightClick)
+                onRightClick();
+            return;
+        }
+        juce::Button::mouseDown (e);
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            juce::Button::mouseUp (e);
+    }
+
+private:
+    void paintButton (juce::Graphics& g, bool highlighted, bool down) override
+    {
+        const auto r = getLocalBounds().toFloat().withSizeKeepingCentre (11.0f, 11.0f);
+        const bool on = getToggleState();
+        auto c = on ? juce::Colour (0xffdc143c) : juce::Colour (0xff4a0d16);
+        if (highlighted || down)
+            c = c.brighter (0.15f);
+        if (on)
+        {
+            g.setColour (c.withAlpha (0.35f));
+            g.fillEllipse (r.expanded (2.0f));
+        }
+        g.setColour (c);
+        g.fillEllipse (r);
+        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.drawEllipse (r, 1.0f);
+    }
+};
+}

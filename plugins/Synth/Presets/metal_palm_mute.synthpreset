@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Palm Mute" category="Metal" author="Redwing" version="1">
+  <PARAM id="osc2Wave" value="1" />
+  <PARAM id="osc2Level" value="0.6" />
+  <PARAM id="cutoff" value="500" />
+  <PARAM id="reso" value="0.25" />
+  <PARAM id="voiceMode" value="1" />
+  <PARAM id="subLevel" value="0.25" />
+  <PARAM id="filterEnv" value="0.55" />
+  <PARAM id="fAttack" value="0.001" />
+  <PARAM id="fDecay" value="0.09" />
+  <PARAM id="fSustain" value="0.05" />
+  <PARAM id="fRelease" value="0.08" />
+  <PARAM id="aAttack" value="0.001" />
+  <PARAM id="aDecay" value="0.18" />
+  <PARAM id="aSustain" value="0.25" />
+  <PARAM id="aRelease" value="0.05" />
+  <PARAM id="distType" value="2" />
+  <PARAM id="distAmount" value="0.7" />
+  <PARAM id="distTone" value="0.5" />
+  <PARAM id="velocity" value="0.85" />
+  <PARAM id="master" value="-9.7" />
+</SynthPreset>

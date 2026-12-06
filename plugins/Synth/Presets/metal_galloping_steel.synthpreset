@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Galloping Steel" category="Metal" author="Redwing" version="1">
+  <PARAM id="osc2Wave" value="1" />
+  <PARAM id="osc2Oct" value="-1" />
+  <PARAM id="osc2Level" value="0.5" />
+  <PARAM id="voiceMode" value="1" />
+  <PARAM id="cutoff" value="1500" />
+  <PARAM id="reso" value="0.25" />
+  <PARAM id="filterEnv" value="0.3" />
+  <PARAM id="fAttack" value="0.001" />
+  <PARAM id="fDecay" value="0.15" />
+  <PARAM id="fSustain" value="0.2" />
+  <PARAM id="fRelease" value="0.1" />
+  <PARAM id="aAttack" value="0.002" />
+  <PARAM id="aDecay" value="0.2" />
+  <PARAM id="aSustain" value="0.8" />
+  <PARAM id="aRelease" value="0.06" />
+  <PARAM id="distType" value="2" />
+  <PARAM id="distAmount" value="0.55" />
+  <PARAM id="distTone" value="0.55" />
+  <PARAM id="gatePattern" value="1" />
+  <PARAM id="gateRate" value="3" />
+  <PARAM id="gateDepth" value="1.0" />
+  <PARAM id="master" value="-10.2" />
+</SynthPreset>

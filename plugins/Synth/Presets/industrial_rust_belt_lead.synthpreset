@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Rust Belt Lead" category="Industrial" author="Redwing" version="1">
+  <PARAM id="voiceMode" value="2" />
+  <PARAM id="glide" value="0.05" />
+  <PARAM id="osc1Unison" value="3" />
+  <PARAM id="osc1Detune" value="0.15" />
+  <PARAM id="osc2Oct" value="1" />
+  <PARAM id="osc2Level" value="0.35" />
+  <PARAM id="cutoff" value="4000" />
+  <PARAM id="filterEnv" value="0.25" />
+  <PARAM id="aRelease" value="0.2" />
+  <PARAM id="distType" value="2" />
+  <PARAM id="distAmount" value="0.65" />
+  <PARAM id="distTone" value="0.45" />
+  <PARAM id="delaySync" value="5" />
+  <PARAM id="delayMix" value="0.2" />
+  <PARAM id="reverbMix" value="0.15" />
+  <PARAM id="width" value="0.5" />
+  <PARAM id="master" value="-11" />
+</SynthPreset>

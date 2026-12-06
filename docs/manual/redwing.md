@@ -1,0 +1,1289 @@
+---
+title: Redwing
+subtitle: A multitrack recording studio with its own effects and instruments: audio, MIDI and VST3 plugins in one soft, uncluttered window.
+version: 0.9.0-alpha
+accent: #9a1713
+cover: img/main.png
+---
+
+# Welcome to Redwing
+
+Redwing is a multitrack recording studio. You record or import audio, play MIDI, mix everything on a mixer and use any VST3 plugin as an effect or an instrument. Its layout is flat and dense, in the spirit of Reaper, and its default keys follow Reaper's too, so they are easy to learn and all of them can be changed.
+
+![The main window: the track list and timeline on top, the mixer below.](img/main.png)
+
+### What you need
+
+- A 64 bit Linux (built and tried on Ubuntu).
+- An audio interface (or the built-in sound card) for recording and playback.
+- Optional: a MIDI keyboard, and more VST3 plugins. Redwing brings its own instruments and effects.
+
+### How this manual is organised
+
+The first chapters take you from an empty project to a finished mix. Later chapters cover editing, takes, tempo, automation and the details of each window. Then come Redwing's own plugins: the effects, the Synth, Drums, Vocal Strip and the smaller ones. The last chapters list every keyboard shortcut, the folders and the licences.
+
+!!! tip "Learn by right-clicking"
+    Almost everything in Redwing has a right-click menu: tracks, clips, takes, the ruler, markers, fades, plugin slots and automation lanes. If you wonder what you can do with something, right-click it.
+
+## Installing
+
+Redwing is built from its source and installed into your home folder:
+
+```
+cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-ninja --parallel
+cmake --install build-ninja --prefix ~/.local
+```
+
+This installs the program, its menu entry and its plugins (into `~/.vst3/Redwing`, where other VST3 hosts find them too). Start it from the menu or with `redwing`. Sessions are kept in `~/Music/Redwing`, settings in `~/Redwing`. MP3 export needs the `ffmpeg` package.
+
+# First steps
+
+## Starting a session
+
+A project in Redwing is called a **session**. It is a folder holding `session.redwing` and a `Media` folder with every recording and imported file. Sessions are kept in `~/Music/Redwing` unless you save them elsewhere; once saved, a session is saved automatically while you work.
+
+- **File → New session** (<kbd>Ctrl</kbd>+<kbd>N</kbd>) starts an empty one.
+- **File → Open session** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) opens a session, or a one-file package.
+- **File → Open recent** lists the last ten saved sessions; click one to open it.
+- A new session is not saved yet: it is kept in a temporary folder. **File → Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd>) asks for a name the first time; closing it without saving asks whether to keep it.
+- **File → Save as…** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) saves a copy under another name and goes on in the copy.
+- **File → Save as one file (.redwingz)** packs the session and all its media into one file you can copy or send. Opening a `.redwingz` unpacks it into a new session folder.
+- **File → Rename session…** gives the session a new name and moves its folder.
+- **File → Restore from a backup** brings back an earlier saved state; Redwing keeps backups of the session as you save.
+
+## Setting up your audio device
+
+Open **File → Options** (<kbd>Ctrl</kbd>+<kbd>P</kbd>) and choose the **Audio and MIDI** page. Pick the audio device, sample rate and buffer size, and enable your MIDI inputs. A smaller buffer means less delay when you play through effects and more load on the computer. The top right of the main window shows the sample rate, the buffer size, the CPU load and the input and output delay.
+
+The Options window has four pages:
+
+| Page | What it holds |
+|---|---|
+| **Audio and MIDI** | Device, sample rate, buffer size, MIDI inputs. |
+| **Plugins** | Plugin folders, scanning for VST3 plugins. |
+| **Shortcuts** | Every keyboard shortcut, rebindable. |
+| **General** | The folder for new sessions, the state of MP3 export, and **Remote control (API)**. |
+
+## Your first recording
+
+1. Add a track with the **+** button, <kbd>Ctrl</kbd>+<kbd>T</kbd> or **Edit → New track**.
+2. Press the round **R** button on the track to arm it. Right-click it to choose the input channel (or a stereo pair of inputs, or MIDI in).
+3. Press the red **Record** button (<kbd>Ctrl</kbd>+<kbd>R</kbd>). Play or sing.
+4. Press <kbd>Space</kbd> to stop (the cursor stays where you stopped) or <kbd>Enter</kbd> to stop and return the cursor to where the recording began. The recording lands on the track as a clip. Redwing moves it earlier by the input delay of your device, so it lines up with what you heard.
+
+Turn on the **Metronome** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) for a click. Right-click the metronome button to set a count-in of some bars before recording starts, the click sound, its volume and the accent on the first beat.
+
+## Track templates
+
+**Edit → New track from a template** adds a track saved earlier with **Save as a track template…** in a track header's menu.
+
+## Importing audio and MIDI
+
+Drag audio files (wav, flac, mp3, ogg, aiff) or MIDI files onto the timeline, or use **File → Import audio or MIDI files**. A MIDI file creates a MIDI track with its notes.
+
+# The main window
+
+From top to bottom the window has the menu, the **transport bar**, the **timeline** with its track headers, and a **bottom panel** that shows the mixer, the piano roll or the routing graph.
+
+## Transport bar
+
+Left to right: **New track**, go to start, stop, play, record, the position display (bars and beats, and minutes and seconds), the **tempo** and **time signature**, and toggle buttons for **loop**, **metronome**, **snap to grid** (with the **grid** list next to it) and **input monitoring**. At the right it shows the sample rate, the buffer size, CPU use and the device delay.
+
+**Play, pause and stop.** The **Play** button starts playback from the cursor and does nothing else. <kbd>Space</kbd> is pause: it stops where you pressed it, and pressing it again continues from there. <kbd>Enter</kbd> is stop: it stops and puts the cursor back where playback began, however you started it. <kbd>Ctrl</kbd>+<kbd>R</kbd> starts and stops recording. These keys work in plugin windows too, once you have clicked into a plugin of ours; in a text field they type as usual.
+
+## Tracks and headers
+
+Every track header shows the name, a volume slider with its value, a pan knob, **M** (mute), **S** (solo), the round **R** (arm for recording), a level meter, the **FX** button (the plugin chain) and **Env** (automation lanes). Drag the right edge of the header area to make it wider. Drag the **bottom edge** of a track to change its height; a taller track gets bigger controls. Double-click the edge to go back to the common height, and use <kbd>Ctrl</kbd> + wheel over the track list to change the common height. Over a header's volume or pan the mouse wheel scrolls the tracks as usual; hold <kbd>Ctrl</kbd> to change the value with the wheel (<kbd>Ctrl</kbd>+<kbd>Shift</kbd> for fine steps).
+
+Below the last track, double-click to add a track, or right-click for the add menu (**New track**, **New drum kit**, **Import**, **Paste here**). Drag a header by the track name to reorder tracks.
+
+Right-click a header for:
+
+- **Rename**, **Colour**, **Plugins…**
+- **Freeze track** and **Bounce in place** (see the chapter on freeze, bounce and stacks).
+- **Save as a track template…** (a track with its plugins, volume, pan and colour, ready for any project).
+- **Add track inside**, **Move into folder**, **Take out of folder** and **Make a summing stack**.
+- **New track for an instrument output**, for a multi-output instrument (see Plugins and VST3).
+- **Detect chords** and **Remove chords** (see Chords).
+- **Delete track** (can be undone). On a folder, **Delete track with the tracks inside** removes the whole folder.
+
+A track that is **frozen** is tinted blue and marked FROZEN in its header.
+
+## The bottom panel
+
+Three views share the bottom panel; switch with the buttons below it or the **View** menu:
+
+- **Mixer**: a strip for every track and the master.
+- **Piano roll**: the editor for the selected MIDI clip.
+- **Routing**: a graph of tracks, sends and outputs.
+
+**Hide** closes the panel, and a drag on its top edge changes its size. <kbd>Alt</kbd>+<kbd>M</kbd> shows or hides the mixer.
+
+## Zoom, scroll and follow
+
+<kbd>Ctrl</kbd> + mouse wheel zooms in time. <kbd>+</kbd> and <kbd>-</kbd> zoom in and out, <kbd>F</kbd> zooms to fit the whole project. The wheel scrolls up and down, <kbd>Shift</kbd> + wheel (or a sideways wheel) scrolls in time, and the bar below the lanes does too. With **Follow the playhead** on, the view scrolls by itself while playing.
+
+# Editing clips
+
+## Selecting, moving and trimming
+
+Click a clip to select it, <kbd>Shift</kbd>-click or <kbd>Ctrl</kbd>-click to add to the selection, <kbd>Ctrl</kbd>+<kbd>A</kbd> selects all. Drag a clip to move it in time or onto another track; several selected clips move up and down together. Drag its left or right edge to trim. Hold <kbd>Alt</kbd> while dragging to bypass the grid snap.
+
+Dropping a clip below the last track puts it on a new track.
+
+## Split, duplicate, copy, delete
+
+| Action | Keys |
+|---|---|
+| Split at the playhead (or the time selection) | <kbd>S</kbd> |
+| Duplicate | <kbd>Ctrl</kbd>+<kbd>D</kbd> |
+| Copy / cut / paste at the playhead | <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> |
+| Delete | <kbd>Delete</kbd> |
+| Undo / redo | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> |
+| Normalize | <kbd>Shift</kbd>+<kbd>N</kbd> |
+
+## Time selection and repeat
+
+Drag on the ruler to make a **time selection**; a click on the ruler clears it. Split, auto stretch and tempo changes then work on that part only. The **Repeat** button (<kbd>R</kbd>) turns repeat on and off: it plays the time selection over and over, follows the selection when you change or clear it, and with no selection repeats the whole project.
+
+## Glue and heal
+
+**Glue** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>) renders the selected clips into one clip, keeping gain, fades and crossfades. MIDI clips are merged instead. **Heal splits** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd>) joins neighbouring pieces of one recording again without rendering anything.
+
+## Fades and crossfades
+
+Every audio clip has round **fade handles** at its top corners; drag them to set the fade in and fade out. Right-click a fade to pick one of seven curve shapes or a low-pass fade, or to use the preset lengths of 3 ms, 50 ms, 250 ms or 1 s. Where two clips overlap on a track they **crossfade** automatically with equal power, and the crossfade is drawn as an X.
+
+## Clip gain, rate and pitch
+
+The right-click menu of a clip has **Clip gain** (−3 dB, +3 dB, reset) and **Normalize**. **Item properties** (<kbd>F2</kbd>) sets the playback **rate** (2 is twice as fast, 0.5 half speed; the clip becomes shorter or longer) and the **pitch** in semitones (the length stays).
+
+## Ripple editing
+
+With ripple on, deleting or shortening a clip pulls the later clips back. <kbd>Alt</kbd>+<kbd>P</kbd> cycles the mode: off, this track, all tracks. The current mode is shown in the Edit menu.
+
+## Stretch markers
+
+Select a clip and press <kbd>W</kbd> to add a stretch marker where the mouse (or playhead) is. Drag the marker's handle: the audio between markers is stretched or squeezed, and the pitch stays. **Auto stretch markers** (Edit menu) detects the beats of a clip and puts them on the grid; with a time selection it works only on that part. Right-click a clip to delete one marker or remove all of them.
+
+# Takes and comping
+
+A clip can hold several **takes**: alternative recordings of the same part. Redwing keeps them inside the clip and shows them in **take lanes** under the track, so you can audition them and build the best performance from the pieces.
+
+![Take lanes under the Guitar track. The clip plays the top take; the lanes below hold the others.](img/takes.png)
+
+## Where takes come from
+
+- **Recording over a clip.** If you record on a track where a clip already starts inside the new recording, the new pass becomes a take of that clip. It is the one that plays; the older sound moves to a take lane.
+- **Loop recording.** Turn the loop on, start recording inside it and keep playing. Every lap becomes a take of one clip; the last lap plays and the earlier ones are in the lanes. (MIDI tracks do not make laps.)
+- **Combine clips as takes.** Select several clips on a track, right-click → **Combine the selected clips as takes**. The first clip keeps the others as its takes.
+- **Reverse as a new take** and **Render as a new take** (below).
+
+## Showing the lanes and choosing
+
+Right-click the track → **Show take lanes**. Then:
+
+- **Click** a take lane to play that whole take.
+- **Drag** across a take lane to use only that part of the take (swipe comping). Redwing splits the clip at the edges and crossfades.
+- Drag a take **up or down** to swap it with another lane or to move it to a track.
+- <kbd>T</kbd> switches to the next take, <kbd>Shift</kbd>+<kbd>T</kbd> to the previous one.
+- Right-click a take lane for **Play this take**, **Use this take for the time selection**, **Render as a new take** and **Delete this take**.
+
+## Render as a new take
+
+**Render as a new take** bakes a take together with its stretch markers and pitch into a new audio file and adds it as another take. On a clip, the item menu has **Render item as a new take**: the rendered take becomes the one that plays. Clip gain and fades are not baked in, so they are never applied twice.
+
+# Freeze, bounce and stacks
+
+## Freeze
+
+**Freeze track** renders the track as it sounds before its fader (clips and plugins) to a file. The track then plays that file and its plugins are bypassed, which saves CPU. A frozen track is tinted blue, marked FROZEN in its header and in the lane, and its clips cannot be edited until you unfreeze it (right-click the header → **Unfreeze track**). The clips and plugins are kept.
+
+## Bounce in place
+
+**Bounce in place** (right-click the track header) renders the track, with its plugins, before the fader, to a new audio track next to it. If you have a time selection it bounces that part; otherwise all the clips. The original track is muted, not deleted, so nothing is lost. MIDI tracks bounce to audio the same way.
+
+## Folders and summing stacks
+
+A **folder** is a track with other tracks inside it. The tracks inside play through the folder: its fader, plugins, mute and solo act on all of them, and you can fold it away. The chevron folds in two steps: first the tracks inside are shown at half height (name, volume, pan, FX), then they are hidden; and back the same way. Drag a track header onto another one to put it inside; drop it between two tracks to move it there.
+
+**Make a summing stack with this track** creates a folder where the track is and puts the track in it. Drag more tracks onto it. This is the quick way to make a drum bus or a vocal group. **New drum kit** (Edit menu) creates a "Drums" folder with a track for every drum of a multitrack kit.
+
+# Tempo, grid and Smart Tempo
+
+## Tempo and time signature
+
+Set the project tempo and the time signature next to the position display. Any signature works (4/4, 3/4, 6/8, 7/8, 12/8…); bars, the grid, the metronome accent and the piano roll follow it. When you type into the tempo field, only the number is edited. The **TAP** button next to it sets the tempo from your clicks: tap in time with the music (a pause of two seconds starts over); it averages the last eight taps.
+
+Changing the tempo there moves everything with it: clips keep their bars, audio and takes are stretched (the pitch stays), and MIDI controllers, automation and markers move too. Undo brings it all back.
+
+## Tempo changes
+
+Right-click the ruler, or press <kbd>Shift</kbd>+<kbd>C</kbd>, to change the tempo and the time signature from any point. Clips can stay in time (they keep their place), move with the tempo, or move and stretch to fit. A time selection limits the change to that part.
+
+## Smart Tempo
+
+**Edit → Smart Tempo** analyses the selected audio clip, finds its tempo (between 60 and 200 BPM) and the position of every beat, and tells you how clear the beat is. You then choose:
+
+- **Set the project tempo**: the project gets the detected tempo and the first beat found becomes the first beat of a bar.
+- **Follow the performance (tempo map)**: for a live player whose tempo drifts. Redwing makes one tempo per bar from where the beats really are, smoothed over three bars, and adds a tempo change only where it moved.
+
+If the detector picked half or double of the tempo you feel, use the choice **Twice as fast** or **Half as fast** in the same window. Audio is never changed by Smart Tempo; the grid adapts to the audio. To bring the audio onto an existing grid, use **Auto stretch markers**.
+
+!!! note "It needs clear hits"
+    Smart Tempo works best on drums, plucked or strummed instruments and anything with distinct attacks. For a smooth pad or a long sustained vocal it will say that no steady beat was found.
+
+# Markers and regions
+
+Markers label places in the project; a **region** is a marker with an end. Press <kbd>M</kbd> to add a marker at the playhead, drag on the ruler and press <kbd>Shift</kbd>+<kbd>R</kbd> to make a region from the time selection. Drag a marker to move it (a region moves as a whole, or drag its end), double-click to rename, right-click for a menu. A region can be selected as the time selection, repeated (it becomes the time selection and Repeat turns on), or **rendered** on its own.
+
+<kbd>Ctrl</kbd>+<kbd>→</kbd> and <kbd>Ctrl</kbd>+<kbd>←</kbd> jump to the next and previous marker.
+
+**Transport → Markers and regions list** opens a window with every marker and region and its time. A click on a row moves the playhead there, a double-click renames. The buttons add a marker at the cursor, a region from the selection, go to, rename, loop the region and delete.
+
+# The mixer
+
+![The mixer: a strip per track and the master on the right.](img/mixer.png)
+
+Each track has a strip: a **+ plugin** slot list, a pan knob, an output selector (**Master**, another track, or a pair of hardware outputs), **Sends**, the fader with its level meter and the **R**, **M**, **S** buttons. The **Master** strip is at the right. Plugins in a strip can be bypassed and dragged to another place or another track.
+
+## Plugins and VST3
+
+Click **+ plugin** (or the **FX** button on a track header) to add an effect or an instrument. Open **File → Options → Plugins** and scan the folders first; Redwing finds the VST3 plugins in the standard folders and in the ones you add. The FX window shows the track's chain on the left and the editor of the picked plugin on the right; **double-click a plugin name** to open its editor in a window of its own. The plugin state is saved with the session.
+
+**Dragging plugins.** Drag a row of the FX window or a slot in the mixer onto another track or another place in a chain. Dragging a track's **FX** button carries the whole chain. Hold <kbd>Ctrl</kbd> to copy instead of moving. Undo and redo work.
+
+**On and off.** Bypass in Redwing and the **POWER** switch of Redwing's own plugins are one switch: green when on, red when off. A plugin that fails to load is marked and does not stop the project.
+
+For an instrument with several outputs (such as Drums), right-click its track → **New track for an instrument output**: one MIDI track plays the instrument, and every output gets a track with its own fader and plugins.
+
+## Routing and sends
+
+A track's output goes to the master by default; choose another track to make a **bus** or a **group**. A **send** copies the sound of a track (before or after the fader) to another track with its own level. The **Routing** panel draws this as a graph of boxes and wires. Drag from the output or send port of a box to another box to connect them, drag the boxes to arrange them, pan with the middle button and zoom with the wheel. Click a wire to select it, right-click it for its menu (edit or remove a send, send it back to the master), or cut several wires at once with a right-button drag across them.
+
+# Automation
+
+Click **Env** on a track to open envelope lanes for its **volume**, **pan**, **mute** or **any parameter of any VST3 plugin on the track**. Click a lane to add points, drag them to shape the curve, and choose the shape of each segment (straight, square or smooth) from the right-click menu. Drag the bottom edge of a lane to change its height.
+
+Each track has an automation **mode**:
+
+| Mode | What it does |
+|---|---|
+| **Trim/Read** | Envelopes are added on top of the fader and the pan knob. |
+| **Read** | Envelopes drive the volume and pan. The fader is overridden. |
+| **Touch** | A control you hold writes its envelope while it is held. |
+| **Latch** | Writing starts at the first touch and lasts until the stop. |
+| **Write** | Every shown envelope writes all the time. |
+
+Moves of the fader, the pan knob and the plugin controls are recorded in Touch, Latch and Write.
+
+# MIDI and the piano roll
+
+A MIDI track holds MIDI clips and an instrument plugin. Arm it and record from a connected keyboard, or double-click an empty place on a MIDI track to create a clip. **Double-click a MIDI clip** to open it in the piano roll.
+
+In the piano roll:
+
+- **Double-click** to draw a note, drag to move it, drag its edge to resize it.
+- The **velocity lane** edits how hard each note is played.
+- **Controller and pitch-bend lanes** draw and erase control changes.
+- **Quantize** snaps notes to the grid.
+- A keyboard on the left plays the track's instrument so you can hear what you draw.
+
+**Export to a .mid file** is in the right-click menu of a MIDI clip. Several clips are written as one track each, placed as in the project, with the tempo map.
+
+# Chords
+
+Redwing can write chord names over the clips of a track.
+
+![Chord names found on a guitar track.](img/chords.png)
+
+- Right-click a track header → **Detect chords**. Audio is read through Basic Pitch, MIDI from its notes; chords are looked for beat by beat at the project tempo, so set the tempo first.
+- **Remove chords** takes them away.
+- Double-click a name to change it (an empty name removes it).
+- Right-click a clip → **Add a chord here...** adds one by hand.
+
+!!! note "Check them by ear"
+    The names are an estimate. Clean, steady playing gives the best result.
+
+# Rendering
+
+**File → Render mix to WAV or MP3** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>) writes the result to disk. You choose:
+
+- the **part**: the whole project, the time selection or a region (a region can also be rendered from its own menu);
+- the **format**: WAV at 16, 24 or 32 bit (float), or MP3;
+- the **sample rate**: the device's, or any rate you pick;
+- **stems**: one file per track instead of the mix.
+
+A progress window appears; you can cancel it.
+
+!!! note "MP3 needs ffmpeg"
+    MP3 export uses ffmpeg, which is installed separately (on Ubuntu: `sudo apt install ffmpeg`). **Options → General** shows whether Redwing found it. WAV export works without it.
+
+# Mix doctor and reference
+
+**File → Mix doctor** renders the master and every track and measures loudness (LUFS), peaks, clipping, phase, DC offset and spectrum, then lists what looks wrong.
+
+- Pick a finding and press **Apply** to fix it: a fader change, an EQ cut for a masking track, or markers on the clipped places. Fixes can be undone.
+- **Auto-balance** sets the faders of all tracks to a sensible balance at about −14 LUFS and keeps the peaks under −1 dB.
+- **Compare with a reference…** (also **File → Compare the mix with a reference song**) measures your mix against a song you like and draws both spectra.
+- **Match master EQ** adds bell cuts and boosts to the master EQ until the spectrum of your mix is close to the reference's.
+- **Analyse again** measures after your changes.
+
+EQ cuts made on a track can be removed with **Clear the EQ cuts** in its header menu.
+
+# Stems and audio to MIDI
+
+Right-click an audio clip:
+
+- **Separate stems: drums, bass, vocals, other** splits the recording into four parts. **Separate stems: 6, with guitar and piano** gives six. The parts appear as new tracks inside a folder named after the clip.
+- **Audio to MIDI** writes the notes of the clip to a new MIDI track.
+
+Both run on your own computer; nothing is sent anywhere. Long files take a while.
+
+# Remote control
+
+Scripts and AI assistants can drive Redwing through a local API. Switch it on in **Options → General → Remote control (API)**, or start Redwing with `--api`. It listens on this computer only, needs the secret written to `api.json`, and is off by default. The methods are described in `docs/API.md` of the source code.
+
+# Look and options
+
+- **Dark theme** is in the View menu. The default is a light, soft theme.
+- The **toolbar** can be trimmed: choose which buttons show.
+- **Snap to grid** is in the View menu; hold <kbd>Alt</kbd> while dragging to bypass it for one move. The **grid** list in the transport bar sets the step of the timeline: **1/2**, **1/4**, **1/8**, **1/16**, **1/32** or **1/64** of a whole note, or **Auto**, which follows the zoom. Its fine lines appear when you zoom in far enough. The piano roll has its own grid list with the same steps.
+- **Shortcuts**: the Reaper defaults, all rebindable in **Options → Shortcuts**. You can set a key, add a second key, remove a key, go back to the default of one command or reset them all.
+
+# Effects
+
+Redwing's effects are ordinary VST3 plugins: add them to a track like any other plugin. Each has a **POWER** switch. Together they make a guitar rig: put a gate, a drive, **Amp Sim**, **Cab Sim** and the time effects on one track.
+
+![Amp Sim in the FX window.](img/amp-sim.png)
+
+
+## Tuner
+
+A tuner with two modes, chosen with **MODE**: **Chromatic** shows the nearest note, **Guitar** shows the nearest string of the tuning picked with **TUNING** (Standard, Drop D, Drop C, Half Step Down, Open G, Open D, Open E, Open A, DADGAD). The guitar passes through, or is muted with **MUTE**.
+
+## Noise Gate
+
+Silences the guitar between notes. The threshold is drawn on the signal graph so you can set it by eye.
+
+| Control | Range | Default |
+|---|---|---|
+| **Threshold** | -90 to 0 dB | -60 dB |
+| **Attack** | 0.1 to 50 ms | 1 ms |
+| **Release** | 5 to 1000 ms | 100 ms |
+
+## Compressor
+
+A Dyna Comp style compressor. **Sustain** lowers the threshold and raises the ratio together, with automatic makeup gain. **Blend** mixes in the dry sound for parallel compression.
+
+| Control | Range | Default |
+|---|---|---|
+| **Sustain** | 0 to 10 | 5 |
+| **Attack** | 1 to 50 ms | 1 ms |
+| **Level** | -12 to 12 dB | 0 dB |
+| **Blend** | 0 to 100 % | 100 % |
+
+## Overdrive
+
+A TS808 style overdrive, with the clipping in the feedback loop.
+
+| Control | Range | Default |
+|---|---|---|
+| **Drive** | 0 to 10 | 5 |
+| **Tone** | 0 to 10 | 5 |
+| **Level** | 0 to 10 | 5 |
+
+## Amp Sim
+
+Runs Neural Amp Modeler (NAM) captures of real amplifiers. **AMP MODEL** chooses the capture. **Input**, **Bass**, **Low Mid**, **High Mid** and **High** shape the sound before the model, **Presence** after it, and **Output** sets the level. Every `.nam` file in `~/Documents/Redwing/AmpSim` appears in the list (subfolders as submenus); any other file can be loaded with **Choose file…**.
+
+| Control | Range | Default |
+|---|---|---|
+| **Input** | -20 to 20 dB | 0 dB |
+| **Bass** | -12 to 12 dB | 0 dB |
+| **Low Mid** | -12 to 12 dB | 0 dB |
+| **High Mid** | -12 to 12 dB | 0 dB |
+| **High** | -12 to 12 dB | 0 dB |
+| **Presence** | -12 to 12 dB | 0 dB |
+| **Output** | -40 to 12 dB | 0 dB |
+
+## Tube Amp
+
+A guitar amplifier built from its circuit, not from a recording: 12AX7 gain stages (one of them cold-biased, so it clips on one side first), the gain control with its bright capacitor, a treble/middle/bass tone stack, the master volume, and a push-pull power stage with an output transformer, a speaker load and negative feedback that sags under load. Every part is calculated sample by sample at four times the sample rate. It has no speaker, so put **Cab Sim** after it.
+
+**Model** switches between four amps, each with the part values of a classic high-gain head (taken from published schematics; a few values that could not be read are the usual ones for that stage):
+
+| Model | Character |
+|---|---|
+| **Brit Lead** | A 100 W British master-volume lead head: three stages, the cold clipper with an unbypassed 10k cathode, the 33k-slope tone stack. Reacts to how hard you play. |
+| **Cascade** | A cascaded American lead head: four stages, 220k plate loads, a very cold 39k clipper, the slope resistor at 47k. The power stage stays clean, all the distortion is in the preamp. |
+| **Rectified** | A three-channel rectifier head (the red channel): four stages, big attenuators and a 2 nF bright capacitor, a 680 pF Fender-style stack. Tight, high gain, the most sag. |
+| **Euro Lead** | A German high-gain head (the lead channel): four stages with fully bypassed cathodes, a 220 nF bass capacitor and a 100k slope resistor in the stack, a linear treble pot. The most gain. |
+
+**Gain** is the preamp volume: the higher it is, the earlier the stages clip, and at low settings the amp follows how hard you play. **Master** drives the power stage: low is clean headroom, high is power-amp saturation. **Presence** shunts the highs of the power stage's negative feedback, so the highs and the speaker's resonance come through more. **Input** is a trim for the level your interface delivers (a quiet signal makes the amp sound as if Gain was lower). Switching the model while playing restarts the circuit, so it clicks.
+
+| Control | Range | Default |
+|---|---|---|
+| **Model** | Brit Lead, Cascade, Rectified, Euro Lead | Brit Lead |
+| **Input** | -20 to 20 dB | 0 dB |
+| **Gain** | 0 to 10 | 5 |
+| **Bass** | 0 to 10 | 5 |
+| **Middle** | 0 to 10 | 6 |
+| **Treble** | 0 to 10 | 6 |
+| **Presence** | 0 to 10 | 5 |
+| **Master** | 0 to 10 | 5 |
+| **Output** | -40 to 12 dB | 0 dB |
+
+## Cab Sim
+
+Plays up to two cabinet impulse responses at once, each with its own level. **CABINET IR** and **CABINET IR 2** choose the impulses; every WAV, AIFF or FLAC file in `~/Documents/Redwing/CabSim` is listed (subfolders as submenus), and **Choose file…** takes any other. Use two different cabinets or microphones and blend them with the levels.
+
+| Control | Range | Default |
+|---|---|---|
+| **Level A** | -24 to 12 dB | 0 dB |
+| **Level B** | -24 to 12 dB | 0 dB |
+
+## Graphic EQ
+
+A GE-7 style graphic EQ with seven octave bands from 100 Hz to 6.4 kHz and a **Level** control, with a live spectrum. Every band goes ±15 dB, and every band and the level are 0 dB by default.
+
+| Band | Range |
+|---|---|
+| **100 Hz**, **200 Hz**, **400 Hz**, **800 Hz**, **1.6 kHz**, **3.2 kHz**, **6.4 kHz** | −15 to +15 dB |
+| **Level** | −15 to +15 dB |
+
+## High Pass, Low Pass and Band Pass
+
+Three filters with a drawn response curve.
+
+| Filter | Frequency range | Default |
+|---|---|---|
+| **High Pass** | 20 Hz to 2 kHz | 80 Hz |
+| **Low Pass** | 500 Hz to 20 kHz | 6 kHz |
+| **Band Pass** | 100 Hz to 5 kHz | 800 Hz |
+
+**Resonance** goes from 0.5 to 10 (default 0.707, and 2 on the Band Pass). **Slope** on the High Pass and Low Pass is 6, 12, 18, 24, 36 or 48 dB per octave. They have sidechain ducking.
+
+## Bit Crusher
+
+A lo-fi effect that reduces the bit depth and the sample rate.
+
+| Control | Range | Default |
+|---|---|---|
+| **Drive** | 0 to 24 dB | 0 dB |
+| **Bits** | 1 to 16 | 8 |
+| **Rate** | 1000 to 48000 Hz | 12000 Hz |
+| **Mix** | 0 to 100 % | 100 % |
+| **Level** | -12 to 12 dB | 0 dB |
+
+## Fuzz
+
+A Big Muff style fuzz with two clipping stages (oversampled four times).
+
+| Control | Range | Default |
+|---|---|---|
+| **Fuzz** | 0 to 10 | 7 |
+| **Tone** | 0 to 10 | 5 |
+| **Level** | 0 to 10 | 5 |
+| **Bias** | 0 to 10 | 5 |
+
+## Parametric EQ
+
+Four bands: a low shelf, two peaking bands and a high shelf, with a response curve.
+
+| Band | Frequency range | Default | Q default |
+|---|---|---|---|
+| **Low** | 30 to 400 Hz | 100 Hz | 0.7 |
+| **Low Mid** | 100 Hz to 2 kHz | 400 Hz | 1.0 |
+| **High Mid** | 500 Hz to 8 kHz | 2 kHz | 1.0 |
+| **High** | 2 to 16 kHz | 6 kHz | 0.7 |
+
+Each band has **Gain** (−15 to +15 dB), **Freq** and **Q** (0.2 to 8). **Level** (−12 to +12 dB) sets the output.
+
+## Spectra EQ
+
+A 24-band dynamic EQ on an interactive curve, with a spectrum behind it. Add bands on the curve, drag them, and choose their type.
+
+| Control (per band) | Range | What it does |
+|---|---|---|
+| **On** | | Switches the band on. |
+| **Type** | Bell, Low Shelf, High Shelf, Low Cut, High Cut, Notch, Band Pass, Tilt Shelf | The shape of the band. |
+| **Freq** | 20 Hz to 20 kHz | The centre or edge frequency. |
+| **Gain** | −30 to +30 dB | How much it boosts or cuts. |
+| **Q** | 0.1 to 30 | The width of the band. |
+| **Slope** | 6, 12, 18, 24, 36, 48, 72, 96 dB/oct | The steepness of the cuts. |
+| **Dynamic** | | Makes the band react to the level of the sound. |
+| **Threshold** | −60 to 0 dB | The level where the dynamic action starts. |
+| **Range** | 1 to 30 dB | How far the dynamics move the band's gain. |
+| **Attack** | 1 to 500 ms | How fast it reacts. |
+| **Release** | 10 to 2000 ms | How fast it lets go. |
+| **Band Sidechain** | | The band listens to the sidechain input instead of the main signal. |
+
+**Output** (−24 to +24 dB) sets the final level. The Spectra EQ also has sidechain ducking.
+
+## Chorus and Flanger
+
+A swaying delay line with a stereo wet signal. The Flanger has a short delay and feedback; the Chorus a longer delay and none by default.
+
+| Control | Chorus | Flanger |
+|---|---|---|
+| **Rate** | 0.05 to 10 Hz (0.8 Hz) | 0.05 to 10 Hz (0.25 Hz) |
+| **Depth** | 0 to 100 % (50 %) | 0 to 100 % (70 %) |
+| **Delay** | 5 to 30 ms (12 ms) | 0.3 to 8 ms (2 ms) |
+| **Feedback** | −90 to +90 % (0 %) | −90 to +90 % (50 %) |
+| **Mix** | 0 to 100 % (50 %) | 0 to 100 % (50 %) |
+
+## Phaser
+
+Four to twelve all-pass stages.
+
+| Control | Range | Default |
+|---|---|---|
+| **Rate** | 0.05 to 5 Hz | 0.5 Hz |
+| **Depth** | 0 to 100 % | 70 % |
+| **Feedback** | -90 to 90 % | 50 % |
+| **Stages** | 4, 6, 8, 12 | |
+| **Mix** | 0 to 100 % | 100 % |
+
+## Tremolo
+
+Volume modulation with a sine, triangle or square wave.
+
+| Control | Range | Default |
+|---|---|---|
+| **Rate** | 0.5 to 30 Hz | 5 Hz |
+| **Depth** | 0 to 100 % | 60 % |
+| **Shape** | Sine, Triangle, Square | |
+
+## Ring Mod
+
+Multiplies the guitar with a carrier for metallic, bell-like sounds.
+
+| Control | Range | Default |
+|---|---|---|
+| **Freq** | 20 to 5000 Hz | 300 Hz |
+| **Wave** | Sine, Square, Saw | |
+| **Mix** | 0 to 100 % | 100 % |
+| **Level** | -12 to 12 dB | 0 dB |
+
+## Limiter
+
+A brick-wall limiter with a 1 ms lookahead.
+
+| Control | Range | Default |
+|---|---|---|
+| **Input** | 0 to 24 dB | 0 dB |
+| **Ceiling** | -12 to 0 dB | -1 dB |
+| **Release** | 10 to 1000 ms | 100 ms |
+
+## Multiband Comp
+
+Three bands, split with Linkwitz-Riley crossovers. Each band has its own **Threshold** (−60 to 0 dB, default −24), **Ratio** (1 to 20, default 4:1) and **Gain** (−12 to +12 dB).
+
+| Control | Range | Default |
+|---|---|---|
+| **Low / Mid** crossover | 60 to 800 Hz | 200 Hz |
+| **Mid / High** crossover | 800 Hz to 8 kHz | 2.5 kHz |
+| **Attack** | 0.5 to 100 ms | 10 ms |
+| **Release** | 20 to 1000 ms | 150 ms |
+| **Output** | −12 to +12 dB | 0 dB |
+
+## Harmonizer
+
+Adds a copy of the guitar shifted in pitch (with a phase vocoder) and mixes it with the dry guitar.
+
+| Control | Range | Default |
+|---|---|---|
+| **Shift** | −12 to +12 semitones | +12 |
+| **Level** | 0 to 100 % | 50 % |
+| **Dry** | 0 to 100 % | 100 % |
+
+## Delay
+
+An analog-style delay: the **Tone** control darkens the repeats in the feedback loop. Changing **Time** while playing bends the pitch, like tape.
+
+| Control | Range | Default |
+|---|---|---|
+| **Time** | 20 to 2000 ms | 400 ms |
+| **Feedback** | 0 to 95 % | 35 % |
+| **Tone** | 0 to 10 | 6 |
+| **Mix** | 0 to 100 % | 35 % |
+| **Ping-Pong** | Off / On | Off |
+| **Sync** | Off / On | Off |
+| **Note** | 1/1, 1/2, 1/2., 1/4, 1/4., 1/4T, 1/8, 1/8., 1/8T, 1/16, 1/16., 1/16T | 1/4. |
+
+With **Sync** on, the time follows the tempo (the project tempo in Redwing) in the chosen note value. There is also a tap tempo.
+
+## Reverb
+
+A stereo reverb.
+
+| Control | Range | Default |
+|---|---|---|
+| **Decay** | 0 to 10 | 5 |
+| **Tone** | 0 to 10 | 5 |
+| **Mix** | 0 to 10 | 3 |
+
+## Shimmer
+
+A reverb whose tail is shifted up an octave and fed back in, for glassy, rising pads.
+
+| Control | Range | Default |
+|---|---|---|
+| **Decay** | 0 to 10 | 6 |
+| **Shimmer** | 0 to 10 | 5 |
+| **Tone** | 0 to 10 | 6 |
+| **Mix** | 0 to 10 | 4 |
+
+## Sidechain ducking
+
+Some effects have a **ducking** section for use with a sidechain input (when the host provides one). While the sidechain signal is loud, the effect fades towards the dry sound.
+
+| Control | Range | What it does |
+|---|---|---|
+| **Duck** | 0 to 100 % | How strongly the effect is taken away. 0 is off. |
+| **Duck Threshold** | −60 to 0 dB | The sidechain level where ducking starts. |
+| **Duck Attack** | 1 to 200 ms | How fast it ducks. |
+| **Duck Release** | 10 to 1000 ms | How fast it comes back. |
+
+The High Pass, Low Pass and Band Pass filters and the Graphic, Parametric and Spectra EQs have ducking.
+
+## Stereo
+
+The EQs and the filters work in stereo. The dynamics plugins (gate, compressor, limiter, multiband compressor) process each channel. The other effects sum their input to mono and give a stereo result.
+
+Amp models (`.nam`) and cabinet impulse responses are not included: put your own into `~/Documents/Redwing/AmpSim` and `~/Documents/Redwing/CabSim`. Subfolders become submenus.
+
+# Synth
+
+Synth is a hybrid software synthesizer. It has a seven-voice supersaw, a wavetable oscillator, two filters, a modulation matrix you set up simply by dragging, a step arpeggiator and a trance gate. Add it to a MIDI track, arm the track and play.
+
+![The SYNTH page: two oscillators, two filters, the envelope, the voice and master sections.](img/synth.png)
+
+### Highlights
+
+- **133 factory presets**, including 23 Industrial and 45 Metal, Metalcore and Punk: leads, pads, basses, keys, plucks and effects. Open the preset browser and find a sound in a minute.
+- **Sound you move with your hands.** Take a source (an LFO, an envelope, velocity, a macro) and drag it onto a knob. A ring of the source's colour appears around the knob and shows the depth.
+- **Wavetables without compromise.** 29 ready tables; your own WAV files in the Serum / Vital format are just dragged into the window. Every frame is prepared for each octave, so high notes do not alias.
+- **An arpeggiator for unusual meters.** 16 steps, each with rest, accent, tie and transposition: 7/8 and 13/16 take a minute to program.
+- **Modern features.** MPE, Scala microtuning, up to 32 voices, a High quality mode with oversampling, undo and redo, A/B comparison and MIDI learn on every knob.
+- **You can see what happens.** The shape of the oscillators, the envelopes, the moving LFOs, an oscilloscope and a spectrum.
+
+## Working the window
+
+The window has four pages, chosen at the top left: **SYNTH** (the sound source), **MOD** (modulation), **ARP** (arpeggiator and gate) and **FX** (effects). The strip at the top has:
+
+- the **preset bar**: arrows to step through presets, the name (click it to open the browser) and **Save**;
+- **Undo** and **Redo**;
+- the **A** and **B** slots, and **A → B** to copy the current sound to the other slot, so you can compare two variants;
+- the **Tempo** (used when there is no host tempo).
+
+At the bottom there is the **mod source strip** and a **keyboard**.
+
+**Knobs:**
+
+- **Drag** a knob up or down to change it, or use the **wheel**.
+- Hold <kbd>Shift</kbd> for ten times finer control.
+- **Click a knob** (or the value under it) to type an exact value.
+- **Double-click** to reset the knob to its default.
+- **Right-click** a knob for **MIDI learn**: choose it, then move a knob on your controller. The learned controller number is shown in the label.
+- Window size: drag the window corner, from 70 % to 300 %.
+
+Steps and arrow boxes (like *Octave*, *Semi*, *Unison*) change by clicking their left or right half, dragging, or using the wheel. Everything changes smoothly, with no clicks, also under automation.
+
+## Presets
+
+133 factory presets: **Industrial** (23), **Metal** (15), **Metalcore** (15), **Punk** (15), **Lead** (13), **Pad** (12), **Bass** (12), **Keys** (10), **Pluck** (9), **FX** (8) and **Init**.
+
+![The preset browser: search, categories and favourites.](img/synth-browser.png)
+
+Click the preset name to open the **browser**. Type in the search field to find a preset by name or category, mark favourites with the star and show only them with **Favourites**. Click a preset to load it; **Close** returns to the page you were on.
+
+**Save** stores your own preset. Choose a name and a category; it is written to `~/Documents/Redwing/Synth/Presets/<Category>/` and appears in the browser. A preset remembers every knob, the modulation, the arpeggiator and the effects (but not the tempo, MPE or tuning, which belong to the project).
+
+!!! tip "Compare with A/B"
+    Make a change you are not sure about, copy the sound with **A → B**, keep tweaking in B, and switch between A and B while a chord is held to hear which one is better.
+
+## The SYNTH page
+
+### Oscillators
+
+There are two oscillators. Each can be a **saw**, **square**, **triangle** or **sine** wave (PolyBLEP, with no aliasing) or a **wavetable**.
+
+| Control | What it does |
+|---|---|
+| **Octave**, **Semi** | The pitch of the oscillator in octaves and semitones. |
+| **Unison** | Up to 7 voices per oscillator, played together and slightly detuned. |
+| **Detune** | How far the unison voices are spread apart. |
+| **Level** | The level of the oscillator. |
+| **Position** | For wavetables: where in the table the oscillator plays. Also works as a plain control for the other shapes. |
+| **Table** | Chooses the wavetable (see below). |
+| **Free / Sync** (osc 2) | **Sync** hard-syncs oscillator 2 to oscillator 1, with the jump smoothed to reduce aliasing. |
+| **FM** (osc 2) | Phase modulation of oscillator 2 by oscillator 1. |
+
+The display next to each oscillator shows its waveform, or the current frame of the wavetable.
+
+### Sub and noise
+
+**Sub** is a sine wave one octave below, and **Noise** is white noise. Both are mixed in with their own level.
+
+### Wavetables
+
+Seven tables are built into the program (Classic, Pulse, Sync, Vocal, Fold, Drawbar, Steps). Twenty-two more are factory tables made from single-cycle waves of the [AKWF](https://github.com/KristofferKarlAxelEkstrand/AKWF-FREE) collection (CC0): Bowed, Choir, FM Spectra, Tonewheel, Tines, Pickup, Low Wire, Chip, Overdrive, Reeds and others.
+
+The **Position** knob moves smoothly through the frames of the table. Each frame is prepared for every octave, so high notes do not alias. The big display shows the frames stacked in depth with the current one highlighted; you can also drag the position with the mouse right on the display.
+
+**Your own tables.** Use WAV files in the Serum / Vital layout (frames of 2048 samples). Put them in `~/Documents/Redwing/Synth/Wavetables/` and they appear in the list, or choose **Load file…** to open any WAV, or simply drag a WAV from your file manager onto the **Table** list. Presets and projects remember the file.
+
+### Filters
+
+**Filter 1** has the types **LP**, **HP**, **BP** (12 dB per octave), **LP24** (a 24 dB ladder), **HP24** and **Notch**, with **Cutoff**, **Resonance**, **Env** (how much the filter envelope opens the cutoff) and **Drive** before the filter. **Filter 2** has the same types plus **Off**, with its own cutoff and resonance, and works **Serial** (after filter 1) or **Parallel** (next to it). The orange ring around the cutoff shows the envelope's amount.
+
+### Envelope
+
+One ADSR section with three tabs: **AMP** (the volume), **FILTER** and **MOD** (a spare envelope for the mod matrix). **Attack**, **Decay**, **Sustain** and **Release** are the usual four; **Curve** bends the segments from straight lines to an exponential shape (a fast attack and a long tail). The display on the right draws the envelope.
+
+### Voice
+
+- **Poly**, **Mono** and **Leg** (legato) play modes; **Glide** slides between notes.
+- **Bend Range** sets the pitch bend wheel range, 0–24 semitones.
+- **Voices** sets the polyphony, up to 32. A stolen voice does not cut off: it glides to the new note.
+
+### Master
+
+- **Velocity** controls how much the key velocity affects the sound.
+- **Width** sets the stereo width, **Volume** the output level.
+- **Normal / High** quality: High runs the voices at twice the sample rate, with less aliasing from FM, sync and resonance, for about twice the CPU load.
+- **MPE** (lower zone): every note has its own pitch bend (48 semitones), pressure and timbre (CC 74, a source in the matrix).
+- **Tuning**: 12-TET or a Scala scale. Put `.scl` files (with a `.kbm` of the same name, if you have one) in `~/Documents/Redwing/Synth/Tunings/`. MPE and tuning belong to the project, not to presets.
+
+## The MOD page
+
+![The MOD page: two LFOs, four macros and the 8-slot matrix.](img/synth-mod.png)
+
+### LFOs
+
+There are two LFOs with the shapes sine, triangle, saw, square and sample-and-hold.
+
+| Control | What it does |
+|---|---|
+| **Rate** | The speed in hertz, or in note values when synced. |
+| **Amount** (LFO 1) | A direct amount to the **Cutoff** or the **Pitch**, chosen with the buttons under the shapes. LFO 2 works through the matrix only. |
+| **Phase** | Where in its cycle the LFO starts. |
+| **Delay** | The LFO fades in this long after the note starts. |
+| **Free / Sync** | Sync follows the host tempo, with note values from 4 bars to 1/32, including dotted and triplets. |
+| **Retrig / Free** | **Retrig** restarts the cycle on every note; **Free** runs one cycle for all voices (on the beat when synced). |
+
+### Macros
+
+Four **macro** knobs are sources for the matrix: one knob can move several parameters at once.
+
+### Modulation by dragging
+
+The strip above the keyboard lists the **mod sources**: LFO 1, LFO 2, Filter Env, Amp Env, Velocity, Wheel, Pressure, Key, Random, Macro 1–4, Mod Env and Timbre. **Drag a source with the mouse onto any knob.** A ring in the colour of the source appears around the knob and shows the depth and direction; a small dot next to it lets you drag up or down to change the depth, and a double-click removes the connection.
+
+### The mod matrix
+
+The same connections are listed in the **mod matrix**: eight slots, each with a source, a target and an amount slider from −1 to +1. Sources include aftertouch, the pitch of the note and a random number per note. Targets include pitch, levels, wavetable position, detune, FM, sub, noise, cutoff and resonance of both filters, drive, volume, pan and LFO speed.
+
+!!! note "A fast way to learn"
+    Load a preset you like and look at the matrix on this page: it shows exactly how the sound moves.
+
+## The ARP page
+
+![The ARP page: arpeggiator, step grid and the trance gate.](img/synth-arp.png)
+
+### Arpeggiator
+
+Switch the arpeggiator **On** and hold a chord. The direction can be **Up**, **Down**, **U/D** (up and down) or **Rnd**; **Octaves** extends the pattern over 1 to 3 octaves; **Rate** sets the note value, locked to the host tempo; **Length** sets how long each note sounds. **Latch** keeps playing after you let go of the keys, and a new chord replaces the old one.
+
+### Step grid
+
+The 16 **steps** are the pattern. Click a step to cycle it through **rest**, **note**, **accent** and **tie** (a tie joins it to the previous step). The number below each step is its **transposition** in semitones, from −12 to +12. **Steps** sets the pattern length, from 1 to 16, so odd meters like 7/8 or 13/16 are easy to program.
+
+### Trance gate
+
+The **gate** chops the sound rhythmically. Choose a **Pattern** (**Straight**, **Gallop**, **Offbeat**, **3-3-2**, **Stutter**) and a **Rate**; **Depth** sets how deeply the gate closes (0 is off).
+
+The **output level** graph below shows the last three seconds of the output, so you can see how the arpeggiator, gate and envelopes shape the sound.
+
+## The FX page
+
+![The FX page: the effects chain, an oscilloscope and a spectrum.](img/synth-fx.png)
+
+The effects run in this order: **DIST → GATE → MOD FX → DELAY → REVERB → EQ → COMP → LIMITER**.
+
+| Effect | What it does |
+|---|---|
+| **DIST** | **Off**, **Drive**, **Clip** (with 4× oversampling) or **Crush**. **Amount** and **Tone**. |
+| **MOD FX** | **Chorus**, **Flanger** or **Phaser** with **Rate**, **Depth** and **Mix**. |
+| **LIMITER** | A safety limiter on the output, **On** by default. |
+| **DELAY** | **Sync** (note values from the host tempo) or **Time** (milliseconds). **Feedback**, **Tone** (darkens the repeats), the amount (**Delay**), and **Stereo** or **Ping-Pong**. Changing the time slides, like a tape delay. |
+| **REVERB** | A reverb on a feedback delay network: **Pre-Delay**, **Size**, **Decay**, **Damping**, **Width** and the amount (**Reverb**). |
+| **EQ** | Three bands: **Low**, a **Mid** band with its **Mid Freq**, and **High**. |
+| **COMPRESSOR** | **Off/On**, **Threshold**, **Ratio**, **Attack**, **Release** and **Gain**. |
+
+The **oscilloscope** and **spectrum** at the bottom show the output as you play.
+
+## Sound tips
+
+- **Fat leads.** Use unison 7 on oscillator 1 with a moderate detune, a second oscillator one octave down, and a little **Sub**.
+- **Movement on a pad.** Drag LFO 2 (slow) onto the wavetable **Position** and the **Cutoff**, and keep its **Delay** long so the movement arrives after the chord starts.
+- **Expression.** Drag **Wheel** or **Pressure** onto the cutoff for performance control; **Velocity** onto the volume for dynamics.
+- **Rhythm.** Turn the arpeggiator on, set **Latch**, and change **Steps** to 7 or 13 for an odd meter.
+- **Save CPU.** Lower **Voices**, keep **Quality** on Normal, and use fewer unison voices.
+
+# Drums
+
+Drums is a multi-mic drum sampler. It is made for what a guitarist needs at home: a believable kit, a groove that already sounds like a band, and a mixer you do not have to leave the plugin to use. Load a kit, drag a groove onto a track, record your guitar over it.
+
+![The KIT page. Click any drum to play it.](img/drums-kit.png)
+
+### What makes it sound real
+
+- **A kit being played, not samples being triggered.** Every hit was recorded on all the microphones at once. Drums picks the hit by velocity with a little randomness and never plays the same one twice in a row, and the hi-hat chokes itself.
+- **150 grooves in 9 styles**, with tom fills every 4 or 8 bars. Drag one onto a track as MIDI and write your riff around it.
+- **A full mixer inside**: EQ, compressor, pan, mute, solo and polarity for every mic, a separate output for each, and a Glue bus compressor.
+- **Build your own kit.** Replace any drum with one from another installed kit; the mixer and routing stay as they were.
+- **Plays the MIDI you already have**, with drum maps for Superior Drummer 3, Steven Slate Drums 5 and MT Power Drum Kit 2.
+
+The kits are large: the main one, CrocellKit, uses several gigabytes of memory (less at 16 bits, see *Settings*). A computer with 16 GB of memory is recommended.
+
+## Getting kits
+
+Kits are not part of Redwing because they are gigabytes in size. **MENU → Download kits…** fetches these free DrumGizmo kits into your kits folder; a stopped download goes on next time.
+
+| Kit | Size | Notes |
+|---|---|---|
+| **CrocellKit** | 5.6 GB | A full, versatile rock kit with 27 instruments. |
+| **DRSKit** | 2.8 GB | |
+| **MuldjordKit** | 2.5 GB | |
+| **The Aasimonster** | 2.4 GB | |
+
+You can also unpack a kit there by hand: each kit goes in its own folder with its drumkit XML file, or its SFZ files. Drums reads the DrumGizmo kit format and SFZ kits (velocity layers, round robin, velocity gain). Some kits have "trigger" channels; they start muted.
+
+## The Drums window
+
+Drums has four pages, chosen with the buttons at the top: **KIT**, **MIXER**, **GROOVES** and **MAP**, plus **ABOUT** for the kit credits. The header also holds:
+
+- **MENU**: *Settings…*, *Download kits…*, *Export .drumpack pack…*, *Open kits folder…* and *Window size…*.
+- The **kit list**: every kit found in your kits folder. The line next to it shows what is loaded (for example "CrocellKit, 27 instruments, 6.18 GB").
+- **SAVE**: saves what is playing as a kit of its own, with its swapped drums, mixer and feel. It then appears in the kit list under *My Kits*.
+
+The window can be scaled from 60 % to 300 %: drag its corner, or use **MENU → Window size…**. Knobs behave the same everywhere: **drag** up or down, hold <kbd>Shift</kbd> for ten times finer control, use the **wheel**, **double-click** to reset, and click a knob to type its value.
+
+## The KIT page
+
+The KIT page shows the kit drawn as a real drum set. **Click a drum or cymbal to play it** (hold <kbd>Shift</kbd> to play it softly). Hits that arrive by MIDI light up the pieces, so you can see what is being played.
+
+### The PIECE panel
+
+Click a piece and the **PIECE** panel on the right shows its name and its articulations: for the snare they are *Hit*, *Rest*, *Rim* and *Rim Shot*, each with its MIDI note (38 D1, 39 D#1, 37 C#1, 40 E1). Click one to hear it.
+
+The list at the top of the panel lets you **swap the drum**: choose another snare, tom, kick or cymbal from the same kit or from any other installed kit. Drums keeps the old drum's notes, microphones and peak level, so your mixer and your DAW routing do not change. The choice is saved with the session. A drum brought in from another kit brings only its close sound. Choose *As in the kit* to put the original back.
+
+!!! tip "Build a kit from the best parts"
+    Take the snare from one kit, the cymbals from another and keep the room sound of the first. When you like it, press **SAVE** to keep it as one of your own kits.
+
+### The FEEL panel
+
+| Knob | What it does |
+|---|---|
+| **VEL CURVE** | How hard playing translates into loudness (default 0.60). Lower values make soft notes louder. |
+| **HUMAN VEL** | Random variation of the velocity, to avoid a mechanical feel. |
+| **HUMAN TIME** | Random variation of the timing, in milliseconds. |
+| **BLEED** | How loudly the microphones that are not aimed at the drum pick it up. 1.00 is the natural amount; 0 gives dry, isolated close mics. |
+| **MASTER** | The output level (default −6 dB). |
+
+## The MIXER page
+
+![The MIXER page: a strip for every microphone and the output section at the right.](img/drums-mixer.png)
+
+Every microphone of the kit has a channel strip, from the left: ambient and overhead mics, hi-hat, ride, snare top and bottom, toms, floors and the kick mics.
+
+| Control | What it does |
+|---|---|
+| **LOW** | Low shelf at 100 Hz, ±12 dB. |
+| **MID** | Bell at 800 Hz, ±12 dB. |
+| **HIGH** | High shelf at 6 kHz, ±12 dB. |
+| **COMP** | A one-knob compressor: it sets threshold and ratio together and adds makeup gain. |
+| **PAN** | Position of the microphone in the stereo image. The defaults follow the drummer's point of view. |
+| **Fader** | The level of the microphone, in dB. |
+| **M / S / Ø** | Mute, solo and polarity (phase) invert. |
+| **Output** | Where the channel goes: **Main**, or **Out 2** to **Out 9** for mixing in your project. |
+
+On the right, the **OUT** section has the **MASTER** fader, **BLEED** and **GLUE**, a bus compressor that holds the whole kit together.
+
+A new kit resets the mixer to its defaults. A saved session restores its mixer exactly.
+
+### Using separate outputs
+
+In Redwing, set the output of a mic channel to *Out 2* (or higher) and give the output its own track in Redwing (right-click the Drums track → **New track for an instrument output**). The channel then arrives on that track, ready for your own EQ, compression and effects. If an output is not enabled in the host, its channel plays on **Main** instead, so nothing goes silent.
+
+## The GROOVES page
+
+![The GROOVES page: styles and patterns on the left, the pattern grid on the right.](img/drums-grooves.png)
+
+Drums has 150 built-in grooves in nine styles: **Rock**, **Metal**, **Metalcore**, **Punk**, **Industrial**, **Shuffle**, **Funk**, **Odd** (odd meters) and **Ballad**. Pick a style at the top left, then a groove from the list below it. The grid shows the pattern, one row per drum and one column per step. The light blue part is the **fill bar**, a tom run that replaces the last bar of a cycle, followed by a crash. Odd meters show their own bar length (for example 7/8).
+
+### Playing a groove
+
+- Press **PLAY** and the groove plays at the project tempo. While the transport runs it stays in sync with the bars; while it is stopped the groove keeps playing on its own, until you press **STOP** in Drums.
+- The list next to PLAY chooses how often a fill is played (for example *Fill every 4 bars*).
+- **HUMAN VEL** and **HUMAN TIME** work here too.
+
+### Getting a groove onto a track
+
+The area marked **DRAG MIDI TO DAW** holds one cycle of the groove as MIDI in the current drum map. Drag it onto a track, and the drums are now an ordinary MIDI clip that you can edit, copy and arrange. **SAVE MIDI…** writes the same cycle to a standard MIDI file instead.
+
+## The MAP page
+
+![The MAP page: every incoming note and the drum it plays.](img/drums-map.png)
+
+A drum map tells Drums which incoming MIDI note plays which drum. This is how you play MIDI that was written for another drum plugin.
+
+- The **Drum map** list at the top right chooses a ready-made map: **Drums / General MIDI** (the default), and maps that follow the published note maps of **MT Power Drum Kit 2**, **Steven Slate Drums 5** and **Superior Drummer 3**.
+- Each row shows an incoming note on the left and the Drums drum it plays on the right. Change a row with its list, or press **X** to make the note silent.
+- **Last note in** shows the last note Drums received. Play your controller or a track with MIDI, then press **+ ADD LAST NOTE** to make a row for it.
+- Editing any row turns the map into **Custom**. It is saved with the session.
+
+MIDI dragged out of the GROOVES page is written in the current map, so it also drives other plugins that use the same map.
+
+## Settings and packs
+
+Open **MENU → Settings…**:
+
+- **Language**: English, Russian or Romanian.
+- **Kits folder**: where Drums looks for kits (default `~/Documents/Redwing/DrumKits`).
+- **Samples in memory**: 16 or 24 bits. 16 bits needs less memory; 24 bits keeps every detail of the recordings.
+
+When you use several Drums plugins in one project, they share one copy of the kit in memory.
+
+**Packs.**
+
+**MENU → Export .drumpack pack…** writes the current kit, with its samples at 24 bits, its mics, swaps and mixer, into a single `.drumpack` file. It is one encrypted file, which is convenient to copy to another computer.
+
+## Drum tips
+
+- **Mixing in the plugin.** Start with the kit's own balance. Raise the overheads and ambient mics for space, the close mics for punch. Lower **BLEED** for a tighter, drier kit.
+- **A tighter kick.** Mute the outside kick mic or lower its fader, and add a little **COMP** to the inside mic.
+- **Louder or softer feel.** Use **VEL CURVE**: lowering it lifts the quiet hits, raising it makes the playing more dynamic.
+- **Programming by hand.** Click the drums on the KIT page while your project records, or play a MIDI keyboard or pads.
+- **Your own MIDI from other plugins.** Pick the right drum map first. If a drum plays the wrong piece, change that row.
+- **Several outputs.** Send the kick and snare to their own outputs for parallel compression in your project.
+
+# Vocal Strip
+
+Vocal Strip is a complete channel strip for speech and singing. It cleans the noise, tames the harshness, levels the loudness and finishes with polish and a safe limiter, all in one window. Pick a preset, adjust a few knobs and the recording sounds like it came out of a studio.
+
+![Vocal Strip. The signal flows through the panels from the top left to the limiter at the end.](img/vocal-strip.png)
+
+### Highlights
+
+- **AI noise removal.** The denoiser is [RNNoise](https://gitlab.xiph.org/xiph/rnnoise), a neural network trained on speech noise. It removes hiss, fans and room hum while keeping the voice. If you prefer a classic approach, switch it to a spectral gate that follows the noise floor by itself.
+- **The whole chain in one place.** Low cut, denoise, gate, de-esser, tone EQ, leveler, compressor, saturation, reverb, delay and a limiter. Every stage has its own switch.
+- **Six presets that already work.** Default, Voiceover, Podcast and three vocal ones.
+- **Even loudness.** The leveler slowly pulls the voice towards a target level, so you stop riding the fader.
+- **Safe by design.** A lookahead limiter at the end; the delay caused by the denoiser is reported to the host, so tracks stay lined up.
+
+Put it first on an audio track that carries a voice. It takes a mono signal and gives a stereo one.
+
+!!! warning "Monitoring while you sing"
+    Vocal Strip adds a delay of about 30 ms. That is fine for mixing and for speech, but too much for monitoring yourself while singing through it. For tracking use the **Vocal: Tracking** preset, which switches the heavy stages off.
+
+## A quick start
+
+1. Open the **PRESET** list at the top left and choose the one closest to your material: **Voiceover** or **Podcast** for speech, one of the **Vocal** presets for singing.
+2. Play the signal. Watch the **INPUT** knob: the voice should not clip, and the signal graph at the bottom (the blue IN line) should stay well below 0 dB on the loudest words.
+3. Turn **DENOISE → AMOUNT** until the background noise is gone but the voice still sounds natural. If you hear a watery or choppy sound, lower it.
+4. Adjust the **TONE EQ** to taste, and the compressor's **THRESH** until its bar moves a few decibels on the loud parts.
+5. If the recording has long silences between phrases, switch the **GATE** on and set its threshold just above the noise.
+6. Leave the **LIMITER** on at the end. It protects the next stage from peaks.
+
+!!! tip "Every stage has a switch"
+    The small switch in the corner of each panel turns that stage on or off, and the big **POWER** switch at the top right bypasses the whole plugin. Compare the processed and the original sound often.
+
+## The Vocal Strip window
+
+The top bar holds the **PRESET** list, the **IN** and **OUT** pickers and the **POWER** switch. Below it are the panels of the chain in the order the sound passes through them, and at the bottom a live graph of the signal.
+
+### Working with the knobs
+
+- **Drag** a knob up or down to change it. A bubble shows the value while you turn.
+- Hold <kbd>Shift</kbd> while dragging for ten times finer control.
+- Use the **mouse wheel** over a knob.
+- **Click** a knob once to type an exact value; press <kbd>Return</kbd> to apply, <kbd>Esc</kbd> to cancel.
+- **Double-click** a knob to return it to its default.
+- A button with a name inside (like the denoiser's **AI**) steps through its choices when you click it.
+
+### Meters
+
+Some panels have a thin bar under their title:
+
+| Panel | The bar shows |
+|---|---|
+| **Denoise** | How sure the neural network is that it hears a voice. |
+| **Gate** | Lit while the gate is open. |
+| **De-esser** | How much gain reduction it applies (up to 12 dB). |
+| **Compressor** | How much gain reduction it applies (up to 20 dB). |
+
+The **SIGNAL** graph at the bottom plots the level going in (blue) and coming out (orange) over time. While the gate is on, its threshold is drawn on it, which makes setting the gate easy.
+
+### Input and output
+
+Vocal Strip is mono in, stereo out. With a stereo input, the **IN** picker next to the presets chooses **In 1**, **In 2** or **In 1+2** (both summed, the default). The **OUT** picker sends the sound to **Stereo**, or the sum of both sides to **Left** or **Right** only, to feed one output of an interface. Presets never change these two pickers.
+
+## The signal chain
+
+The sound passes through these stages in this order:
+
+**Input trim → Low Cut → Denoise → Gate → De-esser → Tone EQ → Leveler → Compressor → Saturation → Reverb and Delay → Limiter → Output**
+
+### Input and Low Cut
+
+**INPUT** (trim) sets the level that enters the chain, from −24 to +24 dB. Set it so the loudest parts are comfortable and not clipping.
+
+**LOW CUT** is a steep 24 dB per octave high-pass filter from 20 to 400 Hz (default 80 Hz). It removes rumble, stand and desk noise and the thump of breaths and plosives. For a male speaking voice 80–100 Hz is typical; a higher voice can take more.
+
+### Denoise
+
+The denoiser works in two modes, chosen with the **MODE** button:
+
+- **AI** uses RNNoise, a neural network trained on speech and noise. It is the best choice for hiss, fans, computer hum and room tone around a voice.
+- **Classic** is a spectral gate that follows the noise floor by itself. It has no neural network and works best on steady noise.
+
+**AMOUNT** (0–100 %, default 70 %) sets how much of the noise is removed. More is cleaner but can make the voice thin or watery; for singing, lower values (25–30 %) are usually enough. Both modes always run internally, so switching between them is instant and the delay stays the same.
+
+### Gate
+
+The gate lowers the sound between words and phrases. It is off by default.
+
+| Knob | Range | What it does |
+|---|---|---|
+| **THRESH** | −80 to −20 dB | The level under which the gate closes. Set it above the noise and below the quietest words. |
+| **RANGE** | −80 to 0 dB | How far it lowers the sound when closed. A moderate range (−25 to −30 dB) sounds more natural than a full mute. |
+| **RELEASE** | 20 to 500 ms | How fast it lets go after a sound. |
+
+### De-esser
+
+The de-esser tames harsh *s* and *sh* sounds by lowering the gain in a band around the chosen frequency, only while they are loud.
+
+| Knob | Range | What it does |
+|---|---|---|
+| **FREQ** | 3 to 10 kHz | The centre of the band it listens to (default 6.5 kHz). Lower for male voices, higher for female voices. |
+| **THRESH** | −50 to 0 dB | The level above which it starts to work. |
+| **RANGE** | 0 to 20 dB | The most it will reduce. |
+
+### Tone EQ
+
+Four broad bands, each ±12 dB:
+
+| Band | Centre | Use it to |
+|---|---|---|
+| **BODY** | 120 Hz | Add warmth and weight, or remove boom. |
+| **MUD** | 320 Hz | Clear a boxy, muddy sound with a cut. |
+| **PRESENCE** | 3.2 kHz | Make the voice stand out and sound closer. |
+| **AIR** | 10 kHz | Add openness and shine. |
+
+### Leveler
+
+The leveler slowly raises quiet passages and lowers loud ones towards a target loudness, the way you would ride the fader by hand. It works slowly, so it does not change the character of individual words the way a compressor does. **AMOUNT** goes from 0 to 100 % (default 50 %). It is off by default and on in the speech presets.
+
+### Compressor
+
+A soft-knee compressor that evens out the short-term dynamics.
+
+| Knob | Range | What it does |
+|---|---|---|
+| **THRESH** | −50 to 0 dB | Above this level the sound is turned down. |
+| **RATIO** | 1:1 to 20:1 | How strongly it turns it down. 2–4:1 is typical for voice. |
+| **ATTACK** | 0.1 to 100 ms | How fast it reacts. A slower attack lets the start of words through. |
+| **RELEASE** | 10 to 1000 ms | How fast it lets go. |
+| **MAKEUP** | 0 to 24 dB | Brings the level back up after compression. |
+
+Watch the bar under the title: a few decibels of reduction on loud words is a good start.
+
+### Saturation
+
+A parallel soft clipper that adds warmth and a little harmonic density. **DRIVE** (0–100 %) sets how hard the signal is pushed and **MIX** (0–100 %) blends it with the clean signal. Off by default.
+
+### Reverb and Delay
+
+**Reverb** has **SIZE**, **DAMP** (how fast the high frequencies fade), **PRE-DLY** (0–100 ms, a gap before the reverb starts, which keeps the voice clear) and **MIX**.
+
+**Delay** is a ping-pong delay that bounces between the left and right sides. **TIME** goes from 20 ms to 1 s, **FEEDBACK** from 0 to 90 %, and **MIX** blends it in.
+
+Both are off by default. Use small amounts: a mix of 8–12 % is already plenty.
+
+### Limiter and Output
+
+The **LIMITER** is the last safety net, with a lookahead of 1.5 ms. **CEILING** (−12 to 0 dB, default −1 dB) is the level the sound never exceeds. **OUTPUT** (−24 to +12 dB) sets the final level.
+
+## Vocal Strip presets
+
+The **PRESET** list at the top loads a complete setting. A preset sets every parameter of the chain, except the **IN** and **OUT** pickers. The project remembers your changes with the project.
+
+| Preset | For | What it does |
+|---|---|---|
+| **Default** | A neutral start | The plain defaults: low cut, denoise, de-esser, tone EQ, compressor and limiter on. |
+| **Voiceover** | Narration and audiobooks | Strong denoise (85 %), gate, a touch of presence and air, a leveler at 60 % and a moderate compressor. |
+| **Podcast** | Speech for listening | Denoise 80 %, a gate, extra body and presence, a leveler, a firmer compressor and a little saturation. |
+| **Vocal: Clean Pop** | Modern singing | Light denoise, a brighter de-esser, lifted air, light saturation, a short reverb and a quiet delay. |
+| **Vocal: Warm** | Intimate, rounded vocals | Extra body, less mud, more saturation and a small reverb. |
+| **Vocal: Tracking** | Recording a singer | Denoise, de-esser and EQ off, a gentle compressor and a safe limiter: the lightest chain, for recording. |
+
+## Latency
+
+- **Latency.** The denoiser needs about 30 ms (20 ms for the network and 10 ms of block padding). The same delay is used in both modes, the dry signal waits the same time, and the plugin reports it to the host, so Redwing lines the track up automatically. The limiter adds 1.5 ms more.
+
+# Bass, Guitar and Piano
+
+**Bass**, **Guitar** and **Piano** are sample players. Their samples are free (CC0 and similar) and are not part of Redwing: add the plugin to a MIDI track and press **GET SAMPLES**, choose a library and wait for the download. **FOLDER** points the plugin at samples you already have.
+
+![Guitar before its samples are downloaded.](img/guitar.png)
+
+## Bass
+
+Electric and double basses by Karoryfer Lecolds and D. Smolken: Growlybass, Fashionbass, Pastabass, Swagbass, Black And Blue Basses, Big Little Bass, Sneakybass, Meatbass and the D. Smolken double bass (137 to 961 MB each). The first list picks the library, the second its preset. **DRIVE**, **TONE** and **LEVEL** shape the sound. Libraries live in `~/Documents/Redwing/Bass/Libraries`.
+
+## Guitar
+
+Two electric guitars by Karoryfer, a Gretsch (green) and a Hofner (black), with **Sustain**, **Staccato** and **Hammer-on** articulations.
+
+| Control | What it does |
+|---|---|
+| **Legato hammer-on** | Notes played legato are hammered on. |
+| **String noise** | How loud the noises of the strings are. |
+| **Cabinet** | A speaker cabinet after the amp. |
+| **Crunch** | Amp drive. |
+| **Tone** | Darker or brighter. |
+| **Level** | The output level (−24 to +6 dB). |
+
+Samples live in `~/Documents/Redwing/Guitar/Library`.
+
+## Piano
+
+Upright Piano KW (full and small), Old Piano FB (honky-tonk), two FM electric pianos and Scarypiano. The window works like Bass: library, preset, **DRIVE**, **TONE**, **LEVEL**. Libraries live in `~/Documents/Redwing/Piano/Libraries`.
+
+# Lo-Fi and Transient Shaper
+
+## Lo-Fi
+
+A worn record and a broken tape.
+
+![Lo-Fi.](img/lo-fi.png)
+
+| Control | What it does |
+|---|---|
+| **Vinyl**, **Crackle** | Record noise and clicks. |
+| **Wow**, **Warp** | Unsteady pitch. |
+| **Tone** | Darker or brighter. |
+| **Glitch** | How often something breaks. |
+| **Chaos** | How wild the glitches are. |
+| **Mix**, **Level** | Dry/wet balance and output level. |
+
+The buttons **Stutter**, **Reverse**, **Bit crush**, **Tape stop** and **Gate** choose which glitches may happen. Glitches are decided once per beat from the **seed**, so the same seed gives the same glitches at the same places of the song; **Reroll** picks another seed. **Sync** follows the project tempo.
+
+## Transient Shaper
+
+Makes hits sharper or softer and tails longer or shorter, with no threshold to set: the level of the signal does not matter.
+
+![Transient Shaper.](img/transient-shaper.png)
+
+| Control | What it does |
+|---|---|
+| **Attack** | Raises or lowers the start of each hit. |
+| **Sustain** | Raises or lowers what follows it. |
+| **Fast**, **Normal**, **Slow** | How quickly it reacts. |
+| **Soft clip** | Rounds off the peaks at the output. |
+| **Output**, **Mix** | Output level and dry/wet balance. |
+
+It adds no delay.
+
+# Keyboard shortcuts
+
+These are the defaults. Every one can be changed in **File → Options → Shortcuts**.
+
+### Transport
+
+| Action | Key |
+|---|---|
+| Play / stop | <kbd>Enter</kbd> |
+| Play / pause | <kbd>Space</kbd> |
+| Record | <kbd>Ctrl</kbd>+<kbd>R</kbd> |
+| Repeat (loop) | <kbd>R</kbd> |
+| Metronome | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> |
+| Insert a marker | <kbd>M</kbd> |
+| Insert a region from the time selection | <kbd>Shift</kbd>+<kbd>R</kbd> |
+| Next / previous marker | <kbd>Ctrl</kbd>+<kbd>→</kbd> / <kbd>Ctrl</kbd>+<kbd>←</kbd> |
+| Go to start / end | <kbd>Home</kbd> / <kbd>End</kbd> |
+
+### Edit
+
+| Action | Key |
+|---|---|
+| Undo / redo | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd> |
+| Cut / copy / paste | <kbd>Ctrl</kbd>+<kbd>X</kbd> / <kbd>C</kbd> / <kbd>V</kbd> |
+| Duplicate | <kbd>Ctrl</kbd>+<kbd>D</kbd> |
+| Delete | <kbd>Delete</kbd> or <kbd>Backspace</kbd> |
+| Split at the cursor | <kbd>S</kbd> |
+| Glue / heal splits | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd> / <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> |
+| Select all | <kbd>Ctrl</kbd>+<kbd>A</kbd> |
+| Item properties (rate, pitch) | <kbd>F2</kbd> |
+| Cycle ripple editing | <kbd>Alt</kbd>+<kbd>P</kbd> |
+| Add a stretch marker | <kbd>W</kbd> |
+| Next / previous take | <kbd>T</kbd> / <kbd>Shift</kbd>+<kbd>T</kbd> |
+| Normalize | <kbd>Shift</kbd>+<kbd>N</kbd> |
+| Tempo / time signature change | <kbd>Shift</kbd>+<kbd>C</kbd> |
+
+### Track, file and view
+
+| Action | Key |
+|---|---|
+| New track | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
+| Remove the selected track | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> |
+| New / open / save session | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd> |
+| Render the mix | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> |
+| Options | <kbd>Ctrl</kbd>+<kbd>P</kbd> or <kbd>Ctrl</kbd>+<kbd>,</kbd> |
+| Show / hide the mixer | <kbd>Alt</kbd>+<kbd>M</kbd> |
+| Zoom in / out | <kbd>+</kbd> / <kbd>-</kbd> |
+| Zoom to fit | <kbd>F</kbd> or <kbd>Ctrl</kbd>+<kbd>0</kbd> |
+
+Commands without a default key (Smart Tempo, Auto stretch markers, Reverse as a new take, the markers list and others) can be given one in the Shortcuts page.
+
+# Folders and files
+
+| Location | What is in it |
+|---|---|
+| `~/Music/Redwing` | Sessions and track templates. |
+| `~/Redwing` | Redwing's settings and `api.json`. |
+| `~/.vst3/Redwing` | Redwing's plugins. |
+| `~/Documents/Redwing/AmpSim`, `CabSim` | Your amp models and cabinet impulses. |
+| `~/Documents/Redwing/Synth` | Synth presets, wavetables and tunings. |
+| `~/Documents/Redwing/DrumKits`, `DrumMidi` | Drums kits and saved MIDI (the kits folder can be changed in Settings). |
+| `~/.config/Redwing/Drums` | Drums settings. |
+| `~/Documents/Redwing/Bass`, `Guitar`, `Piano` | Sample libraries. |
+
+# Troubleshooting
+
+| Problem | What to try |
+|---|---|
+| No sound | Check the device in **Options → Audio and MIDI**; check mute, solo and the plugins' POWER switches. |
+| Clicks or crackles | Raise the buffer size. |
+| Redwing's plugins are not in the list | Scan in **Options → Plugins**; they are in `~/.vst3/Redwing`. |
+| No kits in Drums | Use **MENU → Download kits…**, or check the kits folder in **MENU → Settings…**. |
+| A kit takes long to load or memory runs out | Choose 16 bit samples, or a smaller kit such as MuldjordKit. |
+| MIDI plays the wrong drums | Choose the matching drum map on the **MAP** page. |
+| The voice sounds thin or watery | Lower **Denoise → Amount** in Vocal Strip, or try **Classic** mode. |
+| No Synth, Bass, Guitar or Piano sound | The track must be armed or hold a MIDI clip; Bass, Guitar and Piano also need their samples. |
+
+# Licences
+
+- **JUCE 8** (AGPLv3 or a commercial licence), which includes the **VST3 SDK** (MIT).
+- **ONNX Runtime** (MIT), with the **Basic Pitch** (Apache 2.0) and **Demucs** (MIT) models.
+- **NeuralAmpModelerCore** (MIT), Eigen (MPL2), nlohmann/json (MIT).
+- **RNNoise** (BSD 3-clause), by the Xiph.Org Foundation and contributors.
+- **pugixml** (MIT), **dr_flac** (public domain / MIT-0).
+- Synth's factory wavetables are made from the **AKWF** single-cycle waves (CC0).
+- Drum kits by the **DrumGizmo** team (Creative Commons Attribution 4.0); MuldjordKit asks for "Drum samples provided by DrumGizmo.org" in album credits. CrocellKit: kit setup by Andreas (Crocell), mic setup by Jacob Olsen of JBOSound, prepared by Lars Muldjord.

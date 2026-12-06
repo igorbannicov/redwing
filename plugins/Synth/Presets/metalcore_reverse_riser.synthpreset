@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Reverse Riser" category="Metalcore" author="Redwing" version="1">
+  <PARAM id="osc1Unison" value="7" />
+  <PARAM id="osc1Detune" value="0.4" />
+  <PARAM id="noiseLevel" value="0.35" />
+  <PARAM id="osc2Level" value="0.0" />
+  <PARAM id="cutoff" value="300" />
+  <PARAM id="reso" value="0.35" />
+  <PARAM id="aAttack" value="3.5" />
+  <PARAM id="aDecay" value="0.3" />
+  <PARAM id="aSustain" value="1" />
+  <PARAM id="aRelease" value="0.2" />
+  <PARAM id="mod2Src" value="14" />
+  <PARAM id="mod2Dst" value="12" />
+  <PARAM id="mod2Amt" value="0.75" />
+  <PARAM id="mAttack" value="4" />
+  <PARAM id="mSustain" value="1" />
+  <PARAM id="mod3Src" value="14" />
+  <PARAM id="mod3Dst" value="1" />
+  <PARAM id="mod3Amt" value="0.2" />
+  <PARAM id="chorusMix" value="0" />
+  <PARAM id="delayMix" value="0.15" />
+  <PARAM id="delaySync" value="5" />
+  <PARAM id="delayFeedback" value="0.35" />
+  <PARAM id="reverbMix" value="0.4" />
+  <PARAM id="reverbDecay" value="3" />
+  <PARAM id="width" value="1" />
+  <PARAM id="master" value="2.2" />
+</SynthPreset>

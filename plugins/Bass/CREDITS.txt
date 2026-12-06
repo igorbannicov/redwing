@@ -1,0 +1,2 @@
+Bass
+Bass libraries downloaded from inside the plugin are CC0 1.0 and come from https://sfzinstruments.github.io (Karoryfer Lecolds, D. Smolken)

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Skate Pluck" category="Punk" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="1" />
+  <PARAM id="osc2Level" value="0.35" />
+  <PARAM id="osc2Oct" value="0" />
+  <PARAM id="osc2Fine" value="8" />
+  <PARAM id="cutoff" value="2200" />
+  <PARAM id="reso" value="0.2" />
+  <PARAM id="filterEnv" value="0.4" />
+  <PARAM id="fAttack" value="0.001" />
+  <PARAM id="fDecay" value="0.15" />
+  <PARAM id="fSustain" value="0.1" />
+  <PARAM id="fRelease" value="0.12" />
+  <PARAM id="aAttack" value="0.001" />
+  <PARAM id="aDecay" value="0.35" />
+  <PARAM id="aSustain" value="0.2" />
+  <PARAM id="aRelease" value="0.12" />
+  <PARAM id="distType" value="1" />
+  <PARAM id="distAmount" value="0.35" />
+  <PARAM id="distTone" value="0.55" />
+  <PARAM id="chorusMix" value="0.25" />
+  <PARAM id="delayMix" value="0" />
+  <PARAM id="delaySync" value="5" />
+  <PARAM id="delayFeedback" value="0.35" />
+  <PARAM id="reverbMix" value="0.2" />
+  <PARAM id="reverbDecay" value="1.4" />
+  <PARAM id="master" value="-5.2" />
+</SynthPreset>

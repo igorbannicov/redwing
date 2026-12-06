@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Seven Serpent" category="Bass" author="Redwing" version="1">
+  <PARAM id="voiceMode" value="1" />
+  <PARAM id="osc1Wave" value="0" />
+  <PARAM id="osc2Wave" value="1" />
+  <PARAM id="osc2Oct" value="-1" />
+  <PARAM id="osc2Level" value="0.5" />
+  <PARAM id="cutoff" value="900" />
+  <PARAM id="reso" value="0.35" />
+  <PARAM id="filterEnv" value="0.45" />
+  <PARAM id="fDecay" value="0.18" />
+  <PARAM id="fSustain" value="0.1" />
+  <PARAM id="aDecay" value="0.2" />
+  <PARAM id="aSustain" value="0.6" />
+  <PARAM id="aRelease" value="0.08" />
+  <PARAM id="distType" value="1" />
+  <PARAM id="distAmount" value="0.6" />
+  <PARAM id="distTone" value="0.4" />
+  <PARAM id="arpRate" value="3" />
+  <PARAM id="arpLength" value="0.7" />
+  <PARAM id="velocity" value="0.9" />
+  <PARAM id="width" value="0.3" />
+  <PARAM id="master" value="-9" />
+  <PARAM id="arpOn" value="1" />
+  <PARAM id="arpSteps" value="7" />
+  <PARAM id="arpStep1" value="2" />
+  <PARAM id="arpStep2" value="1" />
+  <PARAM id="arpStep3" value="2" />
+  <PARAM id="arpStep4" value="1" />
+  <PARAM id="arpStep5" value="2" />
+  <PARAM id="arpStep6" value="1" />
+  <PARAM id="arpStep7" value="3" />
+  <PARAM id="arpTrans4" value="1" />
+  <PARAM id="arpTrans6" value="3" />
+</SynthPreset>

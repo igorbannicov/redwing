@@ -1,0 +1,235 @@
+#pragma once
+
+#include "Media.h"
+#include "Model.h"
+#include "Nodes.h"
+#include <juce_audio_devices/juce_audio_devices.h>
+#include <set>
+
+namespace daw
+{
+// The tempo changes as the audio thread reads them
+struct TempoMapRT
+{
+    struct Seg
+    {
+        juce::int64 startSample = 0;
+        double bpm = 120.0, startPpq = 0.0;   // quarter notes from the start of the project at the segment's start
+        int num = 4, den = 4;
+    };
+    std::vector<Seg> segs;   // never empty
+};
+
+// The automation envelopes as the audio thread reads them
+struct AutoRT
+{
+    struct Lane
+    {
+        int kind = 0;   // 0 volume, 1 pan, 2 mute, 3 plugin parameter
+        Envelope env;
+        juce::AudioProcessorGraph::Node::Ptr plugin;   // kind 3: keeps the plugin alive while this is in use
+        int paramIndex = 0;
+    };
+    struct TrackAuto
+    {
+        juce::AudioProcessorGraph::Node::Ptr strip;
+        bool absolute = false;   // the track's automation mode replaces the fader and the pan knob
+        std::vector<Lane> lanes;
+    };
+    std::vector<TrackAuto> tracks;
+};
+
+class Engine : public juce::AudioIODeviceCallback,
+               public juce::AudioPlayHead,
+               public juce::MidiInputCallback,
+               private Project::Listener,
+               private juce::Timer
+{
+public:
+    Engine (Project&, juce::AudioPluginFormatManager&, MediaPool&);
+    ~Engine() override;
+
+    juce::AudioDeviceManager deviceManager;
+
+    // Opens the audio device (48 kHz preferred) and starts the engine; returns an error text or empty
+    juce::String start (const juce::XmlElement* savedDeviceState);
+
+    // Transport
+    void togglePlay();
+    void stop();
+    bool startRecording();   // false when no track is armed
+    void setPosition (double seconds);
+    double getPositionSeconds() const { return (double) rt.pos.load() / sampleRate; }
+    bool isPlaying() const { return rt.playing.load(); }
+    double playStart = 0.0;   // where playback or recording began: stopping with Space returns here (as the edit cursor does in Reaper)
+    bool isRecording() const { return recording.load(); }
+    double recordingLength() const;   // seconds recorded so far
+    static constexpr int peakStep = 256, maxPeaks = 1 << 20;   // one live-waveform peak per peakStep samples
+    std::vector<float> recordingPeaks (const juce::Uuid& trackId) const;   // the level of the take in progress
+    double getSampleRate() const { return sampleRate; }
+
+    // How many device output channels the graph drives (at least 2); normally taken from the device
+    void setNumOutputs (int n);
+
+    // Sends a note (keyboard preview) to a MIDI track's instrument
+    void sendLiveMidi (const juce::Uuid& trackId, juce::MidiMessage message);
+
+    // Meters: peaks since the last call
+    std::pair<float, float> takePeaks (const juce::Uuid& trackId);
+    std::pair<float, float> takeMasterPeaks();
+
+    // Plugins
+    void addPlugin (const juce::Uuid& trackId, const juce::PluginDescription&);
+    void removePlugin (const juce::Uuid& trackId, const juce::Uuid& slotId);
+    // Moves (or copies) a plugin with its envelopes to a place in a track's chain; index < 0: the end. One undo step.
+    void movePlugin (const juce::Uuid& from, const juce::Uuid& slotId, const juce::Uuid& to, int index, bool copy, bool undoStep = true);
+    void moveChain (const juce::Uuid& from, const juce::Uuid& to, bool copy);   // all the plugins of a track, one undo step
+    void setBypassed (const juce::Uuid& slotId, bool bypassed);
+    bool isSlotOn (const PluginSlot& slot) const;   // not bypassed, and for our plugins their own Power switch is on
+    juce::AudioPluginInstance* getPluginInstance (const juce::Uuid& slotId) const;
+    // The extra outputs of the track's instrument: element 0 is fedBus 1. Empty when it has none (or is not loaded yet).
+    juce::StringArray extraOutputs (const juce::Uuid& trackId) const;
+    bool pluginFailed (const juce::Uuid& slotId) const { return failedPlugins.count (slotId.toString()) > 0; }
+    void syncPluginStates();   // copies the live plugin states into the project (before saving)
+
+    // Renders audio clips (gain, fades, crossfades; no track volume or plugins) from startSec to endSec into a 24-bit stereo WAV.
+    // Used to glue clips. Returns false when a file is missing or cannot be written.
+    bool renderClips (const std::vector<Clip>& clips, double startSec, double endSec, const juce::File& out);
+
+    struct RenderResult { bool ok = false; float peak = 0.0f; };
+    struct RenderFormat
+    {
+        double sampleRate = 0.0;   // 0: the one the audio device runs at
+        int bits = 24;             // 16 (dithered), 24, or 32 (floating point)
+        juce::Uuid tapTrack;       // not null: render this track before its fader (a freeze) instead of the master mix
+    };
+    // Bounces start..end (+ tail) of the whole project to a WAV. progress gets 0..1 and returns false to cancel.
+    RenderResult renderToFile (const juce::File& out, double startSec, double endSec, double tailSec,
+                               const std::function<bool (float)>& progress, RenderFormat format);
+    // an overload, not a default argument: GCC cannot default a nested struct with member initialisers
+    RenderResult renderToFile (const juce::File& out, double startSec, double endSec, double tailSec,
+                               const std::function<bool (float)>& progress)
+    {
+        return renderToFile (out, startSec, endSec, tailSec, progress, RenderFormat());
+    }
+
+    std::function<void()> onRecordingFinished;   // message thread, after the new clips are in the project
+
+    // AudioIODeviceCallback
+    void audioDeviceAboutToStart (juce::AudioIODevice*) override;
+    void audioDeviceStopped() override;
+    void audioDeviceIOCallbackWithContext (const float* const* in, int numIn, float* const* out, int numOut, int numSamples,
+                                           const juce::AudioIODeviceCallbackContext&) override;
+    // AudioPlayHead
+    juce::Optional<PositionInfo> getPosition() const override;
+    // MidiInputCallback
+    void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
+
+private:
+    using Node = juce::AudioProcessorGraph::Node;
+
+    struct TrackNodes
+    {
+        Node::Ptr player, strip;
+        TrackPlayer* p = nullptr;
+        Strip* s = nullptr;
+    };
+
+    struct Recorder
+    {
+        juce::Uuid trackId;
+        juce::File file;
+        int channel = 0, numChannels = 1;
+        std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> writer;
+        std::atomic<juce::int64> written { 0 };
+        // The level of the take so far, for the timeline: the peak of every peakStep samples
+        std::unique_ptr<std::atomic<float>[]> peaks { new std::atomic<float>[maxPeaks] };
+        std::atomic<int> numPeaks { 0 };
+        float acc = 0.0f;
+        int accCount = 0;
+    };
+
+    struct MidiEvent
+    {
+        juce::Uuid trackId;
+        double time;
+        juce::MidiMessage message;
+    };
+
+    // Project::Listener
+    void structureChanged() override;
+    void clipsChanged() override;
+    void mixChanged() override;
+    void settingsChanged() override;
+    void updateLoop();   // the loop range for the audio thread: without a region of its own, the whole project
+    void automationChanged() override { rebuildAutomation(); }
+    void timerCallback() override;
+
+    void prepare (double sr, int blockSize);
+    void rebuildGraph();
+    void rebuildSnapshots();
+    void rebuildAutomation();
+    void applyAutomation (juce::int64 pos, bool playing);   // sets what the envelopes say at pos, before a block is processed
+    std::shared_ptr<TrackRT> buildTrackRT (const std::vector<Clip>& clips);
+    void updateMix();
+#if JUCE_LINUX
+    // The input is open only while an audio track is armed: an open microphone makes PipeWire switch a Bluetooth headset
+    // to its phone profile, which stops other players and ruins their sound.
+    void applyInputGate();
+    bool inputWanted() const;
+    bool inputRequested = false;
+#endif
+    void loadPlugin (const PluginSlot&);
+    void connectAudio (const Node::Ptr& src, const Node::Ptr& dst, int dstChannel = 0);
+    void finishRecording();
+    PluginSlot* findSlot (const juce::String& slotId) const;
+    void process (juce::AudioBuffer<float>& view, juce::int64 pos);
+
+    Project& project;
+    juce::AudioPluginFormatManager& formats;
+    MediaPool& media;
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+
+    RtContext rt;
+    double sampleRate = 48000.0;
+    int blockSize = 512;
+    int inputLatency = 0;
+    int numOutputs = 2;
+    std::atomic<int> masterPair { 0 };   // first graph output channel of the master (and the click)
+    int hwPair (int channel) const { return channel + 1 < numOutputs ? channel : 0; }
+
+    juce::AudioProcessorGraph graph;
+    Node::Ptr outNode, masterNode;
+    Strip* master = nullptr;
+    std::map<juce::String, TrackNodes> trackNodes;
+    std::map<juce::String, Node::Ptr> pluginNodes, sendNodes;
+    std::set<juce::String> loadingPlugins, failedPlugins;
+
+    juce::AudioBuffer<float> scratch;
+    juce::MidiBuffer midiScratch;
+    std::vector<float> silence;
+
+    std::atomic<bool> loopOn { false }, metronome { false }, clickAccent { true };
+    std::atomic<int> clickSound { 0 };
+    std::atomic<float> clickGain { 0.35f };
+    std::atomic<juce::int64> loopStart { 0 }, loopEnd { 0 };
+    RtSnapshot<AutoRT> automation;
+    const AutoRT* lastAuto = nullptr;
+    juce::int64 lastAutoPos = -1;
+    mutable RtSnapshot<TempoMapRT> metronomeTempo, hostTempo;   // two readers: the click and the plugins' play head
+    int clickLeft = 0, clickTotal = 0;
+    float clickFreq = 1000.0f;
+
+    juce::TimeSliceThread writerThread { "Redwing writer" };
+    juce::CriticalSection recLock, midiLock;
+    std::vector<std::pair<juce::Uuid, TrackPlayer*>> armedMidi;   // under midiLock
+    std::vector<std::unique_ptr<Recorder>> recorders;
+    std::vector<MidiEvent> midiEvents;
+    std::atomic<bool> recording { false };
+    juce::int64 recordStart = 0;
+    std::atomic<juce::int64> recLoopStart { 0 }, recLoopEnd { 0 };   // the loop the recording goes round (equal: none)
+    double recordWallStart = 0.0;
+    std::atomic<juce::int64> recordedSamples { 0 };
+    bool deviceRunning = false;
+};
+}

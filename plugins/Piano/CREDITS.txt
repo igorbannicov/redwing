@@ -1,0 +1,2 @@
+Piano
+Piano libraries downloaded from inside the plugin are CC0 1.0: Upright Piano KW, Old Piano FB and FM Piano by the FreePats project (https://freepats.zenvoid.org), Scarypiano by Karoryfer Samples (https://sfzinstruments.github.io)

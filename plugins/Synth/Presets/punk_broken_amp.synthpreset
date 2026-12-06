@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Broken Amp" category="Punk" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="4" />
+  <PARAM id="osc1Table" value="17" />
+  <PARAM id="osc1Pos" value="0.7" />
+  <PARAM id="osc1Unison" value="2" />
+  <PARAM id="osc1Detune" value="0.25" />
+  <PARAM id="osc2Wave" value="1" />
+  <PARAM id="osc2Oct" value="-1" />
+  <PARAM id="osc2Level" value="0.4" />
+  <PARAM id="noiseLevel" value="0.08" />
+  <PARAM id="cutoff" value="3000" />
+  <PARAM id="aAttack" value="0.002" />
+  <PARAM id="aDecay" value="0.4" />
+  <PARAM id="aSustain" value="0.85" />
+  <PARAM id="aRelease" value="0.1" />
+  <PARAM id="distType" value="2" />
+  <PARAM id="distAmount" value="0.85" />
+  <PARAM id="distTone" value="0.55" />
+  <PARAM id="mod2Src" value="9" />
+  <PARAM id="mod2Dst" value="12" />
+  <PARAM id="mod2Amt" value="0.15" />
+  <PARAM id="master" value="-13.0" />
+</SynthPreset>

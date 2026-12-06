@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Tonewheel Club" category="Keys" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="4" />
+  <PARAM id="osc1Table" value="11" />
+  <PARAM id="osc1Pos" value="0.6" />
+  <PARAM id="osc1Level" value="0.8" />
+  <PARAM id="osc2Level" value="0.0" />
+  <PARAM id="cutoff" value="8000" />
+  <PARAM id="aAttack" value="0.01" />
+  <PARAM id="aRelease" value="0.12" />
+  <PARAM id="drive" value="4" />
+  <PARAM id="modFxType" value="0" />
+  <PARAM id="modRate" value="6.0" />
+  <PARAM id="modDepth" value="0.6" />
+  <PARAM id="chorusMix" value="0.5" />
+  <PARAM id="reverbMix" value="0.25" />
+  <PARAM id="mod1Src" value="6" />
+  <PARAM id="mod1Dst" value="6" />
+  <PARAM id="mod1Amt" value="0.4" />
+  <PARAM id="mod2Src" value="7" />
+  <PARAM id="mod2Dst" value="16" />
+  <PARAM id="mod2Amt" value="0.4" />
+  <PARAM id="master" value="-2" />
+</SynthPreset>

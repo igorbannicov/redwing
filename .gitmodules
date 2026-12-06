@@ -1,0 +1,7 @@
+[submodule "libs/JUCE"]
+	path = libs/JUCE
+	url = https://github.com/juce-framework/JUCE.git
+	ignore = dirty
+[submodule "plugins/NAM"]
+	path = plugins/NAM
+	url = https://github.com/sdatkinson/NeuralAmpModelerCore.git

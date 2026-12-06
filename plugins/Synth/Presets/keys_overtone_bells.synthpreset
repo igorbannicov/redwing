@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Overtone Bells" category="Keys" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="4" />
+  <PARAM id="osc1Table" value="19" />
+  <PARAM id="osc1Pos" value="0.7" />
+  <PARAM id="osc1Level" value="0.7" />
+  <PARAM id="osc2Wave" value="4" />
+  <PARAM id="osc2Table" value="10" />
+  <PARAM id="osc2Pos" value="0.5" />
+  <PARAM id="osc2Oct" value="1" />
+  <PARAM id="osc2Level" value="0.3" />
+  <PARAM id="cutoff" value="12000" />
+  <PARAM id="aDecay" value="3.0" />
+  <PARAM id="aSustain" value="0.0" />
+  <PARAM id="aRelease" value="2.0" />
+  <PARAM id="delaySync" value="3" />
+  <PARAM id="delayMix" value="0.2" />
+  <PARAM id="reverbMix" value="0.45" />
+  <PARAM id="reverbDecay" value="4.0" />
+  <PARAM id="width" value="1.0" />
+  <PARAM id="mod1Src" value="4" />
+  <PARAM id="mod1Dst" value="6" />
+  <PARAM id="mod1Amt" value="0.3" />
+  <PARAM id="mod2Src" value="9" />
+  <PARAM id="mod2Dst" value="7" />
+  <PARAM id="mod2Amt" value="0.3" />
+  <PARAM id="master" value="3" />
+</SynthPreset>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Choir of Ash" category="Pad" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="4" />
+  <PARAM id="osc1Table" value="9" />
+  <PARAM id="osc1Pos" value="0.4" />
+  <PARAM id="osc1Unison" value="7" />
+  <PARAM id="osc1Detune" value="0.15" />
+  <PARAM id="osc1Level" value="0.75" />
+  <PARAM id="osc2Wave" value="4" />
+  <PARAM id="osc2Table" value="9" />
+  <PARAM id="osc2Pos" value="0.7" />
+  <PARAM id="osc2Oct" value="-1" />
+  <PARAM id="osc2Level" value="0.3" />
+  <PARAM id="filterType" value="3" />
+  <PARAM id="cutoff" value="2500" />
+  <PARAM id="reso" value="0.2" />
+  <PARAM id="aAttack" value="1.5" />
+  <PARAM id="aRelease" value="3.0" />
+  <PARAM id="lfo2Shape" value="0" />
+  <PARAM id="lfo2Rate" value="0.07" />
+  <PARAM id="reverbMix" value="0.6" />
+  <PARAM id="reverbDecay" value="6.0" />
+  <PARAM id="width" value="1.0" />
+  <PARAM id="mod1Src" value="2" />
+  <PARAM id="mod1Dst" value="6" />
+  <PARAM id="mod1Amt" value="0.4" />
+  <PARAM id="mod2Src" value="7" />
+  <PARAM id="mod2Dst" value="12" />
+  <PARAM id="mod2Amt" value="0.3" />
+  <PARAM id="mod3Src" value="6" />
+  <PARAM id="mod3Dst" value="7" />
+  <PARAM id="mod3Amt" value="-0.5" />
+  <PARAM id="master" value="-2" />
+</SynthPreset>

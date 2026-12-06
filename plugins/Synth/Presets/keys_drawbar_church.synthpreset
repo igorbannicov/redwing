@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Drawbar Church" category="Keys" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="4" />
+  <PARAM id="osc1Table" value="5" />
+  <PARAM id="osc1Pos" value="0.8" />
+  <PARAM id="osc1Level" value="0.8" />
+  <PARAM id="osc2Level" value="0.0" />
+  <PARAM id="filterType" value="0" />
+  <PARAM id="cutoff" value="7000" />
+  <PARAM id="filter2Type" value="3" />
+  <PARAM id="cutoff2" value="1800" />
+  <PARAM id="reso2" value="0.4" />
+  <PARAM id="filterRouting" value="1" />
+  <PARAM id="aAttack" value="0.02" />
+  <PARAM id="aRelease" value="0.3" />
+  <PARAM id="modFxType" value="0" />
+  <PARAM id="modRate" value="5.5" />
+  <PARAM id="modDepth" value="0.5" />
+  <PARAM id="chorusMix" value="0.5" />
+  <PARAM id="reverbMix" value="0.35" />
+  <PARAM id="reverbDecay" value="3.0" />
+  <PARAM id="eqLow" value="2" />
+  <PARAM id="eqHigh" value="-3" />
+  <PARAM id="master" value="-3" />
+  <PARAM id="mod1Src" value="6" />
+  <PARAM id="mod1Dst" value="6" />
+  <PARAM id="mod1Amt" value="-0.6" />
+  <PARAM id="mod2Src" value="7" />
+  <PARAM id="mod2Dst" value="17" />
+  <PARAM id="mod2Amt" value="0.3" />
+</SynthPreset>

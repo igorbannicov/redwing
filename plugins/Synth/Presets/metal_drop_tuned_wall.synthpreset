@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Drop Tuned Wall" category="Metal" author="Redwing" version="1">
+  <PARAM id="osc1Unison" value="5" />
+  <PARAM id="osc1Detune" value="0.22" />
+  <PARAM id="osc2Oct" value="-1" />
+  <PARAM id="osc2Level" value="0.7" />
+  <PARAM id="osc2Unison" value="3" />
+  <PARAM id="osc2Detune" value="0.15" />
+  <PARAM id="cutoff" value="2200" />
+  <PARAM id="reso" value="0.15" />
+  <PARAM id="subLevel" value="0.3" />
+  <PARAM id="aAttack" value="0.004" />
+  <PARAM id="aDecay" value="0.4" />
+  <PARAM id="aSustain" value="0.9" />
+  <PARAM id="aRelease" value="0.12" />
+  <PARAM id="distType" value="2" />
+  <PARAM id="distAmount" value="0.6" />
+  <PARAM id="distTone" value="0.5" />
+  <PARAM id="eqLow" value="2" />
+  <PARAM id="eqMid" value="-3" />
+  <PARAM id="width" value="0.9" />
+  <PARAM id="master" value="-14.1" />
+</SynthPreset>

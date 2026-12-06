@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="Crowbar" category="Bass" author="Redwing" version="1">
+  <PARAM id="voiceMode" value="1" />
+  <PARAM id="osc1Wave" value="1" />
+  <PARAM id="osc2Level" value="0.5" />
+  <PARAM id="cutoff" value="600" />
+  <PARAM id="reso" value="0.35" />
+  <PARAM id="filterEnv" value="0.6" />
+  <PARAM id="fDecay" value="0.18" />
+  <PARAM id="fSustain" value="0.15" />
+  <PARAM id="aRelease" value="0.06" />
+  <PARAM id="distType" value="2" />
+  <PARAM id="distAmount" value="0.55" />
+  <PARAM id="distTone" value="0.45" />
+  <PARAM id="width" value="0.2" />
+  <PARAM id="master" value="-11" />
+</SynthPreset>

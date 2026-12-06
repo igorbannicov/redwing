@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SynthPreset name="808 Chug" category="Metalcore" author="Redwing" version="1">
+  <PARAM id="osc1Wave" value="3" />
+  <PARAM id="osc2Wave" value="1" />
+  <PARAM id="osc2Level" value="0.15" />
+  <PARAM id="voiceMode" value="2" />
+  <PARAM id="glide" value="0.07" />
+  <PARAM id="cutoff" value="900" />
+  <PARAM id="aAttack" value="0.001" />
+  <PARAM id="aDecay" value="1.4" />
+  <PARAM id="aSustain" value="0.35" />
+  <PARAM id="aRelease" value="0.15" />
+  <PARAM id="mod2Src" value="14" />
+  <PARAM id="mod2Dst" value="1" />
+  <PARAM id="mod2Amt" value="0.12" />
+  <PARAM id="mDecay" value="0.06" />
+  <PARAM id="distType" value="2" />
+  <PARAM id="distAmount" value="0.45" />
+  <PARAM id="distTone" value="0.4" />
+  <PARAM id="master" value="-9.1" />
+</SynthPreset>
