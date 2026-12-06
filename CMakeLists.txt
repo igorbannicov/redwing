@@ -7,6 +7,9 @@ set(REDWING_VERSION "0.9.0-alpha")   # shown to people (About, API, package); PR
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+if(WIN32)
+    add_compile_definitions(NOMINMAX)   # windows.h would turn std::min and std::max into macros
+endif()
 add_subdirectory(libs/JUCE EXCLUDE_FROM_ALL)   # keeps JUCE's own files out of "cmake --install"
 
 add_subdirectory(plugins)   # Redwing's own VST3 effects and instruments
