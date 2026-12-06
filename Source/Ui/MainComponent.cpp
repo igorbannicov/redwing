@@ -560,6 +560,13 @@ void MainComponent::menuItemSelected (int id, int)
                                         : juce::ImageFileFormat::loadFrom (BinaryData::marklight_png, BinaryData::marklight_pngSize));
             mark->setSize (144, 144);
             w->addCustomComponent (mark);
+#if JUCE_WINDOWS
+            auto* asio = new juce::ImageComponent();
+            asio->setImage (juce::ImageFileFormat::loadFrom (BinaryData::asiocompatiblelogo_png, BinaryData::asiocompatiblelogo_pngSize));
+            asio->setSize (96, 90);
+            w->addCustomComponent (asio);
+            w->addTextBlock ("ASIO is a registered trademark of Steinberg Media Technologies GmbH.");
+#endif
             w->addButton (TRANS ("OK"), 0, juce::KeyPress (juce::KeyPress::returnKey));
             w->enterModalState (true, nullptr, true);
             break;

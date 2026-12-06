@@ -66,6 +66,11 @@ sudo apt install ./redwing_0.9.0~alpha_amd64.deb
 redwing
 ```
 
+**Windows** (экспериментально): установщик собирает GitHub Actions и прикладывает к релизам. Он пока не подписан сертификатом, поэтому Windows может предупредить о неизвестном издателе. Кроме WASAPI и DirectSound Redwing поддерживает драйверы ASIO® для звука с малой задержкой.
+
+<img src="Resources/logo/asio-compatible-logo.png" alt="ASIO compatible" width="80" align="left"> ASIO is a registered trademark of Steinberg Media Technologies GmbH.
+<br clear="left">
+
 ## Сборка из исходников
 Нужны компилятор C++20, CMake, Ninja и обычные пакеты разработки JUCE для Linux (ALSA, JACK, FreeType, X11 и т. д.).
 

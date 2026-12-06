@@ -54,7 +54,7 @@ A project in Redwing is called a **session**. It is a folder holding `session.re
 
 ## Setting up your audio device
 
-Open **File → Options** (<kbd>Ctrl</kbd>+<kbd>P</kbd>) and choose the **Audio and MIDI** page. Pick the audio device, sample rate and buffer size, and enable your MIDI inputs. A smaller buffer means less delay when you play through effects and more load on the computer. The top right of the main window shows the sample rate, the buffer size, the CPU load and the input and output delay.
+Open **File → Options** (<kbd>Ctrl</kbd>+<kbd>P</kbd>) and choose the **Audio and MIDI** page. Pick the audio device, sample rate and buffer size, and enable your MIDI inputs. A smaller buffer means less delay when you play through effects and more load on the computer. On Windows the device type list also offers ASIO® drivers, the best choice for low delay (ASIO is a registered trademark of Steinberg Media Technologies GmbH). The top right of the main window shows the sample rate, the buffer size, the CPU load and the input and output delay.
 
 The Options window has four pages:
 

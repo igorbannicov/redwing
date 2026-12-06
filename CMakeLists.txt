@@ -23,7 +23,11 @@ juce_add_gui_app(Redwing
 target_sources(Redwing PRIVATE ${DAW_SOURCES})
 
 # Noto Sans (OFL) is built in, so the text looks the same on every system
-juce_add_binary_data(DawFonts SOURCES
+set(DAW_ASIO_LOGO)
+if(WIN32)
+    set(DAW_ASIO_LOGO Resources/logo/asio-compatible-logo.png)   # shown in About and in the audio settings (Steinberg's usage guidelines)
+endif()
+juce_add_binary_data(DawFonts SOURCES ${DAW_ASIO_LOGO}
     Resources/logo/mark-light.png Resources/logo/mark-dark.png
     Resources/logo/wordmark-light.png Resources/logo/wordmark-dark.png
     Resources/fonts/NotoSans-Regular.ttf Resources/fonts/NotoSans-Bold.ttf
@@ -32,8 +36,8 @@ juce_add_binary_data(DawFonts SOURCES
     plugins/Resources/lang/ru.txt plugins/Resources/lang/ro.txt plugins/Resources/lang/de.txt
     plugins/Resources/lang/es.txt plugins/Resources/lang/fr.txt)
 
-# ASIO only where its SDK is (libs/ASIOSDK, not in git: its licence does not let us ship it in a build)
-if(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/libs/ASIOSDK/common/asio.h")
+# ASIO (Windows): JUCE brings the interface headers (Steinberg's ASIO SDK, used under its GPLv3 option, see THIRD-PARTY.md)
+if(WIN32)
     set(REDWING_ASIO 1)
 else()
     set(REDWING_ASIO 0)
@@ -63,7 +67,7 @@ endif()
 if(MSVC)
     target_compile_options(Redwing PRIVATE /utf-8)
 endif()
-target_include_directories(Redwing PRIVATE Source libs/ASIOSDK/common libs/onnxruntime/include)
+target_include_directories(Redwing PRIVATE Source libs/onnxruntime/include)
 
 target_link_libraries(Redwing PRIVATE
     DawFonts

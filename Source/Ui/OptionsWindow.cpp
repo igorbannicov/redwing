@@ -2,6 +2,9 @@
 #include "Core/Language.h"
 #include "Theme.h"
 #include <juce_audio_utils/juce_audio_utils.h>
+#if JUCE_WINDOWS
+ #include <BinaryData.h>
+#endif
 
 namespace daw
 {
@@ -44,11 +47,31 @@ public:
         : selector (a.engine->deviceManager, 0, 64, 0, 2, true, false, false, false)
     {
         addAndMakeVisible (selector);
+#if JUCE_WINDOWS
+        asio.setImage (juce::ImageFileFormat::loadFrom (BinaryData::asiocompatiblelogo_png, BinaryData::asiocompatiblelogo_pngSize));
+        note.setText ("ASIO is a registered trademark of Steinberg Media Technologies GmbH.", juce::dontSendNotification);
+        note.setFont (font (12.0f, false));
+        addAndMakeVisible (asio);
+        addAndMakeVisible (note);
+#endif
     }
-    void resized() override { selector.setBounds (getLocalBounds().reduced (12)); }
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (12);
+#if JUCE_WINDOWS
+        auto foot = r.removeFromBottom (48);
+        asio.setBounds (foot.removeFromLeft (52));
+        note.setBounds (foot.reduced (8, 0));
+#endif
+        selector.setBounds (r);
+    }
 
 private:
     juce::AudioDeviceSelectorComponent selector;
+#if JUCE_WINDOWS
+    juce::ImageComponent asio;
+    juce::Label note;
+#endif
 };
 
 class PluginsPage : public juce::Component, private juce::ChangeListener
