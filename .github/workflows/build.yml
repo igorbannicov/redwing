@@ -4,6 +4,15 @@ name: build
 
 on:
   workflow_dispatch:
+    inputs:
+      linux:
+        description: Build the Linux package
+        type: boolean
+        default: true
+      windows:
+        description: Build the Windows installer
+        type: boolean
+        default: true
   push:
     tags: ['v*']
 
@@ -12,6 +21,7 @@ permissions:
 
 jobs:
   linux:
+    if: github.event_name != 'workflow_dispatch' || inputs.linux
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +34,7 @@ jobs:
             libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev \
             libssl-dev libpng-dev
       - name: ONNX Runtime
-        run: tools/fetch-onnxruntime.sh
+        run: bash tools/fetch-onnxruntime.sh
       - name: Package
         run: bash tools/deb.sh
       - uses: actions/upload-artifact@v4
@@ -33,6 +43,7 @@ jobs:
           path: Builds/*.deb
 
   windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.windows
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -46,7 +57,7 @@ jobs:
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
           cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build-ninja --parallel
+          cmake --build build-ninja --parallel -- -k 0
       - name: Installer
         shell: pwsh
         run: |
