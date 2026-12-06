@@ -1,4 +1,5 @@
 #include "StemSeparation.h"
+#include <juce_cryptography/juce_cryptography.h>
 #include <juce_dsp/juce_dsp.h>
 #include <onnxruntime_cxx_api.h>
 #include <algorithm>
@@ -178,7 +179,12 @@ juce::String downloadStemModel (const StemModel& m, const std::function<void (fl
     {
         juce::ChildProcess curl;
         const juce::String url = "https://huggingface.co/HRSadeghi/demucs-onnx/resolve/9128f6ee0f1b8e333b5b8d12613aefb3bebc249a/" + m.id + ".onnx";
-        if (! curl.start (juce::StringArray { "curl", "-fsSL", "-C", "-", "--retry", "5", "--retry-all-errors", "-o", part.getFullPathName(), url }))
+#if JUCE_WINDOWS
+        const auto curlTool = juce::File::getSpecialLocation (juce::File::windowsSystemDirectory).getChildFile ("curl.exe").getFullPathName();   // not a search of the PATH and the current folder
+#else
+        const juce::String curlTool = "curl";
+#endif
+        if (! curl.start (juce::StringArray { curlTool, "-fsSL", "-C", "-", "--retry", "5", "--retry-all-errors", "-o", part.getFullPathName(), url }))
             return TRANS ("Cannot start curl. Install it, or put the model here: ") + dest.getFullPathName();
         while (curl.isRunning())
         {
