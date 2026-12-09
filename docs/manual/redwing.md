@@ -76,7 +76,7 @@ Turn on the **Metronome** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) for a 
 
 ## Track templates
 
-**Edit → New track from a template** adds a track saved earlier with **Save as a track template…** in a track header's menu.
+**Edit → New track from a template** adds the track (or tracks) saved earlier with **Save as a track template…** in a track header's menu. A template keeps the plugins with their settings, volume, pan, colour and the routing between the saved tracks: outputs to another track, sends, instrument outputs and folders. What pointed to a track that was not saved, and device outputs, go back to the master.
 
 ## Importing audio and MIDI
 
@@ -98,11 +98,13 @@ Every track header shows the name, a volume slider with its value, a pan knob, *
 
 Below the last track, double-click to add a track, or right-click for the add menu (**New track**, **New drum kit**, **Import**, **Paste here**). Drag a header by the track name to reorder tracks.
 
+**Choosing several tracks.** <kbd>Ctrl</kbd>+click on a header adds a track to the choice or takes it out, <kbd>Shift</kbd>+click chooses everything from the last chosen track to this one; a plain click chooses one track again. Chosen tracks have a frame. Then **M**, **S** and **R** of one of them switch all of them, the volume and pan sliders move all of them by the same amount, **Colour**, **Move into folder**, **Delete** and **Save as a track template…** in the right-click menu work on all of them (one undo step), and dragging a header moves them together, keeping their order.
+
 Right-click a header for:
 
 - **Rename**, **Colour**, **Plugins…**
 - **Freeze track** and **Bounce in place** (see the chapter on freeze, bounce and stacks).
-- **Save as a track template…** (a track with its plugins, volume, pan and colour, ready for any project).
+- **Save as a track template…** (the track, or all the chosen tracks, with their plugins and settings, volume, pan, colour and the routing between them, ready for any project).
 - **Add track inside**, **Move into folder**, **Take out of folder** and **Make a summing stack**.
 - **New track for an instrument output**, for a multi-output instrument (see Plugins and VST3).
 - **Play an instrument output on this track**: this track, already there, receives one output of a multi-output instrument. Pick the ticked output again to take it away. A send from that instrument to this track is removed, because it would add the whole instrument on top.

@@ -1519,6 +1519,30 @@ int runChecks (const juce::File& logFile)
             call ("project.set", Obj().set ("polyNum", 4).set ("polyDen", 4));
             rep.check (state.project.polyNum == 4 && state.project.polyDen == 4 && fails ("project.set", Obj().set ("polyDen", 3)), "api: project.set polyDen takes 1, 2, 4, 8, 16, 32 only");
 
+            // a template of several tracks keeps the routing between them, on new ids
+            call ("track.add", Obj().set ("name", "TplA"));
+            call ("track.add", Obj().set ("name", "TplB"));
+            call ("track.add", Obj().set ("name", "TplC"));
+            call ("track.output", Obj().set ("track", "TplA").set ("to", "TplB"));
+            call ("send.add", Obj().set ("track", "TplC").set ("to", "TplB"));
+            call ("template.save", Obj().set ("tracks", juce::Array<juce::var> { "TplA", "TplB", "TplC" }).set ("name", "redwing-check-template"));
+            const auto before = state.project.tracks.size();
+            juce::Uuid originalB;
+            for (auto& t : state.project.tracks)
+                if (t->name == "TplB")
+                    originalB = t->id;
+            call ("template.add", Obj().set ("name", "redwing-check-template"));
+            AppState::templatesFolder().getChildFile ("redwing-check-template.aptrack").deleteFile();
+            if (state.project.tracks.size() == before + 3)
+            {
+                auto& a = *state.project.tracks[before]; auto& b = *state.project.tracks[before + 1]; auto& c = *state.project.tracks[before + 2];
+                rep.check (a.out.kind == Output::Kind::track && a.out.track == b.id && a.out.track != originalB
+                               && c.sends.size() == 1 && c.sends[0].dest == b.id,
+                           "api: a template of several tracks keeps their routing, on new track ids");
+            }
+            else
+                rep.check (false, "api: a template of several tracks adds all of them");
+
             rep.check (fails ("no.such.method", {}), "api: an unknown method is an error");
             rep.check (fails ("track.set", Obj().set ("track", "Nobody").set ("mute", true)), "api: an unknown track is an error");
             rep.check (fails ("midi.notes.add", Obj().set ("clip", midi["id"]).set ("notes", juce::Array<juce::var> { juce::var (Obj().set ("note", "H9")) })), "api: a bad note name is an error");

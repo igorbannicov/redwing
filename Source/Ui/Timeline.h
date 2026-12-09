@@ -51,6 +51,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     bool hitTest (int, int y) override { return y < getHeight() - 3; }   // the bottom edge is the timeline's: it sizes the track
 
@@ -66,6 +67,9 @@ public:
 
 private:
     Track* track() const { return app.project.findTrack (trackId); }
+    std::vector<Track*> targets() const;   // the chosen tracks when this one is among them (Mute, Solo, Arm, volume, pan act on all), else just this one
+    std::vector<juce::Uuid> groupIds (const juce::Uuid& source) const;   // the chosen tracks when source is among them, else just source
+    bool collapseOnUp = false;   // a plain click on a chosen track keeps the choice until the button is up, so that the group can be dragged
     void showMenu();
     void showInputMenu();
     void showEnvelopeMenu();   // which automation envelopes the track shows
