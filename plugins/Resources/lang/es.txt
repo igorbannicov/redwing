@@ -469,6 +469,7 @@ countries: es mx ar
 "Make a summing stack with this track (drag more tracks onto it)" = "Crear una pila sumadora con esta pista (arrastre más pistas)"
 "Add track inside (folder)" = "Añadir pista dentro (carpeta)"
 "New track for an instrument output" = "Pista nueva para una salida del instrumento"
+"Play an instrument output on this track" = "Reproducir una salida de instrumento en esta pista"
 "Move into folder" = "Mover a la carpeta"
 "Take out of folder" = "Sacar de la carpeta"
 "Delete track" = "Borrar la pista"

@@ -105,6 +105,7 @@ Right-click a header for:
 - **Save as a track template…** (a track with its plugins, volume, pan and colour, ready for any project).
 - **Add track inside**, **Move into folder**, **Take out of folder** and **Make a summing stack**.
 - **New track for an instrument output**, for a multi-output instrument (see Plugins and VST3).
+- **Play an instrument output on this track**: this track, already there, receives one output of a multi-output instrument. Pick the ticked output again to take it away. A send from that instrument to this track is removed, because it would add the whole instrument on top.
 - **Detect chords** and **Remove chords** (see Chords).
 - **Delete track** (can be undone). On a folder, **Delete track with the tracks inside** removes the whole folder.
 
@@ -284,11 +285,13 @@ A MIDI track holds MIDI clips and an instrument plugin. Arm it and record from a
 
 In the piano roll:
 
-- **Double-click** to draw a note, drag to move it, drag its edge to resize it.
+- **Double-click** to draw a note, drag to move it, drag its edge to resize it. **Drag over an empty place** to select the notes inside the rectangle (hold <kbd>Shift</kbd> to add to the selection); the selected notes then move, resize and change velocity together.
 - The **velocity lane** edits how hard each note is played.
 - **Controller and pitch-bend lanes** draw and erase control changes.
 - **Quantize** snaps notes to the grid.
 - A keyboard on the left plays the track's instrument so you can hear what you draw.
+- When the instrument names its notes (Drums does), the keyboard shows the names: kick, snare and so on.
+- <kbd>Shift</kbd> + wheel (or a sideways wheel) and the bar at the bottom scroll in time, the wheel scrolls up and down, <kbd>Ctrl</kbd> + wheel zooms.
 
 **Export to a .mid file** is in the right-click menu of a MIDI clip. Several clips are written as one track each, placed as in the project, with the tempo map.
 
@@ -922,7 +925,7 @@ A new kit resets the mixer to its defaults. A saved session restores its mixer e
 
 ### Using separate outputs
 
-In Redwing, set the output of a mic channel to *Out 2* (or higher) and give the output its own track in Redwing (right-click the Drums track → **New track for an instrument output**). The channel then arrives on that track, ready for your own EQ, compression and effects. If an output is not enabled in the host, its channel plays on **Main** instead, so nothing goes silent.
+In Redwing, set the output of a mic channel to *Out 2* (or higher) and give the output its own track in Redwing (right-click the Drums track → **New track for an instrument output**). The channel then arrives on that track, ready for your own EQ, compression and effects. If an output is not enabled in the host, its channel plays on **Main** instead, so nothing goes silent. To use a track you already have, right-click it → **Play an instrument output on this track**.
 
 ## The GROOVES page
 

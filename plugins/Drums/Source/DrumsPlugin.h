@@ -64,6 +64,7 @@ public:
     bool hasEditor() const override { return true; }
     juce::AudioProcessorEditor* createEditor() override;
     bool isBusesLayoutSupported (const BusesLayout&) const override;
+    std::optional<juce::String> getNameForMidiNoteNumber (int note, int channel) override;
 
     void prepareToPlay (double sampleRate, int maxBlock) override;
     void releaseResources() override {}

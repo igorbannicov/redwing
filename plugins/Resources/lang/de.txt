@@ -469,6 +469,7 @@ countries: de at ch
 "Make a summing stack with this track (drag more tracks onto it)" = "Summenstapel mit dieser Spur anlegen (weitere Spuren darauf ziehen)"
 "Add track inside (folder)" = "Spur darin hinzufügen (Ordner)"
 "New track for an instrument output" = "Neue Spur für einen Instrumentenausgang"
+"Play an instrument output on this track" = "Instrumentausgang auf dieser Spur wiedergeben"
 "Move into folder" = "In Ordner verschieben"
 "Take out of folder" = "Aus Ordner herausnehmen"
 "Delete track" = "Spur löschen"

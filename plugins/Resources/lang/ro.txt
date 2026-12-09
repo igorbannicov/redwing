@@ -545,6 +545,7 @@ countries: ro md
 "Make a summing stack with this track (drag more tracks onto it)" = "Creează o stivă de sumare cu această pistă (trageți alte piste pe ea)"
 "Add track inside (folder)" = "Adaugă o pistă înăuntru (dosar)"
 "New track for an instrument output" = "Pistă nouă pentru o ieșire a instrumentului"
+"Play an instrument output on this track" = "Redă o ieșire de instrument pe această pistă"
 "Move into folder" = "Mută în dosar"
 "Take out of folder" = "Scoate din dosar"
 "Delete track" = "Șterge pista"

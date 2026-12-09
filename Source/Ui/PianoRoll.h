@@ -10,6 +10,7 @@ namespace daw
 class PianoRoll : public juce::Component,
                   private Project::Listener,
                   private juce::ChangeListener,
+                  private juce::ScrollBar::Listener,
                   private juce::Timer
 {
 public:
@@ -29,15 +30,18 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
-    static constexpr int keyWidth = 62, rulerHeight = 24, velocityHeight = 70, toolbarHeight = 34;
+    static constexpr int rulerHeight = 24, velocityHeight = 70, toolbarHeight = 34, barHeight = 12;
 
     struct Original { int index; Note note; };
-    enum class Drag { none, move, resize, velocity, scrub, ccDraw, ccErase };
+    enum class Drag { none, move, resize, velocity, scrub, ccDraw, ccErase, marquee };
 
     void structureChanged() override { update(); }
     void clipsChanged() override { update(); }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { update(); }
     void timerCallback() override;
+    void scrollBarMoved (juce::ScrollBar*, double newStart) override { setScroll (newStart, topNote); }
+    void updateScrollBar();
+    void updateNoteNames();   // the instrument's names for its notes (the drums of a kit)
 
     void update();
     Clip* clip() const { return app.project.findClip (clipId); }
@@ -61,6 +65,9 @@ private:
     juce::Label title;
     juce::ComboBox grid;
     juce::TextButton quantize { TRANS ("Quantize") };
+    juce::ScrollBar hBar { false };
+    juce::StringArray noteNames;   // 128 entries when the instrument names its notes, else empty
+    int keyWidth = 62, namesTick = 0;
 
     double pps = 140.0, scrollSec = 0.0, gridNote = 1.0 / 16.0;
     int noteHeight = 14, topNote = 96;
@@ -73,6 +80,8 @@ private:
     int laneValue (int y, int mode) const;
     void showLaneMenu();
     Drag drag = Drag::none;
+    juce::Rectangle<int> marquee;            // the rubber band while it is dragged
+    std::set<int> selectionBefore;           // what Shift keeps when a rubber band starts
     double grabTime = 0.0;
     int grabNote = 0, primaryIndex = -1, previewing = -1;
     bool checkpointed = false;

@@ -54,6 +54,10 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
     };
     addAndMakeVisible (quantize);
 
+    hBar.setAutoHide (false);
+    hBar.addListener (this);
+    addAndMakeVisible (hBar);
+
     setWantsKeyboardFocus (true);
     startTimerHz (30);
 }
@@ -74,12 +78,12 @@ Track* PianoRoll::owner() const
 juce::Rectangle<int> PianoRoll::notesArea() const
 {
     return { keyWidth, toolbarHeight + rulerHeight, juce::jmax (0, getWidth() - keyWidth),
-             juce::jmax (0, getHeight() - toolbarHeight - rulerHeight - velocityHeight) };
+             juce::jmax (0, getHeight() - toolbarHeight - rulerHeight - velocityHeight - barHeight) };
 }
 
 juce::Rectangle<int> PianoRoll::velocityArea() const
 {
-    return { keyWidth, getHeight() - velocityHeight, juce::jmax (0, getWidth() - keyWidth), velocityHeight };
+    return { keyWidth, getHeight() - velocityHeight - barHeight, juce::jmax (0, getWidth() - keyWidth), velocityHeight };
 }
 
 double PianoRoll::snapped (double t, bool bypass) const
@@ -125,6 +129,42 @@ void PianoRoll::update()
             title.setText (c->name + "   -   " + t->name, juce::dontSendNotification);
         std::erase_if (selection, [&] (int i) { return i >= (int) c->notes.size(); });
     }
+    updateNoteNames();
+    updateScrollBar();
+    repaint();
+}
+
+void PianoRoll::updateScrollBar()
+{
+    auto* c = clip();
+    const double visible = juce::jmax (0, getWidth() - keyWidth) / pps;
+    const double end = c != nullptr ? c->length + segment().secondsPerBar() : visible;
+    hBar.setRangeLimits (0.0, juce::jmax (end, scrollSec + visible), juce::dontSendNotification);
+    hBar.setCurrentRange (scrollSec, visible, juce::dontSendNotification);
+}
+
+void PianoRoll::updateNoteNames()
+{
+    juce::StringArray names;
+    if (auto* t = owner())
+        for (auto& s : t->plugins)
+            if (auto* p = app.engine->getPluginInstance (s.id); p != nullptr && p->acceptsMidi())
+            {
+                bool any = false;
+                for (int note = 0; note < 128; ++note)
+                {
+                    names.add (p->getNameForMidiNoteNumber (note, 1).value_or (juce::String()));
+                    any = any || names[note].isNotEmpty();
+                }
+                if (! any)
+                    names.clear();
+                break;
+            }
+    if (names == noteNames)
+        return;
+    noteNames = names;
+    keyWidth = noteNames.isEmpty() ? 62 : 140;
+    resized();
     repaint();
 }
 
@@ -133,6 +173,7 @@ void PianoRoll::setScroll (double sec, int top)
     scrollSec = juce::jmax (0.0, sec);
     const int rows = notesArea().getHeight() / noteHeight;
     topNote = juce::jlimit (juce::jmin (127, rows), 127, top);
+    updateScrollBar();
     repaint();
 }
 
@@ -144,12 +185,19 @@ void PianoRoll::resized()
     grid.setBounds (r.removeFromRight (80));
     r.removeFromRight (8);
     title.setBounds (r);
+    hBar.setBounds (keyWidth, getHeight() - barHeight, juce::jmax (0, getWidth() - keyWidth), barHeight);
+    updateScrollBar();
 }
 
 void PianoRoll::timerCallback()
 {
     if (! isShowing() || clip() == nullptr)
         return;
+    if (++namesTick >= 30)   // a kit loads in the background and can be changed at any time
+    {
+        namesTick = 0;
+        updateNoteNames();
+    }
     auto* c = clip();
     const int x = (int) xAtTime (app.engine->getPositionSeconds() - c->start);
     if (x != lastPlayheadX)
@@ -249,6 +297,14 @@ void PianoRoll::paint (juce::Graphics& g)
         }
     }
 
+    if (drag == Drag::marquee)
+    {
+        g.setColour (orange.withAlpha (0.15f));
+        g.fillRect (marquee);
+        g.setColour (orange);
+        g.drawRect (marquee);
+    }
+
     // keyboard
     {
         juce::Graphics::ScopedSaveState s (g);
@@ -259,12 +315,18 @@ void PianoRoll::paint (juce::Graphics& g)
             if (note < 0)
                 break;
             const int y = yAtNote (note);
-            const bool black = isBlack (note);
+            const bool black = isBlack (note) && noteNames.isEmpty();
             g.setColour (black ? ink : juce::Colours::white);
             g.fillRect (0, y, black ? (int) (keyWidth * 0.62f) : keyWidth, noteHeight);
             g.setColour (groove);
             g.fillRect (0, y + noteHeight - 1, keyWidth, 1);
-            if (note % 12 == 0)
+            if (noteNames[note].isNotEmpty())
+            {
+                g.setColour (ink);
+                g.setFont (font (11.0f));
+                g.drawText (noteNames[note], 6, y, keyWidth - 12, noteHeight, juce::Justification::centredLeft, true);
+            }
+            else if (note % 12 == 0)
             {
                 g.setColour (inkDim);
                 g.setFont (font (11.0f, true));
@@ -370,6 +432,12 @@ void PianoRoll::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    if (p.x < keyWidth && p.y >= velocityArea().getY())   // the label of the lane
+    {
+        showLaneMenu();
+        return;
+    }
+
     if (p.x < keyWidth)
     {
         previewing = juce::jlimit (0, 127, noteAtY (p.y));
@@ -377,11 +445,6 @@ void PianoRoll::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    if (velocityArea().contains (p) && p.x < keyWidth)
-    {
-        showLaneMenu();
-        return;
-    }
     if (velocityArea().contains (p) && laneMode != 0)
     {
         drag = e.mods.isPopupMenu() ? Drag::ccErase : Drag::ccDraw;   // paint values with the mouse; the right button erases
@@ -416,7 +479,10 @@ void PianoRoll::mouseDown (const juce::MouseEvent& e)
 
     if (idx < 0)
     {
-        selection.clear();
+        selectionBefore = e.mods.isShiftDown() ? selection : std::set<int>();
+        selection = selectionBefore;
+        drag = Drag::marquee;
+        marquee = { p, p };
         repaint();
         return;
     }
@@ -467,6 +533,23 @@ void PianoRoll::mouseDrag (const juce::MouseEvent& e)
         case Drag::scrub:
             app.engine->setPosition (c->start + juce::jmax (0.0, t));
             break;
+        case Drag::marquee:
+        {
+            const auto area = notesArea();
+            const juce::Point<int> pos (juce::jlimit (area.getX(), area.getRight(), e.x), juce::jlimit (area.getY(), area.getBottom(), e.y));
+            marquee = juce::Rectangle<int>::leftTopRightBottom (juce::jmin (e.getMouseDownX(), pos.x), juce::jmin (e.getMouseDownY(), pos.y),
+                                                                juce::jmax (e.getMouseDownX(), pos.x), juce::jmax (e.getMouseDownY(), pos.y));
+            selection = selectionBefore;
+            for (size_t i = 0; i < c->notes.size(); ++i)
+            {
+                auto& n = c->notes[i];
+                const juce::Rectangle<int> r ((int) xAtTime (n.start), yAtNote (n.note), juce::jmax (4, (int) (n.length * pps)), noteHeight);
+                if (r.intersects (marquee))
+                    selection.insert ((int) i);
+            }
+            repaint();
+            break;
+        }
         case Drag::move:
         {
             if (primaryIndex < 0 || ! e.mouseWasDraggedSinceMouseDown())
@@ -610,6 +693,8 @@ void PianoRoll::mouseUp (const juce::MouseEvent&)
         finishEdit();
     if ((drag == Drag::ccDraw || drag == Drag::ccErase) && checkpointed)
         checkpointed = false;
+    if (drag == Drag::marquee)
+        repaint();
     drag = Drag::none;
     originals.clear();
 }
@@ -668,8 +753,8 @@ void PianoRoll::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
         pps = juce::jlimit (20.0, 2000.0, pps * (w.deltaY > 0 ? 1.15 : 1.0 / 1.15));
         setScroll (anchor - (e.x - keyWidth) / pps, topNote);
     }
-    else if (e.mods.isShiftDown())
-        setScroll (scrollSec - w.deltaY * 300.0 / pps, topNote);
+    else if (e.mods.isShiftDown() || std::abs (w.deltaX) > std::abs (w.deltaY))
+        setScroll (scrollSec - (w.deltaX + w.deltaY) * 300.0 / pps, topNote);
     else
         setScroll (scrollSec, topNote + (w.deltaY > 0 ? 3 : -3));
 }

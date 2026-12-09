@@ -48,7 +48,7 @@ The answer is `{"ok": true, "result": ..., "messages": [...]}` (`messages` are t
 | App | `api.version`, `api.methods`, `api.log` (messages of background jobs), `app.quit` |
 | Project | `project.get` (everything), `project.set`, `tempo.add/remove/follow`, `marker.add/set/remove/goTo`, `time.convert` |
 | Transport | `transport.get/play/stop/seek/record`, `meters.get` |
-| Tracks | `track.add/set/remove/move/output/addOutput/freeze/unfreeze/stack/bounce`, `send.add/set/remove`, `drumkit.add`, `eq.add/clear` |
+| Tracks | `track.add/set/remove/move/output/addOutput/setOutputSource/freeze/unfreeze/stack/bounce`, `send.add/set/remove`, `drumkit.add`, `eq.add/clear` |
 | Clips | `clip.importAudio/importMidi/set/trim/split/delete/duplicate/copy/cut/paste/glue/heal/normalize/properties/stems/audioToMidi`, takes and stretch (`clip.takes/useTake/moveTake/nextTake/combineTakes/renderTake/stretchMarker/autoStretch/reverseAsTake`), `clip.detectTempo`, chords: `track.detectChords`, `clip.setChord` |
 | MIDI | `midi.addClip`, `midi.notes.get/set/add/remove`, `midi.transpose`, `midi.quantize`, `midi.cc.get/set`, `midi.send` (live) |
 | Plugins | `plugin.list/scan/folders/add/remove/move/bypass/get/params/setParam/setParams/programs/setProgram/preset.save/preset.load/editor` |
