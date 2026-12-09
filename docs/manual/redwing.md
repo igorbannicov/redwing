@@ -289,6 +289,7 @@ In the piano roll:
 - The **velocity lane** edits how hard each note is played.
 - **Controller and pitch-bend lanes** draw and erase control changes.
 - **Quantize** snaps notes to the grid.
+- <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd> and <kbd>Ctrl</kbd>+<kbd>V</kbd> copy, cut and paste the selected notes, also into another clip. They are pasted at the playhead (at the left edge of the view when the playhead is outside the clip), on the grid.
 - A keyboard on the left plays the track's instrument so you can hear what you draw.
 - When the instrument names its notes (Drums does), the keyboard shows the names: kick, snare and so on.
 - <kbd>Shift</kbd> + wheel (or a sideways wheel) and the bar at the bottom scroll in time, the wheel scrolls up and down, <kbd>Ctrl</kbd> + wheel zooms.

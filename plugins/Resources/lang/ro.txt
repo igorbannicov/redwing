@@ -350,6 +350,7 @@ countries: ro md
 "No notes in " = "Nu există note în "
 "Nothing to split at the playhead" = "Nu e nimic de tăiat la cursor"
 " clip(s) copied" = " clip(uri) copiate"
+" note(s) copied" = " notă/note copiată/copiate"
 "Select the clips to glue first" = "Selectați mai întâi clipurile de lipit"
 "Glued " = "Lipite: "
 " clip(s). Ctrl+Z undoes it." = " clip(uri). Ctrl+Z anulează."

@@ -274,6 +274,7 @@ countries: fr be ch ca
 "No notes in " = "Aucune note dans "
 "Nothing to split at the playhead" = "Rien à couper à la tête de lecture"
 " clip(s) copied" = " clip(s) copiés"
+" note(s) copied" = " note(s) copiée(s)"
 "Select the clips to glue first" = "Sélectionnez d'abord les clips à coller"
 "Glued " = "Collés : "
 " clip(s). Ctrl+Z undoes it." = " clip(s). Ctrl+Z annule."

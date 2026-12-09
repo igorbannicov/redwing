@@ -59,6 +59,8 @@ private:
     void setScroll (double sec, int top);
     void preview (int note, bool on);
     void finishEdit();
+    void copyNotes (bool cut);
+    void pasteNotes();
 
     AppState& app;
     juce::Uuid clipId;
@@ -72,6 +74,7 @@ private:
     double pps = 140.0, scrollSec = 0.0, gridNote = 1.0 / 16.0;
     int noteHeight = 14, topNote = 96;
     std::set<int> selection;
+    std::vector<Note> noteClipboard;   // start is counted from the earliest note; kept between clips
     std::vector<Original> originals;
     // The lane under the notes shows the velocities, or one MIDI controller (0 = velocity, 1..127 = that control change, 128 = pitch bend)
     int laneMode = 0;
