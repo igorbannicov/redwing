@@ -20,7 +20,7 @@ public:
         juce::AudioFormatManager formats;
         formats.registerBasicFormats();
         std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(f));
-        if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0
+        if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate < 8000.0 || reader->sampleRate > 384000.0   // a header can claim anything
             || (double) reader->lengthInSamples > maxSeconds * reader->sampleRate)
             return false;
 
