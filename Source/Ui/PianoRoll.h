@@ -37,6 +37,7 @@ private:
 
     void structureChanged() override { update(); }
     void clipsChanged() override { update(); }
+    void settingsChanged() override { poly.setSelectedId (app.project.polyNum > 0 ? app.project.polyNum * 100 + app.project.polyDen : 1, juce::dontSendNotification); repaint(); }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { update(); }
     void timerCallback() override;
     void scrollBarMoved (juce::ScrollBar*, double newStart) override { setScroll (newStart, topNote); }
@@ -66,6 +67,7 @@ private:
     juce::Uuid clipId;
     juce::Label title;
     juce::ComboBox grid;
+    juce::ComboBox poly;   // the project's second time signature (item id = beats * 100 + note value, 1 = off)
     juce::TextButton quantize { TRANS ("Quantize") }, humanize { TRANS ("Humanize") };
     std::unique_ptr<juce::Button> shapeButtons[3];   // rectangle, triangle, diamond: the look of the selected notes, and of the next new ones
     int newShape = 0;

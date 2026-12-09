@@ -138,6 +138,20 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
     };
     addAndMakeVisible (grid);
 
+    poly.addItem (TRANS ("2nd time signature: off"), 1);   // item id: beats * 100 + note value
+    for (auto [n, d] : commonSignatures())
+        poly.addItem (TRANS ("2nd time signature: ") + juce::String (n) + "/" + juce::String (d), n * 100 + d);
+    poly.setSelectedId (app.project.polyNum > 0 ? app.project.polyNum * 100 + app.project.polyDen : 1, juce::dontSendNotification);
+    poly.setTooltip (TRANS ("A second time signature laid over the first, at the same tempo (4/4 over 7/8). Its bar lines are drawn in teal; notes snap to the nearest line of either grid"));
+    poly.onChange = [this]
+    {
+        const int id = poly.getSelectedId();
+        app.project.polyNum = id > 1 ? id / 100 : 0;
+        app.project.polyDen = id > 1 ? id % 100 : 4;
+        app.project.sendSettings();
+    };
+    addAndMakeVisible (poly);
+
     quantize.setTooltip (TRANS ("Snap the start of the selected notes (or all) to the grid"));
     quantize.onClick = [this]
     {
@@ -145,10 +159,9 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
         if (c == nullptr)
             return;
         app.project.checkpoint();
-        const double step = gridStep();
         for (size_t i = 0; i < c->notes.size(); ++i)
             if (selection.empty() || selection.count ((int) i))
-                c->notes[i].start = juce::jmax (0.0, std::round (c->notes[i].start / step) * step);
+                c->notes[i].start = juce::jmax (0.0, snapped (c->notes[i].start, false));
         app.project.sendClips();
     };
     addAndMakeVisible (quantize);
@@ -237,7 +250,15 @@ double PianoRoll::snapped (double t, bool bypass) const
     if (bypass)
         return t;
     const double step = gridStep();
-    return std::round (t / step) * step;
+    auto best = std::round (t / step) * step;
+    if (app.project.polyNum > 0)   // the second signature: its beats run from the start of the tempo segment
+    {
+        const double beat = app.project.polyBeat (segment()), origin = segment().start - clip()->start;
+        const auto other = origin + std::round ((t - origin) / beat) * beat;
+        if (std::abs (other - t) < std::abs (best - t))
+            best = other;
+    }
+    return best;
 }
 
 void PianoRoll::setClip (const juce::Uuid& id)
@@ -334,6 +355,8 @@ void PianoRoll::resized()
     quantize.setBounds (r.removeFromRight (90));
     r.removeFromRight (6);
     grid.setBounds (r.removeFromRight (80));
+    r.removeFromRight (6);
+    poly.setBounds (r.removeFromRight (200));
     r.removeFromRight (8);
     title.setBounds (r);
     hBar.setBounds (keyWidth, getHeight() - barHeight, juce::jmax (0, getWidth() - keyWidth), barHeight);
@@ -429,6 +452,20 @@ void PianoRoll::paint (juce::Graphics& g)
                 g.setColour (ink.withAlpha (0.04f));
                 for (double sub = gridBeats; sub < 1.0; sub += gridBeats)
                     g.fillRect (x + (float) (pxBeat * sub), (float) area.getY(), 1.0f, (float) area.getHeight());
+            }
+        }
+
+        if (app.project.polyNum > 0)
+        {
+            const double beat = app.project.polyBeat (seg), origin = seg.start - c->start;
+            const bool beats = beat * pps >= 6.0;
+            for (auto k = (juce::int64) std::floor ((scrollSec - origin) / beat); origin + (double) k * beat <= timeAtX ((float) area.getRight()); ++k)
+            {
+                const bool bar = k % app.project.polyNum == 0;
+                if (! bar && ! beats)
+                    continue;
+                g.setColour (teal.withAlpha (bar ? 0.75f : 0.35f));
+                g.fillRect (xAtTime (origin + (double) k * beat), (float) area.getY(), 1.0f, (float) area.getHeight());
             }
         }
 

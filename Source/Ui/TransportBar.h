@@ -67,6 +67,7 @@ private:
     std::vector<double> tapTimes;     // seconds of the recent clicks
     juce::TextButton timeSig { "4/4" };
     juce::ComboBox gridSize;   // the timeline grid, next to the snap button
+    juce::ComboBox polyGrid;   // the second time signature, item id = beats * 100 + note value, 1 = off
     BpmSlider bpm { juce::Slider::IncDecButtons, juce::Slider::TextBoxLeft };
 
     juce::String message, status;

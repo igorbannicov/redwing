@@ -1516,6 +1516,8 @@ int runChecks (const juce::File& logFile)
 
             call ("project.set", Obj().set ("grid", 64));
             rep.check (state.project.gridDiv == 64 && fails ("project.set", Obj().set ("grid", 3)), "api: project.set grid takes 1/2..1/64 only");
+            call ("project.set", Obj().set ("polyNum", 4).set ("polyDen", 4));
+            rep.check (state.project.polyNum == 4 && state.project.polyDen == 4 && fails ("project.set", Obj().set ("polyDen", 3)), "api: project.set polyDen takes 1, 2, 4, 8, 16, 32 only");
 
             rep.check (fails ("no.such.method", {}), "api: an unknown method is an error");
             rep.check (fails ("track.set", Obj().set ("track", "Nobody").set ("mute", true)), "api: an unknown track is an error");

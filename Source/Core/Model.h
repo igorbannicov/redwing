@@ -226,6 +226,14 @@ struct TempoSegment
     double secondsPerBar() const { return secondsPerBeat() * (double) num; }
 };
 
+// The signatures the menus offer (the second one too)
+inline const std::vector<std::pair<int, int>>& commonSignatures()
+{
+    static const std::vector<std::pair<int, int>> list { { 2, 4 }, { 3, 4 }, { 4, 4 }, { 5, 4 }, { 6, 4 }, { 7, 4 }, { 2, 2 }, { 3, 2 },
+                                                         { 3, 8 }, { 5, 8 }, { 6, 8 }, { 7, 8 }, { 9, 8 }, { 12, 8 } };
+    return list;
+}
+
 class Project
 {
 public:
@@ -251,6 +259,7 @@ public:
     double loopStart = 0.0, loopEnd = 0.0;   // loopEnd <= loopStart: no region, the whole project loops
     bool snap = true, metronome = false, monitor = true;
     int gridDiv = 0;                     // timeline grid as 1/gridDiv of a whole note (2..64); 0 = follows the zoom
+    int polyNum = 0, polyDen = 4;        // a second time signature laid over the first, at the same tempo (4/4 over 7/8); polyNum 0 = off
     int rippleMode = 0;                  // 0 off; 1 deleting or shortening a clip pulls the later clips of its track back; 2 all tracks
     int countInBars = 0;                 // recording starts after this many bars of clicks (0 = at once)
     int clickSound = 0;                  // 0 beep, 1 short click
@@ -317,6 +326,8 @@ public:
     double length() const;   // end of the last clip, seconds
     double secondsPerBeat() const { return 60.0 / bpm * 4.0 / (double) timeSigDen; }   // a beat is 1/timeSigDen of a whole note
     double secondsPerBar() const { return secondsPerBeat() * (double) timeSigNum; }
+    // The second signature: a beat of it at the tempo of a segment (0 when it is off); its bars run from the start of the segment
+    double polyBeat (const TempoSegment& s) const { return polyNum > 0 ? 60.0 / s.bpm * 4.0 / (double) polyDen : 0.0; }
     static bool isGridDiv (int d) { return d == 0 || d == 2 || d == 4 || d == 8 || d == 16 || d == 32 || d == 64; }
 
     // Undo/redo of the arrangement: clip edits and adding/removing tracks (a removed track comes back with its clips, mix settings
