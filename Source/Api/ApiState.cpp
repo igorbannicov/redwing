@@ -108,7 +108,7 @@ void registerStateMethods (Api& api)
             .set ("timeSignature", juce::var (Obj().set ("num", pr.timeSigNum).set ("den", pr.timeSigDen)))
             .set ("masterDb", (double) pr.masterDb).set ("masterOut", pr.masterOut)
             .set ("loop", juce::var (Obj().set ("on", pr.loopOn).set ("start", pr.loopStart).set ("end", pr.loopEnd)))
-            .set ("snap", pr.snap).set ("grid", pr.gridDiv).set ("metronome", pr.metronome).set ("monitor", pr.monitor).set ("ripple", pr.rippleMode)
+            .set ("snap", pr.snap).set ("grid", pr.gridDiv).set ("polySignature", juce::var (Obj().set ("num", pr.polyNum).set ("den", pr.polyDen))).set ("metronome", pr.metronome).set ("monitor", pr.monitor).set ("ripple", pr.rippleMode)
             .set ("countInBars", pr.countInBars)
             .set ("click", juce::var (Obj().set ("sound", pr.clickSound).set ("db", (double) pr.clickDb).set ("accent", pr.clickAccent)))
             .set ("length", pr.length());
@@ -132,7 +132,7 @@ void registerStateMethods (Api& api)
         return juce::var (o);
     });
 
-    api.add ("project.set", "Project settings (any of): name, bpm, timeSigNum, timeSigDen, masterDb, masterOut, loop (bool), loopStart, loopEnd, snap, grid (timeline grid 1/N: 2, 4, 8, 16, 32, 64; 0 follows the zoom), metronome, monitor, ripple (0 off, 1 track, 2 all tracks), countInBars (0..8), clickSound (0 beep, 1 click), clickDb, clickAccent",
+    api.add ("project.set", "Project settings (any of): name, bpm, timeSigNum, timeSigDen, masterDb, masterOut, loop (bool), loopStart, loopEnd, snap, grid (timeline grid 1/N: 2, 4, 8, 16, 32, 64; 0 follows the zoom), polyNum (a second time signature laid over the first: beats per bar 1..32, 0 off) and polyDen (1, 2, 4, 8, 16, 32), metronome, monitor, ripple (0 off, 1 track, 2 all tracks), countInBars (0..8), clickSound (0 beep, 1 click), clickDb, clickAccent",
              [self] (const juce::var& p)
     {
         auto& pr = self->app.project;
@@ -169,6 +169,15 @@ void registerStateMethods (Api& api)
             if (! Project::isGridDiv (div))
                 throw ApiError ("grid must be 0, 2, 4, 8, 16, 32 or 64");
             pr.gridDiv = div;
+        }
+        if (Api::has (p, "polyNum"))
+            pr.polyNum = juce::jlimit (0, 32, Api::integer (p, "polyNum", pr.polyNum));
+        if (Api::has (p, "polyDen"))
+        {
+            const int den = Api::integer (p, "polyDen", pr.polyDen);
+            if (! validDen (den))
+                throw ApiError ("polyDen must be 1, 2, 4, 8, 16 or 32");
+            pr.polyDen = den;
         }
         if (Api::has (p, "metronome"))
             pr.metronome = Api::flag (p, "metronome", pr.metronome);
