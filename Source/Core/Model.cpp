@@ -376,12 +376,13 @@ Track& Project::addTrack()
     return *tracks.back();
 }
 
-void Project::removeTrack (const juce::Uuid& id, bool withContents)
+void Project::removeTrack (const juce::Uuid& id, bool withContents, bool undoStep)
 {
     auto* removed = findTrack (id);
     if (removed == nullptr)
         return;
-    checkpoint (true);
+    if (undoStep)
+        checkpoint (true);
     std::vector<juce::Uuid> inside;
     if (withContents)
         for (auto& t : tracks)

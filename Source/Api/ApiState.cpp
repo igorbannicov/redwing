@@ -490,9 +490,17 @@ void registerStateMethods (Api& api)
         return juce::var (list);
     });
 
-    api.add ("template.save", "Saves a track with its plugins as a template. params: track, name", [self] (const juce::var& p)
+    api.add ("template.save", "Saves tracks with their plugins (and their states) and the routing between them as a template. params: track, or tracks (a list), name", [self] (const juce::var& p)
     {
-        const auto error = self->app.saveTrackTemplate (self->realTrack (p).id, Api::needStr (p, "name"));
+        std::vector<juce::Uuid> ids;
+        if (auto* list = p["tracks"].getArray(); list != nullptr && ! list->isEmpty())
+        {
+            for (auto& one : *list)
+                ids.push_back (self->trackFrom (one).id);
+        }
+        else
+            ids.push_back (self->realTrack (p).id);
+        const auto error = self->app.saveTrackTemplate (ids, Api::needStr (p, "name"));
         if (error.isNotEmpty())
             throw ApiError (error);
         return Api::ok();

@@ -38,25 +38,28 @@ TrackHeader::TrackHeader (AppState& a, const juce::Uuid& id) : trackId (id), app
     rec.onRightClick = [this] { showInputMenu(); };
     rec.onClick = [this]
     {
-        if (auto* t = track())
+        if (track() != nullptr)
         {
-            t->armed = rec.getToggleState();
+            for (auto* t : targets())
+                t->armed = rec.getToggleState();
             app.project.sendMix();
         }
     };
     mute.onClick = [this]
     {
-        if (auto* t = track())
+        if (track() != nullptr)
         {
-            t->mute = mute.getToggleState();
+            for (auto* t : targets())
+                t->mute = mute.getToggleState();
             app.project.sendMix();
         }
     };
     solo.onClick = [this]
     {
-        if (auto* t = track())
+        if (track() != nullptr)
         {
-            t->solo = solo.getToggleState();
+            for (auto* t : targets())
+                t->solo = solo.getToggleState();
             app.project.sendMix();
         }
     };
@@ -75,7 +78,9 @@ TrackHeader::TrackHeader (AppState& a, const juce::Uuid& id) : trackId (id), app
     {
         if (auto* t = track())
         {
-            t->volumeDb = (float) vol.getValue();
+            const auto value = (float) vol.getValue(), delta = value - t->volumeDb;
+            for (auto* x : targets())   // the others move by the same amount
+                x->volumeDb = x == t ? value : juce::jlimit (-60.0f, 12.0f, x->volumeDb + delta);
             app.project.sendMix();
         }
     };
@@ -87,7 +92,9 @@ TrackHeader::TrackHeader (AppState& a, const juce::Uuid& id) : trackId (id), app
     {
         if (auto* t = track())
         {
-            t->pan = (float) pan.getValue();
+            const auto value = (float) pan.getValue(), delta = value - t->pan;
+            for (auto* x : targets())
+                x->pan = x == t ? value : juce::jlimit (-1.0f, 1.0f, x->pan + delta);
             app.project.sendMix();
         }
     };
@@ -155,7 +162,7 @@ void TrackHeader::paint (juce::Graphics& g)
     }
     g.setColour (t->colour);
     g.fillRect (r.getX(), r.getY(), 3.0f, r.getHeight());
-    if (app.selectedTrack == trackId)
+    if (app.isTrackSelected (trackId))
     {
         g.setColour (t->colour.withAlpha (0.7f));
         g.drawRoundedRectangle (r, 8.0f, 1.6f);
@@ -200,7 +207,12 @@ bool TrackHeader::isInterestedInDragSource (const SourceDetails& d)
         return false;
     const juce::Uuid source (text.fromFirstOccurrenceOf (":", false, false));
     auto* t = track();
-    return t != nullptr && source != trackId && ! app.project.isInside (*t, source);   // not into its own contents
+    if (t == nullptr)
+        return false;
+    for (auto& s : groupIds (source))   // none of the dragged tracks may go into itself or its own contents
+        if (s == trackId || app.project.isInside (*t, s))
+            return false;
+    return true;
 }
 
 void TrackHeader::itemDragMove (const SourceDetails& d)
@@ -235,13 +247,24 @@ void TrackHeader::itemDropped (const SourceDetails& d)
         return;
     }
     // the headers are rebuilt by the move, so do it after this call has returned
-    juce::MessageManager::callAsync ([&app = app, source, target = trackId, zone]
+    juce::MessageManager::callAsync ([&app = app, sources = groupIds (source), target = trackId, zone]
     {
         app.project.checkpoint();
-        if (zone == 2)
-            app.project.setFolder (source, target);
-        else
-            app.project.moveBeside (source, target, zone == 3);
+        auto anchor = target;
+        for (auto& s : sources)
+        {
+            auto* t = app.project.findTrack (s);
+            if (t == nullptr || std::any_of (sources.begin(), sources.end(), [&] (auto& other) { return other != s && app.project.isInside (*t, other); }))
+                continue;   // a track inside a dragged folder goes with it
+            if (zone == 2)
+                app.project.setFolder (s, target);
+            else
+            {
+                app.project.moveBeside (s, anchor, zone == 3);
+                if (zone == 3)
+                    anchor = s;   // the next one goes after this one, so that the order stays
+            }
+        }
     });
 }
 
@@ -318,11 +341,51 @@ void TrackHeader::resized()
     panText = fx.isVisible() && pan.isVisible() ? row3 : juce::Rectangle<int>();
 }
 
+std::vector<Track*> TrackHeader::targets() const
+{
+    std::vector<Track*> list;
+    if (app.isTrackSelected (trackId))
+        for (auto& id : app.trackSelection())
+            if (auto* t = app.project.findTrack (id))
+                list.push_back (t);
+    if (list.empty())
+        if (auto* t = track())
+            list.push_back (t);
+    return list;
+}
+
+std::vector<juce::Uuid> TrackHeader::groupIds (const juce::Uuid& source) const
+{
+    auto chosen = app.trackSelection();
+    if (std::find (chosen.begin(), chosen.end(), source) == chosen.end())
+        chosen = { source };
+    return chosen;
+}
+
 void TrackHeader::mouseDown (const juce::MouseEvent& e)
 {
-    app.selectTrack (trackId);
+    collapseOnUp = false;
     if (e.mods.isPopupMenu())
+    {
+        if (! app.isTrackSelected (trackId))
+            app.selectTrack (trackId);
         showMenu();
+    }
+    else if (e.mods.isCtrlDown() || e.mods.isCommandDown())
+        app.toggleTrack (trackId);
+    else if (e.mods.isShiftDown())
+        app.selectTrackRange (trackId);
+    else if (app.isTrackSelected (trackId) && app.trackSelection().size() > 1)
+        collapseOnUp = true;
+    else
+        app.selectTrack (trackId);
+}
+
+void TrackHeader::mouseUp (const juce::MouseEvent& e)
+{
+    if (collapseOnUp && ! e.mouseWasDraggedSinceMouseDown())
+        app.selectTrack (trackId);
+    collapseOnUp = false;
 }
 
 void TrackHeader::showMenu()
@@ -330,6 +393,7 @@ void TrackHeader::showMenu()
     auto* t = track();
     if (t == nullptr)
         return;
+    const auto group = groupIds (trackId);
     juce::PopupMenu menu;
     menu.addItem (1, TRANS ("Rename"));
     juce::PopupMenu colours;
@@ -340,7 +404,7 @@ void TrackHeader::showMenu()
     menu.addSeparator();
     menu.addItem (6, t->frozen ? TRANS ("Unfreeze track") : TRANS ("Freeze track (render it with its plugins)"));
     menu.addItem (8, TRANS ("Bounce in place (to a new track; the time selection or all the clips)"));
-    menu.addItem (7, TRANS ("Save as a track template..."));
+    menu.addItem (7, group.size() > 1 ? TRANS ("Save the chosen tracks as a template...") : TRANS ("Save as a track template..."));
     menu.addItem (32, TRANS ("Detect chords"), ! t->clips.empty());
     if (std::any_of (t->clips.begin(), t->clips.end(), [] (auto& c) { return c.showChords || ! c.chords.empty(); }))
         menu.addItem (33, TRANS ("Remove chords"));
@@ -385,12 +449,12 @@ void TrackHeader::showMenu()
     if (! t->parent.isNull())
         menu.addItem (5, TRANS ("Take out of folder"));
     menu.addSeparator();
-    menu.addItem (3, TRANS ("Delete track"));
+    menu.addItem (3, group.size() > 1 ? TRANS ("Delete the chosen tracks") : TRANS ("Delete track"));
     if (app.project.isFolder (trackId))
         menu.addItem (31, TRANS ("Delete track with the tracks inside"));
 
     const auto id = trackId;
-    menu.showMenuAsync ({}, [this, id, outputs, feeds, safe = juce::Component::SafePointer<TrackHeader> (this)] (int result)
+    menu.showMenuAsync ({}, [this, id, group, outputs, feeds, safe = juce::Component::SafePointer<TrackHeader> (this)] (int result)
     {
         if (safe == nullptr)
             return;
@@ -409,7 +473,9 @@ void TrackHeader::showMenu()
             nameLabel.showEditor();
         else if (result >= 10 && result < 17)
         {
-            tr->colour = Project::trackColour (result - 10);
+            for (auto& member : group)
+                if (auto* x = app.project.findTrack (member))
+                    x->colour = Project::trackColour (result - 10);
             app.project.sendMix();
             app.project.sendClips();
             refresh();
@@ -428,11 +494,11 @@ void TrackHeader::showMenu()
             w->addTextEditor ("name", tr->name, TRANS ("Name"));
             w->addButton (TRANS ("Save"), 1, juce::KeyPress (juce::KeyPress::returnKey));
             w->addButton (TRANS ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
-            w->enterModalState (true, juce::ModalCallbackFunction::create ([this, id, safe, w] (int r)
+            w->enterModalState (true, juce::ModalCallbackFunction::create ([this, group, safe, w] (int r)
             {
                 if (safe == nullptr || r != 1)
                     return;
-                const auto error = app.saveTrackTemplate (id, w->getTextEditorContents ("name"));
+                const auto error = app.saveTrackTemplate (group, w->getTextEditorContents ("name"));
                 if (app.notify)
                     app.notify (error.isEmpty() ? TRANS ("Template saved") : error);
             }), true);
@@ -450,7 +516,7 @@ void TrackHeader::showMenu()
             juce::MessageManager::callAsync ([this, id, safe] { if (safe != nullptr) app.bounceInPlace (id); });   // after the menu has closed
         else if (result == 3 || result == 31)
         {
-            app.deleteTrack (id, result == 31);
+            app.deleteTracks (group, result == 31);
         }
         else if (result == 4)
         {
@@ -465,7 +531,11 @@ void TrackHeader::showMenu()
         else if (result >= 300 && result - 300 < (int) app.project.tracks.size())
         {
             app.project.checkpoint();
-            app.project.setFolder (id, app.project.tracks[(size_t) (result - 300)]->id);
+            const auto folder = app.project.tracks[(size_t) (result - 300)]->id;
+            for (auto& member : group)
+                if (auto* x = app.project.findTrack (member); x != nullptr && member != folder && ! app.project.isInside (*app.project.findTrack (folder), member))
+                    if (std::none_of (group.begin(), group.end(), [&] (auto& o) { return o != member && app.project.isInside (*x, o); }))   // a track inside a chosen folder goes with it
+                        app.project.setFolder (member, folder);
         }
     });
 }

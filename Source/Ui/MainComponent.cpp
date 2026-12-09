@@ -395,7 +395,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                     templates.addItem (7999, TRANS ("No templates yet: right click a track to save one"), false);
                 m.addSubMenu (TRANS ("New track from a template"), templates);
             }
-            addMenuItem (m, miRemoveTrack, TRANS ("Remove the selected track"), sc (miRemoveTrack), ! app.selectedTrack.isNull());
+            addMenuItem (m, miRemoveTrack, app.trackSelection().size() > 1 ? TRANS ("Remove the selected tracks") : TRANS ("Remove the selected track"), sc (miRemoveTrack), ! app.trackSelection().empty());
             break;
         case 2:
             addMenuItem (m, miMixer, TRANS ("Mixer"), sc (miMixer), true, dock == Dock::mixer);
@@ -508,7 +508,7 @@ void MainComponent::menuItemSelected (int id, int)
             break;
         case miNewTrack: addTrack(); break;
         case miNewDrumKit: addDrumKit(); break;
-        case miRemoveTrack: if (! app.selectedTrack.isNull()) app.deleteTrack (app.selectedTrack); break;
+        case miRemoveTrack: app.deleteTracks (app.trackSelection()); break;
         case miMixer: setDock (Dock::mixer); break;
         case miToggleMixer: setDock (dock == Dock::mixer ? Dock::hidden : Dock::mixer); break;
         case miRoll: setDock (Dock::roll); break;

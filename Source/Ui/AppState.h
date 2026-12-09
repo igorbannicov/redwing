@@ -41,13 +41,18 @@ public:
     juce::ChangeBroadcaster mediaLoaded;
     std::vector<juce::Uuid> selectedClips;
     juce::Uuid selectedTrack;
+    std::vector<juce::Uuid> selectedTracks;   // several tracks chosen with Ctrl or Shift; counts only while it holds selectedTrack
     double selStart = 0.0, selEnd = 0.0;   // the time selection (drag on an empty part of the lanes): operations apply to it only
     bool hasTimeSelection() const { return selEnd - selStart > 0.01; }
 
     bool isSelected (const juce::Uuid& clip) const;
     void select (const juce::Uuid& clip, bool additive);
     void clearSelection();
-    void selectTrack (const juce::Uuid& track);
+    void selectTrack (const juce::Uuid& track);          // just this one
+    void toggleTrack (const juce::Uuid& track);          // Ctrl+click: in or out of the chosen tracks
+    void selectTrackRange (const juce::Uuid& track);     // Shift+click: from the track chosen last to this one (not the hidden ones)
+    std::vector<juce::Uuid> trackSelection() const;      // the chosen tracks, in the order of the track list
+    bool isTrackSelected (const juce::Uuid& track) const;
 
     // Latest meter peaks, polled by the timeline for everyone
     std::map<juce::String, std::pair<float, float>> peaks;
@@ -131,14 +136,16 @@ public:
     void clearTrackEq (const juce::Uuid& track);
     void changeTrackGain (const juce::Uuid& track, float deltaDb);   // undoable (Ctrl+Z)
     void trimMedia();   // lets go of the audio no clip, take or frozen track uses any more
-    // Track templates: a track with its plugins (and their states), volume, pan and colour, without clips, kept in a file
+    // Track templates: tracks with their plugins (and their states), volume, pan, colour and the routing between them (outputs, sends,
+    // instrument outputs, folders), without clips, kept in a file
     static juce::File templatesFolder();
-    juce::String saveTrackTemplate (const juce::Uuid& track, const juce::String& name);   // an error text, empty when done
+    juce::String saveTrackTemplate (const std::vector<juce::Uuid>& tracks, const juce::String& name);   // an error text, empty when done
     void addTrackFromTemplate (const juce::File& file);
     void smartTempo();              // finds the tempo of the selected audio clip; the project tempo (or its tempo map) can follow it
     void autoStretchSelected();    // stretch markers that put the beats of the selected audio clips on the grid
     void renderStretchesNow();      // makes every stretched sound that is still missing, and waits (before an export)
     void deleteTrack (const juce::Uuid& trackId, bool withContents = false);   // undoable (Ctrl+Z); keeps the plugin states
+    void deleteTracks (const std::vector<juce::Uuid>& trackIds, bool withContents = false);   // all in one undo step
 
     // Sessions
     void newSession();

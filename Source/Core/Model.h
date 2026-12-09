@@ -292,7 +292,7 @@ public:
     Clip* findClip (const juce::Uuid& id, Track** owner = nullptr) const;
 
     Track& addTrack();
-    void removeTrack (const juce::Uuid& id, bool withContents = false);   // a folder: also the tracks inside it
+    void removeTrack (const juce::Uuid& id, bool withContents = false, bool undoStep = true);   // a folder: also the tracks inside it
     // True when a track can send or output to another without making a loop
     bool canRoute (const juce::Uuid& from, const juce::Uuid& to) const;
     // Folders (as in Reaper): a folder is a track with other tracks inside it. The tracks inside follow it in the list, play

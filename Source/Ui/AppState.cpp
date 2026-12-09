@@ -361,7 +361,10 @@ void AppState::select (const juce::Uuid& clip, bool additive)
 
     Track* owner = nullptr;
     if (project.findClip (clip, &owner) != nullptr && owner != nullptr)
+    {
         selectedTrack = owner->id;
+        selectedTracks.clear();
+    }
     selectionChanged.sendChangeMessage();
 }
 
@@ -374,6 +377,63 @@ void AppState::clearSelection()
 void AppState::selectTrack (const juce::Uuid& track)
 {
     selectedTrack = track;
+    selectedTracks.clear();
+    selectionChanged.sendChangeMessage();
+}
+
+std::vector<juce::Uuid> AppState::trackSelection() const
+{
+    const bool several = std::find (selectedTracks.begin(), selectedTracks.end(), selectedTrack) != selectedTracks.end();
+    std::vector<juce::Uuid> chosen;
+    for (auto& t : project.tracks)
+        if (several ? std::find (selectedTracks.begin(), selectedTracks.end(), t->id) != selectedTracks.end() : t->id == selectedTrack)
+            chosen.push_back (t->id);
+    return chosen;
+}
+
+bool AppState::isTrackSelected (const juce::Uuid& track) const
+{
+    const auto chosen = trackSelection();
+    return std::find (chosen.begin(), chosen.end(), track) != chosen.end();
+}
+
+void AppState::toggleTrack (const juce::Uuid& track)
+{
+    auto chosen = trackSelection();
+    if (auto it = std::find (chosen.begin(), chosen.end(), track); it != chosen.end())
+    {
+        chosen.erase (it);
+        selectedTrack = chosen.empty() ? juce::Uuid::null() : chosen.back();
+    }
+    else
+    {
+        chosen.push_back (track);
+        selectedTrack = track;
+    }
+    selectedTracks = chosen;
+    selectionChanged.sendChangeMessage();
+}
+
+void AppState::selectTrackRange (const juce::Uuid& track)
+{
+    auto indexOf = [this] (const juce::Uuid& id) -> int
+    {
+        for (size_t i = 0; i < project.tracks.size(); ++i)
+            if (project.tracks[i]->id == id)
+                return (int) i;
+        return -1;
+    };
+    const int from = indexOf (selectedTrack), to = indexOf (track);
+    if (from < 0 || to < 0)
+    {
+        selectTrack (track);
+        return;
+    }
+    selectedTracks.clear();
+    for (int i = juce::jmin (from, to); i <= juce::jmax (from, to); ++i)
+        if (! project.hiddenByFolder (*project.tracks[(size_t) i]))
+            selectedTracks.push_back (project.tracks[(size_t) i]->id);
+    selectedTracks.push_back (selectedTrack);   // the one the range starts from stays chosen, and the anchor of the next one
     selectionChanged.sendChangeMessage();
 }
 
@@ -693,6 +753,18 @@ void AppState::deleteTrack (const juce::Uuid& trackId, bool withContents)
     project.removeTrack (trackId, withContents);
     if (notify)
         notify (TRANS ("Track deleted. Ctrl+Z brings it back."));
+}
+
+void AppState::deleteTracks (const std::vector<juce::Uuid>& trackIds, bool withContents)
+{
+    if (trackIds.empty())
+        return;
+    engine->syncPluginStates();   // so the plugin settings come back with the tracks
+    project.checkpoint (true);
+    for (auto& id : trackIds)
+        project.removeTrack (id, withContents, false);
+    if (notify)
+        notify (trackIds.size() > 1 ? TRANS ("Tracks deleted. Ctrl+Z brings them back.") : TRANS ("Track deleted. Ctrl+Z brings it back."));
 }
 
 void AppState::separateStemsSelected (bool sixStems)
@@ -1762,22 +1834,35 @@ juce::File AppState::templatesFolder()
     return juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("Redwing").getChildFile ("Templates");
 }
 
-juce::String AppState::saveTrackTemplate (const juce::Uuid& id, const juce::String& name)
+juce::String AppState::saveTrackTemplate (const std::vector<juce::Uuid>& ids, const juce::String& name)
 {
-    auto* t = project.findTrack (id);
-    if (t == nullptr || name.trim().isEmpty())
+    if (name.trim().isEmpty())
         return TRANS ("Give the template a name");
     engine->syncPluginStates();   // the plugin settings as they are now
-    Project one;   // a project of one track, so that the track is written exactly as in a session
-    Track copy = *t;
-    copy.clips.clear();
-    copy.sends.clear();
-    copy.envelopes.clear();
-    copy.parent = juce::Uuid::null();
-    copy.out = {};
-    copy.armed = false;
-    copy.frozen = false;
-    one.tracks.push_back (std::make_unique<Track> (copy));
+    auto has = [&] (const juce::Uuid& id) { return ! id.isNull() && std::find (ids.begin(), ids.end(), id) != ids.end() && project.findTrack (id) != nullptr; };
+    Project one;   // a project of these tracks, so that they are written exactly as in a session
+    for (auto& t : project.tracks)
+        if (has (t->id))
+        {
+            Track copy = *t;
+            copy.clips.clear();
+            copy.envelopes.clear();
+            copy.armed = false;
+            copy.frozen = false;
+            // the routing between the chosen tracks stays; what points outside them, and device outputs, are dropped
+            copy.parent = has (t->parent) ? t->parent : juce::Uuid::null();
+            if (t->out.kind != Output::Kind::track || ! has (t->out.track))
+                copy.out = {};
+            std::erase_if (copy.sends, [&] (auto& s) { return ! has (s.dest); });
+            if (! has (t->fedBy))
+            {
+                copy.fedBy = juce::Uuid::null();
+                copy.fedBus = 0;
+            }
+            one.tracks.push_back (std::make_unique<Track> (copy));
+        }
+    if (one.tracks.empty())
+        return TRANS ("Choose a track first");
     const auto folder = templatesFolder();
     folder.createDirectory();
     const auto file = folder.getChildFile (juce::File::createLegalFileName (name.trim()) + ".aptrack");
@@ -1794,13 +1879,39 @@ void AppState::addTrackFromTemplate (const juce::File& file)
         return;
     }
     project.checkpoint (true);
-    auto t = std::make_unique<Track> (*one.tracks.front());
-    t->id = juce::Uuid();   // a new track: new ids for it and for its plugin slots
-    for (auto& slot : t->plugins)
-        slot.id = juce::Uuid();
-    t->colour = Project::trackColour ((int) project.tracks.size());
-    selectedTrack = t->id;
-    project.tracks.push_back (std::move (t));
+    std::map<juce::String, juce::Uuid> renamed;   // new ids for the tracks and their plugin slots, and the routing follows
+    for (auto& t : one.tracks)
+        renamed[t->id.toString()] = juce::Uuid();
+    auto fresh = [&] (const juce::Uuid& id) { auto it = renamed.find (id.toString()); return it != renamed.end() ? it->second : juce::Uuid::null(); };
+    selectedTracks.clear();
+    for (auto& made : one.tracks)
+    {
+        auto t = std::make_unique<Track> (*made);
+        t->id = fresh (made->id);
+        for (auto& slot : t->plugins)
+            slot.id = juce::Uuid();
+        t->parent = fresh (made->parent);
+        t->fedBy = fresh (made->fedBy);
+        if (t->fedBy.isNull())
+            t->fedBus = 0;
+        if (made->out.kind == Output::Kind::track)
+        {
+            t->out.track = fresh (made->out.track);
+            if (t->out.track.isNull())
+                t->out = {};
+        }
+        for (auto& s : t->sends)
+        {
+            s.id = juce::Uuid();
+            s.dest = fresh (s.dest);
+        }
+        std::erase_if (t->sends, [] (auto& s) { return s.dest.isNull(); });
+        if (one.tracks.size() == 1)
+            t->colour = Project::trackColour ((int) project.tracks.size());
+        selectedTracks.push_back (t->id);
+        selectedTrack = t->id;
+        project.tracks.push_back (std::move (t));
+    }
     project.sendStructure();
     project.sendClips();
     project.sendMix();
