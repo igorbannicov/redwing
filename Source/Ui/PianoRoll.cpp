@@ -387,7 +387,7 @@ juce::Rectangle<float> PianoRoll::noteRect (const Note& n) const
     const float y = (float) yAtNote (n.note), height = (float) noteHeight - 1.0f;
     if (n.shape == 0)
         return { xAtTime (n.start), y, juce::jmax (4.0f, (float) (n.length * pps)), height };
-    return { xAtTime (n.start) - height * 0.5f, y, height, height };
+    return { xAtTime (n.start) - (n.shape == 2 ? height * 0.5f : 0.0f), y, height, height };   // a diamond is centred on the start, a triangle begins there
 }
 
 int PianoRoll::hitNote (juce::Point<int> p) const
