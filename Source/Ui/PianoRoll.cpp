@@ -608,8 +608,8 @@ void PianoRoll::paint (juce::Graphics& g)
             const float x = xAtTime (n.start);
             const auto colour = velocityColour (n.velocity);
             g.setColour (selection.count ((int) i) ? colour : colour.withAlpha (0.7f));
-            g.fillRoundedRectangle (x - 1.5f, (float) va.getBottom() - 4.0f - h, 4.0f, h, 1.5f);
-            g.fillEllipse (x - 3.5f, (float) va.getBottom() - 7.0f - h, 8.0f, 8.0f);
+            g.fillRoundedRectangle (x - 1.0f, (float) va.getBottom() - 4.0f - h, 2.0f, h, 1.0f);
+            g.fillEllipse (x - 2.5f, (float) va.getBottom() - 6.5f - h, 5.0f, 5.0f);
         }
     }
 
