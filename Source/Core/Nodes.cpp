@@ -58,12 +58,18 @@ void TrackPlayer::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
                 const auto from = juce::jmax (pos, c.start), to = juce::jmin (pos + n, c.end);
                 for (auto i = from; i < to; ++i)
                 {
-                    const double src = base + (double) (i - c.start) * ratio;
+                    double src = base + (double) (i - c.start) * ratio;
+                    if (c.loop)   // past the end the file starts again
+                    {
+                        src = std::fmod (src, (double) d.getNumSamples());
+                        if (src < 0.0)
+                            src += (double) d.getNumSamples();
+                    }
                     if (src < 0.0 || src > lastSrc)
                         continue;
                     const int s0 = (int) src;
                     const float frac = (float) (src - s0);
-                    const int s1 = juce::jmin (s0 + 1, d.getNumSamples() - 1);
+                    const int s1 = c.loop ? (s0 + 1) % d.getNumSamples() : juce::jmin (s0 + 1, d.getNumSamples() - 1);
 
                     float g = c.gain, open = 1.0f;
                     bool filtered = false;

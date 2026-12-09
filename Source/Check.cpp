@@ -148,6 +148,39 @@ int runChecks (const juce::File& logFile)
     rep.check (std::abs (zc - 1000) <= 4, "resampled 44.1 kHz file keeps its pitch (" + juce::String (zc) + " crossings in 0.5 s)");
     rep.check (r.peak (0, 1.0, 1.0005) < 0.2f, "clip starts with a fade-in");
 
+    {   // a clip pulled out past the end of its file repeats the file (loop source)
+        auto& b = project.addTrack();
+        const auto bId = b.id;
+        Clip looped;
+        looped.file = sine;
+        looped.start = 0.0;
+        looped.offset = 1.5;   // 0.5 s of the 2 s file are left
+        looped.length = 0.9;
+        b.clips.push_back (looped);
+        project.sendClips();
+        engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+        read (out, pool.formatManager(), r);
+        rep.check (r.peak (0, 0.6, 0.85) < 1.0e-4f, "a clip longer than its file is silent past the end of the file");
+        project.tracks.back()->clips.back().loopLength = 2.0;
+        project.sendClips();
+        engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+        read (out, pool.formatManager(), r);
+        rep.check (std::abs (r.peak (0, 0.6, 0.85) - 0.5f) < 0.02f, "with loopLength the file starts again past its end");
+        project.removeTrack (bId);
+
+        Clip pattern;   // MIDI: the notes of the first bar repeat to fill the clip, and bakeLoop makes them real
+        pattern.type = Clip::Type::midi;
+        pattern.length = 4.0;
+        pattern.loopLength = 1.0;
+        pattern.notes = { { 0.0, 0.25, 36, 100 }, { 0.5, 0.25, 38, 100 } };
+        pattern.cc = { { 0.25, 1, 64 } };
+        rep.check (pattern.repeatedNotes().size() == 6 && pattern.repeatedCc().size() == 3 && std::abs (pattern.repeatedNotes().back().start - 3.5) < 1.0e-9,
+                   "a looping MIDI clip repeats its notes and controllers to its end");
+        pattern.bakeLoop();
+        rep.check (pattern.notes.size() == 8 && pattern.cc.size() == 4 && pattern.loopLength == 0.0 && pattern.repeatedNotes().empty(), "bakeLoop turns the repeats into notes");
+        project.sendClips();
+    }
+
     // render options: part of the project, other sample rates and bit depths
     for (auto [rate, bits] : { std::pair<double, int> { 96000.0, 16 }, { 44100.0, 32 } })
     {

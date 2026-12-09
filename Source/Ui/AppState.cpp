@@ -553,6 +553,8 @@ void AppState::splitAt (double time)
         if (c == nullptr || time <= c->start + 0.01 || time >= c->end() - 0.01)
             continue;
 
+        if (c->type == Clip::Type::midi)
+            c->bakeLoop();   // the repeats become notes, so that both halves keep what they play
         Clip right = *c;
         right.id = juce::Uuid();
         const double d = time - c->start;
