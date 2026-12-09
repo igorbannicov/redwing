@@ -307,6 +307,8 @@ public:
     Track& addTrackInFolder (const juce::Uuid& folder);
     // A new track beside the source that plays output `bus` (from 1) of the source's instrument
     Track& addOutputTrack (const juce::Uuid& source, int bus, const juce::String& name);
+    // The same for a track that is already there; a null source takes the output away. False if it would make a loop.
+    bool setOutputFeed (const juce::Uuid& trackId, const juce::Uuid& source, int bus);
     Track& addDrumKit();   // a "Drums" folder with a track for every drum of a multitrack kit (one undo step); returns the folder
 
     void moveClipToTrack (const juce::Uuid& clipId, const juce::Uuid& trackId);

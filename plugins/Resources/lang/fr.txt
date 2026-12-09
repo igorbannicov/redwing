@@ -469,6 +469,7 @@ countries: fr be ch ca
 "Make a summing stack with this track (drag more tracks onto it)" = "Créer une pile de sommation avec cette piste (glissez-y d'autres)"
 "Add track inside (folder)" = "Ajouter une piste à l'intérieur (dossier)"
 "New track for an instrument output" = "Nouvelle piste pour une sortie d'instrument"
+"Play an instrument output on this track" = "Lire une sortie d'instrument sur cette piste"
 "Move into folder" = "Déplacer dans le dossier"
 "Take out of folder" = "Sortir du dossier"
 "Delete track" = "Supprimer la piste"

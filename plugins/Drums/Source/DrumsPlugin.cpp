@@ -104,6 +104,18 @@ void DrumsPlugin::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
 }
 
 // The state is the core's XML behind its length; plain XML is read too
+std::optional<juce::String> DrumsPlugin::getNameForMidiNoteNumber (int note, int)
+{
+    const auto kit = core->getKit();
+    if (kit == nullptr || note < 0 || note > 127)
+        return {};
+    const auto drum = core->getDrumMap()[(size_t) note];
+    const auto instrument = drum >= 0 ? kit->noteToInstrument[(size_t) drum] : -1;
+    if (instrument < 0)
+        return {};
+    return juce::String::fromUTF8 (kit->instruments[(size_t) instrument].name.c_str());
+}
+
 void DrumsPlugin::getStateInformation (juce::MemoryBlock& dest)
 {
     const auto xml = core->saveState();
