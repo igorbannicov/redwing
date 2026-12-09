@@ -12,7 +12,7 @@
 
 <p align="center">
   <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-orange">
-  <img alt="Version 0.9.0-alpha" src="https://img.shields.io/badge/version-0.9.0--alpha-blue">
+  <img alt="Version 0.9.1-alpha" src="https://img.shields.io/badge/version-0.9.1--alpha-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -31,7 +31,7 @@
 - **Инструменты сведения**: микшер с посылами и граф маршрутизации, автоматизация (Trim / Read / Touch / Latch / Write), **Mix doctor** (измеряет громкость, пики, фазу и маскировку и предлагает обратимые исправления), авто-баланс, сравнение с референсом.
 - **Хостинг VST3**: эффекты и инструменты на любой дорожке, окно цепочки FX в стиле Reaper, состояние сохраняется в сессии.
 - **Аудио-интеллект, локально**: распознавание аккордов, аудио в MIDI (Basic Pitch), разделение на стемы (Demucs), Smart Tempo. Ничего не уходит с вашего компьютера.
-- **Собственные плагины**: 34 эффекта и инструмента в едином мягком стиле, работают в любом хосте VST3 (см. ниже).
+- **Собственные плагины**: 35 эффекта и инструмента в едином мягком стиле, работают в любом хосте VST3 (см. ниже).
 - **Удалённое управление**: `redwing --api` позволяет скрипту или ИИ-ассистенту управлять всем через локальный HTTP API с токеном ([docs/API.md](docs/API.md)).
 - **Светлая и тёмная темы**, стандартные сочетания клавиш Reaper (все переназначаются), сессии — обычные папки.
 
@@ -54,7 +54,7 @@
 | **Усилители и драйв** | Amp Sim (модели NAM), Tube Amp (четыре ламповые «головы» с моделированием схем), Cab Sim, Overdrive, Fuzz, Tuner |
 | **Динамика и эквалайзеры** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
 | **Пространство и модуляция** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer |
-| **Прочее** | Vocal Strip (целый канальный процессор для речи и пения), Bit Crusher, Lo-Fi |
+| **Прочее** | Vocal Strip (целый канальный процессор для речи и пения), Mastering (эквалайзер, мультибенд, имиджер, лимитер, измерители громкости и ассистент), Bit Crusher, Lo-Fi |
 
 Сэмплы Guitar, Bass и Piano и модели усилителей и кабинетов в комплект не входят: плагины предложат скачать бесплатные наборы с открытыми лицензиями, либо укажите свою папку.
 
@@ -62,7 +62,7 @@
 Скачайте `.deb` на странице [Releases](../../releases) (собрано и проверено на Ubuntu 26.04; звук идёт через JACK, на PipeWire — через `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.9.0.alpha_amd64.deb
+sudo apt install ./redwing_0.9.1.alpha_amd64.deb
 redwing
 ```
 

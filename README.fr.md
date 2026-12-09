@@ -12,7 +12,7 @@ Pistes audio et MIDI, console de mixage, piano roll, hébergement VST3 et un ens
 
 <p align="center">
   <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-orange">
-  <img alt="Version 0.9.0-alpha" src="https://img.shields.io/badge/version-0.9.0--alpha-blue">
+  <img alt="Version 0.9.1-alpha" src="https://img.shields.io/badge/version-0.9.1--alpha-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -31,7 +31,7 @@ Pistes audio et MIDI, console de mixage, piano roll, hébergement VST3 et un ens
 - **Outils de mixage** : console avec envois et graphe de routage, automation (Trim / Read / Touch / Latch / Write), un **Mix doctor** qui mesure le volume, les crêtes, la phase et le masquage et propose des corrections réversibles, équilibrage automatique, comparaison avec une référence.
 - **Hébergement VST3** : effets et instruments sur n'importe quelle piste, fenêtre de chaîne FX à la Reaper, état enregistré avec la session.
 - **Intelligence audio, en local** : détection d'accords, audio vers MIDI (Basic Pitch), séparation en stems (Demucs), Smart Tempo. Rien ne quitte votre machine.
-- **Ses propres plugins** : 34 effets et instruments dans le même style doux, utilisables dans n'importe quel hôte VST3 (voir ci-dessous).
+- **Ses propres plugins** : 35 effets et instruments dans le même style doux, utilisables dans n'importe quel hôte VST3 (voir ci-dessous).
 - **Contrôle à distance** : `redwing --api` permet à un script ou à un assistant IA de tout piloter via une API HTTP locale protégée par jeton ([docs/API.md](docs/API.md)).
 - **Thèmes clair et sombre**, les raccourcis par défaut de Reaper (tous reconfigurables), des sessions qui sont de simples dossiers.
 
@@ -54,7 +54,7 @@ Construits avec Redwing et installés avec lui, comme des VST3 ordinaires (tout 
 | **Amplis et saturation** | Amp Sim (modèles NAM), Tube Amp (quatre têtes high-gain à circuits modélisés), Cab Sim, Overdrive, Fuzz, Tuner |
 | **Dynamique et égaliseurs** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
 | **Espace et modulation** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer |
-| **Autres** | Vocal Strip (une tranche de console complète pour la voix parlée et chantée), Bit Crusher, Lo-Fi |
+| **Autres** | Vocal Strip (une tranche de console complète pour la voix parlée et chantée), Mastering (égaliseur, multibande, imageur, limiteur, mesures de sonie et un assistant), Bit Crusher, Lo-Fi |
 
 Les échantillons Guitar, Bass et Piano ainsi que les modèles d'ampli et de baffle ne sont pas inclus : les plugins proposent de télécharger des jeux gratuits sous licence ouverte, ou vous indiquez votre propre dossier.
 
@@ -62,7 +62,7 @@ Les échantillons Guitar, Bass et Piano ainsi que les modèles d'ampli et de baf
 Téléchargez le `.deb` depuis la page [Releases](../../releases) (construit et testé sur Ubuntu 26.04 ; le son passe par JACK, sous PipeWire par `pipewire-jack`) :
 
 ```bash
-sudo apt install ./redwing_0.9.0.alpha_amd64.deb
+sudo apt install ./redwing_0.9.1.alpha_amd64.deb
 redwing
 ```
 

@@ -170,3 +170,4 @@ daw_simple(TransientShaper "Transient Shaper" Trs1 FALSE Fx Dynamics)
 
 add_subdirectory(Synth)
 add_subdirectory(Drums)
+add_subdirectory(Mastering)
