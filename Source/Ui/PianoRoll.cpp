@@ -745,6 +745,53 @@ void PianoRoll::mouseDoubleClick (const juce::MouseEvent& e)
     app.project.sendClips();
 }
 
+void PianoRoll::copyNotes (bool cut)
+{
+    auto* c = clip();
+    if (c == nullptr || selection.empty())
+        return;
+    noteClipboard.clear();
+    double first = 1.0e12;
+    for (int i : selection)
+        first = juce::jmin (first, c->notes[(size_t) i].start);
+    for (int i : selection)
+    {
+        noteClipboard.push_back (c->notes[(size_t) i]);
+        noteClipboard.back().start -= first;
+    }
+    if (app.notify)
+        app.notify (juce::String ((int) noteClipboard.size()) + TRANS (" note(s) copied"));
+    if (! cut)
+        return;
+    app.project.checkpoint();
+    for (auto it = selection.rbegin(); it != selection.rend(); ++it)
+        c->notes.erase (c->notes.begin() + *it);
+    selection.clear();
+    app.project.sendClips();
+}
+
+void PianoRoll::pasteNotes()
+{
+    auto* c = clip();
+    if (c == nullptr || noteClipboard.empty())
+        return;
+    double at = app.engine->getPositionSeconds() - c->start;   // at the cursor; with the cursor outside the clip, at the left edge of the view
+    if (at < 0.0 || at > c->length)
+        at = scrollSec;
+    at = juce::jmax (0.0, snapped (at, false));
+    app.project.checkpoint();
+    selection.clear();
+    for (auto n : noteClipboard)
+    {
+        n.start += at;
+        c->notes.push_back (n);
+        selection.insert ((int) c->notes.size() - 1);
+    }
+    primaryIndex = -1;
+    finishEdit();
+    app.project.sendClips();
+}
+
 void PianoRoll::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
     if (e.mods.isCtrlDown())
@@ -782,6 +829,22 @@ bool PianoRoll::keyPressed (const juce::KeyPress& k)
         for (int i = 0; i < (int) c->notes.size(); ++i)
             selection.insert (i);
         repaint();
+        return true;
+    }
+
+    if (k == juce::KeyPress ('c', juce::ModifierKeys::ctrlModifier, 0))
+    {
+        copyNotes (false);
+        return true;
+    }
+    if (k == juce::KeyPress ('x', juce::ModifierKeys::ctrlModifier, 0))
+    {
+        copyNotes (true);
+        return true;
+    }
+    if (k == juce::KeyPress ('v', juce::ModifierKeys::ctrlModifier, 0))
+    {
+        pasteNotes();
         return true;
     }
 

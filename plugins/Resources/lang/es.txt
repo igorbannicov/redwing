@@ -274,6 +274,7 @@ countries: es mx ar
 "No notes in " = "No hay notas en "
 "Nothing to split at the playhead" = "No hay nada que dividir en el cursor"
 " clip(s) copied" = " clip(s) copiados"
+" note(s) copied" = " nota(s) copiada(s)"
 "Select the clips to glue first" = "Primero seleccione los clips a pegar"
 "Glued " = "Pegados: "
 " clip(s). Ctrl+Z undoes it." = " clip(s). Ctrl+Z lo deshace."

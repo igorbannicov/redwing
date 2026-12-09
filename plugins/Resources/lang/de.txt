@@ -274,6 +274,7 @@ countries: de at ch
 "No notes in " = "Keine Noten in "
 "Nothing to split at the playhead" = "Am Abspielzeiger gibt es nichts zu teilen"
 " clip(s) copied" = " Clip(s) kopiert"
+" note(s) copied" = " Note(n) kopiert"
 "Select the clips to glue first" = "Zuerst die Clips zum Kleben wählen"
 "Glued " = "Geklebt: "
 " clip(s). Ctrl+Z undoes it." = " Clip(s). Strg+Z macht es rückgängig."

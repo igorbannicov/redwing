@@ -350,6 +350,7 @@ countries: ru md
 "No notes in " = "Нет нот в "
 "Nothing to split at the playhead" = "На курсоре нечего разрезать"
 " clip(s) copied" = " клип(ов) скопировано"
+" note(s) copied" = " нот(ы) скопировано"
 "Select the clips to glue first" = "Сначала выберите клипы для склейки"
 "Glued " = "Склеено "
 " clip(s). Ctrl+Z undoes it." = " клип(ов). Ctrl+Z отменяет."
