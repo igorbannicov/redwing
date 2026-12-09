@@ -21,7 +21,20 @@ juce::var noteToVar (const Note& n)
     a.add (n.length);
     a.add (n.note);
     a.add (n.velocity);
+    if (n.shape != 0)
+        a.add (n.shape);
     return a;
+}
+
+// [start, length, note, velocity] and, when it is not a rectangle, the shape
+bool noteFromVar (const juce::var& v, Note& note)
+{
+    auto* a = v.getArray();
+    if (a == nullptr || (a->size() != 4 && a->size() != 5))
+        return false;
+    note = { juce::jmax (0.0, (double) (*a)[0]), juce::jmax (0.001, (double) (*a)[1]), juce::jlimit (0, 127, (int) (*a)[2]),
+             juce::jlimit (1, 127, (int) (*a)[3]), a->size() == 5 ? juce::jlimit (0, 2, (int) (*a)[4]) : 0 };
+    return true;
 }
 
 juce::var eqToVar (const std::vector<EqBand>& bands)
@@ -200,15 +213,13 @@ Clip clipFromVar (const juce::var& v, const juce::File& folder)
         std::sort (c.cc.begin(), c.cc.end(), [] (auto& x, auto& y) { return x.time < y.time; });
         if (auto* notes = v["notes"].getArray())
             for (auto& n : *notes)
-                if (auto* a = n.getArray(); a != nullptr && a->size() == 4)
-                    c.notes.push_back ({ juce::jmax (0.0, (double) (*a)[0]), juce::jmax (0.001, (double) (*a)[1]),
-                                         juce::jlimit (0, 127, (int) (*a)[2]), juce::jlimit (1, 127, (int) (*a)[3]) });
+                if (Note note; noteFromVar (n, note))
+                    c.notes.push_back (note);
     }
     else if (auto* notes = v["notes"].getArray())
         for (auto& n : *notes)
-            if (auto* a = n.getArray(); a != nullptr && a->size() == 4)
-                c.notes.push_back ({ juce::jmax (0.0, (double) (*a)[0]), juce::jmax (0.001, (double) (*a)[1]),
-                                     juce::jlimit (0, 127, (int) (*a)[2]), juce::jlimit (1, 127, (int) (*a)[3]) });
+            if (Note note; noteFromVar (n, note))
+                c.notes.push_back (note);
     return c;
 }
 

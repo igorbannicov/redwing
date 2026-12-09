@@ -290,6 +290,7 @@ In the piano roll:
 - **Controller and pitch-bend lanes** draw and erase control changes.
 - **Quantize** snaps notes to the grid.
 - The **grid** list above the notes has triplets too (**1/4T**, **1/8T**, **1/16T**, **1/32T**, and **1/2T**): notes are drawn, snapped and quantized to them.
+- Three **shape** buttons (rectangle, triangle, diamond) change how the selected notes are drawn, or how the next new notes will be: on a drum track they tell, say, an open hi-hat from a closed one. It is a look only (saved with the session), the sound does not change. The **velocity lane** is coloured by velocity, from blue (soft) through green and amber to red (hard).
 - **Humanize** loosens the selected notes (all when none is selected): a random shift of each start (up to the **Timing** value, in ms, either way) and of each velocity (up to **Velocity**), then **Apply**. <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes it back.
 - MIDI clips lying on each other on one track play every note twice or more: the shared part is hatched in red with a **×N** badge, and in the piano roll a note written twice in the same place has a red outline and **×N**.
 - <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd> and <kbd>Ctrl</kbd>+<kbd>V</kbd> copy, cut and paste the selected notes, also into another clip. They are pasted at the playhead (at the left edge of the view when the playhead is outside the clip), on the grid.

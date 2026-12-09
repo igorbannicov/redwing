@@ -18,6 +18,49 @@ juce::String noteName (int note)
     return juce::String (names[note % 12]) + juce::String (note / 12 - 1);
 }
 
+// The outline of a note: a rounded rectangle, a triangle pointing right, or a diamond
+juce::Path notePath (juce::Rectangle<float> r, int shape)
+{
+    juce::Path p;
+    if (shape == 1)
+        p.addTriangle (r.getX(), r.getY(), r.getX(), r.getBottom(), r.getRight(), r.getCentreY());
+    else if (shape == 2)
+        p.addQuadrilateral (r.getX(), r.getCentreY(), r.getCentreX(), r.getY(), r.getRight(), r.getCentreY(), r.getCentreX(), r.getBottom());
+    else
+        p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 3.0f);
+    return p;
+}
+
+// Velocity from cool to hot, as in Reaper: blue, green, amber, red
+juce::Colour velocityColour (int velocity)
+{
+    const auto t = (float) velocity / 127.0f;
+    if (t < 0.4f)  return blue.interpolatedWith (green, t / 0.4f);
+    if (t < 0.75f) return green.interpolatedWith (amber, (t - 0.4f) / 0.35f);
+    return amber.interpolatedWith (red, (t - 0.75f) / 0.25f);
+}
+
+class ShapeButton : public juce::Button
+{
+public:
+    ShapeButton (int s) : juce::Button ({}), shape (s) { setClickingTogglesState (false); }
+
+    void paintButton (juce::Graphics& g, bool highlighted, bool) override
+    {
+        auto r = getLocalBounds().toFloat().reduced (1.0f);
+        if (getToggleState() || highlighted)
+        {
+            g.setColour (orange.withAlpha (getToggleState() ? 0.3f : 0.15f));
+            g.fillRoundedRectangle (r, 4.0f);
+        }
+        g.setColour (ink);
+        g.fillPath (notePath (r.withSizeKeepingCentre (14.0f, 12.0f), shape));
+    }
+
+private:
+    int shape;
+};
+
 // The Humanize settings in a call-out: how far the starts and the velocities may move, and Apply
 class HumanizeBox : public juce::Component
 {
@@ -134,6 +177,28 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
         }), humanize.getScreenBounds(), nullptr);
     };
     addAndMakeVisible (humanize);
+
+    static const char* shapeTips[] { "Rectangle", "Triangle", "Diamond" };
+    for (int i = 0; i < 3; ++i)
+    {
+        shapeButtons[i] = std::make_unique<ShapeButton> (i);
+        shapeButtons[i]->setTooltip (TRANS ("Note shape: ") + TRANS (shapeTips[i]) + TRANS (" (selected notes, or the next new ones)"));
+        shapeButtons[i]->setToggleState (i == 0, juce::dontSendNotification);
+        shapeButtons[i]->onClick = [this, i]
+        {
+            newShape = i;
+            for (int k = 0; k < 3; ++k)
+                shapeButtons[k]->setToggleState (k == i, juce::dontSendNotification);
+            auto* c = clip();
+            if (c == nullptr || selection.empty())
+                return;
+            app.project.checkpoint();
+            for (int n : selection)
+                c->notes[(size_t) n].shape = i;
+            app.project.sendClips();
+        };
+        addAndMakeVisible (*shapeButtons[i]);
+    }
 
     hBar.setAutoHide (false);
     hBar.addListener (this);
@@ -261,6 +326,9 @@ void PianoRoll::setScroll (double sec, int top)
 void PianoRoll::resized()
 {
     auto r = getLocalBounds().removeFromTop (toolbarHeight).reduced (8, 4);
+    for (int i = 2; i >= 0; --i)
+        shapeButtons[i]->setBounds (r.removeFromRight (28));
+    r.removeFromRight (6);
     humanize.setBounds (r.removeFromRight (90));
     r.removeFromRight (6);
     quantize.setBounds (r.removeFromRight (90));
@@ -381,10 +449,12 @@ void PianoRoll::paint (juce::Graphics& g)
             const juce::Rectangle<float> r (xAtTime (n.start), (float) yAtNote (n.note) + 0.5f, juce::jmax (4.0f, (float) (n.length * pps)), (float) noteHeight - 1.0f);
             const bool sel = selection.count ((int) i) > 0;
             const int count = copies[{ n.note, std::llround ((c->start + n.start) * 1000.0) }];
+            const auto shaped = n.shape == 0 ? r : r.withWidth (juce::jmax (r.getWidth(), (float) noteHeight));   // a short hit still shows its shape
+            const auto path = notePath (shaped, n.shape);
             g.setColour (t->colour.withAlpha (0.45f + 0.55f * (float) n.velocity / 127.0f));
-            g.fillRoundedRectangle (r, 3.0f);
+            g.fillPath (path);
             g.setColour (sel ? juce::Colours::white : count > 1 ? red : t->colour.darker (0.5f));
-            g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, sel || count > 1 ? 2.0f : 1.0f);
+            g.strokePath (path, juce::PathStrokeType (sel || count > 1 ? 2.0f : 1.0f));
             if (count > 1 && r.getWidth() >= 24.0f && noteHeight >= 12)
             {
                 g.setColour (red);
@@ -493,7 +563,8 @@ void PianoRoll::paint (juce::Graphics& g)
             auto& n = c->notes[i];
             const float h = (float) (velocityHeight - 10) * (float) n.velocity / 127.0f;
             const float x = xAtTime (n.start);
-            g.setColour (selection.count ((int) i) ? t->colour : t->colour.withAlpha (0.65f));
+            const auto colour = velocityColour (n.velocity);
+            g.setColour (selection.count ((int) i) ? colour : colour.withAlpha (0.7f));
             g.fillRoundedRectangle (x - 1.5f, (float) va.getBottom() - 4.0f - h, 4.0f, h, 1.5f);
             g.fillEllipse (x - 3.5f, (float) va.getBottom() - 7.0f - h, 8.0f, 8.0f);
         }
@@ -835,6 +906,7 @@ void PianoRoll::mouseDoubleClick (const juce::MouseEvent& e)
     n.length = juce::jmax (step, lastLength);
     n.note = juce::jlimit (0, 127, noteAtY (e.y));
     n.velocity = 100;
+    n.shape = newShape;
 
     app.project.checkpoint();
     c->notes.push_back (n);
