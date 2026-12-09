@@ -290,6 +290,7 @@ In the piano roll:
 - **Controller and pitch-bend lanes** draw and erase control changes.
 - **Quantize** snaps notes to the grid.
 - The **grid** list above the notes has triplets too (**1/4T**, **1/8T**, **1/16T**, **1/32T**, and **1/2T**): notes are drawn, snapped and quantized to them.
+- **2nd time signature** (next to **grid**, and also in the transport bar) lays a second time signature over the first, at the same tempo: 4/4 over 7/8, for instance. Its bar lines are drawn in teal (its beats lighter), counted from the start of the song or tempo change, so the two meters drift apart and meet again. It is a project setting, saved with the session, and works on the timeline too. While it is on, notes and clips snap to the nearest line of either grid, and **Quantize** does too.
 - **Humanize** loosens the selected notes (all when none is selected): a random shift of each start (up to the **Timing** value, in ms, either way) and of each velocity (up to **Velocity**), then **Apply**. <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes it back.
 - MIDI clips lying on each other on one track play every note twice or more: the shared part is hatched in red with a **×N** badge, and in the piano roll a note written twice in the same place has a red outline and **×N**.
 - <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd> and <kbd>Ctrl</kbd>+<kbd>V</kbd> copy, cut and paste the selected notes, also into another clip. They are pasted at the playhead (at the left edge of the view when the playhead is outside the clip), on the grid.

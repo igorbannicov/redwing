@@ -1021,6 +1021,8 @@ void Project::reset (const juce::File& newFolder)
     loopEnd = 0.0;   // no region of its own: Repeat loops the whole project
     snap = true;
     gridDiv = 0;
+    polyNum = 0;
+    polyDen = 4;
     metronome = false;
     rippleMode = 0;
     countInBars = 0;
@@ -1155,6 +1157,8 @@ juce::var Project::toVar() const
     o->setProperty ("loopEnd", loopEnd);
     o->setProperty ("snap", snap);
     o->setProperty ("grid", gridDiv);
+    o->setProperty ("polyNum", polyNum);
+    o->setProperty ("polyDen", polyDen);
     o->setProperty ("metronome", metronome);
     o->setProperty ("ripple", rippleMode);
     o->setProperty ("countIn", countInBars);
@@ -1290,6 +1294,8 @@ bool Project::fromVar (const juce::var& v)
     loopStart = loopEnd = 0.0;   // Repeat follows the time selection; an old session's saved region is dropped
     snap = (bool) v["snap"];
     gridDiv = isGridDiv ((int) v["grid"]) ? (int) v["grid"] : 0;
+    polyNum = juce::jlimit (0, 32, (int) v["polyNum"]);
+    polyDen = v.hasProperty ("polyDen") && (int) v["polyDen"] >= 1 && (int) v["polyDen"] <= 32 && ((int) v["polyDen"] & ((int) v["polyDen"] - 1)) == 0 ? (int) v["polyDen"] : 4;
     metronome = (bool) v["metronome"];
     rippleMode = juce::jlimit (0, 2, (int) v["ripple"]);
     countInBars = juce::jlimit (0, 8, (int) v["countIn"]);

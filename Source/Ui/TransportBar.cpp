@@ -61,6 +61,18 @@ TransportBar::TransportBar (AppState& a) : app (a)
         app.project.sendSettings();
     };
     addAndMakeVisible (gridSize);
+    polyGrid.addItem (TRANS ("2nd time signature: off"), 1);   // item id: beats * 100 + note value
+    for (auto [n, d] : commonSignatures())
+        polyGrid.addItem (TRANS ("2nd time signature: ") + juce::String (n) + "/" + juce::String (d), n * 100 + d);
+    polyGrid.setTooltip (TRANS ("A second time signature laid over the first, at the same tempo (4/4 over 7/8). Its bar lines are drawn in teal; things snap to the nearest line of either grid"));
+    polyGrid.onChange = [this]
+    {
+        const int id = polyGrid.getSelectedId();
+        app.project.polyNum = id > 1 ? id / 100 : 0;
+        app.project.polyDen = id > 1 ? id % 100 : 4;
+        app.project.sendSettings();
+    };
+    addAndMakeVisible (polyGrid);
     monitor.onClick = [this] { app.project.monitor = ! app.project.monitor; app.project.sendSettings(); };
 
     bpm.setRange (20.0, 300.0, 0.5);
@@ -199,6 +211,7 @@ void TransportBar::syncButtons()
     metronome.setToggleState (app.project.metronome, juce::dontSendNotification);
     snap.setToggleState (app.project.snap, juce::dontSendNotification);
     gridSize.setSelectedId (juce::jmax (1, app.project.gridDiv), juce::dontSendNotification);
+    polyGrid.setSelectedId (app.project.polyNum > 0 ? app.project.polyNum * 100 + app.project.polyDen : 1, juce::dontSendNotification);
     monitor.setToggleState (app.project.monitor, juce::dontSendNotification);
     timeSig.setButtonText (juce::String (app.project.timeSigNum) + "/" + juce::String (app.project.timeSigDen));
     if (! bpmHeld && std::abs (bpm.getValue() - app.project.bpm) > 1.0e-6)
@@ -365,9 +378,12 @@ void TransportBar::resized()
         if (b == &snap)
         {
             gridSize.setVisible (b->isVisible());
+            polyGrid.setVisible (b->isVisible());
             if (b->isVisible())
             {
                 gridSize.setBounds (r.removeFromLeft (70).withSizeKeepingCentre (70, 24));
+                r.removeFromLeft (4);
+                polyGrid.setBounds (r.removeFromLeft (200).withSizeKeepingCentre (200, 24));
                 r.removeFromLeft (4);
             }
         }

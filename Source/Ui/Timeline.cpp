@@ -708,8 +708,17 @@ double TimelineView::snapped (double t, bool bypass) const
     if (! app.project.snap || bypass)
         return t;
     const double step = gridStep (t);
-    const double from = app.project.tempoAt (t).start;   // the grid starts again at every tempo change
-    return from + std::round ((t - from) / step) * step;
+    const auto seg = app.project.tempoAt (t);
+    const double from = seg.start;   // the grid starts again at every tempo change
+    auto best = from + std::round ((t - from) / step) * step;
+    if (app.project.polyNum > 0)   // the second signature: its beats run from the start of the tempo segment
+    {
+        const double beat = app.project.polyBeat (seg);
+        const auto other = from + std::round ((t - from) / beat) * beat;
+        if (std::abs (other - t) < std::abs (best - t))
+            best = other;
+    }
+    return best;
 }
 
 void TimelineView::setScroll (double sec, int y)
@@ -881,6 +890,20 @@ void TimelineView::paintGrid (juce::Graphics& g, juce::Rectangle<int> area)
                 g.setColour (ink.withAlpha (0.03f));
                 for (int q = 1; q < 4; ++q)
                     g.fillRect (x + (float) (pxBeat * q / 4.0), (float) area.getY(), 1.0f, (float) area.getHeight());
+            }
+        }
+
+        if (app.project.polyNum > 0)   // the second time signature: its bars strong, its beats light when there is room
+        {
+            const double beat = app.project.polyBeat (seg);
+            const bool beats = beat * pps >= 6.0;
+            for (auto k = (juce::int64) std::floor ((juce::jmax (t0, seg.start) - seg.start) / beat); seg.start + (double) k * beat < juce::jmin (t1, seg.end - 1.0e-9); ++k)
+            {
+                const bool bar = k % app.project.polyNum == 0;
+                if (! bar && ! beats)
+                    continue;
+                g.setColour (teal.withAlpha (bar ? 0.6f : 0.25f));
+                g.fillRect (xAtTime (seg.start + (double) k * beat), (float) area.getY(), 1.0f, (float) area.getHeight());
             }
         }
     }
