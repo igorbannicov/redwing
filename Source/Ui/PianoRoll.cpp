@@ -486,7 +486,7 @@ void PianoRoll::paint (juce::Graphics& g)
             const juce::Rectangle<float> r (xAtTime (n.start), (float) yAtNote (n.note) + 0.5f, juce::jmax (4.0f, (float) (n.length * pps)), (float) noteHeight - 1.0f);
             const bool sel = selection.count ((int) i) > 0;
             const int count = copies[{ n.note, std::llround ((c->start + n.start) * 1000.0) }];
-            const auto shaped = n.shape == 0 ? r : r.withWidth (juce::jmax (r.getWidth(), (float) noteHeight));   // a short hit still shows its shape
+            const auto shaped = n.shape == 0 ? r : r.withWidth (r.getHeight());   // a shape keeps its size, whatever the length of the note
             const auto path = notePath (shaped, n.shape);
             g.setColour (t->colour.withAlpha (0.45f + 0.55f * (float) n.velocity / 127.0f));
             g.fillPath (path);
