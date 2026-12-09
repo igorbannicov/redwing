@@ -69,6 +69,8 @@ private:
     juce::ComboBox grid;
     juce::ComboBox poly;   // the project's second time signature (item id = beats * 100 + note value, 1 = off)
     juce::TextButton quantize { TRANS ("Quantize") }, humanize { TRANS ("Humanize") };
+    std::unique_ptr<juce::Button> shapeButtons[3];   // rectangle, triangle, diamond: the look of the selected notes, and of the next new ones
+    int newShape = 0;
     double humanizeMs = 10.0;     // the spread of the note starts, milliseconds either way
     int humanizeVelocity = 10;    // the spread of the velocities either way
     juce::ScrollBar hBar { false };

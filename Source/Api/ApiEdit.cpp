@@ -45,6 +45,7 @@ std::vector<Note> parseNotes (const juce::var& v)
         note.length = juce::jmax (0.01, Api::num (n, "length", 0.25));
         note.note = noteNumber (n["note"]);
         note.velocity = juce::jlimit (1, 127, Api::integer (n, "velocity", 100));
+        note.shape = juce::jlimit (0, 2, Api::integer (n, "shape", 0));
         notes.push_back (note);
     }
     return notes;
@@ -55,7 +56,7 @@ juce::var notesJson (const std::vector<Note>& notes)
     juce::Array<juce::var> list;
     for (size_t i = 0; i < notes.size(); ++i)
         list.add (juce::var (Obj().set ("index", (int) i).set ("start", notes[i].start).set ("length", notes[i].length)
-                                 .set ("note", notes[i].note).set ("velocity", notes[i].velocity)));
+                                 .set ("note", notes[i].note).set ("velocity", notes[i].velocity).set ("shape", notes[i].shape)));
     return juce::var (list);
 }
 
@@ -985,7 +986,7 @@ void registerEditMethods (Api& api)
         return notesJson (midiClip (*self, p).notes);
     });
 
-    api.add ("midi.notes.set", "Replaces all the notes of a MIDI clip. params: clip, notes: [{start, length, note, velocity}]", [self] (const juce::var& p)
+    api.add ("midi.notes.set", "Replaces all the notes of a MIDI clip. params: clip, notes: [{start, length, note, velocity, shape (optional: 0 rectangle, 1 triangle, 2 diamond; how the piano roll draws it)}]", [self] (const juce::var& p)
     {
         auto& c = midiClip (*self, p);
         auto notes = parseNotes (p["notes"]);

@@ -14,6 +14,7 @@ struct Note
 {
     double start = 0.0, length = 0.25;
     int note = 60, velocity = 100;
+    int shape = 0;   // how the piano roll draws it: 0 rectangle, 1 triangle, 2 diamond (a look only, for telling drum hits apart)
 };
 
 // A stretch marker: the sound at src seconds in the file plays pos seconds after the start of the clip. Between two markers the
