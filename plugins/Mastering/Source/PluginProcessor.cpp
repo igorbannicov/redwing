@@ -300,7 +300,7 @@ void MasteringProcessor::setStateInformation(const void* data, int size)
                 for (auto& v : juce::StringArray::fromTokens(extra->getStringAttribute("other"), " ", ""))
                     otherSlot.push_back(v.getFloatValue());
                 const auto path = extra->getStringAttribute("reference");
-                if (juce::File::isAbsolutePath(path) && ! path.startsWith("\\\\") && ! path.startsWith("//") && juce::File(path).existsAsFile())   // a saved state never reaches for a network share
+                if (juce::File::isAbsolutePath(path) && ! juce::File(path).getFullPathName().replaceCharacter('/', '\\').startsWith("\\\\") && juce::File(path).existsAsFile())   // a saved state never reaches for a network share (checked after the path is normalised)
                     loadReference(juce::File(path));
                 xml->removeChildElement(extra, true);
             }
