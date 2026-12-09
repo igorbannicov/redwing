@@ -66,7 +66,9 @@ private:
     juce::Uuid clipId;
     juce::Label title;
     juce::ComboBox grid;
-    juce::TextButton quantize { TRANS ("Quantize") };
+    juce::TextButton quantize { TRANS ("Quantize") }, humanize { TRANS ("Humanize") };
+    double humanizeMs = 10.0;     // the spread of the note starts, milliseconds either way
+    int humanizeVelocity = 10;    // the spread of the velocities either way
     juce::ScrollBar hBar { false };
     juce::StringArray noteNames;   // 128 entries when the instrument names its notes, else empty
     int keyWidth = 62, namesTick = 0;

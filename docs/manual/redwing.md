@@ -285,10 +285,13 @@ A MIDI track holds MIDI clips and an instrument plugin. Arm it and record from a
 
 In the piano roll:
 
-- **Double-click** to draw a note, drag to move it, drag its edge to resize it. **Drag over an empty place** to select the notes inside the rectangle (hold <kbd>Shift</kbd> to add to the selection); the selected notes then move, resize and change velocity together.
+- **Double-click** on an empty place to draw a note, **double-click on a note** to delete it, drag to move it, drag its edge to resize it. **Drag over an empty place** to select the notes inside the rectangle (hold <kbd>Shift</kbd> to add to the selection); the selected notes then move, resize and change velocity together.
 - The **velocity lane** edits how hard each note is played.
 - **Controller and pitch-bend lanes** draw and erase control changes.
 - **Quantize** snaps notes to the grid.
+- The **grid** list above the notes has triplets too (**1/4T**, **1/8T**, **1/16T**, **1/32T**, and **1/2T**): notes are drawn, snapped and quantized to them.
+- **Humanize** loosens the selected notes (all when none is selected): a random shift of each start (up to the **Timing** value, in ms, either way) and of each velocity (up to **Velocity**), then **Apply**. <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes it back.
+- MIDI clips lying on each other on one track play every note twice or more: the shared part is hatched in red with a **×N** badge, and in the piano roll a note written twice in the same place has a red outline and **×N**.
 - <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd> and <kbd>Ctrl</kbd>+<kbd>V</kbd> copy, cut and paste the selected notes, also into another clip. They are pasted at the playhead (at the left edge of the view when the playhead is outside the clip), on the grid.
 - A keyboard on the left plays the track's instrument so you can hear what you draw.
 - When the instrument names its notes (Drums does), the keyboard shows the names: kick, snare and so on.

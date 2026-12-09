@@ -1215,6 +1215,33 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
         }
     }
 
+    // MIDI clips lying on each other play every note twice or more: hatch the shared part and count the clips
+    if (c.type == Clip::Type::midi)
+    {
+        int stacked = 1;
+        for (auto& o : track.clips)
+        {
+            if (o.id == c.id || o.type != Clip::Type::midi || o.end() <= c.start || o.start >= c.end())
+                continue;
+            ++stacked;
+            const auto shared = r.getIntersection ({ xAtTime (o.start), r.getY(), (float) (o.length * pps), r.getHeight() });
+            juce::Graphics::ScopedSaveState s (g);
+            g.reduceClipRegion (shared.toNearestInt());
+            g.setColour (red.withAlpha (0.55f));
+            for (float x = shared.getX() - shared.getHeight(); x < shared.getRight(); x += 7.0f)
+                g.drawLine (x, shared.getBottom(), x + shared.getHeight(), shared.getY(), 1.5f);
+        }
+        if (stacked > 1)
+        {
+            const juce::Rectangle<float> badge (juce::jmax (r.getX(), (float) lanes.getX()) + 3.0f, r.getY() + 3.0f, 30.0f, 15.0f);
+            g.setColour (red);
+            g.fillRoundedRectangle (badge, 3.0f);
+            g.setColour (juce::Colours::white);
+            g.setFont (font (11.0f, true));
+            g.drawText (juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) + juce::String (stacked), badge, juce::Justification::centred);
+        }
+    }
+
     if (c.type == Clip::Type::audio)
         paintStretchMarkers (g, r, c);
 

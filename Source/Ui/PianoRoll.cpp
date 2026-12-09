@@ -17,6 +17,58 @@ juce::String noteName (int note)
     static const char* names[] { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     return juce::String (names[note % 12]) + juce::String (note / 12 - 1);
 }
+
+// The Humanize settings in a call-out: how far the starts and the velocities may move, and Apply
+class HumanizeBox : public juce::Component
+{
+public:
+    HumanizeBox (double ms, int velocity, std::function<void (double, int)> apply) : onApply (std::move (apply))
+    {
+        auto setup = [this] (juce::Slider& s, juce::Label& l, const juce::String& text, double max, double value, const juce::String& suffix)
+        {
+            s.setSliderStyle (juce::Slider::LinearHorizontal);
+            s.setTextBoxStyle (juce::Slider::TextBoxRight, false, 62, 20);
+            s.setRange (0.0, max, 1.0);
+            s.setValue (value, juce::dontSendNotification);
+            s.setTextValueSuffix (suffix);
+            l.setText (text, juce::dontSendNotification);
+            l.setColour (juce::Label::textColourId, ink);
+            addAndMakeVisible (s);
+            addAndMakeVisible (l);
+        };
+        setup (timing, timingLabel, TRANS ("Timing"), 60.0, ms, " ms");
+        setup (velocity_, velocityLabel, TRANS ("Velocity"), 60.0, (double) velocity, "");
+        apply_.setButtonText (TRANS ("Apply"));
+        apply_.onClick = [this]
+        {
+            onApply (timing.getValue(), (int) velocity_.getValue());
+            if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+                box->dismiss();
+        };
+        addAndMakeVisible (apply_);
+        setSize (280, 112);
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (8);
+        auto row = r.removeFromTop (28);
+        timingLabel.setBounds (row.removeFromLeft (62));
+        timing.setBounds (row);
+        r.removeFromTop (4);
+        row = r.removeFromTop (28);
+        velocityLabel.setBounds (row.removeFromLeft (62));
+        velocity_.setBounds (row);
+        r.removeFromTop (6);
+        apply_.setBounds (r.removeFromRight (90));
+    }
+
+private:
+    juce::Slider timing, velocity_;
+    juce::Label timingLabel, velocityLabel;
+    juce::TextButton apply_;
+    std::function<void (double, int)> onApply;
+};
 }
 
 PianoRoll::PianoRoll (AppState& a) : app (a)
@@ -27,8 +79,12 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
     title.setFont (font (14.0f, true));
     addAndMakeVisible (title);
 
-    for (int d = 2; d <= 64; d *= 2)
-        grid.addItem ("1/" + juce::String (d), d);   // item id: the divisor
+    for (int d = 2; d <= 64; d *= 2)   // item id: the divisor; a triplet note is 2/3 of the straight one, so its divisor is 3/2 of it
+    {
+        grid.addItem ("1/" + juce::String (d), d);
+        if (d <= 32)
+            grid.addItem ("1/" + juce::String (d) + "T", d * 3 / 2);
+    }
     grid.setSelectedId (16, juce::dontSendNotification);
     grid.setTooltip (TRANS ("Grid"));
     grid.onChange = [this]
@@ -53,6 +109,31 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
         app.project.sendClips();
     };
     addAndMakeVisible (quantize);
+
+    humanize.setTooltip (TRANS ("Loosen the selected notes (or all): a random shift of the start and of the velocity"));
+    humanize.onClick = [this]
+    {
+        juce::CallOutBox::launchAsynchronously (std::make_unique<HumanizeBox> (humanizeMs, humanizeVelocity, [this, safe = juce::Component::SafePointer<PianoRoll> (this)] (double ms, int velocity)
+        {
+            auto* c = safe != nullptr ? clip() : nullptr;
+            if (c == nullptr)
+                return;
+            humanizeMs = ms;
+            humanizeVelocity = velocity;
+            app.project.checkpoint();
+            juce::Random random;
+            for (size_t i = 0; i < c->notes.size(); ++i)
+                if (selection.empty() || selection.count ((int) i))
+                {
+                    auto& n = c->notes[i];
+                    n.start = juce::jmax (0.0, n.start + (random.nextDouble() * 2.0 - 1.0) * ms * 0.001);
+                    n.velocity = juce::jlimit (1, 127, n.velocity + (int) std::lround ((random.nextDouble() * 2.0 - 1.0) * velocity));
+                }
+            finishEdit();
+            app.project.sendClips();
+        }), humanize.getScreenBounds(), nullptr);
+    };
+    addAndMakeVisible (humanize);
 
     hBar.setAutoHide (false);
     hBar.addListener (this);
@@ -180,6 +261,8 @@ void PianoRoll::setScroll (double sec, int top)
 void PianoRoll::resized()
 {
     auto r = getLocalBounds().removeFromTop (toolbarHeight).reduced (8, 4);
+    humanize.setBounds (r.removeFromRight (90));
+    r.removeFromRight (6);
     quantize.setBounds (r.removeFromRight (90));
     r.removeFromRight (6);
     grid.setBounds (r.removeFromRight (80));
@@ -285,15 +368,29 @@ void PianoRoll::paint (juce::Graphics& g)
         g.setColour (ink.withAlpha (0.1f));
         g.fillRect (endX, (float) area.getY(), (float) area.getRight() - endX, (float) area.getHeight());
 
+        // A note written twice at the same place (in this clip, or in a MIDI clip lying on it) plays louder: mark it
+        std::map<std::pair<int, juce::int64>, int> copies;
+        for (auto& o : t->clips)
+            if (o.type == Clip::Type::midi && o.end() > c->start && o.start < c->end())
+                for (auto& n : o.notes)
+                    ++copies[{ n.note, std::llround ((o.start + n.start) * 1000.0) }];
+
         for (size_t i = 0; i < c->notes.size(); ++i)
         {
             auto& n = c->notes[i];
             const juce::Rectangle<float> r (xAtTime (n.start), (float) yAtNote (n.note) + 0.5f, juce::jmax (4.0f, (float) (n.length * pps)), (float) noteHeight - 1.0f);
             const bool sel = selection.count ((int) i) > 0;
+            const int count = copies[{ n.note, std::llround ((c->start + n.start) * 1000.0) }];
             g.setColour (t->colour.withAlpha (0.45f + 0.55f * (float) n.velocity / 127.0f));
             g.fillRoundedRectangle (r, 3.0f);
-            g.setColour (sel ? juce::Colours::white : t->colour.darker (0.5f));
-            g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, sel ? 2.0f : 1.0f);
+            g.setColour (sel ? juce::Colours::white : count > 1 ? red : t->colour.darker (0.5f));
+            g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, sel || count > 1 ? 2.0f : 1.0f);
+            if (count > 1 && r.getWidth() >= 24.0f && noteHeight >= 12)
+            {
+                g.setColour (red);
+                g.setFont (font (10.0f, true));
+                g.drawText (juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) + juce::String (count), r.reduced (3.0f, 0.0f), juce::Justification::centredRight);
+            }
         }
     }
 
@@ -720,8 +817,17 @@ void PianoRoll::finishEdit()
 void PianoRoll::mouseDoubleClick (const juce::MouseEvent& e)
 {
     auto* c = clip();
-    if (c == nullptr || ! notesArea().contains (e.getPosition()) || hitNote (e.getPosition()) >= 0)
+    if (c == nullptr || ! notesArea().contains (e.getPosition()))
         return;
+
+    if (const int hit = hitNote (e.getPosition()); hit >= 0)   // a double click on a note deletes it
+    {
+        app.project.checkpoint();
+        c->notes.erase (c->notes.begin() + hit);
+        selection.clear();
+        app.project.sendClips();
+        return;
+    }
 
     const double step = gridStep();
     Note n;
