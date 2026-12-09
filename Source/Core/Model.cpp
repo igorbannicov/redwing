@@ -186,8 +186,9 @@ Clip clipFromVar (const juce::var& v, const juce::File& folder)
     c.start = v["start"];
     c.length = v["length"];
     c.offset = v["offset"];
-    c.loopLength = juce::jmax (0.0, (double) v["loopLength"]);
-    c.loopOrigin = c.loopLength > 0.0 ? (double) v["loopOrigin"] : 0.0;
+    const double loopLength = v["loopLength"], loopOrigin = v["loopOrigin"];
+    c.loopLength = std::isfinite (loopLength) && loopLength >= 0.02 ? loopLength : 0.0;   // a session file is not trusted
+    c.loopOrigin = c.loopLength > 0.0 && std::isfinite (loopOrigin) ? juce::jlimit (-1.0e6, 1.0e6, loopOrigin) : 0.0;
     c.gain = (float) (double) v["gain"];
     c.fadeIn = v["fadeIn"];
     c.fadeOut = v["fadeOut"];
@@ -277,13 +278,13 @@ double Envelope::valueAt (double t) const
 std::vector<Note> Clip::repeatedNotes() const
 {
     std::vector<Note> copies;
-    if (type != Type::midi || loopLength < 0.02)
+    if (type != Type::midi || loopLength < 0.02 || notes.empty())
         return copies;
-    for (int k = 1; loopOrigin + k * loopLength < length && copies.size() < 200000; ++k)
+    for (juce::int64 k = 1; k < 100000 && loopOrigin + (double) k * loopLength < length && copies.size() < 200000; ++k)   // bounded: a session file can say anything
         for (auto n : notes)
             if (n.start >= loopOrigin - 1.0e-9 && n.start < loopOrigin + loopLength - 1.0e-9)
             {
-                n.start += k * loopLength;
+                n.start += (double) k * loopLength;
                 if (n.start >= 0.0 && n.start < length)
                     copies.push_back (n);
             }
@@ -293,13 +294,13 @@ std::vector<Note> Clip::repeatedNotes() const
 std::vector<CcEvent> Clip::repeatedCc() const
 {
     std::vector<CcEvent> copies;
-    if (type != Type::midi || loopLength < 0.02)
+    if (type != Type::midi || loopLength < 0.02 || cc.empty())
         return copies;
-    for (int k = 1; loopOrigin + k * loopLength < length && copies.size() < 200000; ++k)
+    for (juce::int64 k = 1; k < 100000 && loopOrigin + (double) k * loopLength < length && copies.size() < 200000; ++k)
         for (auto e : cc)
             if (e.time >= loopOrigin - 1.0e-9 && e.time < loopOrigin + loopLength - 1.0e-9)
             {
-                e.time += k * loopLength;
+                e.time += (double) k * loopLength;
                 if (e.time >= 0.0 && e.time < length)
                     copies.push_back (e);
             }
