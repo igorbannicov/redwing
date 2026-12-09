@@ -57,6 +57,7 @@ private:
     TempoSegment segment() const { auto* c = clip(); return app.project.tempoAt (c != nullptr ? c->start : 0.0); }   // the tempo the clip lives in
     double snapped (double t, bool bypass) const;
     int hitNote (juce::Point<int> p) const;   // index or -1
+    juce::Rectangle<float> noteRect (const Note& n) const;   // where a note is drawn and hit: a shape keeps its size, centred on the start
     void setScroll (double sec, int top);
     void preview (int note, bool on);
     void finishEdit();

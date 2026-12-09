@@ -382,6 +382,14 @@ void PianoRoll::timerCallback()
     }
 }
 
+juce::Rectangle<float> PianoRoll::noteRect (const Note& n) const
+{
+    const float y = (float) yAtNote (n.note), height = (float) noteHeight - 1.0f;
+    if (n.shape == 0)
+        return { xAtTime (n.start), y, juce::jmax (4.0f, (float) (n.length * pps)), height };
+    return { xAtTime (n.start) - height * 0.5f, y, height, height };
+}
+
 int PianoRoll::hitNote (juce::Point<int> p) const
 {
     auto* c = clip();
@@ -390,8 +398,7 @@ int PianoRoll::hitNote (juce::Point<int> p) const
     for (int i = (int) c->notes.size() - 1; i >= 0; --i)
     {
         auto& n = c->notes[(size_t) i];
-        const juce::Rectangle<float> r (xAtTime (n.start), (float) yAtNote (n.note), juce::jmax (4.0f, (float) (n.length * pps)), (float) noteHeight - 1.0f);
-        if (r.contains (p.toFloat()))
+        if (noteRect (n).contains (p.toFloat()))
             return i;
     }
     return -1;
@@ -483,11 +490,10 @@ void PianoRoll::paint (juce::Graphics& g)
         for (size_t i = 0; i < c->notes.size(); ++i)
         {
             auto& n = c->notes[i];
-            const juce::Rectangle<float> r (xAtTime (n.start), (float) yAtNote (n.note) + 0.5f, juce::jmax (4.0f, (float) (n.length * pps)), (float) noteHeight - 1.0f);
+            const auto r = noteRect (n).translated (0.0f, 0.5f);
             const bool sel = selection.count ((int) i) > 0;
             const int count = copies[{ n.note, std::llround ((c->start + n.start) * 1000.0) }];
-            const auto shaped = n.shape == 0 ? r : r.withWidth (r.getHeight());   // a shape keeps its size, whatever the length of the note
-            const auto path = notePath (shaped, n.shape);
+            const auto path = notePath (r, n.shape);
             g.setColour (t->colour.withAlpha (0.45f + 0.55f * (float) n.velocity / 127.0f));
             g.fillPath (path);
             g.setColour (sel ? juce::Colours::white : count > 1 ? red : t->colour.darker (0.5f));
@@ -702,7 +708,7 @@ void PianoRoll::mouseDown (const juce::MouseEvent& e)
 
     const auto r = juce::Rectangle<float> (xAtTime (c->notes[(size_t) idx].start), (float) yAtNote (c->notes[(size_t) idx].note),
                                            juce::jmax (4.0f, (float) (c->notes[(size_t) idx].length * pps)), (float) noteHeight);
-    drag = ((float) p.x > r.getRight() - 6.0f && r.getWidth() > 12.0f) ? Drag::resize : Drag::move;
+    drag = ((float) p.x > r.getRight() - 6.0f && r.getWidth() > 12.0f && c->notes[(size_t) idx].shape == 0) ? Drag::resize : Drag::move;
     primaryIndex = idx;
     grabTime = timeAtX ((float) p.x);
     grabNote = noteAtY (p.y);
@@ -748,7 +754,7 @@ void PianoRoll::mouseDrag (const juce::MouseEvent& e)
             for (size_t i = 0; i < c->notes.size(); ++i)
             {
                 auto& n = c->notes[i];
-                const juce::Rectangle<int> r ((int) xAtTime (n.start), yAtNote (n.note), juce::jmax (4, (int) (n.length * pps)), noteHeight);
+                const auto r = noteRect (n).toNearestInt();
                 if (r.intersects (marquee))
                     selection.insert ((int) i);
             }
