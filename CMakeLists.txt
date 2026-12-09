@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(Redwing VERSION 0.9.1 LANGUAGES C CXX)
-set(REDWING_VERSION "0.9.1-alpha")   # shown to people (About, API, package); PROJECT_VERSION is the numeric part the plugin formats need
+project(Redwing VERSION 0.9.2 LANGUAGES C CXX)
+set(REDWING_VERSION "0.9.2-alpha")   # shown to people (About, API, package); PROJECT_VERSION is the numeric part the plugin formats need
 
 # Redwing: a multitrack DAW (audio + MIDI + VST3 hosting) on JUCE 8, with the same soft look as our plugins.
 set(CMAKE_CXX_STANDARD 20)
