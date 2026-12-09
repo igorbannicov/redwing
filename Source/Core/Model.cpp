@@ -590,6 +590,20 @@ Track& Project::addOutputTrack (const juce::Uuid& source, int bus, const juce::S
     return *findTrack (id);
 }
 
+bool Project::setOutputFeed (const juce::Uuid& trackId, const juce::Uuid& source, int bus)
+{
+    auto* t = findTrack (trackId);
+    if (t == nullptr || (! source.isNull() && (findTrack (source) == nullptr || ! canRoute (source, trackId))))
+        return false;
+    checkpoint();
+    if (auto* src = findTrack (source))   // a send would add the whole instrument on top of the one output
+        std::erase_if (src->sends, [&] (auto& s) { return s.dest == trackId; });
+    t->fedBy = source;
+    t->fedBus = source.isNull() ? 0 : bus;
+    sendStructure();
+    return true;
+}
+
 Track& Project::addDrumKit()
 {
     checkpoint();

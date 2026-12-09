@@ -359,6 +359,23 @@ void TrackHeader::showMenu()
     }
     if (! outputs.isEmpty())
         menu.addSubMenu (TRANS ("New track for an instrument output"), outputMenu);
+    std::vector<std::pair<juce::Uuid, int>> feeds;   // every instrument output this track could play
+    juce::PopupMenu feedMenu;
+    for (auto& other : app.project.tracks)
+    {
+        if (other->id == trackId)
+            continue;
+        const auto names = app.engine->extraOutputs (other->id);
+        for (int i = 0; i < names.size(); ++i)
+        {
+            const bool current = t->fedBy == other->id && t->fedBus == i + 1;
+            feeds.push_back ({ other->id, i + 1 });
+            feedMenu.addItem (9000 + (int) feeds.size() - 1, other->name + ": " + names[i],
+                              current || app.project.canRoute (other->id, trackId), current);
+        }
+    }
+    if (! feeds.empty())
+        menu.addSubMenu (TRANS ("Play an instrument output on this track"), feedMenu);
     juce::PopupMenu folders;
     for (auto& other : app.project.tracks)
         if (other->id != trackId && ! app.project.isInside (*other, trackId))
@@ -373,14 +390,20 @@ void TrackHeader::showMenu()
         menu.addItem (31, TRANS ("Delete track with the tracks inside"));
 
     const auto id = trackId;
-    menu.showMenuAsync ({}, [this, id, outputs, safe = juce::Component::SafePointer<TrackHeader> (this)] (int result)
+    menu.showMenuAsync ({}, [this, id, outputs, feeds, safe = juce::Component::SafePointer<TrackHeader> (this)] (int result)
     {
         if (safe == nullptr)
             return;
         auto* tr = app.project.findTrack (id);
         if (tr == nullptr || result == 0)
             return;
-        if (result >= 8000)
+        if (result >= 9000)
+        {
+            const auto [source, bus] = feeds[(size_t) (result - 9000)];
+            const bool current = tr->fedBy == source && tr->fedBus == bus;   // picking the ticked one takes it away
+            app.project.setOutputFeed (id, current ? juce::Uuid::null() : source, bus);
+        }
+        else if (result >= 8000)
             app.project.addOutputTrack (id, result - 8000 + 1, outputs[result - 8000]);
         else if (result == 1)
             nameLabel.showEditor();

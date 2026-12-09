@@ -500,6 +500,24 @@ void registerEditMethods (Api& api)
         return oneTrack (*self, t);
     });
 
+    api.add ("track.setOutputSource", "Makes an existing track play one extra output of another track's instrument. params: track, from (with the instrument), output (2 = its second output, 0 = none). Returns the track",
+             [self] (const juce::var& p)
+    {
+        auto& t = self->realTrack (p);
+        const int output = Api::integer (p, "output", 0);
+        juce::Uuid source = juce::Uuid::null();
+        if (output != 0)
+        {
+            source = self->realTrack (p, "from").id;
+            const auto names = self->app.engine->extraOutputs (source);
+            if (output < 2 || output - 1 > names.size())
+                throw ApiError ("The track's instrument has no such output (it has " + juce::String (names.size() + 1) + ")");
+        }
+        if (! self->app.project.setOutputFeed (t.id, source, output - 1))
+            throw ApiError ("That would make a loop");
+        return oneTrack (*self, t);
+    });
+
     api.add ("drumkit.add", "A \"Drums\" folder with a track for every drum of a multitrack kit", [self] (const juce::var&)
     {
         auto& folder = self->app.project.addDrumKit();

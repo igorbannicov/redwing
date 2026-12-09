@@ -545,6 +545,7 @@ countries: ru md
 "Make a summing stack with this track (drag more tracks onto it)" = "Сделать суммирующий стек с этой дорожкой (перетащите в него другие)"
 "Add track inside (folder)" = "Добавить дорожку внутрь (папка)"
 "New track for an instrument output" = "Новая дорожка для выхода инструмента"
+"Play an instrument output on this track" = "Играть на этой дорожке выход инструмента"
 "Move into folder" = "Переместить в папку"
 "Take out of folder" = "Вынуть из папки"
 "Delete track" = "Удалить дорожку"

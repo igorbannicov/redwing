@@ -375,6 +375,12 @@ int runChecks (const juce::File& logFile)
         rep.check (fed.fedBy == a.id && fed.fedBus == 2 && ! project.canRoute (fedId, a.id), "a track for an instrument output cannot feed back");
         project.undo();
         project.checkpoint();
+        project.addSend (a.id, b.id);
+        rep.check (project.setOutputFeed (b.id, a.id, 1) && b.fedBy == a.id && a.sends.empty() && ! project.setOutputFeed (a.id, b.id, 1),
+                   "an existing track takes an instrument output in place of the send, without a loop");
+        project.undo();
+        project.undo();
+        project.checkpoint();
         project.setFolder (b.id, a.id);
         rep.check (project.undo() && b.parent.isNull() && b.out.kind == Output::Kind::master, "undo takes a track out of the folder it was moved into");
 
