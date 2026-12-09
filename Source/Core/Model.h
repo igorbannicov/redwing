@@ -82,6 +82,15 @@ struct Clip
     bool showChords = false;              // midi: the chords are read from its notes (until one is edited by hand)
     bool processed() const { return ! stretch.empty() || std::abs (pitch) > 1.0e-6; }   // plays a rendered copy (Project::stretchFile)
 
+    // Looping, as Reaper's "loop source": a clip pulled out past the end of what it holds repeats it.
+    // Audio: loopLength > 0 means the file repeats from its start (the clip is then not stretched or pitched).
+    // MIDI: the notes that begin in [loopOrigin, loopOrigin + loopLength) (clip seconds) repeat every loopLength seconds.
+    double loopLength = 0.0, loopOrigin = 0.0;
+    bool audioLoops() const { return type == Type::audio && loopLength > 0.0 && ! processed(); }
+    std::vector<Note> repeatedNotes() const;       // MIDI: the copies of the pattern after the first, inside the clip (not stored in notes)
+    std::vector<CcEvent> repeatedCc() const;
+    void bakeLoop();                               // MIDI: the copies become real notes, the clip stops looping
+
     double end() const { return start + length; }
     double sourceAt (double pos) const;
     double posAt (double src) const;      // audio: where in the clip (seconds after its start) the sound at src seconds of the file plays   // audio: seconds in the file that play pos seconds after the clip start

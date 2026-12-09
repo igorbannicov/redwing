@@ -640,23 +640,36 @@ std::shared_ptr<TrackRT> Engine::buildTrackRT (const std::vector<Clip>& clips)
             r.media = media.get (stretched.existsAsFile() ? stretched : c.file);
             if (stretched.existsAsFile())
                 r.offset = 0.0;
+            r.loop = c.audioLoops();
         }
         else
-            for (auto& n : c.notes)
+        {
+            auto addNote = [&] (const Note& n)
             {
                 const auto on = (juce::int64) std::llround ((c.start + n.start) * sr);
                 if (on >= r.end)
-                    continue;
+                    return;
                 const auto off = juce::jmin (r.end, on + juce::jmax<juce::int64> (1, (juce::int64) std::llround (n.length * sr)));
                 r.notes.push_back ({ on, off, n.note, n.velocity });
-            }
+            };
+            for (auto& n : c.notes)
+                addNote (n);
+            for (auto& n : c.repeatedNotes())   // a clip pulled out past its pattern repeats it
+                addNote (n);
+        }
         if (c.type == Clip::Type::midi)
-            for (auto& e : c.cc)
+        {
+            auto addCc = [&] (const CcEvent& e)
             {
                 const auto at = (juce::int64) std::llround ((c.start + e.time) * sr);
                 if (at < r.end)
                     r.ccs.push_back ({ at, e.controller, e.value });
-            }
+            };
+            for (auto& e : c.cc)
+                addCc (e);
+            for (auto& e : c.repeatedCc())
+                addCc (e);
+        }
         rtTrack->clips.push_back (std::move (r));
     }
 

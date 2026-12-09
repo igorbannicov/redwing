@@ -1257,7 +1257,27 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
                 if (m->ready)
                 {
                     g.setColour ((dark ? colour.brighter (0.5f) : colour.darker (0.55f)).withAlpha (0.9f));
-                    if (rendered || ! c.processed())
+                    if (c.audioLoops())   // the file again and again: each repeat drawn from its start, with a mark where it begins
+                    {
+                        const double period = (double) m->length / m->rate;
+                        const double dt1 = timeAtX (xb) - c.start;
+                        for (double a = timeAtX (xa) - c.start; a < dt1;)
+                        {
+                            const double k = std::floor ((c.offset + a) / period);
+                            const double wrap = (k + 1.0) * period - c.offset;
+                            const double b = juce::jmin (dt1, wrap);
+                            const float x0 = xAtTime (c.start + a), x1 = xAtTime (c.start + b);
+                            if (x1 - x0 >= 0.5f)
+                                m->draw (g, juce::Rectangle<float> (x0, body.getY(), x1 - x0, body.getHeight()).toNearestInt(),
+                                         (c.offset + a - k * period) * m->rate, (c.offset + b - k * period) * m->rate, juce::jmin (c.gain, 8.0f));
+                            if (wrap < dt1 && wrap < c.length)
+                                g.fillRect (xAtTime (c.start + wrap), body.getY(), 1.0f, body.getHeight());
+                            if (b <= a)
+                                break;
+                            a = b;
+                        }
+                    }
+                    else if (rendered || ! c.processed())
                     {
                         const double base = rendered ? 0.0 : c.offset;
                         const double from = (base + (timeAtX (xa) - c.start)) * m->rate;
@@ -1303,6 +1323,18 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
                 {
                     const float nx = xAtTime (c.start + n.start), nw = juce::jmax (2.0f, (float) (n.length * pps));
                     g.fillRect (nx, body.getBottom() - (float) (n.note - lo + 1) * h, nw, juce::jmax (1.5f, h - 1.0f));
+                }
+                if (c.loopLength > 0.0)   // the repeats of the pattern, and a mark where each begins
+                {
+                    g.setColour (colour.darker (0.55f).withAlpha (0.8f));
+                    for (auto& n : c.repeatedNotes())
+                    {
+                        const float nx = xAtTime (c.start + n.start), nw = juce::jmax (2.0f, (float) (n.length * pps));
+                        g.fillRect (nx, body.getBottom() - (float) (n.note - lo + 1) * h, nw, juce::jmax (1.5f, h - 1.0f));
+                    }
+                    g.setColour (ink.withAlpha (0.35f));
+                    for (int k = 1; c.loopOrigin + k * c.loopLength < c.length && k < 2000; ++k)
+                        g.fillRect (xAtTime (c.start + c.loopOrigin + k * c.loopLength), body.getY(), 1.0f, body.getHeight());
                 }
             }
         }
@@ -1938,7 +1970,9 @@ void TimelineView::mouseDrag (const juce::MouseEvent& e)
             }
             else
             {
+                const auto offsetBefore = c->offset;
                 c->offset = po->offset + delta;   // for the chords
+                c->loopOrigin -= c->offset - offsetBefore;   // the pattern of a looping clip stays where it was
                 c->notes = po->notes;
                 for (auto& n : c->notes)
                     n.start -= delta;
@@ -1978,10 +2012,17 @@ void TimelineView::mouseDrag (const juce::MouseEvent& e)
             }
             double len = snapped (t, e.mods.isAltDown()) - po->start;
             len = juce::jmax (0.02, len);
+            if (c->type == Clip::Type::midi && c->loopLength <= 0.0)   // from now on pulling the clip out repeats what it holds
+            {
+                c->loopLength = po->length;
+                c->loopOrigin = 0.0;
+            }
             if (c->type == Clip::Type::audio)
             {
                 auto m = app.media.get (c->file);
-                if (m->ready && c->stretch.empty())
+                if (m->ready && ! c->processed())   // past the end of the file the sound starts again
+                    c->loopLength = len > (double) m->length / m->rate - c->offset + 1.0e-6 ? (double) m->length / m->rate : 0.0;
+                else if (m->ready && c->stretch.empty())
                     len = juce::jmin (len, (double) m->length / m->rate - c->offset);
                 else if (m->ready)   // after the last marker the sound plays at its own speed
                     len = juce::jmin (len, c->stretch.back().pos + (double) m->length / m->rate - c->stretch.back().src);

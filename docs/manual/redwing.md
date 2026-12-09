@@ -133,6 +133,8 @@ Three views share the bottom panel; switch with the buttons below it or the **Vi
 
 Click a clip to select it, <kbd>Shift</kbd>-click or <kbd>Ctrl</kbd>-click to add to the selection, <kbd>Ctrl</kbd>+<kbd>A</kbd> selects all. Drag a clip to move it in time or onto another track; several selected clips move up and down together. Drag its left or right edge to trim. Hold <kbd>Alt</kbd> while dragging to bypass the grid snap.
 
+**Looping.** As in Reaper's *loop source*, drag the right edge of a clip out past what it holds and it repeats: an audio clip (without stretch markers or pitch change) plays its file again from the start, a MIDI clip repeats its notes and controllers every length it had when you first dragged its edge. A thin line marks where each repeat begins. In the piano roll the repeats are shown dimmed; edit the first one. Drawing a note after the pattern, or splitting the clip, turns the repeats into ordinary notes.
+
 Dropping a clip below the last track puts it on a new track.
 
 ## Split, duplicate, copy, delete

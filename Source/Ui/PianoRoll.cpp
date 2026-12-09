@@ -480,6 +480,16 @@ void PianoRoll::paint (juce::Graphics& g)
         g.setColour (ink.withAlpha (0.1f));
         g.fillRect (endX, (float) area.getY(), (float) area.getRight() - endX, (float) area.getHeight());
 
+        if (c->loopLength > 0.0)   // a clip pulled out past its pattern: the repeats are shown dimmed, edit the first one
+        {
+            g.setColour (ink.withAlpha (0.25f));
+            for (int k = 1; c->loopOrigin + k * c->loopLength < c->length && k < 2000; ++k)
+                g.fillRect (xAtTime (c->loopOrigin + k * c->loopLength), (float) area.getY(), 1.0f, (float) area.getHeight());
+            g.setColour (t->colour.withAlpha (0.25f));
+            for (auto& n : c->repeatedNotes())
+                g.fillPath (notePath (noteRect (n).translated (0.0f, 0.5f), n.shape));
+        }
+
         // A note written twice at the same place (in this clip, or in a MIDI clip lying on it) plays louder: mark it
         std::map<std::pair<int, juce::int64>, int> copies;
         for (auto& o : t->clips)
@@ -952,6 +962,8 @@ void PianoRoll::mouseDoubleClick (const juce::MouseEvent& e)
     n.shape = newShape;
 
     app.project.checkpoint();
+    if (c->loopLength > 0.0 && n.start >= c->loopOrigin + c->loopLength - 1.0e-9)
+        c->bakeLoop();   // a note after the pattern: the repeats become ordinary notes, the clip stops looping
     c->notes.push_back (n);
     selection = { (int) c->notes.size() - 1 };
     previewing = -1;

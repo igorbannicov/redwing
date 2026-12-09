@@ -31,6 +31,7 @@ struct ClipRT
     bool crossfadeIn = false, crossfadeOut = false;   // the fade is a crossfade with a neighbour: equal-power curve
     int fadeInShape = 0, fadeOutShape = 0;
     bool lowPassIn = false, lowPassOut = false;
+    bool loop = false;                // audio: the source file repeats past its end
     juce::uint64 id = 0;
     std::shared_ptr<Media> media;
     struct NoteRT { juce::int64 on, off; int note, velocity; };

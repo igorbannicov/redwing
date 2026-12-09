@@ -109,6 +109,11 @@ juce::var clipToVar (const Clip& c, const juce::File& folder)
     o->setProperty ("start", c.start);
     o->setProperty ("length", c.length);
     o->setProperty ("offset", c.offset);
+    if (c.loopLength > 0.0)
+    {
+        o->setProperty ("loopLength", c.loopLength);
+        o->setProperty ("loopOrigin", c.loopOrigin);
+    }
     o->setProperty ("gain", (double) c.gain);
     o->setProperty ("fadeIn", c.fadeIn);
     o->setProperty ("fadeOut", c.fadeOut);
@@ -181,6 +186,8 @@ Clip clipFromVar (const juce::var& v, const juce::File& folder)
     c.start = v["start"];
     c.length = v["length"];
     c.offset = v["offset"];
+    c.loopLength = juce::jmax (0.0, (double) v["loopLength"]);
+    c.loopOrigin = c.loopLength > 0.0 ? (double) v["loopOrigin"] : 0.0;
     c.gain = (float) (double) v["gain"];
     c.fadeIn = v["fadeIn"];
     c.fadeOut = v["fadeOut"];
@@ -265,6 +272,48 @@ double Envelope::valueAt (double t) const
     if (a.shape == 2)
         f = 0.5 - 0.5 * std::cos (f * juce::MathConstants<double>::pi);
     return a.value + (b.value - a.value) * f;
+}
+
+std::vector<Note> Clip::repeatedNotes() const
+{
+    std::vector<Note> copies;
+    if (type != Type::midi || loopLength < 0.02)
+        return copies;
+    for (int k = 1; loopOrigin + k * loopLength < length && copies.size() < 200000; ++k)
+        for (auto n : notes)
+            if (n.start >= loopOrigin - 1.0e-9 && n.start < loopOrigin + loopLength - 1.0e-9)
+            {
+                n.start += k * loopLength;
+                if (n.start >= 0.0 && n.start < length)
+                    copies.push_back (n);
+            }
+    return copies;
+}
+
+std::vector<CcEvent> Clip::repeatedCc() const
+{
+    std::vector<CcEvent> copies;
+    if (type != Type::midi || loopLength < 0.02)
+        return copies;
+    for (int k = 1; loopOrigin + k * loopLength < length && copies.size() < 200000; ++k)
+        for (auto e : cc)
+            if (e.time >= loopOrigin - 1.0e-9 && e.time < loopOrigin + loopLength - 1.0e-9)
+            {
+                e.time += k * loopLength;
+                if (e.time >= 0.0 && e.time < length)
+                    copies.push_back (e);
+            }
+    return copies;
+}
+
+void Clip::bakeLoop()
+{
+    const auto moreNotes = repeatedNotes();
+    const auto moreCc = repeatedCc();
+    notes.insert (notes.end(), moreNotes.begin(), moreNotes.end());
+    cc.insert (cc.end(), moreCc.begin(), moreCc.end());
+    std::sort (cc.begin(), cc.end(), [] (auto& x, auto& y) { return x.time < y.time; });
+    loopLength = loopOrigin = 0.0;
 }
 
 double Clip::sourceAt (double pos) const
