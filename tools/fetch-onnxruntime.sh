@@ -19,6 +19,8 @@ unzip -qjo "$tmp/ort.nupkg" 'build/native/include/*' -d libs/onnxruntime/include
 unzip -qjo "$tmp/ort.nupkg" 'runtimes/linux-x64/native/*.so' -d libs/onnxruntime/lib
 unzip -qjo "$tmp/ort.nupkg" LICENSE ThirdPartyNotices.txt -d libs/onnxruntime
 
+[ -n "${NO_MODELS:-}" ] && exit 0   # NO_MODELS=1: the library only (CI: the self-check skips the stem model)
+
 hf=9128f6ee0f1b8e333b5b8d12613aefb3bebc249a   # commit of HRSadeghi/demucs-onnx
 for m in htdemucs:abaac48bc8fd55fa672268c8f13228b9b00f52f0c4cd10945048982eca4643bc \
          htdemucs_6s:8bf891f10eb208f6fd945f427c8e348ddddef38069d47b8afb7d4aabc24bc15f; do
