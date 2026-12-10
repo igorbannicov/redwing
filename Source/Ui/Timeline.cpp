@@ -5,6 +5,65 @@ namespace daw
 {
 using namespace theme;
 
+// ============================================================== MasterHeader
+
+MasterHeader::MasterHeader (AppState& a) : app (a)
+{
+    nameLabel.setFont (font (12.0f, true));
+    nameLabel.setText (TRANS ("Master"), juce::dontSendNotification);
+    nameLabel.setInterceptsMouseClicks (false, false);
+    addAndMakeVisible (nameLabel);
+
+    vol.setRange (-60.0, 12.0, 0.1);
+    vol.setSkewFactorFromMidPoint (-12.0);
+    vol.setDoubleClickReturnValue (true, 0.0);
+    vol.setColour (juce::Slider::trackColourId, orange);
+    vol.setTooltip (TRANS ("Master volume (Ctrl+wheel)"));
+    vol.wheelNeedsCtrl = true;
+    vol.onValueChange = [this]
+    {
+        app.project.masterDb = (float) vol.getValue();
+        app.project.sendMix();
+    };
+    addAndMakeVisible (vol);
+
+    fx.setTooltip (TRANS ("Plugins"));
+    fx.setColour (juce::TextButton::buttonOnColourId, orange);
+    fx.onClick = [this] { if (app.openPluginEditor) app.openPluginEditor (Project::masterTrackId(), juce::Uuid::null()); };
+    addAndMakeVisible (fx);
+    addAndMakeVisible (meter);
+    refresh();
+}
+
+void MasterHeader::refresh()
+{
+    vol.setValue (app.project.masterDb, juce::dontSendNotification);
+    const auto count = app.project.masterTrack.plugins.size();
+    fx.setButtonText (count == 0 ? TRANS ("FX") : TRANS ("FX ") + juce::String ((int) count));
+    fx.setToggleState (count > 0, juce::dontSendNotification);
+    repaint();
+}
+
+void MasterHeader::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds().toFloat().reduced (3.0f, 2.0f);
+    raised (g, r, 8.0f);
+    g.setColour (orange);
+    g.fillRect (r.getX(), r.getY(), 3.0f, r.getHeight());
+}
+
+void MasterHeader::resized()
+{
+    auto r = getLocalBounds().reduced (3, 2).withTrimmedLeft (10);
+    meter.setBounds (r.removeFromRight (14).reduced (0, 2));
+    r.removeFromRight (6);
+    r.reduce (2, 1);
+    fx.setBounds (r.removeFromRight (34));
+    r.removeFromRight (3);
+    nameLabel.setBounds (r.removeFromLeft (r.getWidth() * 2 / 5));
+    vol.setBounds (r);
+}
+
 // ============================================================== TrackHeader
 
 TrackHeader::TrackHeader (AppState& a, const juce::Uuid& id) : trackId (id), app (a)
@@ -277,7 +336,7 @@ void TrackHeader::resized()
 
     // inside a half folded folder (or squeezed by Ctrl + wheel): one row with the name, volume, pan and FX
     const bool tiny = getHeight() < 40;
-    rec.setVisible (! tiny);
+    rec.setVisible (true);
     mute.setVisible (! tiny);
     solo.setVisible (! tiny);
     if (tiny)
@@ -289,6 +348,8 @@ void TrackHeader::resized()
         }
         fx.setVisible (true);
         fx.setBounds (r.removeFromRight (34));
+        r.removeFromRight (3);
+        rec.setBounds (r.removeFromRight (r.getHeight()));
         r.removeFromRight (3);
         pan.setVisible (true);
         pan.setBounds (r.removeFromRight (r.getHeight()));
@@ -666,6 +727,7 @@ TimelineView::TimelineView (AppState& a) : app (a)
     headerWidth = juce::jlimit (200, 520, app.props.getUserSettings()->getIntValue ("headerWidth", 230));
     hBar.addListener (this);
     vBar.addListener (this);
+    addChildComponent (masterHeader);
     addAndMakeVisible (hBar);
     addAndMakeVisible (vBar);
     hBar.setAutoHide (false);
@@ -686,7 +748,7 @@ double TimelineView::playhead() const { return app.engine->getPositionSeconds();
 
 juce::Rectangle<int> TimelineView::lanesArea() const
 {
-    return { headerWidth, rulerHeight, juce::jmax (0, getWidth() - headerWidth - barSize), juce::jmax (0, getHeight() - rulerHeight - barSize) };
+    return { headerWidth, lanesTop(), juce::jmax (0, getWidth() - headerWidth - barSize), juce::jmax (0, getHeight() - lanesTop() - barSize) };
 }
 
 int TimelineView::shownEnvelopes (const Track& t) const
@@ -698,7 +760,7 @@ int TimelineView::laneTop (int index) const
 {
     if (app.project.visibleRow (index) < 0)
         return -1000000;   // a track in a closed folder is off the screen
-    int y = rulerHeight - scrollY;
+    int y = lanesTop() - scrollY;
     for (int i = 0; i < index; ++i)
         if (app.project.visibleRow (i) >= 0)
             y += blockHeight (i);
@@ -716,9 +778,9 @@ int TimelineView::contentHeight() const
 
 int TimelineView::trackIndexAt (int y) const   // only the track's own lane, not its envelope lanes
 {
-    if (y < rulerHeight)
+    if (y < lanesTop())
         return -1;
-    int top = rulerHeight - scrollY;
+    int top = lanesTop() - scrollY;
     for (int i = 0; i < (int) app.project.tracks.size(); ++i)
     {
         if (app.project.visibleRow (i) < 0)
@@ -732,7 +794,7 @@ int TimelineView::trackIndexAt (int y) const   // only the track's own lane, not
 
 int TimelineView::trackEdgeAt (juce::Point<int> p) const
 {
-    if (p.y < rulerHeight)
+    if (p.y < lanesTop())
         return -1;
     for (int i = 0; i < (int) app.project.tracks.size(); ++i)
         if (app.project.visibleRow (i) >= 0 && ! app.project.halvedByFolder (*app.project.tracks[(size_t) i]) && std::abs (p.y - (laneTop (i) + trackHeight (i))) <= 3)
@@ -822,6 +884,7 @@ void TimelineView::scrollBarMoved (juce::ScrollBar* bar, double start)
 
 void TimelineView::rebuildHeaders()
 {
+    masterHeader.refresh();
     headers.clear();
     for (auto& t : app.project.tracks)
     {
@@ -836,13 +899,16 @@ void TimelineView::rebuildHeaders()
 void TimelineView::layoutHeaders()
 {
     const auto lanes = lanesArea();
+    masterHeader.setVisible (app.project.showMasterTrack);
+    masterHeader.setBounds (0, rulerHeight, headerWidth - 4, masterRowHeight);
+    masterHeader.toFront (false);   // above the track headers that are scrolled under it
     for (size_t i = 0; i < headers.size(); ++i)
     {
         const int top = laneTop ((int) i);
         const int indent = juce::jmin (3, app.project.depth (*app.project.tracks[i])) * 14;
         const int h = trackHeight ((int) i);
         headers[i]->setBounds (indent, top, headerWidth - 4 - indent, h);
-        headers[i]->setVisible (top + h > rulerHeight && top < lanes.getBottom());
+        headers[i]->setVisible (top + h > lanesTop() && top < lanes.getBottom());
     }
 }
 
@@ -862,6 +928,7 @@ void TimelineView::structureChanged()
 
 void TimelineView::mixChanged()
 {
+    masterHeader.refresh();
     for (auto& h : headers)
         h->refresh();
     repaint();
@@ -870,7 +937,7 @@ void TimelineView::mixChanged()
 void TimelineView::resized()
 {
     hBar.setBounds (headerWidth, getHeight() - barSize, getWidth() - headerWidth - barSize, barSize);
-    vBar.setBounds (getWidth() - barSize, rulerHeight, barSize, getHeight() - rulerHeight - barSize);
+    vBar.setBounds (getWidth() - barSize, lanesTop(), barSize, getHeight() - lanesTop() - barSize);
     setScroll (scrollSec, scrollY);
 }
 
@@ -883,6 +950,7 @@ void TimelineView::timerCallback()
         h->setPeaks (p.first, p.second);
     }
     app.masterPeaks = app.engine->takeMasterPeaks();
+    masterHeader.setPeaks (app.masterPeaks.first, app.masterPeaks.second);
 
     const auto sel = app.hasTimeSelection() ? std::make_pair (app.selStart, app.selEnd) : std::make_pair (0.0, 0.0);
     if (sel != shownSelection)
@@ -1620,6 +1688,13 @@ void TimelineView::paint (juce::Graphics& g)
         }
     }
 
+    if (app.project.showMasterTrack)
+    {
+        g.setColour (juce::Colours::white.withAlpha (dark ? 0.05f : 0.32f));
+        g.fillRect (lanes.getX(), rulerHeight, lanes.getWidth(), masterRowHeight);
+        g.setColour (groove.withAlpha (0.7f));
+        g.fillRect (lanes.getX(), lanesTop() - 1, lanes.getWidth(), 1);
+    }
     paintRuler (g);
 }
 
@@ -2043,7 +2118,7 @@ void TimelineView::mouseUp (const juce::MouseEvent& e)
     if (drag == Drag::takeSwipe)
         takeMouseUp (e);
     if (drag == Drag::move && originals.size() == 1 && e.mouseWasDraggedSinceMouseDown()
-        && lanesArea().contains (e.getPosition()) && e.y - rulerHeight + scrollY >= contentHeight())
+        && lanesArea().contains (e.getPosition()) && e.y - lanesTop() + scrollY >= contentHeight())
     {
         // dropped below the last track: the clip goes to a new track
         const auto clipId = primary;
@@ -2160,8 +2235,8 @@ void TimelineView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseW
         laneHeight = juce::jlimit (24, 260, (int) std::round (laneHeight * (w.deltaY > 0 ? 1.1 : 1.0 / 1.1)));
         if (laneHeight != old)
         {
-            const int row = (e.y - rulerHeight + scrollY);   // keep the track under the mouse where it is
-            setScroll (scrollSec, (int) std::round ((double) row * laneHeight / old) - (e.y - rulerHeight));
+            const int row = (e.y - lanesTop() + scrollY);   // keep the track under the mouse where it is
+            setScroll (scrollSec, (int) std::round ((double) row * laneHeight / old) - (e.y - lanesTop()));
         }
     }
     else if (e.mods.isCtrlDown())

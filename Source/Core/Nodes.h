@@ -147,14 +147,19 @@ public:
     bool producesMidi() const override { return false; }
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
     {
-        const float g = gain.load();
-        buffer.applyGainRamp (0, buffer.getNumSamples(), last, g);
-        last = g;
+        const float g = gain.load(), p = pan.load();
+        const float gl = g * juce::jmin (1.0f, 1.0f - p), gr = g * juce::jmin (1.0f, 1.0f + p);   // balance
+        const int n = buffer.getNumSamples();
+        buffer.applyGainRamp (0, 0, n, lastL, gl);
+        if (buffer.getNumChannels() > 1)
+            buffer.applyGainRamp (1, 0, n, lastR, gr);
+        lastL = gl;
+        lastR = gr;
     }
 
-    std::atomic<float> gain { 1.0f };
+    std::atomic<float> gain { 1.0f }, pan { 0.0f };
 
 private:
-    float last = 1.0f;
+    float lastL = 1.0f, lastR = 1.0f;
 };
 }

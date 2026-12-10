@@ -1,0 +1,46 @@
+# Routing rack (as built)
+
+The **Routing** panel is a rack: a module for every track, the master, the sound card's inputs and outputs and the MIDI input;
+sockets on the modules; a cable from an output socket (right) to an input socket (left). `Source/Ui/RoutingView.cpp`.
+
+## Model (Source/Core/Model.h)
+
+Routing stayed in the track, extended so that any combination can be expressed:
+
+- `Track::out` (`Output`): the main output: master, a track's input, a device output pair, or `none`.
+- `Send` (`Track::sends`, and `Project::masterSends` for the master): a copy of the sound going to `to` = a track (`dest`;
+  `toChannel` 0 its input, 2 its sidechain input), the master, or device outputs (`toChannel`, first channel). `srcBus` 0 is the
+  track's own sound, b >= 1 an extra output of its instrument. `mono` 0 stereo, 1 left, 2 right (to a device: one channel; to a track
+  or the master: both sides). `preFader`, `db`, `pan`, `mute`. Old sessions load as before (new fields default to the old meaning).
+- `Track::fedBy/fedBus` stays (an instrument output played by another track; the rack draws it as a cable from `Aux`).
+- Inputs stay track fields (`input`, `inputChannel`, `inputStereo`, `armed`); the rack draws them as cables for armed tracks.
+
+Places the user gave the modules (dragged in the rack) are `Project::routingLayout` (module key -> x, y), saved in the session as `routingLayout`.
+
+## Engine (Source/Core/Engine.cpp `rebuildGraph`, `wireSend`)
+
+Every send is a `SendGain` node (level, pan, mute; mono sources feed both its sides) between its source and its destination.
+Sources: the track's strip (post) or the last plugin (pre), or an extra output bus of the instrument (such a bus is then taken
+away from the instrument's own track, as with `fedBy`). Destinations: the track's first plugin, the sidechain input bus of the
+track's plugins (switched on when a plugin is loaded; ours are mono, both sides are summed into it), the master's head, device
+output channels. The master's own sends start at the master strip. `Engine::connectionsInto` lets the self-check count wires.
+
+## Rack (Source/Ui/RoutingView.cpp)
+
+Cable kinds: main (a track's first `Out` cable), send, fed (instrument output), input (armed track), master out (the main pair of
+the master) and master send. Patching (`connect`): from `Out` pair to a track / master / device pair while the track's main output
+is `none` sets the main output; every other cable is a send. Removing the main cable sets `none`; removing an input cable disarms
+the track; removing the master's main cable promotes another stereo master send (the master must play somewhere).
+Double click a send's cable (or right click, Level, pan, mute) for its box; the wheel over a cable changes the level.
+
+## API
+
+`track.output` (`to`: `"none"` too), `send.add` (`to`, `hardware`, `mono`, `srcBus`, `sidechain`, `db`, `pan`, `preFader`, `mute`),
+`send.set`, `send.remove`, `masterSend.add`, `masterSend.remove`; `track.get` / `project.get` list the sends and `masterSends`.
+
+## Not done
+
+- Tracks stay stereo: no wider channel counts, no per-channel cable gain beyond the send's own.
+- Moving the end of an existing cable (remove and patch again), more than one recording input per track, master to a track.
+- Undo of routing changes (as before: routing is not in the undo steps).
+- Sidechain of plugins other than ours is wired the same way but only tried with ours; instrument Aux sends are not covered by the self-check.

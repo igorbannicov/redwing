@@ -14,6 +14,15 @@ void configureLayout (juce::AudioPluginInstance& p)
     if (p.checkBusesLayoutSupported (layout))
         p.setBusesLayout (layout);
 
+    // A sidechain input is switched on, so that a track's sidechain input (channels 3 and 4 as in Reaper) reaches it
+    for (int i = 1; i < p.getBusCount (true); ++i)
+    {
+        auto more = p.getBusesLayout();
+        more.inputBuses.getReference (i) = juce::AudioChannelSet::stereo();
+        if (p.checkBusesLayoutSupported (more))
+            p.setBusesLayout (more);
+    }
+
     // An instrument's extra outputs (separate drums and so on) start disabled: switch them on, so tracks can receive them
     if (p.acceptsMidi())
         for (int i = 1; i < p.getBusCount (false); ++i)
@@ -365,6 +374,18 @@ void Engine::connectAudio (const Node::Ptr& src, const Node::Ptr& dst, int dstCh
         graph.addConnection ({ { src->nodeID, juce::jmin (c, nOut - 1) }, { dst->nodeID, juce::jmin (dstChannel + c, nIn - 1) } });
 }
 
+int Engine::connectionsInto (const juce::Uuid& slotId) const
+{
+    auto node = pluginNodes.find (slotId.toString());
+    if (node == pluginNodes.end())
+        return 0;
+    int n = 0;
+    for (auto& c : graph.getConnections())
+        if (c.destination.nodeID == node->second->nodeID)
+            ++n;
+    return n;
+}
+
 PluginSlot* Engine::findSlot (const juce::String& slotId) const
 {
     for (auto& s : project.masterTrack.plugins)
@@ -461,6 +482,13 @@ void Engine::rebuildGraph()
 
     for (auto& s : project.masterTrack.plugins)
         liveSlots.insert (s.id.toString());
+    for (auto& send : project.masterSends)
+    {
+        const auto sk = send.id.toString();
+        liveSends.insert (sk);
+        if (sendNodes.count (sk) == 0)
+            sendNodes[sk] = graph.addNode (std::make_unique<SendGain>());
+    }
 
     for (auto it = trackNodes.begin(); it != trackNodes.end();)
     {
@@ -514,6 +542,7 @@ void Engine::rebuildGraph()
     // Each track: player -> plugins -> strip. Sends and outputs are connected afterwards, once every track's entry point is known.
     std::map<juce::String, Node::Ptr> head, tail;   // where a track's sound comes in, and what feeds its strip
     std::map<juce::String, std::pair<Node::Ptr, Node::Ptr>> multiOut;   // instrument with extra outputs, and what follows it
+    std::map<juce::String, std::vector<Node::Ptr>> chain;               // the plugins of a track that play
     for (auto& t : project.tracks)
     {
         auto& tn = trackNodes[t->id.toString()];
@@ -526,6 +555,7 @@ void Engine::rebuildGraph()
                 continue;
             auto& plugin = it->second;
             connectAudio (prev, plugin);
+            chain[t->id.toString()].push_back (plugin);
             if (plugin->getProcessor()->acceptsMidi())
                 graph.addConnection ({ { tn.player->nodeID, juce::AudioProcessorGraph::midiChannelIndex },
                                        { plugin->nodeID, juce::AudioProcessorGraph::midiChannelIndex } });
@@ -560,6 +590,10 @@ void Engine::rebuildGraph()
                     graph.addConnection ({ { instrument->nodeID, channel + c }, { dst->nodeID, c } });
             };
             bool received = false;
+            if (auto* owner = project.findTrack (juce::Uuid (key)))   // a send of this output takes it away from the track as well
+                for (auto& send : owner->sends)
+                    if (send.srcBus == b)
+                        received = true;
             for (auto& t : project.tracks)
                 if (t->fedBy.toString() == key && t->fedBus == b)
                 {
@@ -592,6 +626,74 @@ void Engine::rebuildGraph()
     }
 
     masterPair = hwPair (project.masterOut);
+
+    // One send: its source (the track's sound, before or after the fader, or an extra output of its instrument), a gain node, its destination
+    auto wireSend = [&] (const juce::String& key, const Send& send, const Node::Ptr& post, const Node::Ptr& pre)
+    {
+        auto found = sendNodes.find (send.id.toString());
+        if (found == sendNodes.end())
+            return;
+        auto& node = found->second;
+        Node::Ptr src;
+        int first = 0;
+        if (send.srcBus == 0)
+            src = send.preFader ? pre : post;
+        else if (auto m = multiOut.find (key); m != multiOut.end())
+        {
+            auto* p = m->second.first->getProcessor();
+            if (send.srcBus < p->getBusCount (false) && p->getChannelCountOfBus (false, send.srcBus) >= 2)
+            {
+                src = m->second.first;
+                first = p->getChannelIndexInProcessBlockBuffer (false, send.srcBus, 0);
+            }
+        }
+        if (src == nullptr)
+            return;
+        auto into = [&] (int from, int to) { graph.addConnection ({ { src->nodeID, from }, { node->nodeID, to } }); };
+        if (send.mono == 0)
+        {
+            into (first, 0);
+            into (first + 1, 1);
+        }
+        else
+        {
+            const int c = first + send.mono - 1;
+            into (c, 0);
+            if (send.to != Send::To::hardware)
+                into (c, 1);
+        }
+        auto out = [&] (const Node::Ptr& dst, int from, int to)
+        {
+            if (to < dst->getProcessor()->getTotalNumInputChannels())
+                graph.addConnection ({ { node->nodeID, from }, { dst->nodeID, to } });
+        };
+        if (send.to == Send::To::master)
+            connectAudio (node, masterHead);
+        else if (send.to == Send::To::hardware)
+        {
+            out (outNode, 0, send.toChannel);
+            if (send.mono == 0)
+                out (outNode, 1, send.toChannel + 1);
+        }
+        else if (send.toChannel == 0)
+        {
+            if (auto dest = head.find (send.dest.toString()); dest != head.end())
+                connectAudio (node, dest->second);
+        }
+        else   // the sidechain input of the plugins of the track
+            for (auto& plugin : chain[send.dest.toString()])
+            {
+                auto* p = plugin->getProcessor();
+                if (p->getBusCount (true) > 1 && p->getChannelCountOfBus (true, 1) >= 1)
+                {
+                    const int base = p->getChannelIndexInProcessBlockBuffer (true, 1, 0);
+                    const bool stereo = p->getChannelCountOfBus (true, 1) >= 2;
+                    out (plugin, 0, base);
+                    out (plugin, 1, stereo ? base + 1 : base);   // a mono sidechain input (ours) hears both sides together
+                }
+            }
+    };
+
     for (auto& t : project.tracks)
     {
         const auto key = t->id.toString();
@@ -600,16 +702,27 @@ void Engine::rebuildGraph()
             connectAudio (strip, head[t->out.track.toString()]);
         else if (t->out.kind == Output::Kind::hardware)
             connectAudio (strip, outNode, hwPair (t->out.channel));
-        else
+        else if (t->out.kind == Output::Kind::master)
             connectAudio (strip, masterHead);
 
         for (auto& send : t->sends)
-            if (auto dest = head.find (send.dest.toString()); dest != head.end())
-            {
-                auto& node = sendNodes[send.id.toString()];
-                connectAudio (send.preFader ? tail[key] : strip, node);
-                connectAudio (node, dest->second);
-            }
+            wireSend (key, send, strip, tail[key]);
+    }
+    for (auto& send : project.masterSends)   // the master's strip is its own post-fader source
+    {
+        auto found = sendNodes.find (send.id.toString());
+        if (found == sendNodes.end())
+            continue;
+        auto& node = found->second;
+        graph.addConnection ({ { masterNode->nodeID, 0 }, { node->nodeID, 0 } });
+        if (send.mono == 0)
+            graph.addConnection ({ { masterNode->nodeID, 1 }, { node->nodeID, 1 } });
+        else
+            graph.addConnection ({ { masterNode->nodeID, send.mono - 1 }, { node->nodeID, 0 } });
+        if (send.toChannel < numOutputs)
+            graph.addConnection ({ { node->nodeID, 0 }, { outNode->nodeID, send.toChannel } });
+        if (send.mono == 0 && send.toChannel + 1 < numOutputs)
+            graph.addConnection ({ { node->nodeID, 1 }, { outNode->nodeID, send.toChannel + 1 } });
     }
     connectAudio (masterNode, outNode, masterPair.load());
 }
@@ -798,7 +911,8 @@ void Engine::updateMix()
             if (t->out.kind == Output::Kind::track)
                 todo.push_back (t->out.track);
             for (auto& s : t->sends)
-                todo.push_back (s.dest);
+                if (s.to == Send::To::track)
+                    todo.push_back (s.dest);
         }
         for (auto& fed : project.tracks)   // and the tracks that play its instrument's outputs
             if (fed->fedBy == id)
@@ -824,13 +938,23 @@ void Engine::updateMix()
         tn.s->audible = audible ? 1.0f : 0.0f;
         for (auto& send : t->sends)
             if (auto node = sendNodes.find (send.id.toString()); node != sendNodes.end())
-                static_cast<SendGain*> (node->second->getProcessor())->gain
-                    = audible && ! send.mute ? juce::Decibels::decibelsToGain (send.db, -100.0f) : 0.0f;
+            {
+                auto* gainNode = static_cast<SendGain*> (node->second->getProcessor());
+                gainNode->gain = audible && ! send.mute ? juce::Decibels::decibelsToGain (send.db, -100.0f) : 0.0f;
+                gainNode->pan = send.pan;
+            }
         tn.p->inputChannel = t->inputChannel;
         tn.p->inputStereo = t->inputStereo;
         tn.p->armed = t->armed;
         tn.p->inputMidi = t->input == Track::Input::midi;
     }
+    for (auto& send : project.masterSends)
+        if (auto node = sendNodes.find (send.id.toString()); node != sendNodes.end())
+        {
+            auto* gainNode = static_cast<SendGain*> (node->second->getProcessor());
+            gainNode->gain = send.mute ? 0.0f : juce::Decibels::decibelsToGain (send.db, -100.0f);
+            gainNode->pan = send.pan;
+        }
     master->volume = juce::Decibels::decibelsToGain (project.masterDb, -100.0f);
     for (int b = 0; b < maxEqBands; ++b)
     {

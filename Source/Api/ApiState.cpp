@@ -7,6 +7,14 @@ using apijson::Obj;
 
 namespace
 {
+juce::var masterSendsJson (const Project& pr)
+{
+    juce::Array<juce::var> list;
+    for (auto& s : pr.masterSends)
+        list.add (apijson::sendJson (s));
+    return list;
+}
+
 juce::var markerJson (const Marker& m, int index)
 {
     return juce::var (Obj().set ("id", m.id.toString()).set ("index", index).set ("name", m.name).set ("time", m.time)
@@ -106,7 +114,7 @@ void registerStateMethods (Api& api)
         Obj o;
         o.set ("name", pr.name).set ("folder", pr.folder.getFullPathName()).set ("bpm", pr.bpm)
             .set ("timeSignature", juce::var (Obj().set ("num", pr.timeSigNum).set ("den", pr.timeSigDen)))
-            .set ("masterDb", (double) pr.masterDb).set ("masterOut", pr.masterOut)
+            .set ("masterDb", (double) pr.masterDb).set ("masterOut", pr.masterOut).set ("masterSends", masterSendsJson (pr))
             .set ("loop", juce::var (Obj().set ("on", pr.loopOn).set ("start", pr.loopStart).set ("end", pr.loopEnd)))
             .set ("snap", pr.snap).set ("grid", pr.gridDiv).set ("polySignature", juce::var (Obj().set ("num", pr.polyNum).set ("den", pr.polyDen))).set ("metronome", pr.metronome).set ("monitor", pr.monitor).set ("ripple", pr.rippleMode)
             .set ("countInBars", pr.countInBars)
@@ -734,6 +742,14 @@ void registerStateMethods (Api& api)
         if (self->hooks.menuCommand)
             self->hooks.menuCommand (miFollow);
         return Api::ok();
+    });
+
+    api.add ("ui.masterTrack", "Shows or hides the master channel under the timeline ruler. params: show (bool); without it, tells whether it shows", [self] (const juce::var& p)
+    {
+        const bool show = Api::flag (p, "show", self->app.project.showMasterTrack);
+        if (show != self->app.project.showMasterTrack && self->hooks.menuCommand)
+            self->hooks.menuCommand (miMasterTrack);
+        return juce::var (Obj().set ("show", self->app.project.showMasterTrack));
     });
 
     api.add ("ui.theme", "The dark or the light look. params: dark (bool)", [self] (const juce::var& p)

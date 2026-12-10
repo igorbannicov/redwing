@@ -56,7 +56,7 @@ The answer is `{"ok": true, "result": ..., "messages": [...]}` (`messages` are t
 | Mix | `mix.analyze`, `mix.balance`, `mix.reference` (compare, match EQ), `mix.addMarkers`, `file.analyze` |
 | Session | `session.info/save/saveAs/rename/new/open/package/list/backups`, `template.list/save/add`, `render` |
 | Audio device | `audio.get/devices/set` |
-| Window | `ui.screenshot`, `ui.dock`, `ui.zoom`, `ui.follow`, `ui.theme`, `ui.openPianoRoll`, `selection.get/set/clear` |
+| Window | `ui.screenshot`, `ui.dock`, `ui.zoom`, `ui.follow`, `ui.masterTrack`, `ui.theme`, `ui.openPianoRoll`, `selection.get/set/clear` |
 
 Not covered: the dialogs themselves (options, marker list, item-properties window) — each has a method that does the same thing —
 and anything that needs real hardware (recording from an input, a live MIDI keyboard).

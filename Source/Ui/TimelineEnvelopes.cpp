@@ -12,9 +12,9 @@ constexpr int pointSize = 7;
 
 bool TimelineView::envLaneAt (juce::Point<int> p, EnvLane& out) const
 {
-    if (p.y < rulerHeight)
+    if (p.y < lanesTop())
         return false;
-    int top = rulerHeight - scrollY;
+    int top = lanesTop() - scrollY;
     for (int i = 0; i < (int) app.project.tracks.size(); ++i)
     {
         if (app.project.visibleRow (i) < 0)

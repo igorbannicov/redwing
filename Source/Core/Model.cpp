@@ -9,6 +9,31 @@ namespace daw
 {
 namespace
 {
+// Where a send goes, besides the track in "dest": only what differs from a plain post-fader stereo send to a track is written
+void writeSendRoute (juce::DynamicObject& o, const Send& s)
+{
+    if (s.to != Send::To::track)
+        o.setProperty ("to", s.to == Send::To::master ? "master" : "hardware");
+    if (s.toChannel != 0)
+        o.setProperty ("toChannel", s.toChannel);
+    if (s.srcBus != 0)
+        o.setProperty ("srcBus", s.srcBus);
+    if (s.mono != 0)
+        o.setProperty ("mono", s.mono);
+    if (s.pan != 0.0f)
+        o.setProperty ("pan", (double) s.pan);
+}
+
+void readSendRoute (const juce::var& v, Send& s)
+{
+    const auto to = v["to"].toString();
+    s.to = to == "master" ? Send::To::master : to == "hardware" ? Send::To::hardware : Send::To::track;
+    s.toChannel = juce::jlimit (0, 62, (int) v["toChannel"]);
+    s.srcBus = juce::jlimit (0, 15, (int) v["srcBus"]);
+    s.mono = juce::jlimit (0, 2, (int) v["mono"]);
+    s.pan = juce::jlimit (-1.0f, 1.0f, (float) (double) v["pan"]);
+}
+
 struct ByName
 {
     static int compareElements (const juce::File& a, const juce::File& b) { return a.getFileName().compare (b.getFileName()); }
@@ -465,7 +490,7 @@ void Project::removeTrack (const juce::Uuid& id, bool withContents, bool undoSte
         auto gone = [&] (const juce::Uuid& x) { return x == id || std::find (inside.begin(), inside.end(), x) != inside.end(); };
         if (t->out.kind == Output::Kind::track && gone (t->out.track))
             t->out = {};
-        std::erase_if (t->sends, [&] (auto& s) { return gone (s.dest); });
+        std::erase_if (t->sends, [&] (auto& s) { return s.to == Send::To::track && gone (s.dest); });
     }
     sendStructure();
 }
@@ -604,7 +629,7 @@ bool Project::addSend (const juce::Uuid& from, const juce::Uuid& to)
 {
     auto* t = findTrack (from);
     if (t == nullptr || findTrack (to) == nullptr || ! canRoute (from, to)
-        || std::any_of (t->sends.begin(), t->sends.end(), [&] (auto& s) { return s.dest == to; }))
+        || std::any_of (t->sends.begin(), t->sends.end(), [&] (auto& s) { return s.to == Send::To::track && s.dest == to && s.srcBus == 0 && s.toChannel == 0; }))
         return false;
     Send s;
     s.dest = to;
@@ -659,7 +684,7 @@ bool Project::setOutputFeed (const juce::Uuid& trackId, const juce::Uuid& source
         return false;
     checkpoint();
     if (auto* src = findTrack (source))   // a send would add the whole instrument on top of the one output
-        std::erase_if (src->sends, [&] (auto& s) { return s.dest == trackId; });
+        std::erase_if (src->sends, [&] (auto& s) { return s.to == Send::To::track && s.dest == trackId && s.srcBus == 0 && s.toChannel == 0; });
     t->fedBy = source;
     t->fedBus = source.isNull() ? 0 : bus;
     sendStructure();
@@ -713,7 +738,8 @@ bool Project::canRoute (const juce::Uuid& from, const juce::Uuid& to) const
             if (t->out.kind == Output::Kind::track)
                 todo.push_back (t->out.track);
             for (auto& s : t->sends)
-                todo.push_back (s.dest);
+                if (s.to == Send::To::track)
+                    todo.push_back (s.dest);
         }
         for (auto& fed : tracks)
             if (fed->fedBy == id)
@@ -1078,6 +1104,8 @@ void Project::reset (const juce::File& newFolder)
     masterEq.clear();
     masterTrack.plugins.clear();
     masterOut = 0;
+    masterSends.clear();
+    routingLayout.clear();
     loopOn = false;
     loopStart = 0.0;
     loopEnd = 0.0;   // no region of its own: Repeat loops the whole project
@@ -1087,6 +1115,7 @@ void Project::reset (const juce::File& newFolder)
     polyDen = 4;
     metronome = false;
     rippleMode = 0;
+    showMasterTrack = false;
     countInBars = 0;
     clickSound = 0;
     clickDb = -9.0f;
@@ -1214,6 +1243,32 @@ juce::var Project::toVar() const
         o->setProperty ("masterPlugins", master);
     }
     o->setProperty ("masterOut", masterOut);
+    if (! masterSends.empty())
+    {
+        juce::Array<juce::var> ms;
+        for (auto& s : masterSends)
+        {
+            auto* so = new juce::DynamicObject();
+            so->setProperty ("id", s.id.toString());
+            so->setProperty ("db", (double) s.db);
+            so->setProperty ("mute", s.mute);
+            writeSendRoute (*so, s);
+            ms.add (juce::var (so));
+        }
+        o->setProperty ("masterSends", ms);
+    }
+    if (! routingLayout.empty())
+    {
+        auto* lo = new juce::DynamicObject();
+        for (auto& [key, pt] : routingLayout)
+        {
+            juce::Array<juce::var> xy;
+            xy.add (pt.x);
+            xy.add (pt.y);
+            lo->setProperty (key, xy);
+        }
+        o->setProperty ("routingLayout", juce::var (lo));
+    }
     o->setProperty ("loopOn", loopOn);
     o->setProperty ("loopStart", loopStart);
     o->setProperty ("loopEnd", loopEnd);
@@ -1223,6 +1278,7 @@ juce::var Project::toVar() const
     o->setProperty ("polyDen", polyDen);
     o->setProperty ("metronome", metronome);
     o->setProperty ("ripple", rippleMode);
+    o->setProperty ("showMasterTrack", showMasterTrack);
     o->setProperty ("countIn", countInBars);
     o->setProperty ("clickSound", clickSound);
     o->setProperty ("clickDb", (double) clickDb);
@@ -1244,6 +1300,8 @@ juce::var Project::toVar() const
         to->setProperty ("solo", t->solo);
         to->setProperty ("inputChannel", t->inputChannel);
         to->setProperty ("inputStereo", t->inputStereo);
+        if (t->inputPatched)
+            to->setProperty ("inputPatched", true);
         to->setProperty ("parent", t->parent.toString());
         to->setProperty ("collapsed", t->collapsed);
         if (t->halfFolded)
@@ -1259,7 +1317,7 @@ juce::var Project::toVar() const
         }
         if (t->autoMode != 0)
             to->setProperty ("autoMode", t->autoMode);
-        to->setProperty ("outKind", t->out.kind == Output::Kind::master ? "master" : t->out.kind == Output::Kind::track ? "track" : "hardware");
+        to->setProperty ("outKind", t->out.kind == Output::Kind::master ? "master" : t->out.kind == Output::Kind::track ? "track" : t->out.kind == Output::Kind::none ? "none" : "hardware");
         to->setProperty ("outTrack", t->out.track.toString());
         to->setProperty ("outChannel", t->out.channel);
         juce::Array<juce::var> sends;
@@ -1271,6 +1329,7 @@ juce::var Project::toVar() const
             so->setProperty ("db", (double) s.db);
             so->setProperty ("pre", s.preFader);
             so->setProperty ("mute", s.mute);
+            writeSendRoute (*so, s);
             sends.add (juce::var (so));
         }
         to->setProperty ("sends", sends);
@@ -1352,6 +1411,23 @@ bool Project::fromVar (const juce::var& v)
                 masterTrack.plugins.push_back (std::move (s));
         }
     masterOut = juce::jlimit (0, 62, (int) v["masterOut"]);
+    masterSends.clear();
+    if (auto* ms = v["masterSends"].getArray())
+        for (auto& sv : *ms)
+        {
+            Send s;
+            s.id = juce::Uuid (sv["id"].toString());
+            s.db = (float) (double) sv["db"];
+            s.mute = (bool) sv["mute"];
+            readSendRoute (sv, s);
+            s.to = Send::To::hardware;
+            masterSends.push_back (s);
+        }
+    routingLayout.clear();
+    if (auto* lo = v["routingLayout"].getDynamicObject())
+        for (auto& nv : lo->getProperties())
+            if (auto* xy = nv.value.getArray(); xy != nullptr && xy->size() == 2)
+                routingLayout[nv.name.toString()] = { juce::jlimit (0, 100000, (int) (*xy)[0]), juce::jlimit (0, 100000, (int) (*xy)[1]) };
     loopOn = (bool) v["loopOn"];
     loopStart = loopEnd = 0.0;   // Repeat follows the time selection; an old session's saved region is dropped
     snap = (bool) v["snap"];
@@ -1360,6 +1436,7 @@ bool Project::fromVar (const juce::var& v)
     polyDen = v.hasProperty ("polyDen") && (int) v["polyDen"] >= 1 && (int) v["polyDen"] <= 32 && ((int) v["polyDen"] & ((int) v["polyDen"] - 1)) == 0 ? (int) v["polyDen"] : 4;
     metronome = (bool) v["metronome"];
     rippleMode = juce::jlimit (0, 2, (int) v["ripple"]);
+    showMasterTrack = (bool) v["showMasterTrack"];
     countInBars = juce::jlimit (0, 8, (int) v["countIn"]);
     clickSound = juce::jlimit (0, 1, (int) v["clickSound"]);
     clickDb = v.hasProperty ("clickDb") ? juce::jlimit (-40.0f, 0.0f, (float) (double) v["clickDb"]) : -9.0f;
@@ -1382,6 +1459,7 @@ bool Project::fromVar (const juce::var& v)
             t->solo = (bool) tv["solo"];
             t->inputChannel = juce::jlimit (0, 62, (int) tv["inputChannel"]);
             t->inputStereo = (bool) tv["inputStereo"];
+            t->inputPatched = (bool) tv["inputPatched"];
             t->parent = juce::Uuid (tv["parent"].toString());
             t->collapsed = (bool) tv["collapsed"];
             t->halfFolded = (bool) tv["halfFolded"] && ! t->collapsed;
@@ -1396,7 +1474,7 @@ bool Project::fromVar (const juce::var& v)
             }
             {
                 const auto kind = tv["outKind"].toString();
-                t->out.kind = kind == "track" ? Output::Kind::track : kind == "hardware" ? Output::Kind::hardware : Output::Kind::master;
+                t->out.kind = kind == "track" ? Output::Kind::track : kind == "hardware" ? Output::Kind::hardware : kind == "none" ? Output::Kind::none : Output::Kind::master;
                 t->out.track = juce::Uuid (tv["outTrack"].toString());
                 t->out.channel = juce::jlimit (0, 62, (int) tv["outChannel"]);
             }
@@ -1414,6 +1492,7 @@ bool Project::fromVar (const juce::var& v)
                     s.db = (float) (double) sv["db"];
                     s.preFader = (bool) sv["pre"];
                     s.mute = (bool) sv["mute"];
+                    readSendRoute (sv, s);
                     t->sends.push_back (s);
                 }
             if (auto* cs = tv["clips"].getArray())

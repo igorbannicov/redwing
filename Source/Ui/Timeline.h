@@ -88,6 +88,26 @@ private:
     MeterBar meter { true };
 };
 
+// The master channel as the first row of the track list, under the ruler: name, volume, plugins, meter
+class MasterHeader : public juce::Component
+{
+public:
+    explicit MasterHeader (AppState&);
+
+    void refresh();
+    void setPeaks (float l, float r) { meter.setPeaks (l, r); }
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    AppState& app;
+    juce::Label nameLabel;
+    juce::TextButton fx;
+    FineSlider vol { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
+    MeterBar meter { true };
+};
+
 class TimelineView : public juce::Component,
                      public juce::FileDragAndDropTarget,
                      private Project::Listener,
@@ -99,7 +119,7 @@ public:
     explicit TimelineView (AppState&);
     ~TimelineView() override;
 
-    static constexpr int rulerHeight = 24, barSize = 10;
+    static constexpr int rulerHeight = 24, barSize = 10, masterRowHeight = 36;
     int laneHeight = 60;   // Ctrl + wheel over the track list changes it
     int headerWidth = 230;   // the track list; the user drags its right edge
 
@@ -144,13 +164,14 @@ private:
     void foldersChanged() override;
     void clipsChanged() override { repaint(); }
     void mixChanged() override;
-    void settingsChanged() override { repaint(); }
+    void settingsChanged() override { resized(); }   // the master row may have come or gone
     void automationChanged() override { setScroll (scrollSec, scrollY); }   // lanes opened or closed: lay the tracks out again
     void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); }
     void scrollBarMoved (juce::ScrollBar*, double newRangeStart) override;
     void timerCallback() override;
     std::pair<double, double> shownSelection { 0.0, 0.0 };   // the time selection as Repeat last saw it
 
+    int lanesTop() const { return rulerHeight + (app.project.showMasterTrack ? masterRowHeight : 0); }   // the master row (when shown) stays under the ruler
     juce::Rectangle<int> lanesArea() const;
     int trackIndexAt (int y) const;
     int laneTop (int index) const;   // the top of the track's own lane; its envelope lanes follow it
@@ -176,7 +197,7 @@ private:
         return h;
     }
     int contentHeight() const;
-    bool belowTracks (juce::Point<int> p) const { return p.y >= rulerHeight && p.y - rulerHeight + scrollY >= contentHeight(); }
+    bool belowTracks (juce::Point<int> p) const { return p.y >= lanesTop() && p.y - lanesTop() + scrollY >= contentHeight(); }
     // Automation lanes (TimelineEnvelopes.cpp)
     struct EnvLane { int track = -1, env = -1; juce::Rectangle<int> area; };   // area: the whole width of the lane
     bool envLaneAt (juce::Point<int> p, EnvLane&) const;
@@ -242,6 +263,7 @@ private:
     double pps = 80.0;   // pixels per second
 
     std::vector<std::unique_ptr<TrackHeader>> headers;
+    MasterHeader masterHeader { app };
     juce::ScrollBar hBar { false }, vBar { true };
 
     Drag drag = Drag::none;

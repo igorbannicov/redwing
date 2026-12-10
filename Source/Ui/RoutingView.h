@@ -5,8 +5,9 @@
 
 namespace daw
 {
-// The routing of the whole project as a graph: a box for every track, the master and the device output pairs; a wire for every
-// output and send. Drag from a box's output dot (filled) to set where it plays, from its send dot (hollow) to add a send.
+// The routing of the whole project as a rack: a module for every track, the master, the sound card's inputs and outputs and the MIDI
+// input, each with sockets; a cable joins an output socket to an input one. Drag from an output socket to an input one to patch;
+// right click a cable for its menu, right drag across cables to cut them, double click a send to set its level.
 class RoutingView : public juce::Component,
                     private Project::Listener
 {
