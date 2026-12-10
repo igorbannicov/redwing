@@ -394,7 +394,7 @@ void registerEditMethods (Api& api)
     {
         auto& pr = self->app.project;
         auto& t = self->realTrack (p);
-        pr.checkpoint();
+        pr.checkpoint (false, false, false, true);
         if (Api::has (p, "hardware"))
         {
             t.out = {};
@@ -449,7 +449,7 @@ void registerEditMethods (Api& api)
         send.pan = (float) juce::jlimit (-1.0, 1.0, Api::num (p, "pan", 0.0));
         send.preFader = Api::flag (p, "preFader", false);
         send.mute = Api::flag (p, "mute", false);
-        pr.checkpoint();
+        pr.checkpoint (false, false, false, true);
         from.sends.push_back (send);
         pr.sendStructure();
         return juce::var (Obj().set ("id", send.id.toString()));
@@ -460,6 +460,7 @@ void registerEditMethods (Api& api)
     {
         auto& pr = self->app.project;
         auto& send = findSend (*self, self->realTrack (p), p);
+        pr.checkpoint (false, false, false, true);
         if (Api::has (p, "db"))
             send.db = (float) juce::jlimit (-60.0, 12.0, Api::num (p, "db", send.db));
         if (Api::has (p, "pan"))
@@ -487,6 +488,7 @@ void registerEditMethods (Api& api)
         send.mono = juce::jlimit (0, 2, Api::integer (p, "mono", 0));
         send.db = (float) juce::jlimit (-60.0, 12.0, Api::num (p, "db", 0.0));
         send.mute = Api::flag (p, "mute", false);
+        pr.checkpoint (false, false, false, true);
         pr.masterSends.push_back (send);
         pr.sendStructure();
         return juce::var (Obj().set ("id", send.id.toString()));
@@ -496,8 +498,12 @@ void registerEditMethods (Api& api)
     {
         auto& pr = self->app.project;
         const auto id = Api::str (p, "send").toLowerCase();
+        pr.checkpoint (false, false, false, true);
         if (std::erase_if (pr.masterSends, [&] (auto& s) { return s.id.toString() == id; }) == 0)
+        {
+            pr.discardCheckpoint();
             throw ApiError ("The master has no send " + id);
+        }
         pr.sendStructure();
         return Api::ok();
     });
@@ -507,7 +513,7 @@ void registerEditMethods (Api& api)
         auto& pr = self->app.project;
         auto& t = self->realTrack (p);
         const auto id = findSend (*self, t, p).id;
-        pr.checkpoint();
+        pr.checkpoint (false, false, false, true);
         std::erase_if (t.sends, [&] (auto& s) { return s.id == id; });
         pr.sendStructure();
         return Api::ok();

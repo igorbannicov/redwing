@@ -33,6 +33,10 @@ is `none` sets the main output; every other cable is a send. Removing the main c
 the track; removing the master's main cable promotes another stereo master send (the master must play somewhere).
 Double click a send's cable (or right click, Level, pan, mute) for its box; the wheel over a cable changes the level.
 
+## Undo
+
+Every routing change makes a checkpoint with `withRouting` (`Project::checkpoint (false, false, false, true)`): the snapshot then keeps the tracks' outputs, sends, instrument feeds and recording inputs and the master's sends, and undo/redo put them back. The module places (`routingLayout`) are not part of it. One step for a cable, one for a turn of the wheel over a cable (a pause of 0.6 s starts a new one) and one for everything done in a cable's box.
+
 ## API
 
 `track.output` (`to`: `"none"` too), `send.add` (`to`, `hardware`, `mono`, `srcBus`, `sidechain`, `db`, `pan`, `preFader`, `mute`),
@@ -42,5 +46,4 @@ Double click a send's cable (or right click, Level, pan, mute) for its box; the 
 
 - Tracks stay stereo: no wider channel counts, no per-channel cable gain beyond the send's own.
 - Moving the end of an existing cable (remove and patch again), more than one recording input per track, master to a track.
-- Undo of routing changes (as before: routing is not in the undo steps).
 - Sidechain of plugins other than ours is wired the same way but only tried with ours; instrument Aux sends are not covered by the self-check.

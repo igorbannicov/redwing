@@ -522,7 +522,11 @@ void ChannelStrip::itemDropped (const SourceDetails& d)
         if (kind == "send")
             app.project.addSend (source, target);
         else
-            app.project.routeOutput (source, target);
+        {
+            app.project.checkpoint (false, false, false, true);
+            if (! app.project.routeOutput (source, target))
+                app.project.discardCheckpoint();
+        }
     });
 }
 
