@@ -703,6 +703,7 @@ void TrackHeader::showInputMenu()
         auto* tr = app.project.findTrack (id);
         if (tr == nullptr || result < 100)
             return;
+        tr->moreInputs.clear();   // the menu chooses the one input of the track
         if (result == 300)
             tr->input = Track::Input::midi;
         else

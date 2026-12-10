@@ -500,13 +500,21 @@ juce::var sendJson (const Send& s)
                .set ("toChannel", s.toChannel).set ("srcBus", s.srcBus).set ("mono", s.mono).set ("pan", (double) s.pan);
 }
 
+juce::var moreInputsJson (const Track& t)
+{
+    juce::Array<juce::var> list;
+    for (auto& in : t.moreInputs)
+        list.add (juce::var (Obj().set ("channel", in.channel).set ("stereo", in.stereo)));
+    return juce::var (list);
+}
+
 juce::var trackJson (const Project& project, const Track& t, int index, Engine* engine, bool clips, bool notes)
 {
     Obj o;
     o.set ("id", t.id.toString()).set ("index", index).set ("name", t.name).set ("type", t.input == Track::Input::audio ? "audio" : "midi")
         .set ("colour", colourText (t.colour)).set ("volumeDb", (double) t.volumeDb).set ("pan", (double) t.pan)
         .set ("mute", t.mute).set ("solo", t.solo).set ("armed", t.armed).set ("autoMode", t.autoMode)
-        .set ("inputChannel", t.inputChannel).set ("inputStereo", t.inputStereo)
+        .set ("inputChannel", t.inputChannel).set ("inputStereo", t.inputStereo).set ("moreInputs", moreInputsJson (t))
         .set ("parent", t.parent.isNull() ? juce::var() : juce::var (t.parent.toString()))
         .set ("isFolder", project.isFolder (t.id)).set ("collapsed", t.collapsed).set ("halfFolded", t.halfFolded).set ("frozen", t.frozen).set ("takeLanes", t.takeLanes);
     o.set ("output", juce::var (Obj().set ("kind", t.out.kind == Output::Kind::master ? "master" : t.out.kind == Output::Kind::track ? "track" : t.out.kind == Output::Kind::none ? "none" : "hardware")

@@ -14,6 +14,7 @@ Routing stayed in the track, extended so that any combination can be expressed:
   or the master: both sides). `preFader`, `db`, `pan`, `mute`. Old sessions load as before (new fields default to the old meaning).
 - `Track::fedBy/fedBus` stays (an instrument output played by another track; the rack draws it as a cable from `Aux`).
 - Inputs stay track fields (`input`, `inputChannel`, `inputStereo`, `armed`); the rack draws them as cables for armed tracks.
+  `Track::moreInputs` (up to `maxInputTaps - 1`, `InputTap` = channel + stereo flag) are further device inputs of the same track: a second cable from the sound card to an audio track adds one, a cable to a MIDI input or the record button's menu sets the one input again. All of them are summed into the take (a mono one plays on both sides; the take is stereo when any of them is a pair); an armed track monitors the sum. Saved as `moreInputs` ("2m 4s"), part of the routing undo, API: `track.set` `moreInputs`. Taking the first cable away promotes the next one.
 
 Places the user gave the modules (dragged in the rack) are `Project::routingLayout` (module key -> x, y), saved in the session as `routingLayout`.
 
@@ -31,6 +32,7 @@ Cable kinds: main (a track's first `Out` cable), send, fed (instrument output), 
 the master) and master send. Patching (`connect`): from `Out` pair to a track / master / device pair while the track's main output
 is `none` sets the main output; every other cable is a send. Removing the main cable sets `none`; removing an input cable disarms
 the track; removing the master's main cable promotes another stereo master send (the master must play somewhere).
+Drag the end of a cable (the only one that arrives at that socket) to another socket to move it: one undo step; dropped on its own socket or on nothing it stays. Output of an instrument (Aux) and the master's main pair cannot be moved this way.
 Double click a send's cable (or right click, Level, pan, mute) for its box; the wheel over a cable changes the level.
 
 ## Undo
@@ -45,5 +47,6 @@ Every routing change makes a checkpoint with `withRouting` (`Project::checkpoint
 ## Not done
 
 - Tracks stay stereo: no wider channel counts, no per-channel cable gain beyond the send's own.
-- Moving the end of an existing cable (remove and patch again), more than one recording input per track, master to a track.
+- Master to a track.
+- The recording of several inputs on one track is checked only as data (save/load, undo): the summing in the recorder and the monitor is not tried on a real input yet.
 - Sidechain of plugins other than ours is wired the same way but only tried with ours; instrument Aux sends are not covered by the self-check.

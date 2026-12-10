@@ -141,6 +141,9 @@ private:
         juce::Uuid trackId;
         juce::File file;
         int channel = 0, numChannels = 1;
+        bool inputStereo = false;     // the track's own input is a pair
+        std::vector<InputTap> more;   // inputs summed with channel (mono or the pair), in mix
+        std::vector<float> mix[2];
         std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> writer;
         std::atomic<juce::int64> written { 0 };
         // The level of the take so far, for the timeline: the peak of every peakStep samples

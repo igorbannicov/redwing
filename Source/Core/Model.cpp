@@ -848,7 +848,7 @@ Project::Snapshot Project::capture (bool withPluginStates, bool withMix, bool wi
     if (withRouting)
     {
         for (auto& t : tracks)
-            s.routes.push_back ({ t->id, t->out, t->sends, t->fedBy, t->fedBus, t->input, t->inputChannel, t->inputStereo, t->armed, t->inputPatched });
+            s.routes.push_back ({ t->id, t->out, t->sends, t->fedBy, t->fedBus, t->input, t->inputChannel, t->inputStereo, t->armed, t->inputPatched, t->moreInputs });
         s.masterSends = masterSends;
         s.masterOut = masterOut;
     }
@@ -937,6 +937,7 @@ void Project::restore (const Snapshot& snap)
                 t->inputStereo = r.inputStereo;
                 t->armed = r.armed;
                 t->inputPatched = r.inputPatched;
+                t->moreInputs = r.moreInputs;
             }
         masterSends = snap.masterSends;
         masterOut = snap.masterOut;
@@ -1329,6 +1330,13 @@ juce::var Project::toVar() const
         to->setProperty ("inputStereo", t->inputStereo);
         if (t->inputPatched)
             to->setProperty ("inputPatched", true);
+        if (! t->moreInputs.empty())
+        {
+            juce::StringArray taps;   // "<channel>m" mono, "<channel>s" stereo pair
+            for (auto& in : t->moreInputs)
+                taps.add (juce::String (in.channel) + (in.stereo ? "s" : "m"));
+            to->setProperty ("moreInputs", taps.joinIntoString (" "));
+        }
         to->setProperty ("parent", t->parent.toString());
         to->setProperty ("collapsed", t->collapsed);
         if (t->halfFolded)
@@ -1487,6 +1495,9 @@ bool Project::fromVar (const juce::var& v)
             t->inputChannel = juce::jlimit (0, 62, (int) tv["inputChannel"]);
             t->inputStereo = (bool) tv["inputStereo"];
             t->inputPatched = (bool) tv["inputPatched"];
+            for (auto& tap : juce::StringArray::fromTokens (tv["moreInputs"].toString(), " ", ""))
+                if (tap.isNotEmpty() && (int) t->moreInputs.size() < maxInputTaps - 1)
+                    t->moreInputs.push_back ({ juce::jlimit (0, 62, tap.getIntValue()), tap.endsWithChar ('s') });
             t->parent = juce::Uuid (tv["parent"].toString());
             t->collapsed = (bool) tv["collapsed"];
             t->halfFolded = (bool) tv["halfFolded"] && ! t->collapsed;

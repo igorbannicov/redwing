@@ -51,7 +51,11 @@ public:
                 if (s.to == Send::To::hardware)
                     want (outputs, s.toChannel);
             if ((t->armed || t->inputPatched) && t->input == Track::Input::audio)
+            {
                 want (inputs, t->inputChannel);
+                for (auto& tap : t->moreInputs)
+                    want (inputs, tap.channel);
+            }
         }
         inputs += inputs & 1;
         outputs += outputs & 1;
@@ -218,6 +222,19 @@ public:
                     c.from.jack = jackIndex (deviceIn, true, Jack::Group::device, part, pair);
                 }
                 add (c);
+                if (t->input == Track::Input::audio)
+                    for (size_t k = 0; k < t->moreInputs.size(); ++k)
+                    {
+                        const auto& tap = t->moreInputs[k];
+                        Cable x = c;
+                        x.tap = (int) k;
+                        x.key = c.key + "#" + juce::String ((int) k);
+                        x.stereo = tap.stereo;
+                        const int pair = tap.channel & ~1;
+                        const auto part = tap.stereo ? Jack::Part::pair : (tap.channel & 1) ? Jack::Part::right : Jack::Part::left;
+                        x.from.jack = jackIndex (deviceIn, true, Jack::Group::device, part, pair);
+                        add (x);
+                    }
             }
         }
         {
@@ -290,7 +307,8 @@ public:
                 drawJack (g, (int) m, (int) j, lit.count ({ (int) m, (int) j }) > 0);
 
         for (size_t i = 0; i < cables.size(); ++i)
-            drawCable (g, cables[i], cables[i].key == selected, (int) i == hoverCable || cutKeys.count (cables[i].key) > 0);
+            if (! (dragging && cables[i].key == grabbedKey))
+                drawCable (g, cables[i], cables[i].key == selected, (int) i == hoverCable || cutKeys.count (cables[i].key) > 0);
 
         if (dragging)
         {
@@ -383,6 +401,26 @@ public:
             dragFrom = jack;
             dragPoint = e.position;
             return;
+        }
+        if (const auto jack = jackAt (e.position, true); jack.module >= 0)
+        {
+            // the end of the only cable that arrives here: drag it to another socket
+            int found = -1, count = 0;
+            for (size_t k = 0; k < cables.size(); ++k)
+                if (cables[k].to.module == jack.module && cables[k].to.jack == jack.jack)
+                {
+                    found = (int) k;
+                    ++count;
+                }
+            if (count == 1 && movable (cables[(size_t) found]))
+            {
+                grabbedKey = cables[(size_t) found].key;
+                dragging = true;
+                dragFrom = cables[(size_t) found].from;
+                dragPoint = e.position;
+                repaint();
+                return;
+            }
         }
         for (int i = (int) modules.size() - 1; i >= 0; --i)
             if (modules[(size_t) i].r.contains (e.position.toInt()))
@@ -517,6 +555,25 @@ public:
         auto to = jackAt (e.position, true);
         if (to.module < 0)
             to = moduleDefaultInput (e.position);
+        const auto grabbed = std::exchange (grabbedKey, juce::String());
+        if (grabbed.isNotEmpty())
+        {
+            // moving the end of a cable: cut it and patch it again in one undo step; dropped where it was or nowhere, it stays
+            int k = -1;
+            for (size_t i = 0; i < cables.size(); ++i)
+                if (cables[i].key == grabbed)
+                    k = (int) i;
+            if (k >= 0 && to.module >= 0 && (to.module != cables[(size_t) k].to.module || to.jack != cables[(size_t) k].to.jack) && canConnect (dragFrom, to))
+            {
+                removeCable (k);
+                stepSuppressed = true;
+                connect (dragFrom, to);
+                stepSuppressed = false;
+            }
+            else
+                repaint();
+            return;
+        }
         if (to.module >= 0 && canConnect (dragFrom, to))
             connect (dragFrom, to);
         else
@@ -610,6 +667,7 @@ private:
         Kind kind = Kind::main;
         juce::String key, label;
         juce::Uuid track, send;
+        int tap = -1;   // an input cable: -1 the track's own input, k its k-th further input
         JackRef from, to;
         bool stereo = true, muted = false;
         juce::Colour colour;
@@ -658,6 +716,18 @@ private:
         return nullptr;
     }
 
+    // the cables whose end can be moved to another socket (an instrument output or the master's main pair would change meaning)
+    static bool movable (const Cable& c)
+    {
+        return c.kind == Cable::Kind::main || c.kind == Cable::Kind::send || c.kind == Cable::Kind::masterSend || c.kind == Cable::Kind::input;
+    }
+
+    void step()   // one undo step for a routing change; moving a cable's end is one step for the removal and the new patch together
+    {
+        if (! stepSuppressed)
+            app.project.checkpoint (false, false, false, true);
+    }
+
     static bool editable (const Cable& c) { return c.kind == Cable::Kind::send || c.kind == Cable::Kind::masterSend; }
 
     bool jackIsOutput (const JackRef& r) const { return modules[(size_t) r.module].jacks[(size_t) r.jack].isOutput; }
@@ -696,7 +766,21 @@ private:
         {
             if (auto* tr = project.findTrack (t.id))
             {
-                project.checkpoint (false, false, false, true);
+                // a second input cable from the sound card adds to the first: the inputs of a track are summed
+                if (f.type == Module::Type::deviceIn && (tr->armed || tr->inputPatched) && tr->input == Track::Input::audio)
+                {
+                    const InputTap tap { fj.index + (fj.part == Jack::Part::right ? 1 : 0), fj.part == Jack::Part::pair };
+                    const auto same = [&] (int channel, bool stereo) { return channel == tap.channel && stereo == tap.stereo; };
+                    if (same (tr->inputChannel, tr->inputStereo) || (int) tr->moreInputs.size() >= maxInputTaps - 1
+                        || std::any_of (tr->moreInputs.begin(), tr->moreInputs.end(), [&] (auto& o) { return same (o.channel, o.stereo); }))
+                        return;
+                    step();
+                    tr->moreInputs.push_back (tap);
+                    project.sendMix();
+                    return;
+                }
+                step();
+                tr->moreInputs.clear();
                 tr->input = f.type == Module::Type::midiIn ? Track::Input::midi : Track::Input::audio;
                 if (f.type == Module::Type::deviceIn)
                 {
@@ -730,7 +814,7 @@ private:
         {
             // a mono channel onto a stereo pair of outputs plays on both
             const bool both = s.mono != 0 && tj.part == Jack::Part::pair;
-            project.checkpoint (false, false, false, true);
+            step();
             for (int side = 0; side < (both ? 2 : 1); ++side)
             {
                 Send m = s;
@@ -751,7 +835,7 @@ private:
                                && (t.type != Module::Type::deviceOut || tj.part == Jack::Part::pair);
         if (plainMain && tr->out.kind == Output::Kind::none)
         {
-            project.checkpoint (false, false, false, true);
+            step();
             tr->out = {};
             if (t.type == Module::Type::track)
             {
@@ -780,7 +864,7 @@ private:
             if (! same)
             {
                 if (! std::exchange (stepped, true))
-                    project.checkpoint (false, false, false, true);
+                    step();
                 tr->sends.push_back (x);
             }
         }
@@ -797,7 +881,7 @@ private:
             case Cable::Kind::main:
                 if (auto* t = project.findTrack (c.track))
                 {
-                    project.checkpoint (false, false, false, true);
+                    step();
                     t->out = {};
                     t->out.kind = Output::Kind::none;
                 }
@@ -806,7 +890,7 @@ private:
             case Cable::Kind::send:
                 if (auto* t = project.findTrack (c.track))
                 {
-                    project.checkpoint (false, false, false, true);
+                    step();
                     std::erase_if (t->sends, [&] (auto& s) { return s.id == c.send; });
                 }
                 project.sendStructure();
@@ -817,13 +901,22 @@ private:
             case Cable::Kind::input:
                 if (auto* t = project.findTrack (c.track))
                 {
-                    project.checkpoint (false, false, false, true);
-                    t->armed = t->inputPatched = false;
+                    step();
+                    if (c.tap >= 0 && c.tap < (int) t->moreInputs.size())
+                        t->moreInputs.erase (t->moreInputs.begin() + c.tap);
+                    else if (! t->moreInputs.empty())   // the first of the others becomes the track's own input
+                    {
+                        t->inputChannel = t->moreInputs.front().channel;
+                        t->inputStereo = t->moreInputs.front().stereo;
+                        t->moreInputs.erase (t->moreInputs.begin());
+                    }
+                    else
+                        t->armed = t->inputPatched = false;
                 }
                 project.sendMix();
                 break;
             case Cable::Kind::masterSend:
-                project.checkpoint (false, false, false, true);
+                step();
                 std::erase_if (project.masterSends, [&] (auto& s) { return s.id == c.send; });
                 project.sendStructure();
                 break;
@@ -837,7 +930,7 @@ private:
                         app.notify (TRANS ("The master has to play on some outputs: add another cable first"));
                     break;
                 }
-                project.checkpoint (false, false, false, true);
+                step();
                 project.masterOut = it->toChannel;
                 project.masterSends.erase (it);
                 project.sendStructure();
@@ -1260,6 +1353,8 @@ private:
     juce::String selected;
     bool dragging = false;
     JackRef dragFrom;
+    juce::String grabbedKey;       // the cable whose end is being moved ("" for a new cable)
+    bool stepSuppressed = false;
     int moving = -1;                                  // a module being dragged to a new place
     juce::Point<float> downPoint;                     // where the mouse went down: a module drag or the rectangle starts here
     std::map<juce::String, juce::Point<int>> moveStart;   // the picked modules where they were when the drag began
