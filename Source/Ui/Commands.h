@@ -10,6 +10,6 @@ enum Command
     miMixer = 40, miRoll, miHideDock, miZoomIn, miZoomOut, miZoomFit, miFollow, miSnap, miMetronome, miLoop, miToggleMixer, miRouting,
     miPlay = 60, miStop, miRecord, miToStart, miToEnd, miPlayPause,
     miShortcuts = 80, miAbout,
-    miSavePackage = 100, miAddStretchMarker, miAutoStretch, miReverseTake, miNextTake, miNormalize, miTempoMarker, miInsertMarker, miInsertRegion, miNextMarker, miPrevMarker, miDarkTheme, miItemProperties, miRippleCycle, miMarkerList, miSmartTempo, miPrevTake, miMixDoctor, miCompareReference, miRenameSession, miSaveAs, miMasterTrack
+    miSavePackage = 100, miAddStretchMarker, miAutoStretch, miReverseTake, miNextTake, miNormalize, miTempoMarker, miInsertMarker, miInsertRegion, miNextMarker, miPrevMarker, miDarkTheme, miItemProperties, miRippleCycle, miMarkerList, miSmartTempo, miPrevTake, miMixDoctor, miCompareReference, miRenameSession, miSaveAs, miMasterTrack, miThemeLight, miThemeDark, miThemeSystem
 };
 }

@@ -66,6 +66,7 @@ public:
     std::function<bool (const juce::KeyPress&)> transportKey;   // play / record keys pressed in a plugin window; true if used
     std::function<void()> showPluginManager;
     std::function<void()> showAudioSettings;
+    std::function<void (int mode)> setThemeMode;   // 0 light, 1 dark, 2 follow the system (theme::Mode)
     std::function<juce::String (bool on)> setRemoteControl;   // starts or stops the remote control API; returns an error text or empty
     std::function<int()> remoteControlPort;   // 0 = the API is off
     std::function<void (const juce::Uuid& regionId)> renderRegion;   // opens the render options for a region

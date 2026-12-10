@@ -813,3 +813,7 @@ countries: de at ch
 "Open recent" = "Zuletzt geöffnet"
 "(none)" = "(leer)"
 "Tap the tempo: click in time with the music (the tempo is set from the last clicks)" = "Tempo tippen: im Takt der Musik klicken (das Tempo kommt aus den letzten Klicks)"
+"Theme" = "Design"
+"Light" = "Hell"
+"Dark" = "Dunkel"
+"Follow the system theme" = "Wie das System"

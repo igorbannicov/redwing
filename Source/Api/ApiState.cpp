@@ -752,12 +752,21 @@ void registerStateMethods (Api& api)
         return juce::var (Obj().set ("show", self->app.project.showMasterTrack));
     });
 
-    api.add ("ui.theme", "The dark or the light look. params: dark (bool)", [self] (const juce::var& p)
+    api.add ("ui.theme", "The dark or the light look. params: dark (bool), or mode (\"light\", \"dark\" or \"system\": follow the desktop)", [self] (const juce::var& p)
     {
-        const bool dark = Api::flag (p, "dark", theme::dark);
-        if (dark != theme::dark && self->hooks.menuCommand)
-            self->hooks.menuCommand (miDarkTheme);
-        return juce::var (Obj().set ("dark", theme::dark));
+        if (Api::has (p, "mode"))
+        {
+            const auto mode = Api::str (p, "mode");
+            if (self->hooks.menuCommand)
+                self->hooks.menuCommand (mode == "system" ? miThemeSystem : mode == "dark" ? miThemeDark : miThemeLight);
+        }
+        else
+        {
+            const bool dark = Api::flag (p, "dark", theme::dark);
+            if (dark != theme::dark && self->hooks.menuCommand)
+                self->hooks.menuCommand (miDarkTheme);
+        }
+        return juce::var (Obj().set ("dark", theme::dark).set ("mode", theme::mode == theme::Mode::system ? "system" : theme::mode == theme::Mode::dark ? "dark" : "light"));
     });
 
     api.add ("app.quit", "Saves and closes Redwing (the API goes away with it)", [] (const juce::var&)
