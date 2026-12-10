@@ -115,6 +115,15 @@ struct Output
     int channel = 0;    // Kind::hardware: first of two active device output channels
 };
 
+// One more device input recorded on the same track (the track's own inputChannel/inputStereo is the first). All of them are summed:
+// a mono one plays on both sides of a stereo take, the take is stereo when any of them is.
+struct InputTap
+{
+    int channel = 0;
+    bool stereo = false;   // channels channel and channel + 1
+};
+constexpr int maxInputTaps = 8;   // the track's own input and up to seven more
+
 // A copy of a track's sound sent somewhere: another track (its input, or its sidechain input), the master, or device outputs
 struct Send
 {
@@ -175,6 +184,7 @@ struct Track
     int autoMode = 0;
     int inputChannel = 0;       // audio input: first device channel
     bool inputStereo = false;   // audio input: record channels inputChannel and inputChannel + 1
+    std::vector<InputTap> moreInputs;   // audio: further device inputs summed into the take (up to maxInputTaps - 1)
     bool inputPatched = false;  // the rack shows the input as a cable even when the track is not armed (saved; armed is not)
     Output out;
     std::vector<Send> sends;
@@ -428,6 +438,7 @@ private:
             Track::Input input = Track::Input::audio;
             int inputChannel = 0;
             bool inputStereo = false, armed = false, inputPatched = false;
+            std::vector<InputTap> moreInputs;
         };
         std::vector<Route> routes;
         std::vector<Send> masterSends;

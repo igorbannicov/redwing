@@ -197,6 +197,14 @@ bool Engine::startRecording()
         r->trackId = t->id;
         r->channel = t->inputChannel;
         r->numChannels = t->inputStereo ? 2 : 1;
+        r->inputStereo = t->inputStereo;
+        r->more = t->moreInputs;
+        for (auto& tap : r->more)
+            if (tap.stereo)
+                r->numChannels = 2;
+        if (! r->more.empty())
+            for (auto& m : r->mix)
+                m.assign (silence.size(), 0.0f);
         r->file = project.mediaFolder().getNonexistentChildFile (juce::File::createLegalFileName (t->name) + " " + stamp, ".wav");
 
         auto writer = makeWavWriter (r->file, sampleRate, r->numChannels);
@@ -945,6 +953,12 @@ void Engine::updateMix()
             }
         tn.p->inputChannel = t->inputChannel;
         tn.p->inputStereo = t->inputStereo;
+        tn.p->moreInputs = (int) t->moreInputs.size();
+        for (size_t k = 0; k < t->moreInputs.size(); ++k)
+        {
+            tn.p->moreChannel[k] = t->moreInputs[k].channel;
+            tn.p->moreStereo[k] = t->moreInputs[k].stereo;
+        }
         tn.p->armed = t->armed;
         tn.p->inputMidi = t->input == Track::Input::midi;
     }
@@ -1353,6 +1367,23 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
                     const float* ptrs[2];
                     for (int c = 0; c < r->numChannels; ++c)
                         ptrs[c] = r->channel + c < nIn ? inPtr[r->channel + c] : silence.data();
+                    if (! r->more.empty())
+                    {
+                        // the inputs of the track are summed; a mono one plays on both sides of a stereo take
+                        const auto side = [&] (int ch) { return ch < nIn ? inPtr[ch] : silence.data(); };
+                        const float* own[2] = { ptrs[0], r->inputStereo ? ptrs[1] : ptrs[0] };
+                        for (int c = 0; c < r->numChannels; ++c)
+                            std::copy (own[c], own[c] + chunk, r->mix[c].begin());
+                        for (auto& tap : r->more)
+                            for (int c = 0; c < r->numChannels; ++c)
+                            {
+                                const float* src = side (tap.channel + (tap.stereo ? c : 0));
+                                for (int i = 0; i < chunk; ++i)
+                                    r->mix[c][(size_t) i] += src[i];
+                            }
+                        for (int c = 0; c < r->numChannels; ++c)
+                            ptrs[c] = r->mix[c].data();
+                    }
                     r->writer->write (ptrs, chunk);
                     r->written += chunk;
                     for (int i = 0; i < chunk; ++i)

@@ -273,6 +273,21 @@ int runChecks (const juce::File& logFile)
         project.undo();
     }
 
+    // several recording inputs on one track: saved with the session and part of the routing undo
+    {
+        project.checkpoint (false, false, false, true);
+        a.moreInputs = { { 2, false }, { 4, true } };
+        project.save();
+        Project again;
+        again.load (project.projectFile());
+        rep.check (again.tracks[0]->moreInputs.size() == 2 && again.tracks[0]->moreInputs[0].channel == 2 && ! again.tracks[0]->moreInputs[0].stereo
+                       && again.tracks[0]->moreInputs[1].channel == 4 && again.tracks[0]->moreInputs[1].stereo,
+                   "further recording inputs of a track save and load");
+        rep.check (project.undo() && a.moreInputs.empty(), "undo takes the further inputs away");
+        rep.check (project.redo() && a.moreInputs.size() == 2, "and redo brings them back");
+        project.undo();
+    }
+
     // routing: through a bus, sends (post and pre fader), solo, device outputs, save/load, deleting the bus
     {
         auto& bus = project.addTrack();

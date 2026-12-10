@@ -51,7 +51,11 @@ public:
                 if (s.to == Send::To::hardware)
                     want (outputs, s.toChannel);
             if ((t->armed || t->inputPatched) && t->input == Track::Input::audio)
+            {
                 want (inputs, t->inputChannel);
+                for (auto& tap : t->moreInputs)
+                    want (inputs, tap.channel);
+            }
         }
         inputs += inputs & 1;
         outputs += outputs & 1;
@@ -218,6 +222,19 @@ public:
                     c.from.jack = jackIndex (deviceIn, true, Jack::Group::device, part, pair);
                 }
                 add (c);
+                if (t->input == Track::Input::audio)
+                    for (size_t k = 0; k < t->moreInputs.size(); ++k)
+                    {
+                        const auto& tap = t->moreInputs[k];
+                        Cable x = c;
+                        x.tap = (int) k;
+                        x.key = c.key + "#" + juce::String ((int) k);
+                        x.stereo = tap.stereo;
+                        const int pair = tap.channel & ~1;
+                        const auto part = tap.stereo ? Jack::Part::pair : (tap.channel & 1) ? Jack::Part::right : Jack::Part::left;
+                        x.from.jack = jackIndex (deviceIn, true, Jack::Group::device, part, pair);
+                        add (x);
+                    }
             }
         }
         {
@@ -650,6 +667,7 @@ private:
         Kind kind = Kind::main;
         juce::String key, label;
         juce::Uuid track, send;
+        int tap = -1;   // an input cable: -1 the track's own input, k its k-th further input
         JackRef from, to;
         bool stereo = true, muted = false;
         juce::Colour colour;
@@ -748,7 +766,21 @@ private:
         {
             if (auto* tr = project.findTrack (t.id))
             {
+                // a second input cable from the sound card adds to the first: the inputs of a track are summed
+                if (f.type == Module::Type::deviceIn && (tr->armed || tr->inputPatched) && tr->input == Track::Input::audio)
+                {
+                    const InputTap tap { fj.index + (fj.part == Jack::Part::right ? 1 : 0), fj.part == Jack::Part::pair };
+                    const auto same = [&] (int channel, bool stereo) { return channel == tap.channel && stereo == tap.stereo; };
+                    if (same (tr->inputChannel, tr->inputStereo) || (int) tr->moreInputs.size() >= maxInputTaps - 1
+                        || std::any_of (tr->moreInputs.begin(), tr->moreInputs.end(), [&] (auto& o) { return same (o.channel, o.stereo); }))
+                        return;
+                    step();
+                    tr->moreInputs.push_back (tap);
+                    project.sendMix();
+                    return;
+                }
                 step();
+                tr->moreInputs.clear();
                 tr->input = f.type == Module::Type::midiIn ? Track::Input::midi : Track::Input::audio;
                 if (f.type == Module::Type::deviceIn)
                 {
@@ -870,7 +902,16 @@ private:
                 if (auto* t = project.findTrack (c.track))
                 {
                     step();
-                    t->armed = t->inputPatched = false;
+                    if (c.tap >= 0 && c.tap < (int) t->moreInputs.size())
+                        t->moreInputs.erase (t->moreInputs.begin() + c.tap);
+                    else if (! t->moreInputs.empty())   // the first of the others becomes the track's own input
+                    {
+                        t->inputChannel = t->moreInputs.front().channel;
+                        t->inputStereo = t->moreInputs.front().stereo;
+                        t->moreInputs.erase (t->moreInputs.begin());
+                    }
+                    else
+                        t->armed = t->inputPatched = false;
                 }
                 project.sendMix();
                 break;

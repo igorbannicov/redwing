@@ -155,6 +155,15 @@ void TrackPlayer::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
             buffer.addFrom (0, 0, ctx.input[ch], n);
             buffer.addFrom (1, 0, ctx.input[stereo ? ch + 1 : ch], n);
         }
+        for (int k = 0, more = moreInputs.load(); k < more; ++k)
+        {
+            const int mc = moreChannel[k].load();
+            if (mc < 0 || mc >= ctx.numInputs)
+                continue;
+            const bool ms = moreStereo[k].load() && mc + 1 < ctx.numInputs;
+            buffer.addFrom (0, 0, ctx.input[mc], n);
+            buffer.addFrom (1, 0, ctx.input[ms ? mc + 1 : mc], n);
+        }
     }
 
     wasPlaying = playing;

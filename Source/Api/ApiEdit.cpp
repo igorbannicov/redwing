@@ -297,7 +297,7 @@ void registerEditMethods (Api& api)
         return oneTrack (*self, *t);
     });
 
-    api.add ("track.set", "Changes a track (the master takes volumeDb only). params: track, and any of: name, type, colour, volumeDb (-60..12), pan (-1..1), mute, solo, armed, inputChannel, inputStereo, autoMode (0 trim/read, 1 read, 2 touch, 3 latch, 4 write), takeLanes, collapsed, halfFolded (the tracks inside at half height)",
+    api.add ("track.set", "Changes a track (the master takes volumeDb only). params: track, and any of: name, type, colour, volumeDb (-60..12), pan (-1..1), mute, solo, armed, inputChannel, inputStereo, moreInputs (a list of {channel, stereo}: further inputs summed into the take, up to 7), autoMode (0 trim/read, 1 read, 2 touch, 3 latch, 4 write), takeLanes, collapsed, halfFolded (the tracks inside at half height)",
              [self] (const juce::var& p)
     {
         auto& pr = self->app.project;
@@ -334,6 +334,14 @@ void registerEditMethods (Api& api)
             t.inputChannel = juce::jlimit (0, 62, Api::integer (p, "inputChannel", t.inputChannel));
         if (Api::has (p, "inputStereo"))
             t.inputStereo = Api::flag (p, "inputStereo", t.inputStereo);
+        if (Api::has (p, "moreInputs"))
+        {
+            t.moreInputs.clear();
+            if (auto* list = p.getProperty ("moreInputs", {}).getArray())
+                for (auto& item : *list)
+                    if ((int) t.moreInputs.size() < maxInputTaps - 1)
+                        t.moreInputs.push_back ({ juce::jlimit (0, 62, (int) item.getProperty ("channel", 0)), (bool) item.getProperty ("stereo", false) });
+        }
         pr.sendMix();
         if (Api::has (p, "collapsed"))
         {

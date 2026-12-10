@@ -80,6 +80,9 @@ public:
     std::atomic<bool> armed { false };
     std::atomic<int> inputChannel { 0 };
     std::atomic<bool> inputStereo { false };
+    std::atomic<int> moreInputs { 0 };                 // further monitored inputs: how many, and which
+    std::atomic<int> moreChannel[maxInputTaps - 1] {};
+    std::atomic<bool> moreStereo[maxInputTaps - 1] {};
     std::atomic<bool> inputMidi { false };   // recording input is MIDI (otherwise audio)
     juce::MidiMessageCollector midiIn;
 

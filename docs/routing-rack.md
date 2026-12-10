@@ -14,6 +14,7 @@ Routing stayed in the track, extended so that any combination can be expressed:
   or the master: both sides). `preFader`, `db`, `pan`, `mute`. Old sessions load as before (new fields default to the old meaning).
 - `Track::fedBy/fedBus` stays (an instrument output played by another track; the rack draws it as a cable from `Aux`).
 - Inputs stay track fields (`input`, `inputChannel`, `inputStereo`, `armed`); the rack draws them as cables for armed tracks.
+  `Track::moreInputs` (up to `maxInputTaps - 1`, `InputTap` = channel + stereo flag) are further device inputs of the same track: a second cable from the sound card to an audio track adds one, a cable to a MIDI input or the record button's menu sets the one input again. All of them are summed into the take (a mono one plays on both sides; the take is stereo when any of them is a pair); an armed track monitors the sum. Saved as `moreInputs` ("2m 4s"), part of the routing undo, API: `track.set` `moreInputs`. Taking the first cable away promotes the next one.
 
 Places the user gave the modules (dragged in the rack) are `Project::routingLayout` (module key -> x, y), saved in the session as `routingLayout`.
 
@@ -46,5 +47,6 @@ Every routing change makes a checkpoint with `withRouting` (`Project::checkpoint
 ## Not done
 
 - Tracks stay stereo: no wider channel counts, no per-channel cable gain beyond the send's own.
-- More than one recording input per track, master to a track.
+- Master to a track.
+- The recording of several inputs on one track is checked only as data (save/load, undo): the summing in the recorder and the monitor is not tried on a real input yet.
 - Sidechain of plugins other than ours is wired the same way but only tried with ours; instrument Aux sends are not covered by the self-check.
