@@ -12,7 +12,7 @@ Pistes audio et MIDI, console de mixage, piano roll, hébergement VST3 et un ens
 
 <p align="center">
   <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-orange">
-  <img alt="Version 0.9.2-alpha" src="https://img.shields.io/badge/version-0.9.2--alpha-blue">
+  <img alt="Version 0.9.3-alpha" src="https://img.shields.io/badge/version-0.9.3--alpha-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -62,7 +62,7 @@ Les échantillons Guitar, Bass et Piano ainsi que les modèles d'ampli et de baf
 Téléchargez le `.deb` depuis la page [Releases](../../releases) (construit et testé sur Ubuntu 26.04 ; le son passe par JACK, sous PipeWire par `pipewire-jack`) :
 
 ```bash
-sudo apt install ./redwing_0.9.2.alpha_amd64.deb
+sudo apt install ./redwing_0.9.3.alpha_amd64.deb
 redwing
 ```
 
