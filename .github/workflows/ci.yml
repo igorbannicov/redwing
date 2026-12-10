@@ -1,5 +1,5 @@
 # Checks on every pull request and push to main: the manuals and translations (fast), and a Linux build with the program's
-# own self-check (Builds/Redwing --check must end with ALL OK). Linux runners only: free for a public repository.
+# own self-check (Builds/Redwing --check must end with ALL OK), and a Windows build. Free for a public repository.
 name: ci
 
 on:
@@ -53,3 +53,28 @@ jobs:
       - name: Check log
         if: always()
         run: cat check.log || true
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: ONNX Runtime
+        shell: pwsh
+        run: tools/fetch-onnxruntime.ps1 -NoModels
+      - name: Build
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-ninja --parallel -- -k 0
+      # Not tried on Windows yet: the result is shown, but does not fail the job until it is known to pass there
+      - name: Self-check
+        continue-on-error: true
+        run: Builds\Redwing.exe --check
+      - name: Check log
+        if: always()
+        shell: pwsh
+        run: Get-Content check.log -ErrorAction SilentlyContinue
