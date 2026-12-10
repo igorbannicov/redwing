@@ -87,6 +87,7 @@ public:
     void setBypassed (const juce::Uuid& slotId, bool bypassed);
     bool isSlotOn (const PluginSlot& slot) const;   // not bypassed, and for our plugins their own Power switch is on
     juce::AudioPluginInstance* getPluginInstance (const juce::Uuid& slotId) const;
+    int connectionsInto (const juce::Uuid& slotId) const;   // wires that end in the plugin's inputs (the self-check counts them)
     // The extra outputs of the track's instrument: element 0 is fedBus 1. Empty when it has none (or is not loaded yet).
     juce::StringArray extraOutputs (const juce::Uuid& trackId) const;
     bool pluginFailed (const juce::Uuid& slotId) const { return failedPlugins.count (slotId.toString()) > 0; }

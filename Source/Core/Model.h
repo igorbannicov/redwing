@@ -108,19 +108,26 @@ struct PluginSlot
 // Where a track's sound goes: the master, another track (a bus or group), or a pair of device output channels
 struct Output
 {
-    enum class Kind { master, track, hardware };
+    enum class Kind { master, track, hardware, none };   // none: the track plays nowhere (its sends may still go somewhere)
 
     Kind kind = Kind::master;
     juce::Uuid track;   // Kind::track
     int channel = 0;    // Kind::hardware: first of two active device output channels
 };
 
-// A copy of a track's sound sent to another track
+// A copy of a track's sound sent somewhere: another track (its input, or its sidechain input), the master, or device outputs
 struct Send
 {
-    juce::Uuid id, dest;
+    enum class To { track, master, hardware };
+
+    juce::Uuid id, dest;   // dest: the track, when to == track
     float db = 0.0f;
     bool preFader = false, mute = false;
+    To to = To::track;
+    int toChannel = 0;     // hardware: the first device output channel; track: 0 its input, 2 its sidechain input
+    int srcBus = 0;        // 0: the track's own sound; b: the extra output b of its instrument plugin
+    int mono = 0;          // 0 stereo; 1 only the left channel, 2 only the right (to a hardware output: one channel; elsewhere: both sides)
+    float pan = 0.0f;      // -1..1, stereo copies and mono ones going to a track or the master
 };
 
 // A point of an automation envelope. shape is how the value gets to the next point: 0 straight, 1 jumps there at once (square),
@@ -168,6 +175,7 @@ struct Track
     int autoMode = 0;
     int inputChannel = 0;       // audio input: first device channel
     bool inputStereo = false;   // audio input: record channels inputChannel and inputChannel + 1
+    bool inputPatched = false;  // the rack shows the input as a cable even when the track is not armed (saved; armed is not)
     Output out;
     std::vector<Send> sends;
     // The track also plays one extra output of another track's instrument (fedBus 1 is its second output); null: none
@@ -264,11 +272,14 @@ public:
     float masterDb = 0.0f;
     std::vector<EqBand> masterEq;
     int masterOut = 0;                   // first of the two device output channels the master plays on
+    std::map<juce::String, juce::Point<int>> routingLayout;   // places of the rack's modules the user moved (key: track id, "master", ...)
+    std::vector<Send> masterSends;       // more places the master plays on (to == hardware); dest is not used
     bool loopOn = false;
     double loopStart = 0.0, loopEnd = 0.0;   // loopEnd <= loopStart: no region, the whole project loops
     bool snap = true, metronome = false, monitor = true;
     int gridDiv = 0;                     // timeline grid as 1/gridDiv of a whole note (2..64); 0 = follows the zoom
     int polyNum = 0, polyDen = 4;        // a second time signature laid over the first, at the same tempo (4/4 over 7/8); polyNum 0 = off
+    bool showMasterTrack = false;        // the master channel (volume, plugins) pinned under the timeline ruler
     int rippleMode = 0;                  // 0 off; 1 deleting or shortening a clip pulls the later clips of its track back; 2 all tracks
     int countInBars = 0;                 // recording starts after this many bars of clicks (0 = at once)
     int clickSound = 0;                  // 0 beep, 1 short click

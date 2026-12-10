@@ -321,6 +321,49 @@ int runChecks (const juce::File& logFile)
         project.sendStructure();
         rep.check (near (render(), 0.5f), "the master mix is rendered from its own channels");
 
+        // more routes: sends to device outputs (stereo, mono), no main output, the master on a second pair.
+        // The render writes the master's own pair, so the master is moved to the pair that is looked at.
+        auto pairPeak = [&] (int ch)
+        {
+            engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+            read (out, pool.formatManager(), r);
+            return r.peak (ch, 1.1, 1.9);
+        };
+        project.masterOut = 0;
+        a.out.kind = Output::Kind::none;
+        Send hw;
+        hw.to = Send::To::hardware;
+        hw.toChannel = 2;
+        a.sends.push_back (hw);
+        project.sendStructure();
+        rep.check (pairPeak (0) < 1.0e-4f && pairPeak (1) < 1.0e-4f, "a send to device outputs 3+4 is not in the master mix");
+        project.masterOut = 2;
+        project.sendStructure();
+        rep.check (near (pairPeak (0), 0.5f) && near (pairPeak (1), 0.5f), "a send plays on device outputs while the main output is none");
+        a.sends[0].mono = 1;
+        a.sends[0].toChannel = 3;
+        project.sendStructure();
+        rep.check (pairPeak (0) < 1.0e-4f && near (pairPeak (1), 0.5f), "a mono send plays on one device output");
+        project.save();
+        {
+            Project again;
+            again.load (project.projectFile());
+            rep.check (again.tracks[0]->out.kind == Output::Kind::none && again.tracks[0]->sends.size() == 1
+                           && again.tracks[0]->sends[0].to == Send::To::hardware && again.tracks[0]->sends[0].toChannel == 3 && again.tracks[0]->sends[0].mono == 1,
+                       "a send to a device output saves and loads");
+        }
+        a.sends.clear();
+        a.out = {};
+        Send ms;
+        ms.to = Send::To::hardware;
+        ms.toChannel = 2;
+        project.masterSends.push_back (ms);
+        project.sendStructure();
+        rep.check (near (pairPeak (0), 1.0f), "the master also plays through a send of its own (summed here with the main output)");
+        project.masterSends.clear();
+        project.masterOut = 2;
+        project.sendStructure();
+
         a.out.kind = Output::Kind::track;
         a.out.track = busId;
         project.masterOut = 0;
@@ -622,6 +665,26 @@ int runChecks (const juce::File& logFile)
             rep.check (hostTrack.plugins[0].state.getSize() > 0, "plugin state is captured for saving");
             engine.removePlugin (hostTrack.id, hostTrack.plugins[0].id);
             rep.check (hostTrack.plugins.empty(), "plugin removed");
+
+            // a sidechain send reaches the sidechain input of a plugin (ours have a mono one: both sides of the send meet there)
+            juce::PluginDescription lowPass;
+            for (auto& d : known.getTypes())
+                if (d.name == "Low Pass")
+                    lowPass = d;
+            engine.addPlugin (hostTrack.id, lowPass);
+            for (int i = 0; i < 300 && engine.getPluginInstance (hostTrack.plugins[0].id) == nullptr; ++i)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+            const int before = engine.connectionsInto (hostTrack.plugins[0].id);
+            Send side;
+            side.dest = hostTrack.id;
+            side.toChannel = 2;
+            project.tracks[1]->sends.push_back (side);
+            project.sendStructure();
+            rep.check (engine.connectionsInto (hostTrack.plugins[0].id) == before + 2, "a sidechain send is wired into the plugin's sidechain input");
+            project.tracks[1]->sends.clear();
+            project.sendStructure();
+            rep.check (engine.connectionsInto (hostTrack.plugins[0].id) == before, "removing the sidechain send unwires it");
+            engine.removePlugin (hostTrack.id, hostTrack.plugins[0].id);
 
             // the same plugin on the master channel
             engine.addPlugin (Project::masterTrackId(), compressor);
@@ -1582,6 +1645,27 @@ int runChecks (const juce::File& logFile)
             rep.check (fails ("clip.delete", {}), "api: clip.delete needs the clips named");
             rep.check (fails ("render", Obj().set ("file", "relative.wav")), "api: file paths must be full paths");
             rep.check (fails ("send.add", Obj().set ("track", "Guitar").set ("to", "Guitar")), "api: a send to itself is refused");
+
+            // more routing: sends to device outputs and the master, a main output of none, master sends
+            call ("track.output", Obj().set ("track", "Guitar").set ("to", "none"));
+            const auto hardwareSend = call ("send.add", Obj().set ("track", "Guitar").set ("hardware", 2).set ("mono", 1).set ("db", -3.0).set ("pan", 0.5));
+            call ("send.add", Obj().set ("track", "Guitar").set ("to", "master").set ("srcBus", 1));
+            const auto masterSend = call ("masterSend.add", Obj().set ("hardware", 4));
+            {
+                auto& routed = *state.project.findTrack (state.project.tracks[0]->id);
+                rep.check (routed.out.kind == Output::Kind::none && routed.sends.size() == 2 && routed.sends[0].to == Send::To::hardware
+                               && routed.sends[0].toChannel == 2 && routed.sends[0].mono == 1 && std::abs (routed.sends[0].pan - 0.5f) < 1.0e-4f
+                               && routed.sends[1].to == Send::To::master && routed.sends[1].srcBus == 1
+                               && state.project.masterSends.size() == 1 && state.project.masterSends[0].toChannel == 4,
+                           "api: sends to device outputs and the master, no main output, master sends");
+            }
+            call ("send.remove", Obj().set ("track", "Guitar").set ("send", hardwareSend["id"]));
+            call ("masterSend.remove", Obj().set ("send", masterSend["id"]));
+            call ("send.set", Obj().set ("track", "Guitar").set ("send", 0).set ("pan", -0.25));
+            rep.check (state.project.masterSends.empty() && state.project.tracks[0]->sends.size() == 1 && std::abs (state.project.tracks[0]->sends[0].pan + 0.25f) < 1.0e-4f,
+                       "api: sends are removed and changed");
+            call ("track.output", Obj().set ("track", "Guitar").set ("to", "master"));
+            call ("send.remove", Obj().set ("track", "Guitar").set ("send", 0));
 
             // the HTTP door: a request with the secret is answered, one without is not
             juce::String error;

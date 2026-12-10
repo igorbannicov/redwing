@@ -492,6 +492,14 @@ juce::var slotJson (const PluginSlot& s, Engine* engine)
     return o;
 }
 
+juce::var sendJson (const Send& s)
+{
+    return Obj().set ("id", s.id.toString()).set ("to", s.dest.toString()).set ("db", (double) s.db)
+               .set ("preFader", s.preFader).set ("mute", s.mute)
+               .set ("kind", s.to == Send::To::master ? "master" : s.to == Send::To::hardware ? "hardware" : "track")
+               .set ("toChannel", s.toChannel).set ("srcBus", s.srcBus).set ("mono", s.mono).set ("pan", (double) s.pan);
+}
+
 juce::var trackJson (const Project& project, const Track& t, int index, Engine* engine, bool clips, bool notes)
 {
     Obj o;
@@ -501,13 +509,12 @@ juce::var trackJson (const Project& project, const Track& t, int index, Engine* 
         .set ("inputChannel", t.inputChannel).set ("inputStereo", t.inputStereo)
         .set ("parent", t.parent.isNull() ? juce::var() : juce::var (t.parent.toString()))
         .set ("isFolder", project.isFolder (t.id)).set ("collapsed", t.collapsed).set ("halfFolded", t.halfFolded).set ("frozen", t.frozen).set ("takeLanes", t.takeLanes);
-    o.set ("output", juce::var (Obj().set ("kind", t.out.kind == Output::Kind::master ? "master" : t.out.kind == Output::Kind::track ? "track" : "hardware")
+    o.set ("output", juce::var (Obj().set ("kind", t.out.kind == Output::Kind::master ? "master" : t.out.kind == Output::Kind::track ? "track" : t.out.kind == Output::Kind::none ? "none" : "hardware")
                                      .set ("track", t.out.kind == Output::Kind::track ? juce::var (t.out.track.toString()) : juce::var())
                                      .set ("channel", t.out.channel)));
     juce::Array<juce::var> sends;
     for (auto& s : t.sends)
-        sends.add (juce::var (Obj().set ("id", s.id.toString()).set ("to", s.dest.toString()).set ("db", (double) s.db)
-                                  .set ("preFader", s.preFader).set ("mute", s.mute)));
+        sends.add (juce::var (apijson::sendJson (s)));
     o.set ("sends", sends);
     juce::Array<juce::var> eq;
     for (auto& b : t.eq)

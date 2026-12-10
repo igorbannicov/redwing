@@ -9,6 +9,32 @@ namespace daw
 {
 using namespace theme;
 
+// A docked panel (mixer, piano roll, routing) in a window of its own; closing the window docks it again
+class PanelWindow : public juce::DocumentWindow,
+                    public juce::DragAndDropContainer
+{
+public:
+    PanelWindow (AppState& a, const juce::String& title, juce::Component& panel, std::function<void()> closed)
+        : juce::DocumentWindow (title, bodyTop, juce::DocumentWindow::allButtons), app (a), onClosed (std::move (closed))
+    {
+        setUsingNativeTitleBar (true);
+        setContentNonOwned (&panel, true);
+        setResizable (true, false);
+        setResizeLimits (480, 220, 4000, 3000);
+        centreWithSize (1000, 420);
+        setVisible (true);
+    }
+
+    ~PanelWindow() override { clearContentComponent(); }
+
+    void closeButtonPressed() override { juce::MessageManager::callAsync ([this] { onClosed(); }); }
+    bool keyPressed (const juce::KeyPress& k) override { return app.transportKey && app.transportKey (k); }
+
+private:
+    AppState& app;
+    std::function<void()> onClosed;
+};
+
 MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), roll (app), routing (app), plugins (app)
 {
     theme::setDark (app.props.getUserSettings()->getBoolValue ("darkTheme", false));
@@ -25,12 +51,14 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
     addChildComponent (roll);
     addChildComponent (routing);
     addAndMakeVisible (divider);
-    for (auto* b : { &mixerTab, &rollTab, &routingTab, &hideTab })
+    for (auto* b : { &mixerTab, &rollTab, &routingTab, &hideTab, &detachTab })
         addAndMakeVisible (*b);
     mixerTab.onClick = [this] { setDock (Dock::mixer); };
     rollTab.onClick = [this] { setDock (Dock::roll); };
     routingTab.onClick = [this] { setDock (Dock::routing); };
-    hideTab.onClick = [this] { setDock (dock == Dock::hidden ? Dock::mixer : Dock::hidden); };
+    hideTab.onClick = [this] { setDock (dock == Dock::hidden ? firstDocked() : Dock::hidden); };
+    detachTab.setTooltip (TRANS ("Open the shown panel in a window of its own; close the window to dock it back"));
+    detachTab.onClick = [this] { detach (dock); };
     mixerTab.setClickingTogglesState (false);
 
     transport.addButton.onClick = [this] { showAddMenu (juce::PopupMenu::Options().withTargetComponent (&transport.addButton)); };
@@ -186,12 +214,55 @@ void MainComponent::paint (juce::Graphics& g)
     body (g, getLocalBounds());
 }
 
+juce::Component& MainComponent::panelOf (Dock d)
+{
+    return d == Dock::mixer ? (juce::Component&) mixer : d == Dock::roll ? (juce::Component&) roll : (juce::Component&) routing;
+}
+
+MainComponent::Dock MainComponent::firstDocked() const
+{
+    for (auto d : { Dock::mixer, Dock::roll, Dock::routing })
+        if (floating[(int) d] == nullptr)
+            return d;
+    return Dock::hidden;
+}
+
+void MainComponent::detach (Dock d)
+{
+    if (d == Dock::hidden)
+        return;
+    if (floating[(int) d] != nullptr)
+    {
+        floating[(int) d]->toFront (true);
+        return;
+    }
+    const auto title = d == Dock::mixer ? TRANS ("Mixer") : d == Dock::roll ? TRANS ("Piano roll") : TRANS ("Routing");
+    floating[(int) d] = std::make_unique<PanelWindow> (app, title, panelOf (d), [this, d] { dockBack (d); });
+    if (dock == d)
+        setDock (firstDocked());
+    else
+        setDock (dock);
+}
+
+void MainComponent::dockBack (Dock d)
+{
+    floating[(int) d]->clearContentComponent();
+    addChildComponent (panelOf (d));
+    floating[(int) d].reset();
+    setDock (d);
+}
+
 void MainComponent::setDock (Dock d)
 {
+    if (d != Dock::hidden && floating[(int) d] != nullptr)   // that panel has a window: bring it forward
+    {
+        floating[(int) d]->toFront (true);
+        return;
+    }
     dock = d;
-    mixer.setVisible (d == Dock::mixer);
-    roll.setVisible (d == Dock::roll);
-    routing.setVisible (d == Dock::routing);
+    mixer.setVisible (floating[0] != nullptr || d == Dock::mixer);
+    roll.setVisible (floating[1] != nullptr || d == Dock::roll);
+    routing.setVisible (floating[2] != nullptr || d == Dock::routing);
     routingTab.setToggleState (d == Dock::routing, juce::dontSendNotification);
     mixerTab.setToggleState (d == Dock::mixer, juce::dontSendNotification);
     rollTab.setToggleState (d == Dock::roll, juce::dontSendNotification);
@@ -215,6 +286,8 @@ void MainComponent::resized()
 
     auto tabs = r.removeFromBottom (30).reduced (8, 3);
     hideTab.setBounds (tabs.removeFromRight (70));
+    tabs.removeFromRight (6);
+    detachTab.setBounds (tabs.removeFromRight (70));
     tabs.removeFromRight (8);
     rollTab.setBounds (tabs.removeFromLeft (100));
     tabs.removeFromLeft (6);
@@ -225,9 +298,9 @@ void MainComponent::resized()
     if (dock != Dock::hidden)
     {
         auto dockArea = r.removeFromBottom (dockHeight);
-        mixer.setBounds (dockArea);
-        roll.setBounds (dockArea);
-        routing.setBounds (dockArea);
+        for (auto d : { Dock::mixer, Dock::roll, Dock::routing })
+            if (floating[(int) d] == nullptr)
+                panelOf (d).setBounds (dockArea);
         divider.setBounds (r.removeFromBottom (8));
         divider.setVisible (true);
     }
@@ -402,6 +475,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             addMenuItem (m, miRoll, TRANS ("Piano roll"), sc (miRoll), true, dock == Dock::roll);
             addMenuItem (m, miRouting, TRANS ("Routing"), sc (miRouting), true, dock == Dock::routing);
             addMenuItem (m, miHideDock, TRANS ("Hide the bottom panel"), sc (miHideDock), true, dock == Dock::hidden);
+            addMenuItem (m, miMasterTrack, TRANS ("Master track in the track list"), sc (miMasterTrack), true, p.showMasterTrack);
             m.addSeparator();
             addMenuItem (m, miZoomIn, TRANS ("Zoom in"), sc (miZoomIn));
             addMenuItem (m, miZoomOut, TRANS ("Zoom out"), sc (miZoomOut));
@@ -541,6 +615,7 @@ void MainComponent::menuItemSelected (int id, int)
             plugins.themeChanged();
             repaint();
             break;
+        case miMasterTrack: p.showMasterTrack = ! p.showMasterTrack; p.sendSettings(); break;
         case miMetronome: p.metronome = ! p.metronome; p.sendSettings(); break;
         case miLoop: p.loopOn = ! p.loopOn; p.sendSettings(); break;
         case miPlay: togglePlayStop(); break;

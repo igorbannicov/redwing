@@ -119,8 +119,7 @@ private:
             {
                 auto row = std::make_unique<Row>();
                 row->sendId = s.id;
-                auto* dest = app.project.findTrack (s.dest);
-                row->name.setText (dest != nullptr ? dest->name : "?", juce::dontSendNotification);
+                row->name.setText (describeSend (app.project, s), juce::dontSendNotification);
                 row->name.setFont (font (13.0f));
                 row->level.setRange (-60.0, 12.0, 0.1);
                 row->level.setSkewFactorFromMidPoint (-12.0);
@@ -271,6 +270,27 @@ ChannelStrip::ChannelStrip (AppState& a, const juce::Uuid& id) : trackId (id), a
     refresh();
 }
 
+juce::String describeSend (const Project& project, const Send& s)
+{
+    juce::String where;
+    if (s.to == Send::To::master)
+        where = TRANS ("Master");
+    else if (s.to == Send::To::hardware)
+        where = s.mono != 0 ? TRANS ("Out ") + juce::String (s.toChannel + 1)
+                            : TRANS ("Out ") + juce::String (s.toChannel + 1) + "+" + juce::String (s.toChannel + 2);
+    else
+    {
+        auto* dest = project.findTrack (s.dest);
+        where = (dest != nullptr ? dest->name : juce::String ("?")) + (s.toChannel == 2 ? TRANS (" (sidechain)") : juce::String());
+    }
+    juce::String from;
+    if (s.srcBus != 0)
+        from = TRANS ("Aux ") + juce::String (s.srcBus + 1) + " > ";
+    if (s.mono != 0)
+        from += (s.mono == 1 ? TRANS ("L") : TRANS ("R")) + juce::String (" > ");
+    return from + where;
+}
+
 void ChannelStrip::refresh()
 {
     if (isMaster())
@@ -297,6 +317,8 @@ void ChannelStrip::refresh()
         outBtn.setButtonText (pairText (t->out.channel));
     else if (auto* bus = t->out.kind == Output::Kind::track ? app.project.findTrack (t->out.track) : nullptr)
         outBtn.setButtonText (bus->name);
+    else if (t->out.kind == Output::Kind::none)
+        outBtn.setButtonText (TRANS ("None"));
     else
         outBtn.setButtonText (TRANS ("Master"));
     sendBtn.setButtonText (t->sends.empty() ? TRANS ("Sends") : TRANS ("Sends (") + juce::String ((int) t->sends.size()) + ")");
@@ -417,6 +439,7 @@ void ChannelStrip::showOutputMenu()
     if (t != nullptr)
     {
         menu.addItem (1, TRANS ("Master"), true, t->out.kind == Output::Kind::master);
+        menu.addItem (4, TRANS ("None (plays through its sends only)"), true, t->out.kind == Output::Kind::none);
         menu.addSectionHeader (TRANS ("Track (bus)"));
         int shown = 0;
         for (auto& other : app.project.tracks)
@@ -438,7 +461,7 @@ void ChannelStrip::showOutputMenu()
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&outBtn), [safe = SafePointer<ChannelStrip> (this)] (int result)
     {
-        if (safe == nullptr || result < 100 && result != 1)
+        if (safe == nullptr || (result < 100 && result != 1 && result != 4))
             return;
         auto& project = safe->app.project;
         if (safe->isMaster())
@@ -447,6 +470,11 @@ void ChannelStrip::showOutputMenu()
         {
             if (result == 1)
                 tr->out = {};
+            else if (result == 4)
+            {
+                tr->out = {};
+                tr->out.kind = Output::Kind::none;
+            }
             else if (result >= 200)
             {
                 tr->out.kind = Output::Kind::hardware;
@@ -556,6 +584,7 @@ void MixerView::rebuild()
         master = std::make_unique<ChannelStrip> (app, juce::Uuid::null());
         addAndMakeVisible (*master);
     }
+    master->refresh();   // its plugin chain changes with the project too
     resized();
 }
 

@@ -98,7 +98,7 @@ void TimelineView::paintTakeLaneLabels (juce::Graphics& g, int index)
 
 bool TimelineView::takeLaneAt (juce::Point<int> p, int& trackIndex, int& lane, Clip*& clip) const
 {
-    if (p.y < rulerHeight)
+    if (p.y < lanesTop())
         return false;
     for (int i = 0; i < (int) app.project.tracks.size(); ++i)
     {

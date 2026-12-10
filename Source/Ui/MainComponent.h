@@ -12,6 +12,7 @@
 namespace daw
 {
 class Api;
+class PanelWindow;
 
 class MainComponent : public juce::Component,
                       public juce::DragAndDropContainer,
@@ -54,6 +55,10 @@ private:
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override {}
     void setDock (Dock);
+    juce::Component& panelOf (Dock);
+    Dock firstDocked() const;   // the first of mixer, roll, routing that is not in a window of its own, else hidden
+    void detach (Dock);         // the panel goes to a window of its own (or that window comes forward)
+    void dockBack (Dock);
     void setDockHeight (int);
     // MenuBarModel: File, Edit, View, Transport, Help
     juce::StringArray getMenuBarNames() override { return { TRANS ("File"), TRANS ("Edit"), TRANS ("View"), TRANS ("Transport"), TRANS ("Help") }; }
@@ -86,12 +91,13 @@ private:
     RoutingView routing;
     PluginWindows plugins;
     Divider divider { *this };
-    juce::TextButton mixerTab { TRANS ("Mixer") }, rollTab { TRANS ("Piano roll") }, routingTab { TRANS ("Routing") }, hideTab { TRANS ("Hide") };
+    juce::TextButton mixerTab { TRANS ("Mixer") }, rollTab { TRANS ("Piano roll") }, routingTab { TRANS ("Routing") }, hideTab { TRANS ("Hide") }, detachTab { TRANS ("Detach") };
     juce::TooltipWindow tooltips { this, 600 };
     std::shared_ptr<juce::FileChooser> chooser;
 
     Dock dock = Dock::mixer;
     int dockHeight = 240;
+    std::unique_ptr<PanelWindow> floating[3];   // detached mixer, piano roll, routing: indexed by Dock
     std::unique_ptr<Api> api;   // last: it goes first, while the rest is still there
 };
 }

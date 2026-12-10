@@ -389,7 +389,7 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
-    api.add ("track.output", "Where a track's sound goes. params: track, to (\"master\" or a track: a bus or folder), or hardware (a device output channel, from 0)",
+    api.add ("track.output", "Where a track's main output goes. params: track, to (\"master\", \"none\" or a track: a bus or folder), or hardware (a device output channel, from 0). More places: send.add",
              [self] (const juce::var& p)
     {
         auto& pr = self->app.project;
@@ -404,6 +404,13 @@ void registerEditMethods (Api& api)
             return Api::ok();
         }
         const auto to = Api::str (p, "to");
+        if (to.equalsIgnoreCase ("none"))
+        {
+            t.out = {};
+            t.out.kind = Output::Kind::none;
+            pr.sendStructure();
+            return Api::ok();
+        }
         const juce::Uuid dest = to.equalsIgnoreCase ("master") ? juce::Uuid::null() : self->realTrack (p, "to").id;
         if (! pr.routeOutput (t.id, dest))
         {
@@ -413,38 +420,85 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
-    api.add ("send.add", "A send from one track to another. params: track (from), to, db (default 0), preFader, mute", [self] (const juce::var& p)
+    api.add ("send.add", "A copy of a track's sound sent somewhere. params: track (from), and where: to (a track, \"master\"), or hardware (a device output channel, from 0; a stereo pair, or one channel with mono); sidechain (true: into the sidechain input of the track in to); srcBus (0 its own sound, b an extra output of its instrument); mono (0 stereo, 1 left, 2 right); db (default 0), pan, preFader, mute",
+             [self] (const juce::var& p)
     {
         auto& pr = self->app.project;
         auto& from = self->realTrack (p);
-        auto& to = self->realTrack (p, "to");
-        pr.checkpoint();
-        if (! pr.addSend (from.id, to.id))
+        Send send;
+        send.srcBus = juce::jlimit (0, 15, Api::integer (p, "srcBus", 0));
+        send.mono = juce::jlimit (0, 2, Api::integer (p, "mono", 0));
+        if (Api::has (p, "hardware"))
         {
-            pr.discardCheckpoint();
-            throw ApiError ("That send would make a loop, or it already exists");
+            send.to = Send::To::hardware;
+            send.toChannel = juce::jlimit (0, 62, Api::integer (p, "hardware", 0));
         }
-        auto& send = from.sends.back();
+        else if (Api::str (p, "to").equalsIgnoreCase ("master"))
+            send.to = Send::To::master;
+        else
+        {
+            send.dest = self->realTrack (p, "to").id;
+            send.toChannel = Api::flag (p, "sidechain", false) ? 2 : 0;
+            if (! pr.canRoute (from.id, send.dest))
+                throw ApiError ("That send would make a loop");
+            if (std::any_of (from.sends.begin(), from.sends.end(), [&] (auto& s)
+                             { return s.to == Send::To::track && s.dest == send.dest && s.srcBus == send.srcBus && s.toChannel == send.toChannel; }))
+                throw ApiError ("That send already exists");
+        }
         send.db = (float) juce::jlimit (-60.0, 12.0, Api::num (p, "db", 0.0));
+        send.pan = (float) juce::jlimit (-1.0, 1.0, Api::num (p, "pan", 0.0));
         send.preFader = Api::flag (p, "preFader", false);
         send.mute = Api::flag (p, "mute", false);
+        pr.checkpoint();
+        from.sends.push_back (send);
         pr.sendStructure();
         return juce::var (Obj().set ("id", send.id.toString()));
     });
 
-    api.add ("send.set", "Changes a send. params: track (from), send (its id or index) or to (the destination), and any of: db, preFader, mute",
+    api.add ("send.set", "Changes a send. params: track (from), send (its id or index) or to (the destination track), and any of: db, pan, preFader, mute, mono, srcBus",
              [self] (const juce::var& p)
     {
         auto& pr = self->app.project;
         auto& send = findSend (*self, self->realTrack (p), p);
         if (Api::has (p, "db"))
             send.db = (float) juce::jlimit (-60.0, 12.0, Api::num (p, "db", send.db));
+        if (Api::has (p, "pan"))
+            send.pan = (float) juce::jlimit (-1.0, 1.0, Api::num (p, "pan", send.pan));
         if (Api::has (p, "preFader"))
             send.preFader = Api::flag (p, "preFader", send.preFader);
         if (Api::has (p, "mute"))
             send.mute = Api::flag (p, "mute", send.mute);
+        if (Api::has (p, "mono"))
+            send.mono = juce::jlimit (0, 2, Api::integer (p, "mono", send.mono));
+        if (Api::has (p, "srcBus"))
+            send.srcBus = juce::jlimit (0, 15, Api::integer (p, "srcBus", send.srcBus));
         pr.sendStructure();
         pr.sendMix();
+        return Api::ok();
+    });
+
+    api.add ("masterSend.add", "The master also plays on device outputs. params: hardware (first device output channel, from 0), mono (0 stereo pair, 1 left, 2 right: one channel), db, mute",
+             [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        Send send;
+        send.to = Send::To::hardware;
+        send.toChannel = juce::jlimit (0, 62, Api::integer (p, "hardware", 0));
+        send.mono = juce::jlimit (0, 2, Api::integer (p, "mono", 0));
+        send.db = (float) juce::jlimit (-60.0, 12.0, Api::num (p, "db", 0.0));
+        send.mute = Api::flag (p, "mute", false);
+        pr.masterSends.push_back (send);
+        pr.sendStructure();
+        return juce::var (Obj().set ("id", send.id.toString()));
+    });
+
+    api.add ("masterSend.remove", "Stops a master send. params: send (its id)", [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        const auto id = Api::str (p, "send").toLowerCase();
+        if (std::erase_if (pr.masterSends, [&] (auto& s) { return s.id.toString() == id; }) == 0)
+            throw ApiError ("The master has no send " + id);
+        pr.sendStructure();
         return Api::ok();
     });
 

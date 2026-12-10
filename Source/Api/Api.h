@@ -109,6 +109,7 @@ struct Obj
 inline juce::var array (const juce::Array<juce::var>& a) { return juce::var (a); }
 juce::var clipJson (const Clip&, const Track&, bool notes);
 juce::var trackJson (const Project&, const Track&, int index, Engine*, bool clips, bool notes);
+juce::var sendJson (const Send&);
 juce::var slotJson (const PluginSlot&, Engine*);
 juce::var metricsJson (const SignalMetrics&);
 juce::String colourText (juce::Colour);

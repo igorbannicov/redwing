@@ -1855,7 +1855,7 @@ juce::String AppState::saveTrackTemplate (const std::vector<juce::Uuid>& ids, co
             copy.parent = has (t->parent) ? t->parent : juce::Uuid::null();
             if (t->out.kind != Output::Kind::track || ! has (t->out.track))
                 copy.out = {};
-            std::erase_if (copy.sends, [&] (auto& s) { return ! has (s.dest); });
+            std::erase_if (copy.sends, [&] (auto& s) { return s.to == Send::To::hardware || (s.to == Send::To::track && ! has (s.dest)); });
             if (! has (t->fedBy))
             {
                 copy.fedBy = juce::Uuid::null();
@@ -1907,7 +1907,7 @@ void AppState::addTrackFromTemplate (const juce::File& file)
             s.id = juce::Uuid();
             s.dest = fresh (s.dest);
         }
-        std::erase_if (t->sends, [] (auto& s) { return s.dest.isNull(); });
+        std::erase_if (t->sends, [] (auto& s) { return s.to == Send::To::track && s.dest.isNull(); });
         if (one.tracks.size() == 1)
             t->colour = Project::trackColour ((int) project.tracks.size());
         selectedTracks.push_back (t->id);

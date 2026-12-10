@@ -11,6 +11,9 @@ namespace daw
 // The pop-up box with the sends of a track (level, pre/post fader, mute, remove)
 void showSendsPanel (AppState&, const juce::Uuid& trackId, juce::Rectangle<int> screenArea);
 
+// What a send is, in a few words: "Aux 2 > Reverb", "L > Out 4", "Master"
+juce::String describeSend (const Project&, const Send&);
+
 // A button that can be dragged onto another strip to route to it
 struct DragButton : juce::TextButton
 {
