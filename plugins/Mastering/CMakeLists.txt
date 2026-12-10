@@ -25,7 +25,7 @@ target_include_directories(Mastering PRIVATE Source)
 target_compile_definitions(Mastering PUBLIC ${MST_DEFS})
 target_compile_features(Mastering PRIVATE cxx_std_20)
 target_link_libraries(Mastering
-    PRIVATE juce::juce_audio_utils juce::juce_dsp
+    PRIVATE FxCore juce::juce_audio_utils juce::juce_dsp
     PUBLIC juce::juce_recommended_config_flags)
 daw_bundle(Mastering "Mastering")
 
@@ -34,6 +34,6 @@ target_include_directories(MasteringCheck PRIVATE Source)
 target_compile_definitions(MasteringCheck PUBLIC ${MST_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
 target_compile_features(MasteringCheck PRIVATE cxx_std_20)
 target_link_libraries(MasteringCheck
-    PRIVATE juce::juce_audio_utils juce::juce_dsp
+    PRIVATE FxCore juce::juce_audio_utils juce::juce_dsp
     PUBLIC juce::juce_recommended_config_flags)
 daw_check(MasteringCheck)
