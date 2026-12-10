@@ -587,6 +587,17 @@ int runChecks (const juce::File& logFile)
                "takes and stretch markers of a clip save and load");
     project.tracks[0]->clips[0].stretch.clear();   // the sound is rendered later by the app, not by this check
 
+    {
+        Project steps;
+        Project::undoDepth = 3;
+        for (int i = 0; i < 6; ++i)
+            steps.checkpoint();
+        int undone = 0;
+        while (steps.undo())
+            ++undone;
+        Project::undoDepth = 100;
+        rep.check (undone == 3, "the undo depth is the one chosen in the options");
+    }
     Project::backupIntervalSeconds = 0.0;   // every save makes a backup in this test
     // MIDI clip survives a round trip
     auto& m = project.addTrack();

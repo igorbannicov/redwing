@@ -1057,7 +1057,7 @@ void Project::setStartTempo (double newBpm)
 void Project::checkpoint (bool withPluginStates, bool withMix, bool withChains, bool withRouting)
 {
     undoStack.push_back (capture (withPluginStates, withMix, withChains, withRouting));
-    if (undoStack.size() > 100)
+    while ((int) undoStack.size() > undoDepth)
         undoStack.erase (undoStack.begin());
     redoStack.clear();
 }
@@ -1591,6 +1591,8 @@ bool Project::fromVar (const juce::var& v)
 }
 
 double Project::backupIntervalSeconds = 60.0;
+int Project::backupsKept = 40;
+int Project::undoDepth = 100;
 
 bool Project::save() const
 {
@@ -1609,7 +1611,7 @@ bool Project::save() const
             projectFile().copyFileTo (dir.getChildFile (juce::Time::getCurrentTime().formatted ("session %Y-%m-%d %H-%M-%S.redwing")));
             backups = dir.findChildFiles (juce::File::findFiles, false, "*.redwing");
             backups.sort (byName);
-            while (backups.size() > 40)
+            while (backups.size() > backupsKept)
             {
                 backups.getFirst().deleteFile();
                 backups.remove (0);

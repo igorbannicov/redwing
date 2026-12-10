@@ -63,7 +63,7 @@ The Options window has four pages:
 | **Audio and MIDI** | Device, sample rate, buffer size, MIDI inputs. |
 | **Plugins** | Plugin folders, scanning for VST3 plugins. |
 | **Shortcuts** | Every keyboard shortcut, rebindable. |
-| **General** | The folder for new sessions, the state of MP3 export, and **Remote control (API)**. |
+| **General** | The folder for new sessions, the state of MP3 export, **Remote control (API)**, the language and the theme, and **Sessions**: how often a backup of the session is made and how many are kept, how soon after a change it is saved, how many undo steps are kept (more steps use more memory), and whether the last session opens at start. |
 
 ## Your first recording
 
