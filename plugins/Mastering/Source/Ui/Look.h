@@ -156,8 +156,31 @@ struct Look : juce::LookAndFeel_V4
 
     void drawToggleButton(juce::Graphics& g, juce::ToggleButton& b, bool, bool) override
     {
-        Canvas c(g);
-        Soft::toggle(c, toRect(b.getLocalBounds().toFloat()), b.getToggleState(), toColor(b.findColour(juce::ToggleButton::tickColourId)));
+        // a rounded track and a round light thumb (light in the dark theme too)
+        const auto area = b.getLocalBounds().toFloat();
+        const auto track = juce::Rectangle<float>(34.f, 18.f).withCentre(area.getCentre());
+        const bool on = b.getToggleState();
+        const float opacity = b.isEnabled() ? 1.f : 0.45f;
+        const juce::Colour lit = b.findColour(juce::ToggleButton::tickColourId);
+        if (on)
+        {
+            g.setGradientFill(juce::ColourGradient(lit.brighter(0.1f), track.getX(), track.getY(), lit.darker(0.1f), track.getX(), track.getBottom(), false));
+            g.fillRoundedRectangle(track, 9.f);
+            g.setColour(lit.withAlpha(0.35f));
+            g.drawRoundedRectangle(track.expanded(1.f), 10.f, 1.5f);
+        }
+        else
+        {
+            g.setColour(juce::Colour(DarkMode::apply(juce::Colour(0xffd2d9e6))));
+            g.fillRoundedRectangle(track, 9.f);
+            g.setColour(juce::Colour(DarkMode::apply(juce::Colour(0xffbcc4d4))));
+            g.drawRoundedRectangle(track.reduced(0.5f), 9.f, 1.f);
+        }
+        const float x = on ? track.getRight() - 9.f : track.getX() + 9.f;
+        g.setColour(juce::Colours::black.withAlpha(0.22f * opacity));
+        g.fillEllipse(x - 8.f, track.getCentreY() - 6.5f, 16.f, 16.f);
+        g.setColour(juce::Colour(0xfff6f8fc).withAlpha(opacity));
+        g.fillEllipse(x - 7.f, track.getCentreY() - 7.f, 14.f, 14.f);
     }
 
     // a dial: dotted scale, the arc of the value in the colour of the module, a round light knob with a mark

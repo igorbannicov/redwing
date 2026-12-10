@@ -225,7 +225,7 @@ struct EqStrip : juce::Component
     {
         auto r = getLocalBounds().reduced(8, 6);
         auto head = r.removeFromTop(26);
-        on.setBounds(head.removeFromRight(34).reduced(0, 2));
+        on.setBounds(head.removeFromRight(42).reduced(0, 2));
         place.setBounds(r.removeFromTop(24));
         r.removeFromTop(2);
         auto typeRow = r.removeFromTop(24);
@@ -1373,7 +1373,7 @@ void MasteringEditor::resized()
     auto tab = [&](juce::TextButton& view, juce::Button& power, int w)
     {
         view.setBounds(head.removeFromLeft(w).reduced(0, 12));
-        power.setBounds(head.removeFromLeft(38).reduced(3, 12));
+        power.setBounds(head.removeFromLeft(44).reduced(0, 12));
         head.removeFromLeft(6);
     };
     tab(impl->eqView, impl->eqPower, 40);
@@ -1381,7 +1381,7 @@ void MasteringEditor::resized()
     tab(impl->imgView, impl->imgPower, 62);
     tab(impl->satView, impl->satPower, 80);
     impl->astView.setBounds(head.removeFromLeft(96).reduced(0, 12));
-    impl->trimSlider.setBounds(head.removeFromRight(170).reduced(0, 14));
+    impl->trimSlider.setBounds(head.removeFromRight(160).reduced(0, 14));
     impl->trimLabel.setBounds(head.removeFromRight(40).reduced(0, 14));
     impl->toolBar.setBounds(r.removeFromTop(28));
     r.removeFromTop(8);
