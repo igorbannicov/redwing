@@ -194,6 +194,7 @@ public:
     void PathCubicBezierTo (float c1x, float c1y, float c2x, float c2y, float x, float y) { path.cubicTo (c1x, c1y, c2x, c2y, x, y); }
     void PathClose() { path.closeSubPath(); }
     void PathRect (const Rect& r) { path.addRectangle (r.juce()); }
+    void PathRoundedRect (const Rect& r, float radius) { path.addRoundedRectangle (r.juce(), radius); }
     void PathCircle (float x, float y, float r) { path.addEllipse (x - r, y - r, 2 * r, 2 * r); }
 
     // Degrees clockwise from 12 o'clock

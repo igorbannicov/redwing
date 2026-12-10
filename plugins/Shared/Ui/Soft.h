@@ -112,21 +112,34 @@ namespace Soft
         g.DrawRect (mulAlpha (rgb (0xffffffff), 0.9f * opacity), face, nullptr, 1.0f);
     }
 
-    // A switch: a track and a round thumb
+    // A switch: a rounded track and a round thumb. The thumb is light in the dark theme too
     inline void toggle (Canvas& g, const Rect& area, bool on, const Color& accent)
     {
         const Rect track (area.MW() - 18.0f, area.MH() - 9.0f, area.MW() + 18.0f, area.MH() + 9.0f);
         if (on)
         {
-            fillGradient (g, track, 9.0f, Hud::brighter (accent, 0.1f), Hud::darker (accent, 0.1f));
-            g.DrawRect (alpha (accent, 0.35f), track.GetPadded (1.5f), nullptr, 1.5f);
+            g.PathClear();
+            g.PathRoundedRect (track, 9.0f);
+            g.PathFill (Paint::CreateLinearGradient (track.MW(), track.T, track.MW(), track.B, { { Hud::brighter (accent, 0.1f), 0.0f }, { Hud::darker (accent, 0.1f), 1.0f } }));
+            g.PathClear();
+            g.PathRoundedRect (track.GetPadded (1.0f), 10.0f);
+            g.PathStroke (Paint (alpha (accent, 0.35f)), 1.5f);
         }
         else
-            inset (g, track, 9.0f);
+        {
+            g.PathClear();
+            g.PathRoundedRect (track, 9.0f);
+            g.PathFill (Paint (rgb (0xffd2d9e6)));
+            g.PathClear();
+            g.PathRoundedRect (track.GetPadded (-0.5f), 9.0f);
+            g.PathStroke (Paint (rgb (0xffbcc4d4)), 1.0f);
+        }
         const auto x = on ? track.R - 9.0f : track.L + 9.0f;
-        g.FillCircle (alpha (shade, 0.25f), x, area.MH() + 1.5f, 8.0f);
-        g.PathCircle (x, area.MH(), 7.0f);
-        g.PathFill (Paint::CreateLinearGradient (x, area.MH() - 7.0f, x, area.MH() + 7.0f, { { rgb (0xffffffff), 0.0f }, { rgb (0xffdfe5ee), 1.0f } }));
+        auto& j = g.graphics();   // not through the dark theme: the thumb stays light
+        j.setColour (juce::Colours::black.withAlpha (0.22f));
+        j.fillEllipse (x - 8.0f, area.MH() - 6.5f, 16.0f, 16.0f);
+        j.setColour (juce::Colour (0xfff6f8fc));
+        j.fillEllipse (x - 7.0f, area.MH() - 7.0f, 14.0f, 14.0f);
     }
 
     // The face of a knob (radius r) turned to `angle` (clockwise from 12 o'clock): a raised disc with a dished top
