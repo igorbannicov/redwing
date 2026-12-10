@@ -67,6 +67,10 @@ public:
     std::function<void()> showPluginManager;
     std::function<void()> showAudioSettings;
     std::function<void (int mode)> setThemeMode;   // 0 light, 1 dark, 2 follow the system (theme::Mode)
+    // Options > General > Sessions: backupMinutes, backupsKept, autosaveSeconds, undoDepth (numbers) and openLastSession (0 or 1)
+    int sessionOption (const juce::String& key);
+    void applySessionOptions();
+    void setSessionOption (const juce::String& key, int value);   // saved, and applied at once
     std::function<juce::String (bool on)> setRemoteControl;   // starts or stops the remote control API; returns an error text or empty
     std::function<int()> remoteControlPort;   // 0 = the API is off
     std::function<void (const juce::Uuid& regionId)> renderRegion;   // opens the render options for a region

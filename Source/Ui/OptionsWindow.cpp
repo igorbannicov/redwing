@@ -476,6 +476,36 @@ public:
                 app.setThemeMode (themeBox.getSelectedId() == 3 ? 2 : themeBox.getSelectedId() - 1);
         };
         addAndMakeVisible (themeBox);
+
+        sessionsCaption.setFont (font (13.5f, true));
+        sessionsCaption.setText (TRANS ("Sessions"), juce::dontSendNotification);
+        addAndMakeVisible (sessionsCaption);
+        struct Choice { const char* key; juce::String label; std::vector<int> values; };
+        const Choice choices[] = {
+            { "backupMinutes", TRANS ("Backup at most every (minutes)"), { 1, 5, 15, 60 } },
+            { "backupsKept", TRANS ("Backups kept"), { 10, 20, 40, 100 } },
+            { "autosaveSeconds", TRANS ("Autosave after a change (seconds)"), { 3, 10, 30, 60, 300 } },
+            { "undoDepth", TRANS ("Undo steps kept"), { 20, 50, 100, 200, 500 } },
+        };
+        for (size_t i = 0; i < std::size (choices); ++i)
+        {
+            auto& row = sessionRows[i];
+            row.key = choices[i].key;
+            row.label.setFont (font (13.5f));
+            row.label.setText (choices[i].label, juce::dontSendNotification);
+            addAndMakeVisible (row.label);
+            for (const int v : choices[i].values)
+                row.box.addItem (juce::String (v), v);
+            const int now = app.sessionOption (row.key);
+            if (row.box.indexOfItemId (now) < 0)
+                row.box.addItem (juce::String (now), now);   // a value written into the settings by hand
+            row.box.setSelectedId (now, juce::dontSendNotification);
+            row.box.onChange = [this, &row] { app.setSessionOption (row.key, row.box.getSelectedId()); };
+            addAndMakeVisible (row.box);
+        }
+        openLast.setToggleState (app.sessionOption ("openLastSession") != 0, juce::dontSendNotification);
+        openLast.onClick = [this] { app.setSessionOption ("openLastSession", openLast.getToggleState() ? 1 : 0); };
+        addAndMakeVisible (openLast);
     }
 
     void resized() override
@@ -498,6 +528,16 @@ public:
         r.removeFromTop (16);
         themeCaption.setBounds (r.removeFromTop (24));
         themeBox.setBounds (r.removeFromTop (28).removeFromLeft (220));
+        r.removeFromTop (16);
+        sessionsCaption.setBounds (r.removeFromTop (24));
+        for (auto& row : sessionRows)
+        {
+            auto line = r.removeFromTop (28);
+            row.label.setBounds (line.removeFromLeft (300));
+            row.box.setBounds (line.removeFromLeft (100));
+            r.removeFromTop (6);
+        }
+        openLast.setBounds (r.removeFromTop (28));
     }
 
 private:
@@ -512,6 +552,10 @@ private:
     AppState& app;
     juce::Label rootCaption, rootPath, ffmpegText, apiText, languageCaption, languageNote, themeCaption;
     juce::ComboBox languageBox, themeBox;
+    juce::Label sessionsCaption;
+    struct SessionRow { juce::String key; juce::Label label; juce::ComboBox box; };
+    SessionRow sessionRows[4];
+    juce::ToggleButton openLast { TRANS ("Open the last session at start") };
     juce::ToggleButton apiToggle { TRANS ("Remote control (API)") };
     juce::TextButton change { TRANS ("Change...") };
     std::shared_ptr<juce::FileChooser> chooser;
@@ -528,7 +572,7 @@ public:
         addTab (TRANS ("Plugins"), bodyTop, new PluginsPage (a), true);
         addTab (TRANS ("Shortcuts"), bodyTop, new ShortcutsPage (a), true);
         addTab (TRANS ("General"), bodyTop, new GeneralPage (a), true);
-        setSize (700, 540);
+        setSize (700, 690);
     }
 };
 

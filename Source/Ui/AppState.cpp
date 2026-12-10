@@ -89,11 +89,11 @@ AppState::AppState()
     const auto device = props.getUserSettings()->getXmlValue ("audioDevice");
     deviceError = engine->start (device.get());
 
+    applySessionOptions();
     const juce::File last (props.getUserSettings()->getValue ("lastSession"));
-    if (last.existsAsFile())
+    if (sessionOption ("openLastSession") != 0 && last.existsAsFile())
         openSession (last);
 
-    startTimer (3000);
     poller.tick = [this] { pollAutomation(); };
     poller.startTimerHz (25);
 }
@@ -117,6 +117,36 @@ void AppState::changeListenerCallback (juce::ChangeBroadcaster*)
     if (auto xml = knownPlugins.createXml())
         props.getUserSettings()->setValue ("knownPlugins", xml.get());
     props.saveIfNeeded();
+}
+
+namespace
+{
+struct SessionOptionDefault { const char* key; int value; };
+constexpr SessionOptionDefault sessionOptionDefaults[] = { { "backupMinutes", 1 }, { "backupsKept", 40 }, { "autosaveSeconds", 3 }, { "undoDepth", 100 }, { "openLastSession", 1 } };
+}
+
+int AppState::sessionOption (const juce::String& key)
+{
+    for (auto& d : sessionOptionDefaults)
+        if (key == d.key)
+            return props.getUserSettings()->getIntValue (key, d.value);
+    jassertfalse;
+    return 0;
+}
+
+void AppState::setSessionOption (const juce::String& key, int value)
+{
+    props.getUserSettings()->setValue (key, value);
+    props.saveIfNeeded();
+    applySessionOptions();
+}
+
+void AppState::applySessionOptions()
+{
+    Project::backupIntervalSeconds = 60.0 * juce::jmax (1, sessionOption ("backupMinutes"));
+    Project::backupsKept = juce::jmax (1, sessionOption ("backupsKept"));
+    Project::undoDepth = juce::jmax (1, sessionOption ("undoDepth"));
+    startTimer (1000 * juce::jmax (1, sessionOption ("autosaveSeconds")));
 }
 
 void AppState::timerCallback()

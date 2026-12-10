@@ -398,6 +398,8 @@ public:
     std::function<void (const juce::Uuid&)> trackWillBeRemoved;   // so the UI can close the plugin windows of the track
 
     static double backupIntervalSeconds;   // a session backup is made at most this often when saving
+    static int backupsKept;                // the newest backups kept in the session's Backups folder
+    static int undoDepth;                  // the undo steps kept
 
     void sendStructure() { listeners.call (&Listener::structureChanged); }
     void sendClips() { listeners.call (&Listener::clipsChanged); }
