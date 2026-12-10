@@ -31,6 +31,7 @@ Cable kinds: main (a track's first `Out` cable), send, fed (instrument output), 
 the master) and master send. Patching (`connect`): from `Out` pair to a track / master / device pair while the track's main output
 is `none` sets the main output; every other cable is a send. Removing the main cable sets `none`; removing an input cable disarms
 the track; removing the master's main cable promotes another stereo master send (the master must play somewhere).
+Drag the end of a cable (the only one that arrives at that socket) to another socket to move it: one undo step; dropped on its own socket or on nothing it stays. Output of an instrument (Aux) and the master's main pair cannot be moved this way.
 Double click a send's cable (or right click, Level, pan, mute) for its box; the wheel over a cable changes the level.
 
 ## Undo
@@ -45,5 +46,5 @@ Every routing change makes a checkpoint with `withRouting` (`Project::checkpoint
 ## Not done
 
 - Tracks stay stereo: no wider channel counts, no per-channel cable gain beyond the send's own.
-- Moving the end of an existing cable (remove and patch again), more than one recording input per track, master to a track.
+- More than one recording input per track, master to a track.
 - Sidechain of plugins other than ours is wired the same way but only tried with ours; instrument Aux sends are not covered by the self-check.
