@@ -353,7 +353,7 @@ public:
     // Undo/redo of the arrangement: clip edits and adding/removing tracks (a removed track comes back with its clips, mix settings
     // and plugins). Call checkpoint() before changing something; withPluginStates also keeps the plugin states in the snapshot
     // (needed when a track is removed; the engine must have synced them into the slots first).
-    void checkpoint (bool withPluginStates = false, bool withMix = false, bool withChains = false);
+    void checkpoint (bool withPluginStates = false, bool withMix = false, bool withChains = false, bool withRouting = false);
     void discardCheckpoint() { if (! undoStack.empty()) undoStack.pop_back(); }   // the last checkpoint was not needed after all
     bool undo();
     bool redo();
@@ -415,9 +415,26 @@ private:
         std::vector<MixValues> mixTracks;
         float masterDb = 0.0f;
         std::vector<EqBand> masterEq;
+        // Only when the checkpoint asked for it (a routing change): outputs, sends, instrument feeds and recording inputs of the tracks,
+        // and the master's own sends. Other undo steps leave the routing as it is now.
+        bool routing = false;
+        struct Route
+        {
+            juce::Uuid track;
+            Output out;
+            std::vector<Send> sends;
+            juce::Uuid fedBy;
+            int fedBus = 0;
+            Track::Input input = Track::Input::audio;
+            int inputChannel = 0;
+            bool inputStereo = false, armed = false, inputPatched = false;
+        };
+        std::vector<Route> routes;
+        std::vector<Send> masterSends;
+        int masterOut = 0;
     };
     void relocate (const juce::File& newFolder);   // the folder changed: every file inside the old one follows
-    Snapshot capture (bool withPluginStates, bool withMix = false, bool withChains = false) const;
+    Snapshot capture (bool withPluginStates, bool withMix = false, bool withChains = false, bool withRouting = false) const;
     void restore (const Snapshot&);
 
     std::vector<Snapshot> undoStack, redoStack;

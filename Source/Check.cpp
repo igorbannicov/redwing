@@ -251,6 +251,28 @@ int runChecks (const juce::File& logFile)
     read (out, pool.formatManager(), r);
     rep.check (r.peak (0, 0.1, 0.9) > 0.45f && r.peak (0, 1.1, 1.9) > 0.45f, "both tracks play without solo");
 
+    // undo and redo of a routing checkpoint: output, sends and the master's own sends
+    {
+        const auto outBefore = a.out.kind;
+        const auto sendsBefore = a.sends.size();
+        const auto masterBefore = project.masterSends.size();
+        project.checkpoint (false, false, false, true);
+        a.out = {};
+        a.out.kind = outBefore == Output::Kind::none ? Output::Kind::master : Output::Kind::none;
+        Send extra;
+        extra.to = Send::To::master;
+        a.sends.push_back (extra);
+        Send onDevice;
+        onDevice.to = Send::To::hardware;
+        project.masterSends.push_back (onDevice);
+        project.sendStructure();
+        rep.check (project.undo() && a.out.kind == outBefore && a.sends.size() == sendsBefore && project.masterSends.size() == masterBefore,
+                   "undo brings back the output, the sends and the master's sends");
+        rep.check (project.redo() && a.out.kind != outBefore && a.sends.size() == sendsBefore + 1 && project.masterSends.size() == masterBefore + 1,
+                   "and redo puts them again");
+        project.undo();
+    }
+
     // routing: through a bus, sends (post and pre fader), solo, device outputs, save/load, deleting the bus
     {
         auto& bus = project.addTrack();

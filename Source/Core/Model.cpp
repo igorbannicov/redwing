@@ -631,6 +631,7 @@ bool Project::addSend (const juce::Uuid& from, const juce::Uuid& to)
     if (t == nullptr || findTrack (to) == nullptr || ! canRoute (from, to)
         || std::any_of (t->sends.begin(), t->sends.end(), [&] (auto& s) { return s.to == Send::To::track && s.dest == to && s.srcBus == 0 && s.toChannel == 0; }))
         return false;
+    checkpoint (false, false, false, true);
     Send s;
     s.dest = to;
     t->sends.push_back (s);
@@ -682,7 +683,7 @@ bool Project::setOutputFeed (const juce::Uuid& trackId, const juce::Uuid& source
     auto* t = findTrack (trackId);
     if (t == nullptr || (! source.isNull() && (findTrack (source) == nullptr || ! canRoute (source, trackId))))
         return false;
-    checkpoint();
+    checkpoint (false, false, false, true);
     if (auto* src = findTrack (source))   // a send would add the whole instrument on top of the one output
         std::erase_if (src->sends, [&] (auto& s) { return s.to == Send::To::track && s.dest == trackId && s.srcBus == 0 && s.toChannel == 0; });
     t->fedBy = source;
@@ -829,10 +830,11 @@ double Project::length() const
     return end;
 }
 
-Project::Snapshot Project::capture (bool withPluginStates, bool withMix, bool withChains) const
+Project::Snapshot Project::capture (bool withPluginStates, bool withMix, bool withChains, bool withRouting) const
 {
     Snapshot s;
     s.mix = withMix;
+    s.routing = withRouting;
     s.chains = withChains;
     if (withChains)
         s.masterPlugins = masterTrack.plugins;
@@ -842,6 +844,13 @@ Project::Snapshot Project::capture (bool withPluginStates, bool withMix, bool wi
             s.mixTracks.push_back ({ t->id, t->volumeDb, t->pan, t->eq });
         s.masterDb = masterDb;
         s.masterEq = masterEq;
+    }
+    if (withRouting)
+    {
+        for (auto& t : tracks)
+            s.routes.push_back ({ t->id, t->out, t->sends, t->fedBy, t->fedBus, t->input, t->inputChannel, t->inputStereo, t->armed, t->inputPatched });
+        s.masterSends = masterSends;
+        s.masterOut = masterOut;
     }
     s.tempoMarkers = tempoMarkers;
     s.markers = markers;
@@ -913,6 +922,24 @@ void Project::restore (const Snapshot& snap)
             }
         masterDb = snap.masterDb;
         masterEq = snap.masterEq;
+    }
+    if (snap.routing)
+    {
+        for (auto& r : snap.routes)
+            if (auto* t = findTrack (r.track))
+            {
+                t->out = r.out;
+                t->sends = r.sends;
+                t->fedBy = r.fedBy;
+                t->fedBus = r.fedBus;
+                t->input = r.input;
+                t->inputChannel = r.inputChannel;
+                t->inputStereo = r.inputStereo;
+                t->armed = r.armed;
+                t->inputPatched = r.inputPatched;
+            }
+        masterSends = snap.masterSends;
+        masterOut = snap.masterOut;
     }
     tempoMarkers = snap.tempoMarkers;
     markers = snap.markers;
@@ -1026,9 +1053,9 @@ void Project::setStartTempo (double newBpm)
     sendSettings();
 }
 
-void Project::checkpoint (bool withPluginStates, bool withMix, bool withChains)
+void Project::checkpoint (bool withPluginStates, bool withMix, bool withChains, bool withRouting)
 {
-    undoStack.push_back (capture (withPluginStates, withMix, withChains));
+    undoStack.push_back (capture (withPluginStates, withMix, withChains, withRouting));
     if (undoStack.size() > 100)
         undoStack.erase (undoStack.begin());
     redoStack.clear();
@@ -1038,7 +1065,7 @@ bool Project::undo()
 {
     if (undoStack.empty())
         return false;
-    redoStack.push_back (capture (undoStack.back().chains, undoStack.back().mix, undoStack.back().chains));
+    redoStack.push_back (capture (undoStack.back().chains, undoStack.back().mix, undoStack.back().chains, undoStack.back().routing));
     auto s = std::move (undoStack.back());
     undoStack.pop_back();
     restore (s);
@@ -1049,7 +1076,7 @@ bool Project::redo()
 {
     if (redoStack.empty())
         return false;
-    undoStack.push_back (capture (redoStack.back().chains, redoStack.back().mix, redoStack.back().chains));
+    undoStack.push_back (capture (redoStack.back().chains, redoStack.back().mix, redoStack.back().chains, redoStack.back().routing));
     auto s = std::move (redoStack.back());
     redoStack.pop_back();
     restore (s);

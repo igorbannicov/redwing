@@ -557,12 +557,18 @@ public:
         }
         if (auto* s = sendOf (cables[(size_t) c]))
         {
+            const auto now = juce::Time::getMillisecondCounter();
+            if (now - lastWheelStep > 600)
+                app.project.checkpoint (false, false, false, true);
+            lastWheelStep = now;
             s->db = juce::jlimit (-60.0f, 12.0f, s->db + (wheel.deltaY > 0 ? 1.0f : -1.0f) * (e.mods.isShiftDown() ? 0.1f : 1.0f));
             app.project.sendMix();
         }
     }
 
 private:
+    juce::uint32 lastWheelStep = 0;
+
     struct Jack
     {
         enum class Group { none, main, pre, aux, sidechain, device, midi };
@@ -690,6 +696,7 @@ private:
         {
             if (auto* tr = project.findTrack (t.id))
             {
+                project.checkpoint (false, false, false, true);
                 tr->input = f.type == Module::Type::midiIn ? Track::Input::midi : Track::Input::audio;
                 if (f.type == Module::Type::deviceIn)
                 {
@@ -723,6 +730,7 @@ private:
         {
             // a mono channel onto a stereo pair of outputs plays on both
             const bool both = s.mono != 0 && tj.part == Jack::Part::pair;
+            project.checkpoint (false, false, false, true);
             for (int side = 0; side < (both ? 2 : 1); ++side)
             {
                 Send m = s;
@@ -743,6 +751,7 @@ private:
                                && (t.type != Module::Type::deviceOut || tj.part == Jack::Part::pair);
         if (plainMain && tr->out.kind == Output::Kind::none)
         {
+            project.checkpoint (false, false, false, true);
             tr->out = {};
             if (t.type == Module::Type::track)
             {
@@ -759,6 +768,7 @@ private:
         }
 
         const bool both = s.mono != 0 && t.type == Module::Type::deviceOut && tj.part == Jack::Part::pair;
+        bool stepped = false;
         for (int side = 0; side < (both ? 2 : 1); ++side)
         {
             Send x = s;
@@ -768,7 +778,11 @@ private:
                 return o.to == x.to && o.dest == x.dest && o.toChannel == x.toChannel && o.srcBus == x.srcBus && o.mono == x.mono && o.preFader == x.preFader;
             });
             if (! same)
+            {
+                if (! std::exchange (stepped, true))
+                    project.checkpoint (false, false, false, true);
                 tr->sends.push_back (x);
+            }
         }
         project.sendStructure();
     }
@@ -783,6 +797,7 @@ private:
             case Cable::Kind::main:
                 if (auto* t = project.findTrack (c.track))
                 {
+                    project.checkpoint (false, false, false, true);
                     t->out = {};
                     t->out.kind = Output::Kind::none;
                 }
@@ -790,7 +805,10 @@ private:
                 break;
             case Cable::Kind::send:
                 if (auto* t = project.findTrack (c.track))
+                {
+                    project.checkpoint (false, false, false, true);
                     std::erase_if (t->sends, [&] (auto& s) { return s.id == c.send; });
+                }
                 project.sendStructure();
                 break;
             case Cable::Kind::fed:
@@ -798,10 +816,14 @@ private:
                 break;
             case Cable::Kind::input:
                 if (auto* t = project.findTrack (c.track))
+                {
+                    project.checkpoint (false, false, false, true);
                     t->armed = t->inputPatched = false;
+                }
                 project.sendMix();
                 break;
             case Cable::Kind::masterSend:
+                project.checkpoint (false, false, false, true);
                 std::erase_if (project.masterSends, [&] (auto& s) { return s.id == c.send; });
                 project.sendStructure();
                 break;
@@ -815,6 +837,7 @@ private:
                         app.notify (TRANS ("The master has to play on some outputs: add another cable first"));
                     break;
                 }
+                project.checkpoint (false, false, false, true);
                 project.masterOut = it->toChannel;
                 project.masterSends.erase (it);
                 project.sendStructure();
@@ -885,10 +908,10 @@ private:
             pre.setTooltip (TRANS ("Before the fader (on) or after it (off)"));
             pre.setEnabled (fromTrack && s->srcBus == 0);
             addAndMakeVisible (pre);
-            level.onValueChange = [this] { if (auto* x = find()) { x->db = (float) level.getValue(); app.project.sendMix(); } };
-            pan.onValueChange = [this] { if (auto* x = find()) { x->pan = (float) pan.getValue(); app.project.sendMix(); } };
-            mute.onClick = [this] { if (auto* x = find()) { x->mute = mute.getToggleState(); app.project.sendMix(); } };
-            pre.onClick = [this] { if (auto* x = find()) { x->preFader = pre.getToggleState(); app.project.sendStructure(); } };
+            level.onValueChange = [this] { if (auto* x = find()) { step(); x->db = (float) level.getValue(); app.project.sendMix(); } };
+            pan.onValueChange = [this] { if (auto* x = find()) { step(); x->pan = (float) pan.getValue(); app.project.sendMix(); } };
+            mute.onClick = [this] { if (auto* x = find()) { step(); x->mute = mute.getToggleState(); app.project.sendMix(); } };
+            pre.onClick = [this] { if (auto* x = find()) { step(); x->preFader = pre.getToggleState(); app.project.sendStructure(); } };
             setSize (300, 92);
         }
 
@@ -925,7 +948,14 @@ private:
             return nullptr;
         }
 
+        void step()   // one undo step for everything done in this box
+        {
+            if (! std::exchange (stepped, true))
+                app.project.checkpoint (false, false, false, true);
+        }
+
         AppState& app;
+        bool stepped = false;
         juce::Uuid trackId, sendId;
         juce::Slider level, pan;
         juce::Label levelText, panText;
