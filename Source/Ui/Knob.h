@@ -22,7 +22,7 @@ public:
         setRange (-1.0, 1.0, 0.01);
         setDoubleClickReturnValue (true, 0.0);
         getProperties().set ("bipolar", true);
-        setColour (juce::Slider::rotarySliderFillColourId, theme::violet);
+        setColour (juce::Slider::rotarySliderFillColourId, theme::orange);
         format = [] (double v)
         {
             const int percent = (int) std::round (std::abs (v) * 100.0);

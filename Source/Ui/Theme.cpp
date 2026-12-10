@@ -274,31 +274,44 @@ void SoftLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, 
     const auto accent = s.findColour (juce::Slider::rotarySliderFillColourId);
     const float size = (float) juce::jmin (w, h);
     const juce::Point<float> c ((float) x + (float) w * 0.5f, (float) y + (float) h * 0.5f);
-    const float outer = size * 0.5f - 2.0f, knob = outer * 0.78f;
+    const float outer = size * 0.5f - 2.0f, arcRadius = outer - 3.5f, knob = arcRadius - 3.5f;
+    const bool bipolar = s.getProperties().getWithDefault ("bipolar", false);
 
-    for (int i = 0; i <= 10; ++i)
+    for (int i = 0; i <= 20; ++i)
     {
-        const float a = start + (end - start) * (float) i / 10.0f;
-        const float at = (float) i / 10.0f;
-        const bool lit = s.getProperties().getWithDefault ("bipolar", false) ? (pos >= 0.5f ? at >= 0.5f - 0.001f && at <= pos + 0.001f
-                                                                                           : at <= 0.5f + 0.001f && at >= pos - 0.001f)
-                                                                              : at <= pos + 0.001f;
-        const juce::Point<float> p (c.x + std::sin (a) * outer, c.y - std::cos (a) * outer);
-        g.setColour (lit ? accent : groove);
-        g.fillEllipse (p.x - 1.5f, p.y - 1.5f, 3.0f, 3.0f);
+        const float a = start + (end - start) * (float) i / 20.0f;
+        const float r = i % 5 == 0 ? 1.3f : 0.9f;
+        const juce::Point<float> p (c.x + std::sin (a) * (outer - 0.5f), c.y - std::cos (a) * (outer - 0.5f));
+        g.setColour (groove.withAlpha (i % 5 == 0 ? 0.9f : 0.5f));
+        g.fillEllipse (p.x - r, p.y - r, r * 2.0f, r * 2.0f);
+    }
+
+    const auto arc = [&] (float from, float to, float thickness, juce::Colour colour)
+    {
+        juce::Path path;
+        path.addCentredArc (c.x, c.y, arcRadius, arcRadius, 0.0f, from, to, true);
+        g.setColour (colour);
+        g.strokePath (path, juce::PathStrokeType (thickness, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    };
+    const float a = start + (end - start) * pos;
+    arc (start, end, 2.0f, groove.withAlpha (0.35f));
+    const float from = bipolar ? start + (end - start) * 0.5f : start;
+    if (std::abs (a - from) > 0.01f)
+    {
+        arc (juce::jmin (from, a), juce::jmax (from, a), 5.0f, accent.withAlpha (0.2f));
+        arc (juce::jmin (from, a), juce::jmax (from, a), 2.0f, accent);
     }
 
     const juce::Rectangle<float> k (c.x - knob, c.y - knob, knob * 2.0f, knob * 2.0f);
     shadow (g, k, knob, 4.0f, 0.22f, 2.5f);
     g.setGradientFill (juce::ColourGradient (cardTop, k.getX(), k.getY(), cardBottom, k.getRight(), k.getBottom(), false));
     g.fillEllipse (k);
-    g.setColour (juce::Colours::white.withAlpha (0.9f));
+    g.setColour (groove.withAlpha (0.6f));
     g.drawEllipse (k.reduced (0.5f), 1.0f);
 
-    const float a = start + (end - start) * pos;
-    g.setColour (accent);
+    g.setColour (ink);
     juce::Path p;
-    p.addRoundedRectangle (-1.5f, -knob + 3.0f, 3.0f, knob * 0.42f, 1.5f);
+    p.addRoundedRectangle (-1.0f, -knob + 1.5f, 2.0f, knob * 0.75f, 1.0f);
     g.fillPath (p, juce::AffineTransform::rotation (a).translated (c.x, c.y));
 }
 
