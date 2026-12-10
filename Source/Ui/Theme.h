@@ -12,6 +12,9 @@ inline juce::Colour rgb (juce::uint32 argb) { return juce::Colour (argb); }
 
 // The palette can be switched between the light look and a dark one (setDark), so these are variables
 inline bool dark = false;
+enum class Mode { light, dark, system };
+inline Mode mode = Mode::light;   // what the user chose; with system the look follows the desktop (systemPrefersDark)
+bool systemPrefersDark();         // the desktop's choice of the dark look: GNOME's colour scheme on Linux, else JUCE's guess
 inline juce::Colour frameTop = rgb (0xffe4e9f2), frameBottom = rgb (0xffcdd5e3);
 inline juce::Colour bodyTop = rgb (0xfff2f5fa), bodyBottom = rgb (0xffdbe1ec);
 inline juce::Colour cardTop = rgb (0xfffcfdff), cardBottom = rgb (0xffe7ebf3);

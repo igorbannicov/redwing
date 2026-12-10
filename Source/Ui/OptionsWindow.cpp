@@ -462,6 +462,20 @@ public:
         languageNote.setFont (font (13.0f));
         languageNote.setColour (juce::Label::textColourId, inkDim);
         addAndMakeVisible (languageNote);
+
+        themeCaption.setFont (font (13.5f, true));
+        themeCaption.setText (TRANS ("Theme"), juce::dontSendNotification);
+        addAndMakeVisible (themeCaption);
+        themeBox.addItem (TRANS ("Follow the system theme"), 3);
+        themeBox.addItem (TRANS ("Light"), 1);
+        themeBox.addItem (TRANS ("Dark"), 2);
+        themeBox.setSelectedId (theme::mode == theme::Mode::system ? 3 : theme::mode == theme::Mode::dark ? 2 : 1, juce::dontSendNotification);
+        themeBox.onChange = [this]
+        {
+            if (app.setThemeMode)
+                app.setThemeMode (themeBox.getSelectedId() == 3 ? 2 : themeBox.getSelectedId() - 1);
+        };
+        addAndMakeVisible (themeBox);
     }
 
     void resized() override
@@ -481,6 +495,9 @@ public:
         languageCaption.setBounds (r.removeFromTop (24));
         languageBox.setBounds (r.removeFromTop (28).removeFromLeft (220));
         languageNote.setBounds (r.removeFromTop (24));
+        r.removeFromTop (16);
+        themeCaption.setBounds (r.removeFromTop (24));
+        themeBox.setBounds (r.removeFromTop (28).removeFromLeft (220));
     }
 
 private:
@@ -493,8 +510,8 @@ private:
     }
 
     AppState& app;
-    juce::Label rootCaption, rootPath, ffmpegText, apiText, languageCaption, languageNote;
-    juce::ComboBox languageBox;
+    juce::Label rootCaption, rootPath, ffmpegText, apiText, languageCaption, languageNote, themeCaption;
+    juce::ComboBox languageBox, themeBox;
     juce::ToggleButton apiToggle { TRANS ("Remote control (API)") };
     juce::TextButton change { TRANS ("Change...") };
     std::shared_ptr<juce::FileChooser> chooser;

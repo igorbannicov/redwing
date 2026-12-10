@@ -9,6 +9,25 @@ namespace daw
 {
 namespace theme
 {
+bool systemPrefersDark()
+{
+#if JUCE_LINUX
+    // The colour scheme is what GNOME and Ubuntu set from their Appearance settings; the theme name JUCE looks at changes with it only sometimes
+    juce::ChildProcess gsettings;
+    if (juce::File ("/usr/bin/gsettings").existsAsFile()
+        && gsettings.start ("/usr/bin/gsettings get org.gnome.desktop.interface color-scheme", juce::ChildProcess::wantStdOut)
+        && gsettings.waitForProcessToFinish (200))
+    {
+        const auto scheme = gsettings.readAllProcessOutput();
+        if (scheme.contains ("prefer-dark"))
+            return true;
+        if (scheme.contains ("prefer-light"))
+            return false;
+    }
+#endif
+    return juce::Desktop::getInstance().isDarkModeActive();
+}
+
 void setDark (bool on)
 {
     dark = on;

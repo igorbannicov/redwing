@@ -37,7 +37,16 @@ private:
 
 MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), roll (app), routing (app), plugins (app)
 {
-    theme::setDark (app.props.getUserSettings()->getBoolValue ("darkTheme", false));
+    {
+        auto* settings = app.props.getUserSettings();
+        const auto saved = settings->getValue ("themeMode");   // "darkTheme" is what 0.9.2 and earlier saved
+        theme::mode = saved == "system" ? theme::Mode::system
+                    : saved == "dark" || (saved.isEmpty() && settings->getBoolValue ("darkTheme", false)) ? theme::Mode::dark
+                    : theme::Mode::light;
+        theme::setDark (theme::mode == theme::Mode::system ? theme::systemPrefersDark() : theme::mode == theme::Mode::dark);
+        if (theme::mode == theme::Mode::system)
+            startTimer (3000);
+    }
     laf.applyColours();
     juce::LookAndFeel::setDefaultLookAndFeel (&laf);
     juce::Typeface::clearTypefaceCache();   // the members above have cached the system font already
@@ -83,6 +92,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
     app.project.trackWillBeRemoved = [this] (const juce::Uuid& t) { plugins.closeFor (t); };
     app.showPluginManager = [this] { OptionsWindow::show (app, OptionsWindow::Page::plugins); };
     app.showAudioSettings = [this] { OptionsWindow::show (app, OptionsWindow::Page::audio); };
+    app.setThemeMode = [this] (int mode) { setThemeMode ((theme::Mode) juce::jlimit (0, 2, mode)); };
     app.setRemoteControl = [this] (bool on) -> juce::String
     {
         if (on && api == nullptr)
@@ -114,6 +124,34 @@ MainComponent::~MainComponent()
     plugins.closeAll();
     setLookAndFeel (nullptr);
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+void MainComponent::setThemeMode (theme::Mode mode)
+{
+    theme::mode = mode;
+    app.props.getUserSettings()->setValue ("themeMode", mode == theme::Mode::system ? "system" : mode == theme::Mode::dark ? "dark" : "light");
+    app.props.saveIfNeeded();
+    if (mode == theme::Mode::system)
+        startTimer (3000);
+    else
+        stopTimer();
+    applyDark (mode == theme::Mode::system ? theme::systemPrefersDark() : mode == theme::Mode::dark);
+}
+
+void MainComponent::applyDark (bool on)
+{
+    if (on == theme::dark)
+        return;
+    theme::setDark (on);
+    laf.applyColours();
+    sendLookAndFeelChange();
+    plugins.themeChanged();
+    repaint();
+}
+
+void MainComponent::timerCallback()
+{
+    applyDark (theme::systemPrefersDark());
 }
 
 void MainComponent::showOptions (int page)
@@ -485,7 +523,13 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             addMenuItem (m, miSnap, TRANS ("Snap to grid"), sc (miSnap), true, p.snap);
             addMenuItem (m, miMetronome, TRANS ("Metronome"), sc (miMetronome), true, p.metronome);
             m.addSeparator();
-            addMenuItem (m, miDarkTheme, TRANS ("Dark theme"), sc (miDarkTheme), true, theme::dark);
+            {
+                juce::PopupMenu themes;
+                themes.addItem (miThemeLight, TRANS ("Light"), true, theme::mode == theme::Mode::light);
+                themes.addItem (miThemeDark, TRANS ("Dark"), true, theme::mode == theme::Mode::dark);
+                themes.addItem (miThemeSystem, TRANS ("Follow the system theme"), true, theme::mode == theme::Mode::system);
+                m.addSubMenu (TRANS ("Theme"), themes);
+            }
             addMenuItem (m, miLoop, TRANS ("Repeat (loop)"), sc (miLoop), true, p.loopOn);
             break;
         case 3:
@@ -606,15 +650,10 @@ void MainComponent::menuItemSelected (int id, int)
         case miCompareReference: MixDoctor::show (app, true); break;
         case miNextMarker: app.goToMarker (true); break;
         case miPrevMarker: app.goToMarker (false); break;
-        case miDarkTheme:
-            app.props.getUserSettings()->setValue ("darkTheme", ! theme::dark);
-            app.props.saveIfNeeded();
-            theme::setDark (! theme::dark);
-            laf.applyColours();
-            sendLookAndFeelChange();
-            plugins.themeChanged();
-            repaint();
-            break;
+        case miDarkTheme: setThemeMode (theme::dark ? theme::Mode::light : theme::Mode::dark); break;
+        case miThemeLight: setThemeMode (theme::Mode::light); break;
+        case miThemeDark: setThemeMode (theme::Mode::dark); break;
+        case miThemeSystem: setThemeMode (theme::Mode::system); break;
         case miMasterTrack: p.showMasterTrack = ! p.showMasterTrack; p.sendSettings(); break;
         case miMetronome: p.metronome = ! p.metronome; p.sendSettings(); break;
         case miLoop: p.loopOn = ! p.loopOn; p.sendSettings(); break;

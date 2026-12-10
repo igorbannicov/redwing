@@ -865,3 +865,7 @@ countries: ro md
 "Open recent" = "Deschide recente"
 "(none)" = "(gol)"
 "Tap the tempo: click in time with the music (the tempo is set from the last clicks)" = "Bate tempoul: apasă în ritmul muzicii (tempoul se ia din ultimele apăsări)"
+"Theme" = "Temă"
+"Light" = "Luminoasă"
+"Dark" = "Întunecată"
+"Follow the system theme" = "Ca în sistem"

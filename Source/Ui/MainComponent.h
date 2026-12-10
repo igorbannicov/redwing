@@ -17,7 +17,8 @@ class PanelWindow;
 class MainComponent : public juce::Component,
                       public juce::DragAndDropContainer,
                       public juce::MenuBarModel,
-                      private juce::ChangeListener
+                      private juce::ChangeListener,
+                      private juce::Timer
 {
 public:
     MainComponent();
@@ -83,6 +84,9 @@ private:
 
     AppState app;
     SoftLookAndFeel laf;
+    void setThemeMode (theme::Mode);   // saved; with Mode::system the look follows the desktop while Redwing runs
+    void applyDark (bool on);
+    void timerCallback() override;     // follows the desktop's theme
     juce::MenuBarComponent menuBar { this };
     TransportBar transport;
     TimelineView timeline;

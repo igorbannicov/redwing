@@ -883,3 +883,7 @@ countries: ru md
 " (sidechain)" = " (sidechain)"
 "Level" = "Уровень"
 "Before the fader (on) or after it (off)" = "До фейдера (вкл) или после него (выкл)"
+"Theme" = "Тема"
+"Light" = "Светлая"
+"Dark" = "Тёмная"
+"Follow the system theme" = "Следовать системной теме"

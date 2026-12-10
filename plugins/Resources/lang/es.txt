@@ -813,3 +813,7 @@ countries: es mx ar
 "Open recent" = "Abrir reciente"
 "(none)" = "(vacío)"
 "Tap the tempo: click in time with the music (the tempo is set from the last clicks)" = "Marca el tempo: pulsa al ritmo de la música (el tempo sale de las últimas pulsaciones)"
+"Theme" = "Tema"
+"Light" = "Claro"
+"Dark" = "Oscuro"
+"Follow the system theme" = "Como el sistema"
