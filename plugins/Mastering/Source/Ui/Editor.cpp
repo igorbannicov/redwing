@@ -29,37 +29,48 @@ void quietTextBox(juce::Slider& s)
     s.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
 }
 
-// a rotary knob with its name above and its value below
+// a dial with its name and its value below; the value can be typed (double click)
 struct Knob : juce::Component
 {
     Knob(APVTS& apvts, const juce::String& paramId, const juce::String& name, juce::Colour colour,
          std::function<juce::String(double)> fmt)
     {
-        label.setText(name, juce::dontSendNotification);
+        label.setText(name.toUpperCase(), juce::dontSendNotification);
         label.setJustificationType(juce::Justification::centred);
-        label.setFont(font(11.5f));
-        label.setColour(juce::Label::textColourId, dim);
+        label.setFont(font(11.5f, true));
+        label.setColour(juce::Label::textColourId, text);
+        label.setInterceptsMouseClicks(false, false);
         addAndMakeVisible(label);
 
         slider.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
         slider.setRotaryParameters(juce::MathConstants<float>::pi * 1.25f, juce::MathConstants<float>::pi * 2.75f, true);
-        slider.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 66, 16);
+        slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         slider.setColour(juce::Slider::rotarySliderFillColourId, colour);
-        quietTextBox(slider);
         addAndMakeVisible(slider);
         attach = std::make_unique<APVTS::SliderAttachment>(apvts, paramId, slider);
         slider.textFromValueFunction = std::move(fmt);
-        slider.updateText();
+
+        value.setJustificationType(juce::Justification::centred);
+        value.setFont(font(12.f, true));
+        value.setColour(juce::Label::textColourId, dim);
+        value.setEditable(false, true, false);
+        value.onTextChange = [this] { slider.setValue(slider.getValueFromText(value.getText()), juce::sendNotificationSync); showValue(); };
+        addAndMakeVisible(value);
+        slider.onValueChange = [this] { showValue(); };
+        showValue();
     }
+
+    void showValue() { value.setText(slider.getTextFromValue(slider.getValue()), juce::dontSendNotification); }
 
     void resized() override
     {
         auto r = getLocalBounds();
-        label.setBounds(r.removeFromTop(14));
+        value.setBounds(r.removeFromBottom(16));
+        label.setBounds(r.removeFromBottom(14));
         slider.setBounds(r);
     }
 
-    juce::Label label;
+    juce::Label label, value;
     juce::Slider slider;
     std::unique_ptr<APVTS::SliderAttachment> attach;
 };
@@ -73,6 +84,17 @@ auto fmtDb0 = [](double v) { return juce::String(v, 1) + " dB"; };
 auto fmtQ = [](double v) { return "Q " + juce::String(v, 2); };
 auto fmtMs = [](double v) { return (v < 10 ? juce::String(v, 1) : juce::String(juce::roundToInt(v))) + " ms"; };
 
+// an on / off switch of a module (as the ones on the cards of the other plugins)
+struct Switch : juce::ToggleButton
+{
+    Switch(APVTS& apvts, const juce::String& paramId, const juce::String&, juce::Colour on)
+    {
+        setColour(juce::ToggleButton::tickColourId, on);
+        attach = std::make_unique<APVTS::ButtonAttachment>(apvts, paramId, *this);
+    }
+    std::unique_ptr<APVTS::ButtonAttachment> attach;
+};
+
 struct Toggle : juce::TextButton
 {
     Toggle(APVTS& apvts, const juce::String& paramId, const juce::String& name, juce::Colour on)
@@ -84,18 +106,6 @@ struct Toggle : juce::TextButton
     }
     std::unique_ptr<APVTS::ButtonAttachment> attach;
 };
-
-void drawBar(juce::Graphics& g, juce::Rectangle<float> r, float fraction, juce::Colour c, bool vertical)
-{
-    g.setColour(edge);
-    g.fillRoundedRectangle(r, 2.f);
-    fraction = juce::jlimit(0.f, 1.f, fraction);
-    g.setColour(c);
-    if (vertical)
-        g.fillRoundedRectangle(r.withTrimmedBottom(r.getHeight() * (1.f - fraction)), 2.f);
-    else
-        g.fillRoundedRectangle(r.withWidth(r.getWidth() * fraction), 2.f);
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 struct BandStrip : juce::Component
@@ -119,13 +129,9 @@ struct BandStrip : juce::Component
     void paint(juce::Graphics& g) override
     {
         auto r = getLocalBounds().toFloat();
-        g.setColour(panel);
-        g.fillRoundedRectangle(r, 6.f);
-        g.setColour(colour);
-        g.fillRoundedRectangle(r.removeFromTop(3.f).reduced(6.f, 0.f), 1.5f);
+        drawCard(g, r, colour);
 
-        g.setFont(font(13.f, true));
-        g.drawText("BAND " + juce::String(index + 1), 10, 8, 80, 20, juce::Justification::centredLeft);
+        drawTitle(g, "BAND " + juce::String(index + 1), juce::Rectangle<float>(10.f, 8.f, (float) (80), 20.f), text);
 
         drawBar(g, { (float) getWidth() - 16.f, 38.f, 6.f, (float) getHeight() - 50.f }, ui.gr[index] / 12.f, colour, true);
         g.setColour(ui.gr[index] > 0.05f ? text : dim);
@@ -211,19 +217,15 @@ struct EqStrip : juce::Component
     void paint(juce::Graphics& g) override
     {
         auto r = getLocalBounds().toFloat();
-        g.setColour(panel);
-        g.fillRoundedRectangle(r, 6.f);
-        g.setColour(colour);
-        g.fillRoundedRectangle(r.removeFromTop(3.f).reduced(6.f, 0.f), 1.5f);
-        g.setFont(font(12.5f, true));
-        g.drawText(juce::String(index + 1) + "  " + typeName, 10, 8, getWidth() - 56, 20, juce::Justification::centredLeft);
+        drawCard(g, r, colour);
+        drawTitle(g, juce::String(index + 1) + "  " + typeName, juce::Rectangle<float>(10.f, 8.f, (float) (getWidth() - 56), 20.f), text);
     }
 
     void resized() override
     {
         auto r = getLocalBounds().reduced(8, 6);
         auto head = r.removeFromTop(26);
-        on.setBounds(head.removeFromRight(34).reduced(0, 2));
+        on.setBounds(head.removeFromRight(42).reduced(0, 2));
         place.setBounds(r.removeFromTop(24));
         r.removeFromTop(2);
         auto typeRow = r.removeFromTop(24);
@@ -238,7 +240,7 @@ struct EqStrip : juce::Component
     int index;
     juce::Colour colour;
     juce::String typeName;
-    Toggle on;
+    Switch on;
     juce::ComboBox place;
     std::unique_ptr<APVTS::ComboBoxAttachment> placeAttach;
     std::unique_ptr<juce::ComboBox> type;   // first and last band only
@@ -327,8 +329,7 @@ struct SpectrumView : juce::Component
     void paint(juce::Graphics& g) override
     {
         const auto r = getLocalBounds().toFloat();
-        g.setColour(panel);
-        g.fillRoundedRectangle(r, 6.f);
+        drawScreen(g, r, accent);
         juce::Graphics::ScopedSaveState ss(g);
         g.reduceClipRegion(getLocalBounds());
 
@@ -612,12 +613,8 @@ struct ImagerPanel : juce::Component
 
     void paint(juce::Graphics& g) override
     {
-        g.setColour(panel);
-        g.fillRoundedRectangle(getLocalBounds().toFloat(), 6.f);
-        g.setColour(accent);
-        g.fillRoundedRectangle(juce::Rectangle<float>(6.f, 0.f, (float) getWidth() - 12.f, 3.f), 1.5f);
-        g.setFont(font(13.f, true));
-        g.drawText("STEREO IMAGER", 12, 8, 200, 20, juce::Justification::centredLeft);
+        drawCard(g, getLocalBounds().toFloat(), accent);
+        drawTitle(g, "STEREO IMAGER", juce::Rectangle<float>(12.f, 8.f, (float) (200), 20.f), text);
         g.setFont(font(11.5f));
         g.setColour(dim);
         g.drawText("0 % = mono, 100 % = unchanged, 200 % = twice as wide. Drag the lines on the spectrum to move the crossovers.",
@@ -666,12 +663,8 @@ struct SatPanel : juce::Component
 
     void paint(juce::Graphics& g) override
     {
-        g.setColour(panel);
-        g.fillRoundedRectangle(getLocalBounds().toFloat(), 6.f);
-        g.setColour(accent);
-        g.fillRoundedRectangle(juce::Rectangle<float>(6.f, 0.f, (float) getWidth() - 12.f, 3.f), 1.5f);
-        g.setFont(font(13.f, true));
-        g.drawText("SATURATOR", 12, 8, 200, 20, juce::Justification::centredLeft);
+        drawCard(g, getLocalBounds().toFloat(), accent);
+        drawTitle(g, "SATURATOR", juce::Rectangle<float>(12.f, 8.f, (float) (200), 20.f), text);
         g.setFont(font(11.5f));
         g.setColour(dim);
         g.drawText("Soft tanh saturation, 4x oversampled, after the limiter's Gain: the harder you push, the more it shapes.",
@@ -879,12 +872,8 @@ struct AssistantPanel : juce::Component
 
     void paint(juce::Graphics& g) override
     {
-        g.setColour(panel);
-        g.fillRoundedRectangle(getLocalBounds().toFloat(), 6.f);
-        g.setColour(accent);
-        g.fillRoundedRectangle(juce::Rectangle<float>(6.f, 0.f, (float) getWidth() - 12.f, 3.f), 1.5f);
-        g.setFont(font(13.f, true));
-        g.drawText("MASTER ASSISTANT", 12, 8, 220, 20, juce::Justification::centredLeft);
+        drawCard(g, getLocalBounds().toFloat(), accent);
+        drawTitle(g, "MASTER ASSISTANT", juce::Rectangle<float>(12.f, 8.f, (float) (220), 20.f), text);
         if (amount.isVisible())
         {
             g.setColour(dim);
@@ -972,12 +961,8 @@ struct LimiterPanel : juce::Component
 
     void paint(juce::Graphics& g) override
     {
-        g.setColour(panel);
-        g.fillRoundedRectangle(getLocalBounds().toFloat(), 6.f);
-        g.setColour(accent);
-        g.fillRoundedRectangle(juce::Rectangle<float>(6.f, 0.f, (float) getWidth() - 12.f, 3.f), 1.5f);
-        g.setFont(font(13.f, true));
-        g.drawText("LIMITER", 12, 8, 100, 20, juce::Justification::centredLeft);
+        drawCard(g, getLocalBounds().toFloat(), accent);
+        drawTitle(g, "LIMITER", juce::Rectangle<float>(12.f, 8.f, (float) (100), 20.f), text);
 
         const auto bar = juce::Rectangle<float>(14.f, (float) getHeight() - 34.f, (float) getWidth() - 28.f, 8.f);
         drawBar(g, bar, ui.limGr / 12.f, accent, false);
@@ -1001,7 +986,7 @@ struct LimiterPanel : juce::Component
     }
 
     const UiState& ui;
-    Toggle on;
+    Switch on;
     Knob gain, ceiling, release;
 };
 
@@ -1028,12 +1013,8 @@ struct LoudnessPanel : juce::Component
 
     void paint(juce::Graphics& g) override
     {
-        g.setColour(panel);
-        g.fillRoundedRectangle(getLocalBounds().toFloat(), 6.f);
-        g.setColour(text);
-        g.fillRoundedRectangle(juce::Rectangle<float>(6.f, 0.f, (float) getWidth() - 12.f, 3.f), 1.5f);
-        g.setFont(font(13.f, true));
-        g.drawText("LOUDNESS  (output)", 12, 8, 160, 20, juce::Justification::centredLeft);
+        drawCard(g, getLocalBounds().toFloat(), text);
+        drawTitle(g, "LOUDNESS  (output)", juce::Rectangle<float>(12.f, 8.f, (float) (160), 20.f), text);
 
         const float mom = proc.outLoud.momentary(), st = proc.outLoud.shortTermLufs(), integ = proc.outLoud.integrated();
         const float inI = proc.inLoud.integrated();
@@ -1257,8 +1238,7 @@ struct MasteringEditor::Impl : private juce::Timer, private juce::MouseListener
         {
             v->setRadioGroupId(1);
             v->setClickingTogglesState(true);
-            v->setColour(juce::TextButton::buttonOnColourId, panel.brighter(0.35f));
-            v->setColour(juce::TextButton::textColourOnId, text);
+            v->setColour(juce::TextButton::buttonOnColourId, accent);
             e.addAndMakeVisible(*v);
         }
         eqView.onClick = [this] { setView(1); };
@@ -1321,6 +1301,8 @@ struct MasteringEditor::Impl : private juce::Timer, private juce::MouseListener
 
     void timerCallback() override
     {
+        if (DarkMode::changed(&owner))   // the host switched its theme
+            owner.repaint();
         for (int b = 0; b < mst::numBands; ++b)
         {
             const float v = proc.multiband.takeReduction(b);
@@ -1361,7 +1343,7 @@ struct MasteringEditor::Impl : private juce::Timer, private juce::MouseListener
     juce::Label trimLabel;
     juce::Slider trimSlider;
     std::unique_ptr<APVTS::SliderAttachment> trimAttach;
-    Toggle multiband, eqPower, imgPower, satPower;
+    Switch multiband, eqPower, imgPower, satPower;
     ImagerPanel imagerPanel;
     SatPanel satPanel;
     AssistantPanel assistantPanel;
@@ -1380,21 +1362,18 @@ MasteringEditor::~MasteringEditor() = default;
 
 void MasteringEditor::paint(juce::Graphics& g)
 {
-    g.fillAll(bg);
-    g.setColour(accent);
-    g.setFont(font(20.f, true));
-    g.drawText("MASTERING", 14, 8, 160, 30, juce::Justification::centredLeft);
+    drawWindow(g, getWidth(), 48, "MASTERING", accent);
 }
 
 void MasteringEditor::resized()
 {
     auto r = getLocalBounds().reduced(12, 0);
     auto head = r.removeFromTop(48);
-    head.removeFromLeft(176);
+    head.removeFromLeft(210);
     auto tab = [&](juce::TextButton& view, juce::Button& power, int w)
     {
         view.setBounds(head.removeFromLeft(w).reduced(0, 12));
-        power.setBounds(head.removeFromLeft(38).reduced(3, 12));
+        power.setBounds(head.removeFromLeft(44).reduced(0, 12));
         head.removeFromLeft(6);
     };
     tab(impl->eqView, impl->eqPower, 40);
@@ -1402,7 +1381,7 @@ void MasteringEditor::resized()
     tab(impl->imgView, impl->imgPower, 62);
     tab(impl->satView, impl->satPower, 80);
     impl->astView.setBounds(head.removeFromLeft(96).reduced(0, 12));
-    impl->trimSlider.setBounds(head.removeFromRight(200).reduced(0, 14));
+    impl->trimSlider.setBounds(head.removeFromRight(160).reduced(0, 14));
     impl->trimLabel.setBounds(head.removeFromRight(40).reduced(0, 14));
     impl->toolBar.setBounds(r.removeFromTop(28));
     r.removeFromTop(8);
