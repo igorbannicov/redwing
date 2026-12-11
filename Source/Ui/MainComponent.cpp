@@ -147,6 +147,14 @@ void MainComponent::applyDark (bool on)
     sendLookAndFeelChange();
     plugins.themeChanged();
     repaint();
+    // the other windows (options, marker list...) are not inside this component: their boxes and buttons keep the old colours until told
+    auto& desktop = juce::Desktop::getInstance();
+    for (int i = desktop.getNumComponents(); --i >= 0;)
+        if (auto* window = desktop.getComponent (i))
+        {
+            window->sendLookAndFeelChange();
+            window->repaint();
+        }
 }
 
 void MainComponent::timerCallback()
