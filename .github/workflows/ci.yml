@@ -1,0 +1,91 @@
+# Checks on every pull request and push to main: the manuals and translations (fast), and a Linux build with the program's
+# own self-check (Builds/Redwing --check must end with ALL OK), and a Windows build. Free for a public repository.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/ci/check-docs.py
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake ccache xvfb libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev \
+            libssl-dev libpng-dev
+      - name: ONNX Runtime
+        run: NO_MODELS=1 bash tools/fetch-onnxruntime.sh
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-
+      - name: Build
+        run: |
+          cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build-ninja --parallel
+          ccache -s
+      - name: Self-check
+        run: xvfb-run -a Builds/Redwing --check
+      - name: Check log
+        if: always()
+        run: cat check.log || true
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: ONNX Runtime
+        shell: pwsh
+        run: tools/fetch-onnxruntime.ps1 -NoModels
+      - name: ccache
+        run: choco install ccache -y --no-progress
+      - uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}\.ccache
+          key: ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-
+      - name: Build
+        shell: cmd
+        env:
+          CCACHE_DIR: ${{ github.workspace }}\.ccache
+          CCACHE_MAXSIZE: 1G
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build-ninja --parallel -- -k 0
+          ccache -s
+      # Not tried on Windows yet: the result is shown, but does not fail the job until it is known to pass there
+      - name: Self-check
+        continue-on-error: true
+        run: Builds\Redwing.exe --check
+      - name: Check log
+        if: always()
+        shell: pwsh
+        run: Get-Content check.log -ErrorAction SilentlyContinue
