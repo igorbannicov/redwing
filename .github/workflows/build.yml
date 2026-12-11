@@ -37,7 +37,7 @@ jobs:
         run: bash tools/fetch-onnxruntime.sh
       - name: Package
         run: bash tools/deb.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: redwing-linux
           path: Builds/*.deb
@@ -64,7 +64,7 @@ jobs:
           choco install innosetup -y --no-progress
           $v = (Select-String -Path CMakeLists.txt -Pattern '^set\(REDWING_VERSION "([^"]+)"').Matches[0].Groups[1].Value
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" tools\windows\redwing.iss
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: redwing-windows
           path: Builds/Redwing-*-setup.exe
