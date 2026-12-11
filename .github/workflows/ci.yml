@@ -56,7 +56,7 @@ jobs:
 
   windows:
     runs-on: windows-2022
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,12 +64,23 @@ jobs:
       - name: ONNX Runtime
         shell: pwsh
         run: tools/fetch-onnxruntime.ps1 -NoModels
+      - name: ccache
+        run: choco install ccache -y --no-progress
+      - uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}\.ccache
+          key: ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-
       - name: Build
         shell: cmd
+        env:
+          CCACHE_DIR: ${{ github.workspace }}\.ccache
+          CCACHE_MAXSIZE: 1G
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
-          cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build-ninja --parallel -- -k 0
+          ccache -s
       # Not tried on Windows yet: the result is shown, but does not fail the job until it is known to pass there
       - name: Self-check
         continue-on-error: true
