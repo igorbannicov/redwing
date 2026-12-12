@@ -438,7 +438,8 @@ void ChannelStrip::showOutputMenu()
     auto* t = track();
     if (t != nullptr)
     {
-        menu.addItem (1, TRANS ("Master"), true, t->out.kind == Output::Kind::master);
+        menu.addItem (1, TRANS ("Master"), t->out.kind == Output::Kind::master || app.project.canRoute (trackId, Project::masterTrackId()),
+                      t->out.kind == Output::Kind::master);
         menu.addItem (4, TRANS ("None (plays through its sends only)"), true, t->out.kind == Output::Kind::none);
         menu.addSectionHeader (TRANS ("Track (bus)"));
         int shown = 0;
@@ -500,7 +501,7 @@ bool ChannelStrip::isInterestedInDragSource (const SourceDetails& d)
     if (source == trackId || (kind != "out" && kind != "send"))
         return false;
     if (isMaster())
-        return kind == "out";
+        return kind == "out" && app.project.canRoute (source, trackId);
     return app.project.canRoute (source, trackId);
 }
 

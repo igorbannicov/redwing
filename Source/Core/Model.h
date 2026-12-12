@@ -283,7 +283,7 @@ public:
     std::vector<EqBand> masterEq;
     int masterOut = 0;                   // first of the two device output channels the master plays on
     std::map<juce::String, juce::Point<int>> routingLayout;   // places of the rack's modules the user moved (key: track id, "master", ...)
-    std::vector<Send> masterSends;       // more places the master plays on (to == hardware); dest is not used
+    std::vector<Send> masterSends;       // more places the master plays on: device outputs (to == hardware) or tracks (to == track, dest)
     bool loopOn = false;
     double loopStart = 0.0, loopEnd = 0.0;   // loopEnd <= loopStart: no region, the whole project loops
     bool snap = true, metronome = false, monitor = true;
@@ -323,8 +323,13 @@ public:
 
     Track& addTrack();
     void removeTrack (const juce::Uuid& id, bool withContents = false, bool undoStep = true);   // a folder: also the tracks inside it
-    // True when a track can send or output to another without making a loop
-    bool canRoute (const juce::Uuid& from, const juce::Uuid& to) const;
+    // True when a track can send or output to another (or to masterTrackId()) without making a loop.
+    // ignoreMainOutput: as if `to` did not play into the master (it is about to be taken off it)
+    bool canRoute (const juce::Uuid& from, const juce::Uuid& to, bool ignoreMainOutput = false) const;
+    // The master also plays on a track (send.dest; its input, or its plugins' sidechain). A track that plays into the master
+    // is taken off it first. The checkpoint is the caller's; false when it would make a loop or the send is there already
+    bool canFeedFromMaster (const juce::Uuid& dest, bool sidechain) const;
+    bool feedFromMaster (const Send& send);
     // Folders (as in Reaper): a folder is a track with other tracks inside it. The tracks inside follow it in the list, play
     // through it (their output is the folder, so its fader, plugins, mute and solo act on all of them) and can be hidden.
     int depth (const Track&) const;

@@ -718,19 +718,10 @@ void Engine::rebuildGraph()
     }
     for (auto& send : project.masterSends)   // the master's strip is its own post-fader source
     {
-        auto found = sendNodes.find (send.id.toString());
-        if (found == sendNodes.end())
+        // a track can get back into the master later (its bus was deleted): that cable stays silent rather than loop
+        if (send.to == Send::To::track && ! project.canRoute (Project::masterTrackId(), send.dest))
             continue;
-        auto& node = found->second;
-        graph.addConnection ({ { masterNode->nodeID, 0 }, { node->nodeID, 0 } });
-        if (send.mono == 0)
-            graph.addConnection ({ { masterNode->nodeID, 1 }, { node->nodeID, 1 } });
-        else
-            graph.addConnection ({ { masterNode->nodeID, send.mono - 1 }, { node->nodeID, 0 } });
-        if (send.toChannel < numOutputs)
-            graph.addConnection ({ { node->nodeID, 0 }, { outNode->nodeID, send.toChannel } });
-        if (send.mono == 0 && send.toChannel + 1 < numOutputs)
-            graph.addConnection ({ { node->nodeID, 1 }, { outNode->nodeID, send.toChannel + 1 } });
+        wireSend ({}, send, masterNode, masterNode);
     }
     connectAudio (masterNode, outNode, masterPair.load());
 }
@@ -908,6 +899,10 @@ void Engine::updateMix()
                 if (project.isInside (*inside, t->id))
                     todo.push_back (inside->id);
         }
+    if (anySolo)
+        for (auto& s : project.masterSends)   // and what plays the master stays audible
+            if (s.to == Send::To::track)
+                todo.push_back (s.dest);
     while (! todo.empty())
     {
         const auto id = todo.back();

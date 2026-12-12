@@ -42,7 +42,8 @@ public:
         auto want = [] (int& n, int channel) { n = juce::jmax (n, channel + 2); };
         want (outputs, project.masterOut);
         for (auto& s : project.masterSends)
-            want (outputs, s.toChannel);
+            if (s.to == Send::To::hardware)
+                want (outputs, s.toChannel);
         for (auto& t : project.tracks)
         {
             if (t->out.kind == Output::Kind::hardware)
@@ -260,8 +261,18 @@ public:
             c.label = levelText (s);
             const auto part = s.mono == 1 ? Jack::Part::left : s.mono == 2 ? Jack::Part::right : Jack::Part::pair;
             c.from = { masterModule, jackIndex (masterModule, true, Jack::Group::main, part, 0) };
-            c.to.module = deviceOut;
-            hwTarget (s.toChannel, s.mono == 0, c.to.jack);
+            if (s.to == Send::To::hardware)
+            {
+                c.to.module = deviceOut;
+                hwTarget (s.toChannel, s.mono == 0, c.to.jack);
+            }
+            else if (auto dest = moduleOf.find (s.dest.toString()); dest != moduleOf.end())
+            {
+                c.to = { dest->second, jackIndex (dest->second, false, s.toChannel == 2 ? Jack::Group::sidechain : Jack::Group::main, Jack::Part::pair, s.toChannel == 2 ? 2 : 0) };
+                c.muted = s.mute || ! project.canRoute (Project::masterTrackId(), s.dest);   // silent: it would be a loop
+            }
+            else
+                continue;
             add (c);
         }
 
@@ -744,11 +755,12 @@ private:
         if (f.type == Module::Type::deviceIn || f.type == Module::Type::midiIn)
             return t.type == Module::Type::track && tj.group == Jack::Group::main;
         if (f.type == Module::Type::master)
-            return t.type == Module::Type::deviceOut;
+            return t.type == Module::Type::deviceOut
+                   || (t.type == Module::Type::track && app.project.canFeedFromMaster (t.id, tj.group == Jack::Group::sidechain));
         if (t.type == Module::Type::track)
             return app.project.canRoute (f.id, t.id);
         if (t.type == Module::Type::master)
-            return true;
+            return app.project.canRoute (f.id, Project::masterTrackId());
         (void) fj;
         return t.type == Module::Type::deviceOut;
     }
@@ -809,6 +821,19 @@ private:
             s.toChannel = tj.group == Jack::Group::sidechain ? 2 : 0;
         }
         s.mono = fj.part == Jack::Part::left ? 1 : fj.part == Jack::Part::right ? 2 : 0;
+
+        if (f.type == Module::Type::master && t.type == Module::Type::track)
+        {
+            step();
+            if (! project.feedFromMaster (s))   // that cable is there already
+            {
+                if (! stepSuppressed)
+                    project.discardCheckpoint();
+                return;
+            }
+            project.sendStructure();
+            return;
+        }
 
         if (f.type == Module::Type::master)
         {
@@ -923,7 +948,7 @@ private:
             case Cable::Kind::masterOut:
             {
                 // the master must play somewhere: another stereo cable takes over
-                auto it = std::find_if (project.masterSends.begin(), project.masterSends.end(), [] (auto& s) { return s.mono == 0; });
+                auto it = std::find_if (project.masterSends.begin(), project.masterSends.end(), [] (auto& s) { return s.mono == 0 && s.to == Send::To::hardware; });
                 if (it == project.masterSends.end())
                 {
                     if (app.notify)

@@ -442,7 +442,11 @@ void registerEditMethods (Api& api)
             send.toChannel = juce::jlimit (0, 62, Api::integer (p, "hardware", 0));
         }
         else if (Api::str (p, "to").equalsIgnoreCase ("master"))
+        {
             send.to = Send::To::master;
+            if (! pr.canRoute (from.id, Project::masterTrackId()))
+                throw ApiError ("That send would make a loop");
+        }
         else
         {
             send.dest = self->realTrack (p, "to").id;
@@ -486,18 +490,33 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
-    api.add ("masterSend.add", "The master also plays on device outputs. params: hardware (first device output channel, from 0), mono (0 stereo pair, 1 left, 2 right: one channel), db, mute",
+    api.add ("masterSend.add", "The master also plays on device outputs or a track. params: hardware (first device output channel, from 0) or to (a track: it is taken off the master first) with sidechain (true: into its sidechain input, its output stays), mono (0 stereo, 1 left, 2 right), db, pan (to a track), mute",
              [self] (const juce::var& p)
     {
         auto& pr = self->app.project;
         Send send;
-        send.to = Send::To::hardware;
-        send.toChannel = juce::jlimit (0, 62, Api::integer (p, "hardware", 0));
         send.mono = juce::jlimit (0, 2, Api::integer (p, "mono", 0));
         send.db = (float) juce::jlimit (-60.0, 12.0, Api::num (p, "db", 0.0));
         send.mute = Api::flag (p, "mute", false);
-        pr.checkpoint (false, false, false, true);
-        pr.masterSends.push_back (send);
+        if (Api::has (p, "to"))
+        {
+            send.dest = self->realTrack (p, "to").id;
+            send.toChannel = Api::flag (p, "sidechain", false) ? 2 : 0;
+            send.pan = (float) juce::jlimit (-1.0, 1.0, Api::num (p, "pan", 0.0));
+            pr.checkpoint (false, false, false, true);
+            if (! pr.feedFromMaster (send))
+            {
+                pr.discardCheckpoint();
+                throw ApiError ("The master cannot play on that track: it would make a loop, or it already does");
+            }
+        }
+        else
+        {
+            send.to = Send::To::hardware;
+            send.toChannel = juce::jlimit (0, 62, Api::integer (p, "hardware", 0));
+            pr.checkpoint (false, false, false, true);
+            pr.masterSends.push_back (send);
+        }
         pr.sendStructure();
         return juce::var (Obj().set ("id", send.id.toString()));
     });

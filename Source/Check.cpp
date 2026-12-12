@@ -288,6 +288,87 @@ int runChecks (const juce::File& logFile)
         project.undo();
     }
 
+    {   // the master plays on a track, and several inputs of a track are summed into the take and the monitor
+        const auto dir = work.getChildFile ("MasterFeed");
+        Project p2;
+        dir.createDirectory();
+        p2.reset (dir);
+        Engine e2 (p2, plugins, pool);
+        const auto srcId = p2.addTrack().id, monId = p2.addTrack().id, busId = p2.addTrack().id;
+        auto& src = *p2.findTrack (srcId);
+        src.clips.push_back (c);
+        p2.sendClips();
+        const auto file = dir.getChildFile ("feed.wav");
+        auto level = [&]
+        {
+            p2.sendStructure();
+            const bool written = e2.renderToFile (file, 0.0, 3.0, 0.0, {}).ok && read (file, pool.formatManager(), r);
+            return written ? r.peak (0, 1.1, 1.9) : -1.0f;
+        };
+        Send feed;
+        feed.dest = monId;
+        rep.check (p2.feedFromMaster (feed) && p2.findTrack (monId)->out.kind == Output::Kind::none && std::abs (level() - 0.5f) < 0.02f,
+                   "the master plays on a track, which is taken off the master");
+        rep.check (! p2.canRoute (monId, Project::masterTrackId()) && ! p2.routeOutput (monId, juce::Uuid::null()) && ! p2.feedFromMaster (feed),
+                   "that track cannot go back into the master, and the cable is not doubled");
+        p2.findTrack (monId)->out.kind = Output::Kind::hardware;
+        rep.check (std::abs (level() - 1.0f) < 0.02f, "the track fed by the master plays on its own output");
+        src.solo = true;
+        p2.sendMix();
+        rep.check (std::abs (level() - 1.0f) < 0.02f, "soloing a track keeps the master's feed audible");
+        src.solo = false;
+        p2.sendMix();
+        src.out.kind = Output::Kind::track;
+        src.out.track = busId;
+        Send other;
+        other.dest = srcId;
+        rep.check (! p2.canFeedFromMaster (srcId, false), "a track that plays into the master through a bus cannot be fed by it");
+        src.out = {};
+        p2.findTrack (monId)->out = {};   // as when a bus is deleted and its tracks fall back to the master
+        rep.check (std::abs (level() - 0.5f) < 0.02f, "a master feed that would loop stays silent");
+        p2.findTrack (monId)->out.kind = Output::Kind::none;
+        p2.save();
+        Project again;
+        again.load (p2.projectFile());
+        rep.check (again.masterSends.size() == 1 && again.masterSends[0].to == Send::To::track && again.masterSends[0].dest == monId,
+                   "a master send to a track saves and loads");
+        p2.removeTrack (monId);
+        rep.check (p2.masterSends.empty() && p2.undo() && p2.masterSends.size() == 1, "deleting the track takes the master send along, undo brings both back");
+
+        // recording and monitoring of three inputs on one track, fed straight into the audio callback
+        p2.masterSends.clear();
+        p2.removeTrack (monId);
+        p2.removeTrack (busId);
+        auto& in = *p2.findTrack (srcId);
+        in.clips.clear();
+        in.armed = true;
+        in.inputChannel = 0;
+        in.moreInputs = { { 2, false }, { 2, true } };   // a mono one and the pair 3 + 4
+        p2.monitor = true;
+        p2.countInBars = 0;
+        p2.sendStructure();
+        p2.sendClips();
+        p2.sendMix();
+        e2.setPosition (0.0);
+
+        const float levels[4] = { 0.05f, 0.9f, 0.1f, 0.2f };
+        juce::AudioBuffer<float> input (4, 512), output (2, 512);
+        for (int ch = 0; ch < 4; ++ch)
+            juce::FloatVectorOperations::fill (input.getWritePointer (ch), levels[ch], 512);
+        const bool started = e2.startRecording();
+        for (int i = 0; i < 20; ++i)
+            e2.audioDeviceIOCallbackWithContext (input.getArrayOfReadPointers(), 4, output.getArrayOfWritePointers(), 2, 512, {});
+        const float heardL = output.getSample (0, 511), heardR = output.getSample (1, 511);
+        e2.stop();
+        // left: in 1 + in 3 + in 3; right: in 1 + in 3 + in 4
+        const float wantL = 0.05f + 0.1f + 0.1f, wantR = 0.05f + 0.1f + 0.2f;
+        rep.check (std::abs (heardL - wantL) < 0.005f && std::abs (heardR - wantR) < 0.005f,
+                   "the monitor sums the inputs of a track (" + juce::String (heardL, 3) + " / " + juce::String (heardR, 3) + ")");
+        const bool took = started && in.clips.size() == 1 && read (in.clips[0].file, pool.formatManager(), r) && r.data.getNumSamples() == 20 * 512;
+        rep.check (took && std::abs (r.data.getSample (0, 5000) - wantL) < 0.005f && std::abs (r.data.getSample (1, 5000) - wantR) < 0.005f,
+                   "and so does the recorded take");
+    }
+
     // routing: through a bus, sends (post and pre fader), solo, device outputs, save/load, deleting the bus
     {
         auto& bus = project.addTrack();
@@ -732,6 +813,28 @@ int runChecks (const juce::File& logFile)
             project.tracks[1]->sends.clear();
             project.sendStructure();
             rep.check (engine.connectionsInto (hostTrack.plugins[0].id) == before, "removing the sidechain send unwires it");
+
+            // a send of an instrument's extra output (Aux) is wired from that output
+            juce::PluginDescription drums;
+            for (auto& d : known.getTypes())
+                if (d.name == "Drums")
+                    drums = d;
+            auto& kitTrack = *project.tracks[1];
+            engine.addPlugin (kitTrack.id, drums);
+            for (int i = 0; i < 300 && engine.getPluginInstance (kitTrack.plugins[0].id) == nullptr; ++i)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+            const int unfed = engine.connectionsInto (hostTrack.plugins[0].id);
+            Send aux;
+            aux.dest = hostTrack.id;
+            aux.srcBus = 1;
+            kitTrack.sends.push_back (aux);
+            project.sendStructure();
+            rep.check (! engine.extraOutputs (kitTrack.id).isEmpty() && engine.connectionsInto (hostTrack.plugins[0].id) == unfed + 2,
+                       "a send of an instrument's Aux output is wired into the destination track");
+            kitTrack.sends.clear();
+            project.sendStructure();
+            rep.check (engine.connectionsInto (hostTrack.plugins[0].id) == unfed, "removing it unwires it");
+            engine.removePlugin (kitTrack.id, kitTrack.plugins[0].id);
             engine.removePlugin (hostTrack.id, hostTrack.plugins[0].id);
 
             // the same plugin on the master channel
@@ -1714,6 +1817,12 @@ int runChecks (const juce::File& logFile)
                        "api: sends are removed and changed");
             call ("track.output", Obj().set ("track", "Guitar").set ("to", "master"));
             call ("send.remove", Obj().set ("track", "Guitar").set ("send", 0));
+            const auto feed = call ("masterSend.add", Obj().set ("to", "Guitar").set ("pan", 0.5));
+            rep.check (state.project.masterSends.size() == 1 && state.project.masterSends[0].dest == state.project.tracks[0]->id
+                           && state.project.tracks[0]->out.kind == Output::Kind::none && fails ("track.output", Obj().set ("track", "Guitar").set ("to", "master")),
+                       "api: the master plays on a track, which cannot then go back into it");
+            call ("masterSend.remove", Obj().set ("send", feed["id"]));
+            call ("track.output", Obj().set ("track", "Guitar").set ("to", "master"));
 
             // the HTTP door: a request with the secret is answered, one without is not
             juce::String error;
