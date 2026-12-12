@@ -456,13 +456,17 @@ void Project::removeTrack (const juce::Uuid& id, bool withContents, bool undoSte
     auto* removed = findTrack (id);
     if (removed == nullptr)
         return;
-    if (undoStep)
-        checkpoint (true);
     std::vector<juce::Uuid> inside;
     if (withContents)
         for (auto& t : tracks)
             if (isInside (*t, id))
                 inside.push_back (t->id);
+    auto feedsIt = [&] (const Send& s)
+    {
+        return s.to == Send::To::track && (s.dest == id || std::find (inside.begin(), inside.end(), s.dest) != inside.end());
+    };
+    if (undoStep)
+        checkpoint (true, false, false, std::any_of (masterSends.begin(), masterSends.end(), feedsIt));
     if (trackWillBeRemoved)
     {
         trackWillBeRemoved (id);
@@ -485,6 +489,7 @@ void Project::removeTrack (const juce::Uuid& id, bool withContents, bool undoSte
             }
         }
     std::erase_if (tracks, [&] (auto& t) { return t->id == id; });
+    std::erase_if (masterSends, feedsIt);
     for (auto& t : tracks)
     {
         auto gone = [&] (const juce::Uuid& x) { return x == id || std::find (inside.begin(), inside.end(), x) != inside.end(); };
@@ -642,7 +647,7 @@ bool Project::addSend (const juce::Uuid& from, const juce::Uuid& to)
 bool Project::routeOutput (const juce::Uuid& from, const juce::Uuid& to)
 {
     auto* t = findTrack (from);
-    if (t == nullptr || (! to.isNull() && (findTrack (to) == nullptr || ! canRoute (from, to))))
+    if (t == nullptr || (to.isNull() ? ! canRoute (from, masterTrackId()) : findTrack (to) == nullptr || ! canRoute (from, to)))
         return false;
     t->out = {};
     if (! to.isNull())
@@ -720,7 +725,7 @@ Track& Project::addDrumKit()
     return *findTrack (folderId);
 }
 
-bool Project::canRoute (const juce::Uuid& from, const juce::Uuid& to) const
+bool Project::canRoute (const juce::Uuid& from, const juce::Uuid& to, bool ignoreMainOutput) const
 {
     if (from == to)
         return false;
@@ -734,18 +739,47 @@ bool Project::canRoute (const juce::Uuid& from, const juce::Uuid& to) const
         if (std::find (seen.begin(), seen.end(), id) != seen.end())
             continue;
         seen.push_back (id);
+        if (id == masterTrackId())
+        {
+            for (auto& s : masterSends)
+                if (s.to == Send::To::track)
+                    todo.push_back (s.dest);
+            continue;
+        }
         if (auto* t = findTrack (id))
         {
             if (t->out.kind == Output::Kind::track)
                 todo.push_back (t->out.track);
+            else if (t->out.kind == Output::Kind::master && ! (ignoreMainOutput && id == to))
+                todo.push_back (masterTrackId());
             for (auto& s : t->sends)
                 if (s.to == Send::To::track)
                     todo.push_back (s.dest);
+                else if (s.to == Send::To::master)
+                    todo.push_back (masterTrackId());
         }
         for (auto& fed : tracks)
             if (fed->fedBy == id)
                 todo.push_back (fed->id);
     }
+    return true;
+}
+
+bool Project::canFeedFromMaster (const juce::Uuid& dest, bool sidechain) const
+{
+    // a sidechain key leaves the track's sound where it is, so its output stays
+    return dest != masterTrackId() && findTrack (dest) != nullptr && canRoute (masterTrackId(), dest, ! sidechain);
+}
+
+bool Project::feedFromMaster (const Send& send)
+{
+    if (! canFeedFromMaster (send.dest, send.toChannel == 2)
+        || std::any_of (masterSends.begin(), masterSends.end(), [&] (auto& s)
+                        { return s.to == Send::To::track && s.dest == send.dest && s.toChannel == send.toChannel && s.mono == send.mono; }))
+        return false;
+    if (auto* t = findTrack (send.dest); send.toChannel != 2 && t->out.kind == Output::Kind::master)
+        t->out.kind = Output::Kind::none;
+    masterSends.push_back (send);
     return true;
 }
 
@@ -1280,6 +1314,8 @@ juce::var Project::toVar() const
             so->setProperty ("id", s.id.toString());
             so->setProperty ("db", (double) s.db);
             so->setProperty ("mute", s.mute);
+            if (s.to == Send::To::track)
+                so->setProperty ("dest", s.dest.toString());
             writeSendRoute (*so, s);
             ms.add (juce::var (so));
         }
@@ -1455,7 +1491,10 @@ bool Project::fromVar (const juce::var& v)
             s.db = (float) (double) sv["db"];
             s.mute = (bool) sv["mute"];
             readSendRoute (sv, s);
-            s.to = Send::To::hardware;
+            if (s.to == Send::To::track)
+                s.dest = juce::Uuid (sv["dest"].toString());
+            else
+                s.to = Send::To::hardware;
             masterSends.push_back (s);
         }
     routingLayout.clear();

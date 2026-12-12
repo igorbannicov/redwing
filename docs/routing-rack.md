@@ -7,6 +7,7 @@ sockets on the modules; a cable from an output socket (right) to an input socket
 
 Routing stayed in the track, extended so that any combination can be expressed:
 
+- The master can also play on a track (`masterSends` with `to` = track: its input, or `toChannel` 2 its sidechain). The master is then a node of the loop test (`Project::canRoute` with `masterTrackId()`): `Project::feedFromMaster` takes the track off the master first, and a track that reaches the master another way is refused. If a track falls back to the master later (its bus is deleted), the cable stays, is drawn muted and is not wired. Under solo the fed track stays audible. It does not record the master, and an offline render (the master mix) does not include it.
 - `Track::out` (`Output`): the main output: master, a track's input, a device output pair, or `none`.
 - `Send` (`Track::sends`, and `Project::masterSends` for the master): a copy of the sound going to `to` = a track (`dest`;
   `toChannel` 0 its input, 2 its sidechain input), the master, or device outputs (`toChannel`, first channel). `srcBus` 0 is the
@@ -47,6 +48,5 @@ Every routing change makes a checkpoint with `withRouting` (`Project::checkpoint
 ## Not done
 
 - Tracks stay stereo: no wider channel counts, no per-channel cable gain beyond the send's own.
-- Master to a track.
-- The recording of several inputs on one track is checked only as data (save/load, undo): the summing in the recorder and the monitor is not tried on a real input yet.
-- Sidechain of plugins other than ours is wired the same way but only tried with ours; instrument Aux sends are not covered by the self-check.
+- The recording of several inputs on one track is checked by the self-check with made-up input signals, not yet on a real sound card.
+- Sidechain of plugins other than ours is wired the same way but only tried with ours.
