@@ -69,7 +69,7 @@ target_compile_options(nam PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/W0;/bigobj,-w>)
 
 # --- Offline effect checks ---
 add_executable(FxRender tools/FxRender.cpp $<TARGET_OBJECTS:nam>)
-target_link_libraries(FxRender PRIVATE FxCore nam)
+target_link_libraries(FxRender PRIVATE FxCore nam rnnoise)
 target_compile_options(FxRender PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4;/wd4100>)
 daw_check(FxRender)
 
@@ -77,7 +77,7 @@ add_executable(TubeAmpCheck tools/TubeAmpCheck.cpp)
 target_link_libraries(TubeAmpCheck PRIVATE FxCore)
 daw_check(TubeAmpCheck)
 
-# --- RNNoise (Xiph, BSD-3): the vocal strip's speech denoiser, with its trained weights compiled in ---
+# --- RNNoise (Xiph, BSD-3): the Denoiser's speech model, with its trained weights compiled in ---
 file(GLOB RNNOISE_SOURCES libs/rnnoise/src/*.c)
 list(FILTER RNNOISE_SOURCES EXCLUDE REGEX "(dump_features|write_weights)\\.c$")
 add_library(rnnoise STATIC ${RNNOISE_SOURCES})
@@ -85,9 +85,9 @@ target_include_directories(rnnoise PUBLIC libs/rnnoise/include PRIVATE libs/rnno
 target_compile_definitions(rnnoise PRIVATE OPUS_X86_MAY_HAVE_SSE OPUS_X86_MAY_HAVE_SSE2)   # vec.h only has SIMD paths on x86
 target_compile_options(rnnoise PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/W0,-w>)
 
-add_executable(VocalStripCheck tools/VocalStripCheck.cpp)
-target_link_libraries(VocalStripCheck PRIVATE FxCore rnnoise)
-daw_check(VocalStripCheck)
+add_executable(DenoiserCheck tools/DenoiserCheck.cpp)
+target_link_libraries(DenoiserCheck PRIVATE FxCore rnnoise)
+daw_check(DenoiserCheck)
 
 # --- The effect plugins (VST3): each folder has its DSP (<Name>.h) and UI (Ui.cpp); FxPlugin.cpp is the JUCE part.
 # daw_fx (<target> <name> <code> <width> <height> [SIDECHAIN] [DEFINES ...] [LINK ...] [SOURCES ...]) — called from the
@@ -130,7 +130,8 @@ function(daw_fx target name code width height)
 endfunction()
 
 foreach(_dir NoiseGate Compressor Overdrive AmpSim TubeAmp CabSim Filter GraphicEQ Harmonizer Delay Reverb Shimmer Tuner
-            BitCrusher Fuzz ParametricEQ Modulation Phaser Tremolo RingMod Limiter Multiband SpectraEQ VocalStrip)
+            BitCrusher Fuzz ParametricEQ Modulation Phaser Tremolo RingMod Limiter Multiband SpectraEQ Denoiser DeEsser
+            Leveler Saturator)
     add_subdirectory(${_dir})
 endforeach()
 
