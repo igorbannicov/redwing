@@ -508,6 +508,10 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             {
                 templateFiles = AppState::templatesFolder().findChildFiles (juce::File::findFiles, false, "*.aptrack");
                 juce::PopupMenu templates;
+                const auto factory = AppState::factoryTemplates();
+                for (int i = 0; i < factory.size(); ++i)
+                    templates.addItem (7900 + i, factory[i]);
+                templates.addSeparator();
                 for (int i = 0; i < templateFiles.size(); ++i)
                     templates.addItem (7000 + i, templateFiles[i].getFileNameWithoutExtension());
                 if (templateFiles.isEmpty())
@@ -571,6 +575,11 @@ void MainComponent::menuItemSelected (int id, int)
     if (id >= 7000 && id < 7000 + templateFiles.size())
     {
         app.addTrackFromTemplate (templateFiles[id - 7000]);
+        return;
+    }
+    if (id >= 7900 && id < 7900 + AppState::factoryTemplates().size())
+    {
+        app.addFactoryTemplate (AppState::factoryTemplates()[id - 7900]);
         return;
     }
     if (id >= 8000 && id < 8000 + recentFiles.size())

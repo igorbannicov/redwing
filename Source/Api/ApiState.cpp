@@ -490,9 +490,11 @@ void registerStateMethods (Api& api)
         return juce::var (list);
     });
 
-    api.add ("template.list", "The saved track templates", [] (const juce::var&)
+    api.add ("template.list", "The track templates: the factory ones and the saved ones", [] (const juce::var&)
     {
         juce::Array<juce::var> list;
+        for (auto& name : AppState::factoryTemplates())
+            list.add (juce::var (Obj().set ("name", name).set ("factory", true)));
         for (auto& f : AppState::templatesFolder().findChildFiles (juce::File::findFiles, false, "*.aptrack"))
             list.add (juce::var (Obj().set ("name", f.getFileNameWithoutExtension()).set ("file", f.getFullPathName())));
         return juce::var (list);
@@ -518,12 +520,16 @@ void registerStateMethods (Api& api)
     {
         auto& a = self->app;
         juce::File f = Api::has (p, "file") ? self->file (p) : AppState::templatesFolder().getChildFile (juce::File::createLegalFileName (Api::needStr (p, "name")) + ".aptrack");
-        if (! f.existsAsFile())
+        const auto factory = ! Api::has (p, "file") && AppState::factoryTemplates().contains (Api::needStr (p, "name"));
+        if (! factory && ! f.existsAsFile())
             throw ApiError ("No such template");
         const auto before = a.project.tracks.size();
-        a.addTrackFromTemplate (f);
+        if (factory)
+            a.addFactoryTemplate (Api::needStr (p, "name"));
+        else
+            a.addTrackFromTemplate (f);
         if (a.project.tracks.size() == before)
-            throw ApiError ("Cannot read the template");
+            throw ApiError (factory ? "The template's plugins are not found: plugin.scan" : "Cannot read the template");
         return apijson::trackJson (a.project, *a.project.tracks.back(), (int) a.project.tracks.size() - 1, a.engine.get(), false, false);
     });
 

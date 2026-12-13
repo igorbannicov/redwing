@@ -146,6 +146,8 @@ public:
     static juce::File templatesFolder();
     juce::String saveTrackTemplate (const std::vector<juce::Uuid>& tracks, const juce::String& name);   // an error text, empty when done
     void addTrackFromTemplate (const juce::File& file);
+    static juce::StringArray factoryTemplates();   // the voice chains that come with Redwing
+    void addFactoryTemplate (const juce::String& name);
     void smartTempo();              // finds the tempo of the selected audio clip; the project tempo (or its tempo map) can follow it
     void autoStretchSelected();    // stretch markers that put the beats of the selected audio clips on the grid
     void renderStretchesNow();      // makes every stretched sound that is still missing, and waits (before an export)
