@@ -7,3 +7,4 @@ libs/onnxruntime/
 Resources/models/htdemucs*.onnx
 check.log
 build-deb/
+CLAUDE.md
