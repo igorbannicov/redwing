@@ -25,6 +25,10 @@
 #include "../Tremolo/Tremolo.h"
 #include "../RingMod/RingMod.h"
 #include "../Limiter/Limiter.h"
+#include "../Denoiser/Denoiser.h"
+#include "../DeEsser/DeEsser.h"
+#include "../Leveler/Leveler.h"
+#include "../Saturator/Saturator.h"
 #include "../Multiband/Multiband.h"
 #include "../SpectraEQ/SpectraEQ.h"
 #include <iostream>
@@ -281,7 +285,9 @@ namespace
              + checkDual ("Overdrive", [] { return std::make_unique<OverdriveFx>(); }) + checkDual ("Fuzz", [] { return std::make_unique<FuzzFx>(); }) + checkDual ("Tube Amp", [] { return std::make_unique<TubeAmpFx>(); })
              + checkDual ("Bit Crusher", [] { return std::make_unique<BitCrusherFx>(); }) + checkDual ("Limiter", [] { return std::make_unique<LimiterFx>(); })
              + checkDual ("Tremolo", [] { return std::make_unique<TremoloFx>(); }) + checkDual ("Ring Mod", [] { return std::make_unique<RingModFx>(); })
-             + checkDual ("Multiband Comp", [] { return std::make_unique<MultibandFx>(); }) + checkDual ("Harmonizer", [] { return std::make_unique<HarmonizerFx>(); });
+             + checkDual ("Multiband Comp", [] { return std::make_unique<MultibandFx>(); }) + checkDual ("Harmonizer", [] { return std::make_unique<HarmonizerFx>(); })
+             + checkDual ("Denoiser", [] { return std::make_unique<DenoiserFx>(); }) + checkDual ("De-Esser", [] { return std::make_unique<DeEsserFx>(); })
+             + checkDual ("Leveler", [] { return std::make_unique<LevelerFx>(); }) + checkDual ("Saturator", [] { return std::make_unique<SaturatorFx>(); });
     }
 
     struct Result { float peak = 0, rms = 0, tail = 0; int bad = 0; };
@@ -363,6 +369,10 @@ int main (int argc, char* argv[])
     effects.emplace_back ("Limiter", std::make_unique<LimiterFx>());
     effects.emplace_back ("Multiband Comp", std::make_unique<MultibandFx>());
     effects.emplace_back ("Spectra EQ", std::make_unique<SpectraEqFx>());
+    effects.emplace_back ("Denoiser", std::make_unique<DenoiserFx>());
+    effects.emplace_back ("De-Esser", std::make_unique<DeEsserFx>());
+    effects.emplace_back ("Leveler", std::make_unique<LevelerFx>());
+    effects.emplace_back ("Saturator", std::make_unique<SaturatorFx>());
 
     int failures = 0;
     for (auto& [name, fx] : effects)

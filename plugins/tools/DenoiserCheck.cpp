@@ -1,10 +1,7 @@
-// Offline checks of VocalStrip (DSP only, no plugin framework).
-//   VocalStripCheck              latency of the denoiser and of the whole plugin, every preset on a synthetic voice with noise
-//                           (finite, not clipping, CPU load); exit code 1 on a failure
-//   VocalStripCheck --wav <dir>  also writes <dir>/<preset>.wav (the output) to listen to
+// Offline checks of the Denoiser (DSP only, no plugin framework): the latency of both denoisers and of the plugin,
+// and that the noise goes down while the voice stays. Exit code 1 on a failure.
 
-#include "../VocalStrip/VocalStrip.h"
-#include "../Shared/Wav.h"
+#include "../Denoiser/Denoiser.h"
 #include <iostream>
 
 std::unique_ptr<Effect> createEffect() { return nullptr; }   // the plugin defines it; unused here
@@ -44,28 +41,18 @@ namespace
         return x;
     }
 
-    std::vector<float> defaults (const VocalStripFx& fx)
-    {
-        std::vector<float> v;
-        for (auto& p : fx.params)
-            v.push_back (p.def);
-        return v;
-    }
+    struct Result { std::vector<float> left, right; };
 
-    struct Result { std::vector<float> left, right; double seconds = 0.0; };
-
-    Result run (VocalStripFx& fx, const std::vector<float>& in, int block, std::vector<float> v)
+    Result run (Effect& fx, const std::vector<float>& in, int block, const std::vector<float>& v)
     {
         Result r;
         r.left = in;
         r.right.assign (in.size(), 0.0f);
-        const auto start = cx::millisHiRes();
         for (size_t i = 0; i < in.size(); i += (size_t) block)
         {
             const auto n = (int) std::min<size_t> ((size_t) block, in.size() - i);
             fx.process (r.left.data() + i, r.right.data() + i, n, v.data());
         }
-        r.seconds = (cx::millisHiRes() - start) / 1000.0;
         return r;
     }
 
@@ -173,21 +160,15 @@ namespace
 
         constexpr double rate = 48000.0;
         const auto input = voice (rate, 6.0, -45.0f);
-        auto render = [&] (float mode, float on)
+        auto render = [&] (float mode, float amount)
         {
-            VocalStripFx fx;
+            DenoiserFx fx;
             fx.prepare (rate, 256);
-            auto v = defaults (fx);
-            v[(size_t) fx.indexOf ("dnMode")] = mode;
-            v[(size_t) fx.indexOf ("dnOn")] = on;
-            v[(size_t) fx.indexOf ("dnAmt")] = 100.0f;
-            for (auto id : { "dsOn", "cpOn", "eqOn", "lcOn" })
-                v[(size_t) fx.indexOf (id)] = 0.0f;
-            return std::pair { run (fx, input, 256, v), fx.latency() };
+            return std::pair { run (fx, input, 256, { mode, amount, 1.0f }), fx.latency() };
         };
         const auto [off, offLatency] = render (1.0f, 0.0f);
-        const auto [ai, aiLatency] = render (0.0f, 1.0f);
-        const auto [classic, classicLatency] = render (1.0f, 1.0f);
+        const auto [ai, aiLatency] = render (0.0f, 100.0f);
+        const auto [classic, classicLatency] = render (1.0f, 100.0f);
         expect (offLatency == aiLatency && aiLatency == classicLatency, "the plugin's latency is the same in every mode");
         const auto gapOff = gapNoise (off.left, rate, offLatency), gapAi = gapNoise (ai.left, rate, aiLatency), gapClassic = gapNoise (classic.left, rate, classicLatency);
         std::cout << "    noise in the gaps: off " << cx::fixed (cx::gainToDb ((float) gapOff), 1) << " dB, AI " << cx::fixed (cx::gainToDb ((float) gapAi), 1)
@@ -197,114 +178,13 @@ namespace
         expect (gapClassic < gapOff * 0.5, "classic takes the noise down by at least 6 dB");
         expect (loss > -3.0f, "classic keeps the voice (loses less than 3 dB)");
     }
-
-    // Everything that colours the sound off, the denoiser at 0 %: the click comes out latency() later
-    void checkPluginLatency()
-    {
-        std::cout << "Plugin latency\n";
-        for (auto rate : { 44100.0, 48000.0 })
-        {
-            VocalStripFx fx;
-            fx.prepare (rate, 512);
-            auto v = defaults (fx);
-            for (auto id : { "lcOn", "dsOn", "eqOn", "cpOn" })
-                v[(size_t) fx.indexOf (id)] = 0.0f;
-            v[(size_t) fx.indexOf ("dnAmt")] = 0.0f;
-            v[(size_t) fx.indexOf ("limCeil")] = 0.0f;
-            std::vector<float> x ((size_t) (rate * 0.5), 0.0f);
-            x[6000] = 0.5f;
-            const auto r = run (fx, x, 512, v);
-            const auto at = peakAt (r.left) - 6000;
-            expect (std::abs (at - fx.latency()) <= 1, "rate " + std::to_string ((int) rate) + ": delay " + std::to_string (at) + ", reported " + std::to_string (fx.latency()));
-            expect (std::abs (peakAt (r.right) - 6000 - fx.latency()) <= 1, "the right channel lines up too");
-        }
-    }
-
-    // The channel pickers: the output side carries the sum, the other is silent; the input pick maps In 1 / In 2 / sum
-    void checkChannelPickers()
-    {
-        std::cout << "Channel pickers\n";
-        VocalStripFx fx;
-        fx.prepare (48000.0, 256);
-        auto v = defaults (fx);
-        const auto input = voice (48000.0, 2.0, -45.0f);
-        const auto energy = [] (const std::vector<float>& x) { double e = 0.0; for (auto s : x) e += (double) s * s; return e; };
-        for (int side = 0; side < 3; ++side)
-        {
-            VocalStripFx f;
-            f.prepare (48000.0, 256);
-            v[(size_t) f.indexOf ("outCh")] = (float) side;
-            const auto r = run (f, input, 256, v);
-            const auto l = energy (r.left), rr = energy (r.right);
-            expect (side == 0 ? l > 0.0 && rr > 0.0 : side == 1 ? l > 0.0 && rr == 0.0 : l == 0.0 && rr > 0.0,
-                    std::string ("output ") + (side == 0 ? "Stereo" : side == 1 ? "Left" : "Right"));
-        }
-        for (int c = 0; c < 3; ++c)
-        {
-            v[(size_t) fx.indexOf ("inCh")] = (float) c;
-            expect (fx.inputPick (v.data()) == (c == 2 ? -1 : c), "input pick " + std::to_string (c));
-        }
-    }
-
-    void checkPresets (const fs::path* wavFolder)
-    {
-        std::cout << "Presets (voice + fan noise at -45 dB, 6 s, 48 kHz, blocks of 256)\n";
-        constexpr double rate = 48000.0;
-        const auto input = voice (rate, 6.0, -45.0f);
-        for (auto& preset : VocalStripFx::presets())
-        {
-            VocalStripFx fx;
-            fx.prepare (rate, 256);
-            auto v = defaults (fx);
-            for (auto& [id, value] : preset.values)
-            {
-                const auto i = fx.indexOf (id);
-                if (i < 0) { expect (false, std::string ("unknown parameter ") + id); continue; }
-                v[(size_t) i] = value;
-            }
-            const auto r = run (fx, input, 256, v);
-
-            float peak = 0.0f;
-            double sum = 0.0;
-            bool finite = true;
-            for (size_t i = 0; i < r.left.size(); ++i)
-            {
-                finite = finite && std::isfinite (r.left[i]) && std::isfinite (r.right[i]);
-                peak = std::max ({ peak, std::abs (r.left[i]), std::abs (r.right[i]) });
-                if (i >= (size_t) (rate * 3)) sum += (double) r.left[i] * r.left[i];
-            }
-            const auto rms = std::sqrt (sum / (rate * 3));
-            std::cout << "    noise in the gaps: input " << cx::fixed (cx::gainToDb ((float) gapNoise (input, rate, 0)), 1) << " dB, output "
-                      << cx::fixed (cx::gainToDb ((float) gapNoise (r.left, rate, fx.latency())), 1) << " dB\n";
-            const auto load = 100.0 * r.seconds / 6.0;
-            std::cout << "  " << preset.name << ": peak " << cx::fixed (cx::gainToDb (peak), 1) << " dB, RMS (last 3 s) "
-                      << cx::fixed (cx::gainToDb ((float) rms), 1) << " dB, CPU " << cx::fixed (load, 1) << " %\n";
-            expect (finite, std::string (preset.name) + ": finite");
-            expect (peak <= 1.0f, std::string (preset.name) + ": does not clip");
-            expect (load < 25.0, std::string (preset.name) + ": CPU under 25 %");
-            if (wavFolder != nullptr)
-            {
-                std::error_code ec;
-                fs::create_directories (*wavFolder, ec);
-                Wav::write (*wavFolder / (cx::legalFileName (preset.name) + ".wav"), { r.left, r.right }, rate);
-            }
-        }
-    }
 }
 
-int main (int argc, char** argv)
+int main()
 {
-    std::optional<fs::path> wavFolder;
-    for (int i = 1; i + 1 < argc; ++i)
-        if (std::string (argv[i]) == "--wav")
-            wavFolder = cx::toPath (argv[i + 1]);
-
     checkDenoiserLatency();
     checkNetworkLatency();
     checkClassic();
-    checkPluginLatency();
-    checkChannelPickers();
-    checkPresets (wavFolder ? &*wavFolder : nullptr);
 
     std::cout << (failures == 0 ? "ALL OK" : "FAILURES: " + std::to_string (failures)) << "\n";
     return failures == 0 ? 0 : 1;

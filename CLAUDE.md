@@ -23,7 +23,7 @@ our plugins. Windows (MSVC, Ninja) is built by GitHub Actions (`.github/workflow
   installed to `~/.vst3/Redwing` (`~/.local` prefix) or `<prefix>/lib/vst3/Redwing`. One-knob-row effects: `plugins/<Name>`
   with `plugins/Shared` (`daw_fx`); Bass, Guitar, Piano, LoFi, TransientShaper: `daw_simple` with `Shared/Simple/Soft.h`;
   Synth and Drums have their own CMakeLists and drawing code. Offline checks land in `Builds/checks` (FxRender,
-  VocalStripCheck, SynthRender --selftest, DrumsRender --selftest, <Name>Check, SynthShot/DrumsShot for UI pictures).
+  DenoiserCheck, SynthRender --selftest, DrumsRender --selftest, <Name>Check, SynthShot/DrumsShot for UI pictures).
   Every plugin header and the About dialogs show the Redwing mark (`Resources/logo/mark-light.png` and `mark-dark.png`, embedded as `mark-light.png` / `mark-dark.png`; icons and logos come from `Resources/logo`).
   Never change a PLUGIN_CODE without being asked: sessions and projects find plugins by it. Inner names are neutral (no product names; the old ones, Hydra, Cerberos and Talos, are gone: plugin state roots are `FxState`, `SynthState`, `DrumsState`, drum packs `.drumpack`, synth presets `.synthpreset`).
   Downloaded and user libraries live in `~/Documents/Redwing/<Name>` (`AmpSim`, `CabSim`, `DrumKits`, `DrumMidi`, `Synth`, `Guitar`, `Piano`...). `git submodule update --init --recursive` brings NAM.

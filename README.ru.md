@@ -52,9 +52,9 @@
 |---|---|
 | **Инструменты** | Synth, Drums (многомикрофонный сэмплер со своим микшером), Bass, Guitar, Piano |
 | **Усилители и драйв** | Amp Sim (модели NAM), Tube Amp (четыре ламповые «головы» с моделированием схем), Cab Sim, Overdrive, Fuzz, Tuner |
-| **Динамика и эквалайзеры** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
+| **Динамика и эквалайзеры** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
 | **Пространство и модуляция** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer |
-| **Прочее** | Vocal Strip (целый канальный процессор для речи и пения), Mastering (эквалайзер, мультибенд, имиджер, лимитер, измерители громкости и ассистент), Bit Crusher, Lo-Fi |
+| **Прочее** | Mastering (эквалайзер, мультибенд, имиджер, лимитер, измерители громкости и ассистент), Saturator, Bit Crusher, Lo-Fi |
 
 Сэмплы Guitar, Bass и Piano и модели усилителей и кабинетов в комплект не входят: плагины предложат скачать бесплатные наборы с открытыми лицензиями, либо укажите свою папку.
 
