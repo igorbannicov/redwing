@@ -11,8 +11,8 @@
 Audio- und MIDI-Spuren, Mixer, Piano Roll, VST3-Hosting und eine Reihe mitgelieferter Plugins.</p>
 
 <p align="center">
-  <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-orange">
-  <img alt="Version 0.9.3-alpha" src="https://img.shields.io/badge/version-0.9.3--alpha-blue">
+  <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
+  <img alt="Version 0.9.5-beta" src="https://img.shields.io/badge/version-0.9.5--beta-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -24,7 +24,7 @@ Audio- und MIDI-Spuren, Mixer, Piano Roll, VST3-Hosting und eine Reihe mitgelief
   <img src="docs/manual/img/main.png" alt="Redwing: die Timeline mit dem Mixer darunter" width="900">
 </p>
 
-> **Alpha.** Redwing ist noch jung. Aufnahme von einem Audioeingang, eine MIDI-Tastatur live und Instrument-Plugins wurden bisher auf wenig Hardware getestet. Sichern Sie wichtige Sessions und [melden Sie bitte, was kaputtgeht](../../issues).
+> **Beta.** Redwing ist noch jung. Aufnahme von einem Audioeingang, eine MIDI-Tastatur live und Instrument-Plugins wurden bisher auf wenig Hardware getestet. Sichern Sie wichtige Sessions und [melden Sie bitte, was kaputtgeht](../../issues).
 
 ## Highlights
 - **Eine vollständige Mehrspur-Timeline**: Audio- und MIDI-Clips, Takes mit Swipe-Comping, Fades und Crossfades, Marker und Regionen, Tempo- und Taktwechsel, Stretch-Marker, Ripple-Editing, Spur-Freeze, Ordner, Vorlagen.
@@ -62,7 +62,7 @@ Die Samples für Guitar, Bass und Piano sowie die Amp- und Boxenmodelle sind nic
 Laden Sie die `.deb` von der Seite [Releases](../../releases) herunter (gebaut und getestet unter Ubuntu 26.04; der Ton läuft über JACK, unter PipeWire über `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.9.3.alpha_amd64.deb
+sudo apt install ./redwing_0.9.5.beta_amd64.deb
 redwing
 ```
 
