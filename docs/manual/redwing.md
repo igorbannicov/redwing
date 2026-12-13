@@ -702,6 +702,36 @@ A reverb whose tail is shifted up an octave and fed back in, for glassy, rising 
 | **Tone** | 0 to 10 | 6 |
 | **Mix** | 0 to 10 | 4 |
 
+## Pitch Correction
+
+Pulls a sung note to the nearest note of the key. For **one voice at a time**: chords and several singers on one track are not corrected.
+
+| Control | Range | Default |
+|---|---|---|
+| **Key** | C to B | C |
+| **Scale** | Chromatic (every semitone), Major, Minor (natural) | Chromatic |
+| **Speed** | 0 to 400 ms: how fast the pitch is pulled | 40 ms |
+| **Amount** | 0 to 100 %: how far it is pulled | 100 % |
+| **Voice** | Bass, Baritone, Tenor, Alto, Soprano: who is singing | Bass |
+
+**Voice** sets the lowest note the plugin hears: the higher the voice, the shorter the delay. A note below that passes uncorrected.
+
+| Voice | Lowest note heard | Delay |
+|---|---|---|
+| **Bass** | 75 Hz (about D2) | 29 ms |
+| **Baritone** | 95 Hz (F#2) | 23 ms |
+| **Tenor** | 125 Hz (B2) | 18 ms |
+| **Alto** | 170 Hz (F3) | 13 ms |
+| **Soprano** | 240 Hz (B3) | 9 ms |
+
+The big readout shows the note the voice is pulled to and how far it was from it, in cents.
+
+- For a natural result keep **Speed** at 40 to 150 ms: vibrato and slides between notes survive.
+- **Speed** 0 gives the hard, robotic effect.
+- If you know the key of the song, set it with **Major** or **Minor**: notes outside it are then never chosen.
+
+It hears pitches up to 1000 Hz. Consonants, breaths and silence pass as they are. Redwing lines the delay up on playback. To monitor yourself through it while you sing, pick the highest **Voice** that still covers your lowest note and keep the sound card's buffer small.
+
 ## Utility
 
 The small jobs on any track or bus.

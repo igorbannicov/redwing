@@ -53,7 +53,7 @@ Construite împreună cu Redwing și instalate odată cu el, ca VST3 obișnuite 
 | **Instrumente** | Synth, Drums (sampler cu mai multe microfoane și mixer propriu), Bass, Guitar, Piano |
 | **Amplificatoare și distorsiune** | Amp Sim (modele NAM), Tube Amp (patru amplificatoare high-gain cu circuite modelate), Cab Sim, Overdrive, Fuzz, Tuner |
 | **Dinamică și egalizare** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
-| **Spațiu și modulație** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer |
+| **Spațiu și modulație** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer, Pitch Correction |
 | **Altele** | Mastering (egalizor, multiband, imager, limiter, măsurători de sonoritate și un asistent), Saturator, Utility, Meter, Bit Crusher, Lo-Fi |
 
 Sample-urile Guitar, Bass și Piano și modelele de amplificator și boxă nu sunt incluse: plugin-urile se oferă să descarce seturi gratuite cu licențe deschise, sau indicați propriul dosar.

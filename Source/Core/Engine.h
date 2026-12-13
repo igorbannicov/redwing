@@ -40,6 +40,8 @@ struct AutoRT
 };
 
 class Engine : public juce::AudioIODeviceCallback,
+               private juce::AudioProcessorListener,
+               private juce::AsyncUpdater,
                public juce::AudioPlayHead,
                public juce::MidiInputCallback,
                private Project::Listener,
@@ -67,6 +69,7 @@ public:
     static constexpr int peakStep = 256, maxPeaks = 1 << 20;   // one live-waveform peak per peakStep samples
     std::vector<float> recordingPeaks (const juce::Uuid& trackId) const;   // the level of the take in progress
     double getSampleRate() const { return sampleRate; }
+    int getGraphLatency() const { return graph.getLatencySamples(); }   // what the plugins' delays add up to
 
     // How many device output channels the graph drives (at least 2); normally taken from the device
     void setNumOutputs (int n);
@@ -184,6 +187,10 @@ private:
     bool inputRequested = false;
 #endif
     void loadPlugin (const PluginSlot&);
+    // A plugin changed its latency (Pitch Correction's Voice): the graph lines the tracks up again
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& details) override { if (details.latencyChanged) triggerAsyncUpdate(); }
+    void handleAsyncUpdate() override { graph.rebuild(); }
     void connectAudio (const Node::Ptr& src, const Node::Ptr& dst, int dstChannel = 0);
     void finishRecording();
     PluginSlot* findSlot (const juce::String& slotId) const;
