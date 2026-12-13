@@ -11,8 +11,8 @@
 Pistes audio et MIDI, console de mixage, piano roll, hébergement VST3 et un ensemble de plugins fournis.</p>
 
 <p align="center">
-  <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-orange">
-  <img alt="Version 0.9.3-alpha" src="https://img.shields.io/badge/version-0.9.3--alpha-blue">
+  <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
+  <img alt="Version 0.9.5-beta" src="https://img.shields.io/badge/version-0.9.5--beta-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -24,7 +24,7 @@ Pistes audio et MIDI, console de mixage, piano roll, hébergement VST3 et un ens
   <img src="docs/manual/img/main.png" alt="Redwing : la timeline avec la console en dessous" width="900">
 </p>
 
-> **Alpha.** Redwing est encore jeune. L'enregistrement depuis une entrée audio, un clavier MIDI en direct et les plugins instruments ont été peu testés sur du matériel réel. Gardez des sauvegardes de vos sessions importantes et [signalez ce qui ne va pas](../../issues).
+> **Beta.** Redwing est encore jeune. L'enregistrement depuis une entrée audio, un clavier MIDI en direct et les plugins instruments ont été peu testés sur du matériel réel. Gardez des sauvegardes de vos sessions importantes et [signalez ce qui ne va pas](../../issues).
 
 ## Points forts
 - **Une timeline multipiste complète** : clips audio et MIDI, prises avec comping par balayage, fondus et fondus enchaînés, marqueurs et régions, changements de tempo et de mesure, marqueurs d'étirement, édition ripple, gel de pistes, dossiers, modèles.
@@ -62,7 +62,7 @@ Les échantillons Guitar, Bass et Piano ainsi que les modèles d'ampli et de baf
 Téléchargez le `.deb` depuis la page [Releases](../../releases) (construit et testé sur Ubuntu 26.04 ; le son passe par JACK, sous PipeWire par `pipewire-jack`) :
 
 ```bash
-sudo apt install ./redwing_0.9.3.alpha_amd64.deb
+sudo apt install ./redwing_0.9.5.beta_amd64.deb
 redwing
 ```
 

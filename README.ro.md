@@ -11,8 +11,8 @@
 Piste audio și MIDI, mixer, piano roll, găzduire VST3 și un set de plugin-uri incluse.</p>
 
 <p align="center">
-  <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-orange">
-  <img alt="Version 0.9.3-alpha" src="https://img.shields.io/badge/version-0.9.3--alpha-blue">
+  <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
+  <img alt="Version 0.9.5-beta" src="https://img.shields.io/badge/version-0.9.5--beta-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -24,7 +24,7 @@ Piste audio și MIDI, mixer, piano roll, găzduire VST3 și un set de plugin-uri
   <img src="docs/manual/img/main.png" alt="Redwing: timeline-ul cu mixerul dedesubt" width="900">
 </p>
 
-> **Alpha.** Redwing este încă tânăr. Înregistrarea de la o intrare audio, claviatura MIDI live și plugin-urile instrument au fost testate pe puțin hardware. Păstrați copii de siguranță ale sesiunilor importante și, vă rugăm, [raportați ce nu funcționează](../../issues).
+> **Beta.** Redwing este încă tânăr. Înregistrarea de la o intrare audio, claviatura MIDI live și plugin-urile instrument au fost testate pe puțin hardware. Păstrați copii de siguranță ale sesiunilor importante și, vă rugăm, [raportați ce nu funcționează](../../issues).
 
 ## Puncte forte
 - **Un timeline multipist complet**: clipuri audio și MIDI, take-uri cu comping prin glisare, fade-uri și crossfade-uri, markere și regiuni, schimbări de tempo și de măsură, markere de stretch, editare ripple, înghețarea pistelor, foldere, șabloane.
@@ -62,7 +62,7 @@ Sample-urile Guitar, Bass și Piano și modelele de amplificator și boxă nu su
 Descărcați `.deb` de pe pagina [Releases](../../releases) (construit și testat pe Ubuntu 26.04; sunetul trece prin JACK, pe PipeWire prin `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.9.3.alpha_amd64.deb
+sudo apt install ./redwing_0.9.5.beta_amd64.deb
 redwing
 ```
 
