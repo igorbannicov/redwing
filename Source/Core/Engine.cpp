@@ -395,6 +395,23 @@ int Engine::connectionsInto (const juce::Uuid& slotId) const
     return n;
 }
 
+int Engine::latencyInto (const Node::Ptr& node) const
+{
+    const auto connections = graph.getConnections();
+    std::map<juce::uint32, int> found;
+    std::function<int (juce::AudioProcessorGraph::NodeID)> into = [&] (juce::AudioProcessorGraph::NodeID id)
+    {
+        if (auto it = found.find (id.uid); it != found.end())
+            return it->second;
+        int latency = 0;
+        for (auto& c : connections)
+            if (c.destination.nodeID == id)
+                latency = juce::jmax (latency, into (c.source.nodeID) + graph.getNodeForId (c.source.nodeID)->getProcessor()->getLatencySamples());
+        return found[id.uid] = latency;
+    };
+    return into (node->nodeID);
+}
+
 PluginSlot* Engine::findSlot (const juce::String& slotId) const
 {
     for (auto& s : project.masterTrack.plugins)
@@ -1536,10 +1553,12 @@ Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double sta
     juce::Random dither;
     Strip* tapStrip = nullptr;
     juce::AudioBuffer<float> tapBuffer (2, 512);
+    auto endNode = outNode;   // where the written sound is taken from
     if (! format.tapTrack.isNull())
         if (auto it = trackNodes.find (format.tapTrack.toString()); it != trackNodes.end())
         {
             tapStrip = it->second.s;
+            endNode = it->second.strip;
             tapBuffer.clear();
             tapStrip->tap = &tapBuffer;
         }
@@ -1548,15 +1567,17 @@ Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double sta
     {
         const auto first = (juce::int64) std::llround (startSec * sr);
         const auto last = (juce::int64) std::llround ((endSec + tailSec) * sr);
+        // the plugins' latency puts everything this late: render that much longer and drop the start
+        const auto late = (juce::int64) latencyInto (endNode);
         auto pos = first;
         rt.playing = true;
         bool cancelled = false;
 
         juce::AudioBuffer<float> buf (numOutputs, 512);
         juce::MidiBuffer midi;
-        while (pos < last)
+        while (pos < last + late)
         {
-            const int n = (int) juce::jmin ((juce::int64) 512, last - pos);
+            const int n = (int) juce::jmin ((juce::int64) 512, last + late - pos);
             rt.pos = pos;
             juce::AudioBuffer<float> view (buf.getArrayOfWritePointers(), numOutputs, 0, n);
             view.clear();
@@ -1564,14 +1585,15 @@ Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double sta
             applyAutomation (pos, true);
             graph.processBlock (view, midi);
             juce::AudioBuffer<float> mix (tapStrip != nullptr ? tapBuffer.getArrayOfWritePointers() : buf.getArrayOfWritePointers() + masterPair.load(), 2, 0, n);   // the master's channels, or the tapped track
-            result.peak = juce::jmax (result.peak, mix.getMagnitude (0, n));
+            const int skip = (int) juce::jlimit ((juce::int64) 0, (juce::int64) n, first + late - pos);
+            result.peak = juce::jmax (result.peak, mix.getMagnitude (skip, n - skip));
             if (format.bits == 16)   // triangular dither of one step of 16 bits
                 for (int ch = 0; ch < 2; ++ch)
                     for (int i = 0; i < n; ++i)
                         mix.getWritePointer (ch)[i] += (dither.nextFloat() - dither.nextFloat()) / 32768.0f;
-            writer->writeFromAudioSampleBuffer (mix, 0, n);
+            writer->writeFromAudioSampleBuffer (mix, skip, n - skip);
             pos += n;
-            if (((pos - first) / 512) % 32 == 0 && progress && ! progress ((float) (pos - first) / (float) (last - first)))
+            if (((pos - first) / 512) % 32 == 0 && progress && ! progress ((float) (pos - first) / (float) (last + late - first)))
             {
                 cancelled = true;
                 break;

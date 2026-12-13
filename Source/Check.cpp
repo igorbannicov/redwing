@@ -800,11 +800,39 @@ int runChecks (const juce::File& logFile)
             for (auto& d : known.getTypes())
                 if (d.name == "Pitch Correction")
                     pitch = d;
+            // a render starts on time whatever latency the plugins have, for the mix and for one track (freeze, bounce)
+            Engine::RenderFormat alone;
+            alone.tapTrack = hostTrack.id;
+            Rendered dryMix, dryTrack;
+            engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+            read (out, pool.formatManager(), dryMix);
+            engine.renderToFile (out, 0.0, 3.0, 0.0, {}, alone);
+            read (out, pool.formatManager(), dryTrack);
+            const auto difference = [&r] (const Rendered& dry)   // the worst sample of r against dry
+            {
+                if (r.data.getNumSamples() != dry.data.getNumSamples())
+                    return 1.0f;
+                float worst = 0.0f;
+                for (int i = 0; i < r.data.getNumSamples(); ++i)
+                    worst = juce::jmax (worst, std::abs (r.data.getSample (0, i) - dry.data.getSample (0, i)));
+                return worst;
+            };
+
             engine.addPlugin (hostTrack.id, pitch);
             for (int i = 0; i < 300 && engine.getPluginInstance (hostTrack.plugins[0].id) == nullptr; ++i)
                 juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
             if (auto* corrector = engine.getPluginInstance (hostTrack.plugins[0].id))
             {
+                for (auto* p : corrector->getParameters())
+                    if (p->getName (100) == "Amount")
+                        p->setValueNotifyingHost (0.0f);   // only delays
+                engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+                read (out, pool.formatManager(), r);
+                rep.check (difference (dryMix) < 1.0e-3f, "a render takes out the plugins' latency (difference " + juce::String (difference (dryMix), 4) + ")");
+                engine.renderToFile (out, 0.0, 3.0, 0.0, {}, alone);
+                read (out, pool.formatManager(), r);
+                rep.check (difference (dryTrack) < 1.0e-3f, "a render of one track takes out its latency (difference " + juce::String (difference (dryTrack), 4) + ")");
+
                 engine.renderToFile (out, 0.0, 1.0, 0.0, {});
                 const auto before = engine.getGraphLatency();
                 for (auto* p : corrector->getParameters())

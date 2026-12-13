@@ -174,6 +174,7 @@ private:
 
     void prepare (double sr, int blockSize);
     void rebuildGraph();
+    int latencyInto (const Node::Ptr& node) const;   // how late the sound is at its input: the slowest way there
     void rebuildSnapshots();
     void rebuildAutomation();
     void applyAutomation (juce::int64 pos, bool playing);   // sets what the envelopes say at pos, before a block is processed
