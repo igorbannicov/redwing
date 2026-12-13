@@ -4,6 +4,7 @@
 #include "Core/Chords.h"
 #include "Core/Engine.h"
 #include "Core/Glue.h"
+#include "Core/GraphRunner.h"
 #include "Core/MixAnalysis.h"
 #include "Ui/Shortcuts.h"
 #include "Ui/Theme.h"
@@ -800,11 +801,39 @@ int runChecks (const juce::File& logFile)
             for (auto& d : known.getTypes())
                 if (d.name == "Pitch Correction")
                     pitch = d;
+            // a render starts on time whatever latency the plugins have, for the mix and for one track (freeze, bounce)
+            Engine::RenderFormat alone;
+            alone.tapTrack = hostTrack.id;
+            Rendered dryMix, dryTrack;
+            engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+            read (out, pool.formatManager(), dryMix);
+            engine.renderToFile (out, 0.0, 3.0, 0.0, {}, alone);
+            read (out, pool.formatManager(), dryTrack);
+            const auto difference = [&r] (const Rendered& dry)   // the worst sample of r against dry
+            {
+                if (r.data.getNumSamples() != dry.data.getNumSamples())
+                    return 1.0f;
+                float worst = 0.0f;
+                for (int i = 0; i < r.data.getNumSamples(); ++i)
+                    worst = juce::jmax (worst, std::abs (r.data.getSample (0, i) - dry.data.getSample (0, i)));
+                return worst;
+            };
+
             engine.addPlugin (hostTrack.id, pitch);
             for (int i = 0; i < 300 && engine.getPluginInstance (hostTrack.plugins[0].id) == nullptr; ++i)
                 juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
             if (auto* corrector = engine.getPluginInstance (hostTrack.plugins[0].id))
             {
+                for (auto* p : corrector->getParameters())
+                    if (p->getName (100) == "Amount")
+                        p->setValueNotifyingHost (0.0f);   // only delays
+                engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+                read (out, pool.formatManager(), r);
+                rep.check (difference (dryMix) < 1.0e-3f, "a render takes out the plugins' latency (difference " + juce::String (difference (dryMix), 4) + ")");
+                engine.renderToFile (out, 0.0, 3.0, 0.0, {}, alone);
+                read (out, pool.formatManager(), r);
+                rep.check (difference (dryTrack) < 1.0e-3f, "a render of one track takes out its latency (difference " + juce::String (difference (dryTrack), 4) + ")");
+
                 engine.renderToFile (out, 0.0, 1.0, 0.0, {});
                 const auto before = engine.getGraphLatency();
                 for (auto* p : corrector->getParameters())
@@ -1289,6 +1318,68 @@ int runChecks (const juce::File& logFile)
                         ++peaks;
             }
             rep.check (peaks >= 2, "the graph delays the direct path to match a plugin with latency (" + juce::String (peaks) + " aligned impulses)");
+
+            // the engine's own runner gives the same sound as the graph, on several cores: sixteen busy tracks into one output
+            struct Busy : Delayed
+            {
+                Busy (int s, int w) : seed (s), work (w) { setLatencySamples (s % 3 == 0 ? 200 : 0); }
+                void prepareToPlay (double, int) override { line.assign (200, 0.0f); pos = 0; random.setSeed (seed + 1); }
+                void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+                {
+                    if (seed >= 0 && work == 0)   // a source: noise
+                        for (int i = 0; i < b.getNumSamples(); ++i)
+                            b.setSample (0, i, random.nextFloat() * 0.05f);
+                    float z = 0.0f;
+                    for (int k = 0; k < work; ++k)
+                        for (int i = 0; i < b.getNumSamples(); ++i)
+                            b.setSample (0, i, z = b.getSample (0, i) * 0.99f + z * 0.01f);
+                    if (getLatencySamples() > 0)
+                        Delayed::processBlock (b, m);
+                }
+                int seed, work;
+                juce::Random random;
+            };
+            const auto run = [] (int helpers, std::vector<float>& sound)   // helpers -2: the graph itself
+            {
+                juce::AudioProcessorGraph wide;
+                wide.setPlayConfigDetails (0, 1, 48000.0, 480);
+                auto end = wide.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (juce::AudioProcessorGraph::AudioGraphIOProcessor::audioOutputNode));
+                for (int t = 0; t < 16; ++t)
+                {
+                    auto a = wide.addNode (std::make_unique<Busy> (t, 0));
+                    auto b = wide.addNode (std::make_unique<Busy> (t, 100));
+                    wide.addConnection ({ { a->nodeID, 0 }, { b->nodeID, 0 } });
+                    wide.addConnection ({ { b->nodeID, 0 }, { end->nodeID, 0 } });
+                }
+                wide.prepareToPlay (48000.0, 480);
+                GraphRunner runner (helpers);
+                runner.update (wide, 480, nullptr);
+                juce::AudioBuffer<float> out (1, 480);
+                juce::MidiBuffer none;
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+                for (int block = 0; block < 200; ++block)
+                {
+                    out.clear();
+                    if (helpers == -2)
+                        wide.processBlock (out, none);
+                    else
+                        runner.process (out);
+                    sound.insert (sound.end(), out.getReadPointer (0), out.getReadPointer (0) + 480);
+                }
+                return juce::Time::getMillisecondCounterHiRes() - start;
+            };
+            std::vector<float> byGraph, alone, together;
+            run (-2, byGraph);
+            const double one = run (0, alone), many = run (-1, together);
+            const auto apart = [&byGraph] (const std::vector<float>& other)
+            {
+                float worst = other.size() == byGraph.size() ? 0.0f : 1.0f;
+                for (size_t i = 0; i < juce::jmin (byGraph.size(), other.size()); ++i)
+                    worst = juce::jmax (worst, std::abs (byGraph[i] - other[i]));
+                return worst;
+            };
+            rep.check (apart (alone) < 1.0e-5f && apart (together) < 1.0e-5f, "tracks on several cores sound as the graph does (one thread "
+                       + juce::String (one, 0) + " ms, several " + juce::String (many, 0) + " ms)");
         }
 
         // drum hits a little off the beat go to the grid (120 bpm: a beat is 0.5 s)

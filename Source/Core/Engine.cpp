@@ -395,6 +395,23 @@ int Engine::connectionsInto (const juce::Uuid& slotId) const
     return n;
 }
 
+int Engine::latencyInto (const Node::Ptr& node) const
+{
+    const auto connections = graph.getConnections();
+    std::map<juce::uint32, int> found;
+    std::function<int (juce::AudioProcessorGraph::NodeID)> into = [&] (juce::AudioProcessorGraph::NodeID id)
+    {
+        if (auto it = found.find (id.uid); it != found.end())
+            return it->second;
+        int latency = 0;
+        for (auto& c : connections)
+            if (c.destination.nodeID == id)
+                latency = juce::jmax (latency, into (c.source.nodeID) + graph.getNodeForId (c.source.nodeID)->getProcessor()->getLatencySamples());
+        return found[id.uid] = latency;
+    };
+    return into (node->nodeID);
+}
+
 PluginSlot* Engine::findSlot (const juce::String& slotId) const
 {
     for (auto& s : project.masterTrack.plugins)
@@ -731,6 +748,13 @@ void Engine::rebuildGraph()
         wireSend ({}, send, masterNode, masterNode);
     }
     connectAudio (masterNode, outNode, masterPair.load());
+    runner.update (graph, blockSize, this);
+}
+
+void Engine::handleAsyncUpdate()
+{
+    graph.rebuild();
+    runner.update (graph, blockSize, this);
 }
 
 std::shared_ptr<TrackRT> Engine::buildTrackRT (const std::vector<Clip>& clips)
@@ -1131,6 +1155,7 @@ void Engine::timerCallback()
     metronomeTempo.collect();
     hostTempo.collect();
     automation.collect();
+    runner.collect();
 }
 
 void Engine::prepare (double sr, int bs)
@@ -1141,10 +1166,9 @@ void Engine::prepare (double sr, int bs)
     const int big = juce::jmax (blockSize, 8192);
     scratch.setSize (numOutputs, big);
     silence.assign ((size_t) big, 0.0f);
-    midiScratch.ensureSize (8192);
     graph.setPlayConfigDetails (2, numOutputs, sr, blockSize);
     graph.prepareToPlay (sr, blockSize);
-    graph.setPlayHead (this);
+    runner.update (graph, blockSize, this);
     settingsChanged();
     rebuildSnapshots();
     rebuildAutomation();
@@ -1411,9 +1435,9 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
 
         juce::AudioBuffer<float> view (scratch.getArrayOfWritePointers(), numOutputs, done, chunk);
         view.clear();
-        midiScratch.clear();
         applyAutomation (pos, playing);
-        graph.processBlock (view, midiScratch);
+        blockTempo = hostTempo.acquire();
+        runner.process (view);
         if (countingIn)
             view.clear();
 
@@ -1499,7 +1523,7 @@ juce::Optional<juce::AudioPlayHead::PositionInfo> Engine::getPosition() const
     const double seconds = (double) p / sampleRate;
     info.setTimeInSamples (p);
     info.setTimeInSeconds (seconds);
-    if (auto* map = hostTempo.acquire(); map != nullptr)
+    if (auto* map = blockTempo.load(); map != nullptr)
     {
         size_t si = 0;
         while (si + 1 < map->segs.size() && map->segs[si + 1].startSample <= p)
@@ -1527,6 +1551,7 @@ Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double sta
 
     const double sr = format.sampleRate > 0.0 ? format.sampleRate : wasRunning ? sampleRate : 48000.0;
     const auto oldPos = rt.pos.load();
+    runner.collect();   // without a device callback nothing else would make room for the next graph
     prepare (sr, 512);
     rt.input = nullptr;
     rt.numInputs = 0;
@@ -1536,10 +1561,12 @@ Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double sta
     juce::Random dither;
     Strip* tapStrip = nullptr;
     juce::AudioBuffer<float> tapBuffer (2, 512);
+    auto endNode = outNode;   // where the written sound is taken from
     if (! format.tapTrack.isNull())
         if (auto it = trackNodes.find (format.tapTrack.toString()); it != trackNodes.end())
         {
             tapStrip = it->second.s;
+            endNode = it->second.strip;
             tapBuffer.clear();
             tapStrip->tap = &tapBuffer;
         }
@@ -1548,30 +1575,31 @@ Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double sta
     {
         const auto first = (juce::int64) std::llround (startSec * sr);
         const auto last = (juce::int64) std::llround ((endSec + tailSec) * sr);
+        // the plugins' latency puts everything this late: render that much longer and drop the start
+        const auto late = (juce::int64) latencyInto (endNode);
         auto pos = first;
         rt.playing = true;
         bool cancelled = false;
 
         juce::AudioBuffer<float> buf (numOutputs, 512);
-        juce::MidiBuffer midi;
-        while (pos < last)
+        while (pos < last + late)
         {
-            const int n = (int) juce::jmin ((juce::int64) 512, last - pos);
+            const int n = (int) juce::jmin ((juce::int64) 512, last + late - pos);
             rt.pos = pos;
             juce::AudioBuffer<float> view (buf.getArrayOfWritePointers(), numOutputs, 0, n);
-            view.clear();
-            midi.clear();
             applyAutomation (pos, true);
-            graph.processBlock (view, midi);
+            blockTempo = hostTempo.acquire();
+            runner.process (view);
             juce::AudioBuffer<float> mix (tapStrip != nullptr ? tapBuffer.getArrayOfWritePointers() : buf.getArrayOfWritePointers() + masterPair.load(), 2, 0, n);   // the master's channels, or the tapped track
-            result.peak = juce::jmax (result.peak, mix.getMagnitude (0, n));
+            const int skip = (int) juce::jlimit ((juce::int64) 0, (juce::int64) n, first + late - pos);
+            result.peak = juce::jmax (result.peak, mix.getMagnitude (skip, n - skip));
             if (format.bits == 16)   // triangular dither of one step of 16 bits
                 for (int ch = 0; ch < 2; ++ch)
                     for (int i = 0; i < n; ++i)
                         mix.getWritePointer (ch)[i] += (dither.nextFloat() - dither.nextFloat()) / 32768.0f;
-            writer->writeFromAudioSampleBuffer (mix, 0, n);
+            writer->writeFromAudioSampleBuffer (mix, skip, n - skip);
             pos += n;
-            if (((pos - first) / 512) % 32 == 0 && progress && ! progress ((float) (pos - first) / (float) (last - first)))
+            if (((pos - first) / 512) % 32 == 0 && progress && ! progress ((float) (pos - first) / (float) (last + late - first)))
             {
                 cancelled = true;
                 break;

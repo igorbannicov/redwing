@@ -626,7 +626,7 @@ void registerStateMethods (Api& api)
 
     // ---------------------------------------------------------------- the audio device
 
-    api.add ("audio.get", "The audio device in use: name, type, sample rate, buffer size, channels, and the error from opening it", [self] (const juce::var&)
+    api.add ("audio.get", "The audio device in use: name, type, sample rate, buffer size, channels, xruns (dropouts since it was opened), and the error from opening it", [self] (const juce::var&)
     {
         auto& dm = self->app.engine->deviceManager;
         Obj o;
@@ -635,7 +635,8 @@ void registerStateMethods (Api& api)
         {
             o.set ("type", d->getTypeName()).set ("name", d->getName()).set ("sampleRate", d->getCurrentSampleRate())
                 .set ("bufferSize", d->getCurrentBufferSizeSamples()).set ("inputLatencySamples", d->getInputLatencyInSamples())
-                .set ("outputLatencySamples", d->getOutputLatencyInSamples());
+                .set ("outputLatencySamples", d->getOutputLatencyInSamples())
+                .set ("xruns", dm.getXRunCount());
             juce::Array<juce::var> in, out;
             for (auto& n : d->getInputChannelNames())
                 in.add (n);

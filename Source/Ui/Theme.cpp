@@ -13,15 +13,15 @@ bool systemPrefersDark()
 {
 #if JUCE_LINUX
     // The colour scheme is what GNOME and Ubuntu set from their Appearance settings; the theme name JUCE looks at changes with it only sometimes
-    juce::ChildProcess gsettings;
-    if (juce::File ("/usr/bin/gsettings").existsAsFile()
-        && gsettings.start ("/usr/bin/gsettings get org.gnome.desktop.interface color-scheme", juce::ChildProcess::wantStdOut)
-        && gsettings.waitForProcessToFinish (200))
+    // popen, not juce::ChildProcess: that one forks, and forking a program this size stalls the audio thread (this runs every 3 s)
+    if (auto* gsettings = popen ("/usr/bin/timeout 0.2 /usr/bin/gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null", "r"))
     {
-        const auto scheme = gsettings.readAllProcessOutput();
-        if (scheme.contains ("prefer-dark"))
+        char scheme[64] {};
+        const bool answered = fgets (scheme, sizeof (scheme), gsettings) != nullptr;
+        pclose (gsettings);
+        if (answered && juce::String (scheme).contains ("prefer-dark"))
             return true;
-        if (scheme.contains ("prefer-light"))
+        if (answered && juce::String (scheme).contains ("prefer-light"))
             return false;
     }
 #endif
