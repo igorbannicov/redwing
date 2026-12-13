@@ -1949,6 +1949,100 @@ void AppState::addTrackFromTemplate (const juce::File& file)
     project.sendMix();
 }
 
+namespace
+{
+struct FactorySlot { const char* plugin; std::vector<std::pair<const char*, float>> values; };
+struct FactoryTemplate { const char* name; std::vector<FactorySlot> chain; };
+
+// Our plugins with what differs from their defaults ("Power" is set on all of them)
+const std::vector<FactoryTemplate>& factory()
+{
+    static const std::vector<FactoryTemplate> list
+    {
+        { "Voiceover", {
+            { "High Pass", { { "Freq", 80 }, { "Slope", 3 } } },
+            { "Denoiser", { { "Amount", 85 } } },
+            { "Noise Gate", { { "Threshold", -52 }, { "Release", 150 } } },
+            { "De-Esser", {} },
+            { "Parametric EQ", { { "Low Mid Gain", -2 }, { "Low Mid Freq", 320 }, { "High Mid Gain", 2 }, { "High Mid Freq", 3200 },
+                                 { "High Gain", 1.5f }, { "High Freq", 10000 } } },
+            { "Leveler", { { "Amount", 60 } } },
+            { "Compressor", { { "Attack", 10 } } },
+            { "Limiter", {} } } },
+        { "Podcast", {
+            { "High Pass", { { "Freq", 90 }, { "Slope", 3 } } },
+            { "Denoiser", { { "Amount", 80 } } },
+            { "Noise Gate", { { "Threshold", -50 }, { "Release", 150 } } },
+            { "De-Esser", { { "Range", 7 } } },
+            { "Parametric EQ", { { "Low Gain", 2 }, { "Low Freq", 120 }, { "Low Mid Gain", -2 }, { "Low Mid Freq", 320 },
+                                 { "High Mid Gain", 3 }, { "High Mid Freq", 3200 }, { "High Gain", 1 }, { "High Freq", 10000 } } },
+            { "Leveler", {} },
+            { "Compressor", { { "Sustain", 6 }, { "Attack", 6 } } },
+            { "Saturator", { { "Drive", 15 }, { "Mix", 40 } } },
+            { "Limiter", { { "Ceiling", -1.5f } } } } },
+        { "Vocal", {
+            { "High Pass", { { "Freq", 90 }, { "Slope", 3 } } },
+            { "Denoiser", { { "Amount", 30 } } },
+            { "De-Esser", { { "Frequency", 7000 }, { "Range", 8 } } },
+            { "Parametric EQ", { { "Low Mid Gain", -2 }, { "Low Mid Freq", 320 }, { "High Mid Gain", 2 }, { "High Mid Freq", 3200 },
+                                 { "High Gain", 3 }, { "High Freq", 10000 } } },
+            { "Compressor", { { "Attack", 15 } } },
+            { "Saturator", { { "Mix", 40 } } },
+            { "Reverb", { { "Decay", 3.5f }, { "Mix", 1.2f } } },
+            { "Delay", { { "Time", 250 }, { "Feedback", 20 }, { "Mix", 8 } } },
+            { "Limiter", {} } } },
+    };
+    return list;
+}
+}
+
+juce::StringArray AppState::factoryTemplates()
+{
+    juce::StringArray names;
+    for (auto& t : factory())
+        names.add (t.name);
+    return names;
+}
+
+void AppState::addFactoryTemplate (const juce::String& name)
+{
+    const auto i = factoryTemplates().indexOf (name);
+    if (i < 0)
+        return;
+    auto t = std::make_unique<Track>();
+    t->name = name;
+    t->colour = Project::trackColour ((int) project.tracks.size());
+    juce::StringArray missing;
+    for (auto& wanted : factory()[(size_t) i].chain)
+    {
+        PluginSlot slot;
+        for (auto& d : knownPlugins.getTypes())
+            if (d.manufacturerName == "DarkRooms" && d.name == wanted.plugin)
+                slot.desc = d;
+        if (slot.desc.name.isEmpty())
+        {
+            missing.add (wanted.plugin);
+            continue;
+        }
+        slot.initial.emplace_back ("Power", 1.0f);
+        for (auto& [param, value] : wanted.values)
+            slot.initial.emplace_back (param, value);
+        t->plugins.push_back (std::move (slot));
+    }
+    if (! missing.isEmpty())   // half a chain would not be what was asked for
+    {
+        if (notify)
+            notify (TRANS ("Plugins not found, scan for plugins in Options: ") + missing.joinIntoString (", "));
+        return;
+    }
+    project.checkpoint (true);
+    selectedTracks = { t->id };
+    selectedTrack = t->id;
+    project.tracks.push_back (std::move (t));
+    project.sendStructure();
+    project.sendMix();
+}
+
 void AppState::smartTempo()
 {
     Clip* clip = nullptr;

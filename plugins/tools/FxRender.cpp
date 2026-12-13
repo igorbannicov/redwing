@@ -29,6 +29,8 @@
 #include "../DeEsser/DeEsser.h"
 #include "../Leveler/Leveler.h"
 #include "../Saturator/Saturator.h"
+#include "../Utility/Utility.h"
+#include "../Meter/Meter.h"
 #include "../Multiband/Multiband.h"
 #include "../SpectraEQ/SpectraEQ.h"
 #include <iostream>
@@ -290,6 +292,58 @@ namespace
              + checkDual ("Leveler", [] { return std::make_unique<LevelerFx>(); }) + checkDual ("Saturator", [] { return std::make_unique<SaturatorFx>(); });
     }
 
+    // Utility's switches and knobs on a stereo pair; the Meter passes it untouched and reads a -23 dBFS sine as -23 LUFS
+    int checkUtilityAndMeter()
+    {
+        int failures = 0;
+        auto expect = [&failures] (bool ok, const std::string& what) { std::cout << (ok ? "ok    " : "FAIL  ") << what << "\n"; failures += ok ? 0 : 1; };
+        const int length = (int) rate;
+        std::vector<float> inL ((size_t) length), inR ((size_t) length);
+        for (int i = 0; i < length; ++i)
+        {
+            inL[(size_t) i] = 0.2f * (float) std::sin (2.0 * cx::pi * 220.0 * i / rate);
+            inR[(size_t) i] = 0.1f * (float) std::sin (2.0 * cx::pi * 330.0 * i / rate);
+        }
+        auto run2 = [&] (Effect& fx, std::vector<float> l, std::vector<float> r, const std::vector<float>& v, bool stereo)
+        {
+            fx.stereoInput = stereo;
+            fx.prepare (rate, block);
+            for (int pos = 0; pos < (int) l.size(); pos += block)
+                fx.process (l.data() + pos, r.data() + pos, std::min (block, (int) l.size() - pos), v.data());
+            return std::pair { l, r };
+        };
+        auto utility = [&] (float gain, float width, float balance, float mono, float invL, float invR, auto want, const std::string& what)
+        {
+            UtilityFx fx;
+            const auto [l, r] = run2 (fx, inL, inR, { gain, width, balance, mono, invL, invR, 1.0f }, true);
+            float worst = 0.0f;
+            for (int i = 0; i < length; ++i)
+            {
+                const auto [wl, wr] = want (inL[(size_t) i], inR[(size_t) i]);
+                worst = std::max ({ worst, std::abs (l[(size_t) i] - wl), std::abs (r[(size_t) i] - wr) });
+            }
+            expect (worst < 1.0e-6f, "Utility " + what);
+        };
+        using Pair = std::pair<float, float>;
+        utility (0, 100, 0, 0, 0, 0, [] (float l, float r) { return Pair { l, r }; }, "defaults pass the sound");
+        utility (6, 100, 0, 0, 0, 0, [] (float l, float r) { return Pair { l * cx::dbToGain (6.0f), r * cx::dbToGain (6.0f) }; }, "gain");
+        utility (0, 100, 0, 1, 0, 0, [] (float l, float r) { return Pair { 0.5f * (l + r), 0.5f * (l + r) }; }, "mono");
+        utility (0, 0, 0, 0, 0, 0, [] (float l, float r) { return Pair { 0.5f * (l + r), 0.5f * (l + r) }; }, "width 0 %");
+        utility (0, 100, 100, 0, 0, 0, [] (float, float r) { return Pair { 0.0f, r }; }, "balance right");
+        utility (0, 100, 0, 1, 0, 1, [] (float l, float r) { return Pair { 0.5f * (l - r), 0.5f * (l - r) }; }, "invert right, then mono");
+
+        MeterFx meter;
+        std::vector<float> sine ((size_t) (4 * length));
+        for (size_t i = 0; i < sine.size(); ++i)
+            sine[i] = cx::dbToGain (-23.0f) * (float) std::sin (2.0 * cx::pi * 1000.0 * (double) i / rate);
+        const auto [l, r] = run2 (meter, sine, sine, { 1.0f }, true);
+        expect (l == sine && r == sine, "Meter passes the sound untouched");
+        expect (std::abs (meter.integrated() + 23.0f) < 0.2f && std::abs (meter.momentary() + 23.0f) < 0.2f && std::abs (meter.shortTerm() + 23.0f) < 0.2f,
+                "Meter: a -23 dBFS stereo sine is " + cx::fixed (meter.integrated(), 2) + " LUFS");
+        expect (std::abs (meter.truePeakDb() + 23.0f) < 0.2f, "Meter: true peak " + cx::fixed (meter.truePeakDb(), 2) + " dBTP");
+        return failures;
+    }
+
     struct Result { float peak = 0, rms = 0, tail = 0; int bad = 0; };
 
     Result run (Effect& fx, const std::string& name, const fs::path& wavDir)
@@ -373,6 +427,8 @@ int main (int argc, char* argv[])
     effects.emplace_back ("De-Esser", std::make_unique<DeEsserFx>());
     effects.emplace_back ("Leveler", std::make_unique<LevelerFx>());
     effects.emplace_back ("Saturator", std::make_unique<SaturatorFx>());
+    effects.emplace_back ("Utility", std::make_unique<UtilityFx>());
+    effects.emplace_back ("Meter", std::make_unique<MeterFx>());
 
     int failures = 0;
     for (auto& [name, fx] : effects)
@@ -399,5 +455,6 @@ int main (int argc, char* argv[])
     failures += checkDuck();
     failures += checkStereoEffects();
     failures += checkDualEffects();
+    failures += checkUtilityAndMeter();
     return failures == 0 ? 0 : 1;
 }

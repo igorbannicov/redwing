@@ -103,6 +103,7 @@ struct PluginSlot
     juce::PluginDescription desc;
     juce::MemoryBlock state;   // saved with the project; refreshed from the live plugin before saving
     bool bypassed = false;
+    std::vector<std::pair<juce::String, float>> initial;   // parameters (name, value) to set while there is no state yet; not saved
 };
 
 // Where a track's sound goes: the master, another track (a bus or group), or a pair of device output channels

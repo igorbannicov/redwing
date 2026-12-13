@@ -276,7 +276,9 @@ public:
                 continue;
             const auto v = hooks.zeroToTen ? (double) step : hooks.valueAt (step / 10.0);
             const auto whole = v == std::round (v);
-            const auto text = cx::fixed (v, std::abs (v) < 10.0 && ! whole ? 1 : 0);
+            const auto tenths = std::llround (v / 100.0);   // from 1000 on the scale says 1k, 2.5k, 10k
+            const auto text = std::abs (v) >= 1000.0 ? cx::fixed (tenths / 10.0, tenths % 10 != 0 ? 1 : 0) + "k"
+                                                     : cx::fixed (v, std::abs (v) < 10.0 && ! whole ? 1 : 0);
             const auto lx = cxp + dx * (radius + 10.0f), ly = cyp + dy * (radius + 10.0f);
             Hud::drawText (g, Hud::font (10.0f, false, Hud::alpha (ink, 0.85f)), text.c_str(), Rect (lx - 14.0f, ly - 5.5f, lx + 14.0f, ly + 5.5f));
         }

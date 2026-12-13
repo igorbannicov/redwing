@@ -54,7 +54,7 @@ Mit Redwing gebaut und zusammen mit ihm installiert, als gewöhnliche VST3 (jede
 | **Verstärker und Drive** | Amp Sim (NAM-Modelle), Tube Amp (vier schaltungsmodellierte High-Gain-Köpfe), Cab Sim, Overdrive, Fuzz, Tuner |
 | **Dynamik und EQ** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
 | **Raum und Modulation** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer |
-| **Sonstiges** | Mastering (EQ, Multiband, Imager, Limiter, Lautheitsmesser und ein Assistent), Saturator, Bit Crusher, Lo-Fi |
+| **Sonstiges** | Mastering (EQ, Multiband, Imager, Limiter, Lautheitsmesser und ein Assistent), Saturator, Utility, Meter, Bit Crusher, Lo-Fi |
 
 Die Samples für Guitar, Bass und Piano sowie die Amp- und Boxenmodelle sind nicht enthalten: Die Plugins bieten an, freie, offen lizenzierte Sets herunterzuladen, oder Sie geben Ihren eigenen Ordner an.
 

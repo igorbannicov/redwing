@@ -442,6 +442,11 @@ void Engine::loadPlugin (const PluginSlot& slot)
             configureLayout (*instance);
             if (s->state.getSize() > 0)
                 instance->setStateInformation (s->state.getData(), (int) s->state.getSize());
+            else
+                for (auto& [name, value] : s->initial)
+                    for (auto* p : instance->getParameters())
+                        if (p->getName (100) == name)
+                            p->setValueNotifyingHost (p->getValueForText (juce::String (value)));
             if (auto* power = powerParameter (instance.get()); power != nullptr && s->bypassed)
             {
                 power->setValueNotifyingHost (0.0f);   // bypassed in an older session: that is its own switch now

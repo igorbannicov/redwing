@@ -78,6 +78,8 @@ Turn on the **Metronome** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) for a 
 
 **Edit → New track from a template** adds the track (or tracks) saved earlier with **Save as a track template…** in a track header's menu. A template keeps the plugins with their settings, volume, pan, colour and the routing between the saved tracks: outputs to another track, sends, instrument outputs and folders. What pointed to a track that was not saved, and device outputs, go back to the master.
 
+Three voice chains come with Redwing at the top of the same menu: **Voiceover**, **Podcast** and **Vocal**. Each adds a track with our plugins already set up (high pass, denoiser, de-esser, EQ, compressor, limiter and more); treat the settings as a starting point and set the gate and the compressor by ear.
+
 ## Importing audio and MIDI
 
 Drag audio files (wav, flac, mp3, ogg, aiff) or MIDI files onto the timeline, or use **File → Import audio or MIDI files**. A MIDI file creates a MIDI track with its notes.
@@ -700,6 +702,30 @@ A reverb whose tail is shifted up an octave and fed back in, for glassy, rising 
 | **Tone** | 0 to 10 | 6 |
 | **Mix** | 0 to 10 | 4 |
 
+## Utility
+
+The small jobs on any track or bus.
+
+| Control | Range | Default |
+|---|---|---|
+| **Gain** | -24 to +24 dB | 0 dB |
+| **Width** | 0 to 200 % (0 is mono, 100 leaves it as it is) | 100 % |
+| **Balance** | -100 (left only) to 100 (right only) | 0 |
+| **Mono** | on or off | off |
+| **Invert L**, **Invert R** | flip the phase of one side | off |
+
+The phase is inverted before the width and mono, so you can mend an out-of-phase recording and then fold it to mono.
+
+## Meter
+
+Shows how loud a track, a bus or the master is, without changing the sound.
+
+- **Momentary** (the last 400 ms), **Short term** (the last 3 s) and **Integrated** (everything since the last reset, pauses left out) loudness in LUFS, as in ITU-R BS.1770.
+- **True peak** in dBTP: the highest peak since the last reset, including peaks between samples.
+- **Spectrum**: the frequencies from 20 Hz to 20 kHz.
+
+**Reset** starts the integrated loudness and the true peak again: press it, then play the part you want to measure. Put the Meter last in the chain to measure what comes out of it.
+
 ## Sidechain ducking
 
 Some effects have a **ducking** section for use with a sidechain input (when the host provides one). While the sidechain signal is loud, the effect fades towards the dry sound.
@@ -715,7 +741,7 @@ The High Pass, Low Pass and Band Pass filters and the Graphic, Parametric and Sp
 
 ## Stereo
 
-The EQs and the filters work in stereo. The dynamics plugins (gate, compressor, limiter, multiband compressor), the Denoiser, De-Esser, Leveler and Saturator process each channel. The other effects sum their input to mono and give a stereo result.
+The EQs and the filters work in stereo. The dynamics plugins (gate, compressor, limiter, multiband compressor), the Denoiser, De-Esser, Leveler and Saturator process each channel. Utility and Meter work in stereo too. The other effects sum their input to mono and give a stereo result.
 
 Amp models (`.nam`) and cabinet impulse responses are not included: put your own into `~/Documents/Redwing/AmpSim` and `~/Documents/Redwing/CabSim`. Subfolders become submenus.
 

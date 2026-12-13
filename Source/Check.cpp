@@ -1790,6 +1790,37 @@ int runChecks (const juce::File& logFile)
             else
                 rep.check (false, "api: a template of several tracks adds all of them");
 
+            // the factory voice chains: every plugin loads and gets its settings
+            const auto built = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("VST3");
+            if (built.isDirectory())
+            {
+                juce::StringArray scanFailed;
+                scanForPlugins (state.formats, state.knownPlugins, { built.getFullPathName() }, work.getChildFile ("pedal.txt"), {}, scanFailed);
+                for (auto& name : AppState::factoryTemplates())
+                {
+                    call ("template.add", Obj().set ("name", name));
+                    auto& t = *state.project.tracks.back();
+                    auto loaded = [&] { return std::all_of (t.plugins.begin(), t.plugins.end(), [&] (auto& s) { return state.engine->getPluginInstance (s.id) != nullptr; }); };
+                    for (int i = 0; i < 500 && ! loaded(); ++i)
+                        juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+                    bool set = t.name == name && ! t.plugins.empty() && loaded();
+                    if (set)
+                        for (auto& slot : t.plugins)
+                            for (auto& [param, value] : slot.initial)
+                            {
+                                bool found = false;
+                                for (auto* p : state.engine->getPluginInstance (slot.id)->getParameters())
+                                    if (p->getName (100) == param)
+                                        found = std::abs (p->getValue() - p->getValueForText (juce::String (value))) < 0.001f;
+                                if (! found)
+                                    rep.log << "      not set: " << slot.desc.name << " " << param << "\n";
+                                set = set && found;
+                            }
+                    rep.check (set, "factory template " + name + ": the chain loads with its settings");
+                    call ("edit.undo");
+                }
+            }
+
             rep.check (fails ("no.such.method", {}), "api: an unknown method is an error");
             rep.check (fails ("track.set", Obj().set ("track", "Nobody").set ("mute", true)), "api: an unknown track is an error");
             rep.check (fails ("midi.notes.add", Obj().set ("clip", midi["id"]).set ("notes", juce::Array<juce::var> { juce::var (Obj().set ("note", "H9")) })), "api: a bad note name is an error");
