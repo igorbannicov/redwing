@@ -1,5 +1,6 @@
 #pragma once
 
+#include "GraphRunner.h"
 #include "Media.h"
 #include "Model.h"
 #include "Nodes.h"
@@ -191,7 +192,7 @@ private:
     // A plugin changed its latency (Pitch Correction's Voice): the graph lines the tracks up again
     void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& details) override { if (details.latencyChanged) triggerAsyncUpdate(); }
-    void handleAsyncUpdate() override { graph.rebuild(); }
+    void handleAsyncUpdate() override;
     void connectAudio (const Node::Ptr& src, const Node::Ptr& dst, int dstChannel = 0);
     void finishRecording();
     PluginSlot* findSlot (const juce::String& slotId) const;
@@ -218,7 +219,6 @@ private:
     std::set<juce::String> loadingPlugins, failedPlugins;
 
     juce::AudioBuffer<float> scratch;
-    juce::MidiBuffer midiScratch;
     std::vector<float> silence;
 
     std::atomic<bool> loopOn { false }, metronome { false }, clickAccent { true };
@@ -229,6 +229,7 @@ private:
     const AutoRT* lastAuto = nullptr;
     juce::int64 lastAutoPos = -1;
     mutable RtSnapshot<TempoMapRT> metronomeTempo, hostTempo;   // two readers: the click and the plugins' play head
+    std::atomic<const TempoMapRT*> blockTempo { nullptr };   // hostTempo of this block: the plugins ask from several threads
     int clickLeft = 0, clickTotal = 0;
     float clickFreq = 1000.0f;
 
@@ -243,5 +244,6 @@ private:
     double recordWallStart = 0.0;
     std::atomic<juce::int64> recordedSamples { 0 };
     bool deviceRunning = false;
+    GraphRunner runner;   // processes the graph on several cores; last, so that its threads stop first
 };
 }

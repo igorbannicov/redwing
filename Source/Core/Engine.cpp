@@ -748,6 +748,13 @@ void Engine::rebuildGraph()
         wireSend ({}, send, masterNode, masterNode);
     }
     connectAudio (masterNode, outNode, masterPair.load());
+    runner.update (graph, blockSize, this);
+}
+
+void Engine::handleAsyncUpdate()
+{
+    graph.rebuild();
+    runner.update (graph, blockSize, this);
 }
 
 std::shared_ptr<TrackRT> Engine::buildTrackRT (const std::vector<Clip>& clips)
@@ -1148,6 +1155,7 @@ void Engine::timerCallback()
     metronomeTempo.collect();
     hostTempo.collect();
     automation.collect();
+    runner.collect();
 }
 
 void Engine::prepare (double sr, int bs)
@@ -1158,10 +1166,9 @@ void Engine::prepare (double sr, int bs)
     const int big = juce::jmax (blockSize, 8192);
     scratch.setSize (numOutputs, big);
     silence.assign ((size_t) big, 0.0f);
-    midiScratch.ensureSize (8192);
     graph.setPlayConfigDetails (2, numOutputs, sr, blockSize);
     graph.prepareToPlay (sr, blockSize);
-    graph.setPlayHead (this);
+    runner.update (graph, blockSize, this);
     settingsChanged();
     rebuildSnapshots();
     rebuildAutomation();
@@ -1428,9 +1435,9 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
 
         juce::AudioBuffer<float> view (scratch.getArrayOfWritePointers(), numOutputs, done, chunk);
         view.clear();
-        midiScratch.clear();
         applyAutomation (pos, playing);
-        graph.processBlock (view, midiScratch);
+        blockTempo = hostTempo.acquire();
+        runner.process (view);
         if (countingIn)
             view.clear();
 
@@ -1516,7 +1523,7 @@ juce::Optional<juce::AudioPlayHead::PositionInfo> Engine::getPosition() const
     const double seconds = (double) p / sampleRate;
     info.setTimeInSamples (p);
     info.setTimeInSeconds (seconds);
-    if (auto* map = hostTempo.acquire(); map != nullptr)
+    if (auto* map = blockTempo.load(); map != nullptr)
     {
         size_t si = 0;
         while (si + 1 < map->segs.size() && map->segs[si + 1].startSample <= p)
@@ -1544,6 +1551,7 @@ Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double sta
 
     const double sr = format.sampleRate > 0.0 ? format.sampleRate : wasRunning ? sampleRate : 48000.0;
     const auto oldPos = rt.pos.load();
+    runner.collect();   // without a device callback nothing else would make room for the next graph
     prepare (sr, 512);
     rt.input = nullptr;
     rt.numInputs = 0;
@@ -1574,16 +1582,14 @@ Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double sta
         bool cancelled = false;
 
         juce::AudioBuffer<float> buf (numOutputs, 512);
-        juce::MidiBuffer midi;
         while (pos < last + late)
         {
             const int n = (int) juce::jmin ((juce::int64) 512, last + late - pos);
             rt.pos = pos;
             juce::AudioBuffer<float> view (buf.getArrayOfWritePointers(), numOutputs, 0, n);
-            view.clear();
-            midi.clear();
             applyAutomation (pos, true);
-            graph.processBlock (view, midi);
+            blockTempo = hostTempo.acquire();
+            runner.process (view);
             juce::AudioBuffer<float> mix (tapStrip != nullptr ? tapBuffer.getArrayOfWritePointers() : buf.getArrayOfWritePointers() + masterPair.load(), 2, 0, n);   // the master's channels, or the tapped track
             const int skip = (int) juce::jlimit ((juce::int64) 0, (juce::int64) n, first + late - pos);
             result.peak = juce::jmax (result.peak, mix.getMagnitude (skip, n - skip));

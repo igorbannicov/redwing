@@ -287,6 +287,7 @@ void TransportBar::timerCallback()
                                      + TRANS (" smp   CPU ") + juce::String ((int) std::round (app.engine->deviceManager.getCpuUsage() * 100.0)) + TRANS ("%\nDelay in ")
                                      + juce::String (device->getInputLatencyInSamples() * 1000.0 / device->getCurrentSampleRate(), 1) + TRANS (" ms / out ")
                                      + juce::String (device->getOutputLatencyInSamples() * 1000.0 / device->getCurrentSampleRate(), 1) + TRANS (" ms")
+                                     + "   XRUN " + juce::String (app.engine->deviceManager.getXRunCount())
                                : juce::String (TRANS ("No audio device"));
     const bool messageShown = juce::Time::getMillisecondCounter() < messageUntil;
     if (status != oldStatus || messageShown != messageWasShown)

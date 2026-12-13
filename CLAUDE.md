@@ -4,7 +4,7 @@ Multitrack DAW (audio + MIDI + VST3 hosting), JUCE 8 (libs/JUCE, a submodule pin
 our plugins. Windows (MSVC, Ninja) is built by GitHub Actions (`.github/workflows/build.yml`, installer `tools/windows/redwing.iss`, `tools/fetch-onnxruntime.ps1 -NoModels`); it has not been run by hand yet, so treat it as untested. See README.md for what it does.
 
 - `Source/Core`: model (`Model.*`, JSON session), audio engine (`Engine.*`: device, AudioProcessorGraph of track players, plugins
-  and strips, record, offline render), audio-thread nodes (`Nodes.*`), media in memory (`Media.*`), `RtSnapshot.h` (hands clip
+  and strips, record, offline render), audio-thread nodes (`Nodes.*`), media in memory (`Media.*`), `GraphRunner.*` (processes the graph's nodes on several cores in place of `AudioProcessorGraph::processBlock`), `RtSnapshot.h` (hands clip
   lists to the audio thread without locks or frees there). Positions are in seconds everywhere; the engine converts to samples.
 - `Source/Ui`: `AppState` (project + engine + selection + editing commands), `Timeline`, `Mixer`, `PianoRoll`, `TransportBar`,
   `PluginWindows`, `MainComponent`, `Theme` (look and feel, from `plugins/Shared/Ui/Soft.h`).
