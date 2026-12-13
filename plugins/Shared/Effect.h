@@ -171,6 +171,7 @@ public:
         dry.assign ((size_t) maxBlock, 0.0f);
         gains.assign ((size_t) maxBlock, 0.0f);
         tail = false;
+        dryDelay.reserve (1 << 15);
         dryDelay.assign ((size_t) latency(), 0.0f);
         dryPos = 0;
         poweredValues.resize (params.size());
@@ -185,6 +186,12 @@ public:
     {
         const dsp::NoDenormals noDenormals;
         const auto in = ScopeTap::peak (left, n);
+        settle (v);
+        if (const auto late = (size_t) latency(); late != dryDelay.size())
+        {
+            dryDelay.assign (late, 0.0f);   // within what prepare() reserved: nothing is allocated here
+            dryPos = 0;
+        }
         stereoBlock = stereoInput && supportsStereo();
         const auto ducking = duck >= 0 && sidechain != nullptr && v[duck] > 0.0f && n <= (int) duckDry.size();
         if (ducking)
@@ -210,6 +217,8 @@ public:
     }
 
     virtual int latency() const { return 0; }
+    // Called with the parameter values before anything else: an effect whose latency depends on them changes it here
+    virtual void settle (const float* v) { (void) v; }
     // Switched off, the tail rings out (delays, reverbs): the guitar stops going in, what's already in plays on.
     // The effect's output must be the dry guitar plus its wet part, so silence in gives only the tail.
     virtual bool trails() const { return false; }

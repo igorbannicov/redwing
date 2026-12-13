@@ -54,6 +54,9 @@ void FxPlugin::prepareToPlay (double sampleRate, int maxBlock)
     if (fx->dualMono())
         dual.prepare (createEffect(), sampleRate, block);
     sidechainCopy.assign ((size_t) block, 0.0f);
+    for (size_t i = 0; i < values.size(); ++i)
+        values[i] = params[i]->units();
+    fx->settle (values.data());
     setLatencySamples (fx->latency());
 }
 
@@ -109,6 +112,8 @@ void FxPlugin::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
         dual.process (*fx, left, right, n, values.data());
     else
         fx->process (left, right, n, values.data());
+    if (fx->latency() != getLatencySamples())
+        triggerAsyncUpdate();   // the host is told on the message thread
 }
 
 // The state is the effect's XML behind its length, as the iPlug2 versions saved it (presets and projects made with

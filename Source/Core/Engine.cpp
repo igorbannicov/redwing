@@ -65,6 +65,7 @@ Engine::~Engine()
 {
     *alive = false;
     stopTimer();
+    cancelPendingUpdate();
     project.listeners.remove (this);
     deviceManager.removeMidiInputDeviceCallback ({}, this);
     deviceManager.removeAudioCallback (this);
@@ -452,6 +453,7 @@ void Engine::loadPlugin (const PluginSlot& slot)
                 power->setValueNotifyingHost (0.0f);   // bypassed in an older session: that is its own switch now
                 s->bypassed = false;
             }
+            instance->addListener (this);
             pluginNodes[key] = graph.addNode (std::move (instance));
             rebuildGraph();
             rebuildAutomation();

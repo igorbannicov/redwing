@@ -41,7 +41,7 @@ private:
 
 // Every effect plugin is this class: JUCE around an Effect (guitar mono or stereo in, stereo out; with
 // DAW_FX_SIDECHAIN also a mono sidechain input). The plugin's own source defines createEffect() and buildUi().
-class FxPlugin final : public juce::AudioProcessor
+class FxPlugin final : public juce::AudioProcessor, private juce::AsyncUpdater
 {
 public:
     FxPlugin();
@@ -83,6 +83,9 @@ private:
     std::vector<float> values;
     std::vector<float> sidechainCopy;
     bool hasSidechain = false;
+
+private:
+    void handleAsyncUpdate() override { setLatencySamples (fx->latency()); }
 };
 
 class FxUi;

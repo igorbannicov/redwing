@@ -795,6 +795,31 @@ int runChecks (const juce::File& logFile)
             engine.removePlugin (hostTrack.id, hostTrack.plugins[0].id);
             rep.check (hostTrack.plugins.empty(), "plugin removed");
 
+            // a plugin that changes its latency while loaded: the engine lines the graph up again
+            juce::PluginDescription pitch;
+            for (auto& d : known.getTypes())
+                if (d.name == "Pitch Correction")
+                    pitch = d;
+            engine.addPlugin (hostTrack.id, pitch);
+            for (int i = 0; i < 300 && engine.getPluginInstance (hostTrack.plugins[0].id) == nullptr; ++i)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+            if (auto* corrector = engine.getPluginInstance (hostTrack.plugins[0].id))
+            {
+                engine.renderToFile (out, 0.0, 1.0, 0.0, {});
+                const auto before = engine.getGraphLatency();
+                for (auto* p : corrector->getParameters())
+                    if (p->getName (100) == "Voice")
+                        p->setValueNotifyingHost (1.0f);   // Soprano
+                engine.renderToFile (out, 0.0, 1.0, 0.0, {});
+                for (int i = 0; i < 100 && engine.getGraphLatency() == before; ++i)
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+                const auto after = engine.getGraphLatency();
+                rep.check (before > 0 && after < before / 2, "a plugin's new latency reaches the engine (" + juce::String (before) + " -> " + juce::String (after) + " samples)");
+                engine.removePlugin (hostTrack.id, hostTrack.plugins[0].id);
+            }
+            else
+                rep.check (false, "VST3 loads: Pitch Correction");
+
             // a sidechain send reaches the sidechain input of a plugin (ours have a mono one: both sides of the send meet there)
             juce::PluginDescription lowPass;
             for (auto& d : known.getTypes())

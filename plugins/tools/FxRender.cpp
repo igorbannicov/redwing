@@ -31,6 +31,7 @@
 #include "../Saturator/Saturator.h"
 #include "../Utility/Utility.h"
 #include "../Meter/Meter.h"
+#include "../PitchCorrection/PitchCorrection.h"
 #include "../Multiband/Multiband.h"
 #include "../SpectraEQ/SpectraEQ.h"
 #include <iostream>
@@ -344,6 +345,119 @@ namespace
         return failures;
     }
 
+    // Pitch Correction on a voice-like tone (ten harmonics): the note comes out in tune and clean; what needs no moving
+    // comes out as it went in, only late
+    int checkPitchCorrection()
+    {
+        int failures = 0;
+        auto expect = [&failures] (bool ok, const std::string& what) { std::cout << (ok ? "ok    " : "FAIL  ") << what << "\n"; failures += ok ? 0 : 1; };
+        for (const auto sr : { 44100.0, 48000.0, 96000.0 })
+        {
+            const int length = (int) (2.0 * sr);
+            auto voice = [&] (double hz, double vibratoCents)
+            {
+                std::vector<float> x ((size_t) length);
+                double phase = 0.0;
+                for (int i = 0; i < length; ++i)
+                {
+                    phase += hz * std::pow (2.0, vibratoCents / 1200.0 * std::sin (2.0 * cx::pi * 5.0 * i / sr)) / sr;
+                    double v = 0.0;
+                    for (int h = 1; h <= 10; ++h)
+                        v += std::sin (2.0 * cx::pi * h * phase) / h;
+                    x[(size_t) i] = (float) (0.2 * v);
+                }
+                return x;
+            };
+            int latency = 0;
+            auto render = [&] (std::vector<float> x, int key, int scale, float speed, float amount, int voice = 0)
+            {
+                PitchCorrectionFx fx;
+                fx.prepare (sr, block);
+                const std::vector<float> v { (float) key, (float) scale, speed, amount, (float) voice, 1.0f };
+                fx.settle (v.data());
+                latency = fx.latency();
+                std::vector<float> right (x.size());
+                for (int pos = 0; pos < length; pos += block)
+                    fx.process (x.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+                return x;
+            };
+            // The share of the energy at the harmonics of `hz`
+            auto clean = [&] (const std::vector<float>& x, double hz)
+            {
+                const int from = length / 2, count = length / 4;
+                double total = 0.0, harmonic = 0.0;
+                for (int i = 0; i < count; ++i) total += (double) x[(size_t) (from + i)] * x[(size_t) (from + i)];
+                for (int h = 1; h <= 10; ++h)
+                {
+                    double re = 0.0, im = 0.0, window = 0.0;
+                    for (int i = 0; i < count; ++i)
+                    {
+                        const auto w = 0.5 - 0.5 * std::cos (2.0 * cx::pi * i / count), a = 2.0 * cx::pi * h * hz * i / sr;
+                        re += w * x[(size_t) (from + i)] * std::cos (a);
+                        im += w * x[(size_t) (from + i)] * std::sin (a);
+                        window += w;
+                    }
+                    harmonic += 2.0 * (re * re + im * im) / (window * window) * count;
+                }
+                return harmonic / total;
+            };
+            const auto at = " at " + cx::fixed ((float) (sr / 1000.0), 1) + " kHz";
+            for (auto [from, to, key, scale] : { std::tuple { 430.0, 440.0, 0, 0 }, std::tuple { 113.0, 110.0, 0, 0 }, std::tuple { 272.0, 261.63, 0, 1 },
+                                                 std::tuple { 710.0, 698.46, 0, 1 } })
+            {
+                const auto y = render (voice (from, 0.0), key, scale, 0.0f, 100.0f);
+                // the frequency near `to` at which the harmonics hold the most
+                auto got = to * 0.99;
+                for (auto f = got; f <= to * 1.01; f += to * 0.0001)
+                    if (clean (y, f) > clean (y, got)) got = f;
+                const auto cents = 1200.0 * std::log2 (got / to);
+                expect (std::abs (cents) < 3.0 && clean (y, got) > 0.99, "Pitch Correction" + at + ": " + cx::fixed ((float) from, 0) + " -> " + cx::fixed ((float) got, 2)
+                            + " Hz (" + cx::fixed ((float) cents, 1) + " cents off), clean " + cx::fixed ((float) (100.0 * clean (y, got)), 1) + " %");
+            }
+            const auto wobbly = voice (440.0, 40.0);
+            const auto steady = render (wobbly, 0, 0, 0.0f, 100.0f);
+            expect (clean (steady, 440.0) > 0.9 && clean (wobbly, 440.0) < 0.5, "Pitch Correction" + at + ": a 40 cent vibrato is flattened ("
+                        + cx::fixed ((float) (100.0 * clean (wobbly, 440.0)), 0) + " % -> " + cx::fixed ((float) (100.0 * clean (steady, 440.0)), 0) + " % on the note)");
+
+            cx::Random random (5);
+            std::vector<float> noise ((size_t) length);
+            for (auto& s : noise) s = 0.3f * (random.nextFloat() - 0.5f);
+            // Every Voice: its delay, the untouched sound exactly that late, and a note in its range brought in tune
+            for (auto [chosen, from, to] : { std::tuple { 0, 113.0, 110.0 }, std::tuple { 1, 113.0, 110.0 }, std::tuple { 2, 144.0, 146.83 },
+                                            std::tuple { 3, 272.0, 277.18 }, std::tuple { 4, 430.0, 440.0 } })
+            {
+                for (auto [name, x, amount] : { std::tuple { "noise", noise, 100.0f }, std::tuple { "amount 0", voice (to * 0.985, 30.0), 0.0f } })
+                {
+                    const auto y = render (x, 0, 0, 40.0f, amount, chosen);
+                    float worst = 0.0f;
+                    for (int i = latency; i < length; ++i)
+                        worst = std::max (worst, std::abs (y[(size_t) i] - x[(size_t) (i - latency)]));
+                    expect (worst < 1.0e-5f, "Pitch Correction" + at + ", voice " + std::to_string (chosen) + ": " + name + " comes out as it went in, "
+                                                 + cx::fixed ((float) (1000.0 * latency / sr), 1) + " ms late");
+                }
+                const auto y = render (voice (from, 0.0), 0, 0, 0.0f, 100.0f, chosen);
+                expect (clean (y, to) > 0.99, "Pitch Correction" + at + ", voice " + std::to_string (chosen) + ": " + cx::fixed ((float) from, 0) + " -> "
+                                                  + cx::fixed ((float) to, 2) + " Hz, clean " + cx::fixed ((float) (100.0 * clean (y, to)), 1) + " %");
+            }
+            // The Voice changed while playing: the new delay, and nothing wild
+            {
+                PitchCorrectionFx fx;
+                fx.prepare (sr, block);
+                auto x = voice (300.0, 20.0);
+                std::vector<float> right (x.size());
+                float top = 0.0f;
+                for (int pos = 0; pos < length; pos += block)
+                {
+                    const std::vector<float> v { 0.0f, 0.0f, 40.0f, 100.0f, (float) (pos * 5 / length), 1.0f };
+                    fx.process (x.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+                }
+                for (auto s : x) top = std::max (top, std::isfinite (s) ? std::abs (s) : 100.0f);
+                expect (top < 1.0f && fx.latency() < (int) (0.01 * sr), "Pitch Correction" + at + ": the Voice switched while playing, peak " + cx::fixed (top, 2));
+            }
+        }
+        return failures;
+    }
+
     struct Result { float peak = 0, rms = 0, tail = 0; int bad = 0; };
 
     Result run (Effect& fx, const std::string& name, const fs::path& wavDir)
@@ -429,6 +543,7 @@ int main (int argc, char* argv[])
     effects.emplace_back ("Saturator", std::make_unique<SaturatorFx>());
     effects.emplace_back ("Utility", std::make_unique<UtilityFx>());
     effects.emplace_back ("Meter", std::make_unique<MeterFx>());
+    effects.emplace_back ("Pitch Correction", std::make_unique<PitchCorrectionFx>());
 
     int failures = 0;
     for (auto& [name, fx] : effects)
@@ -456,5 +571,6 @@ int main (int argc, char* argv[])
     failures += checkStereoEffects();
     failures += checkDualEffects();
     failures += checkUtilityAndMeter();
+    failures += checkPitchCorrection();
     return failures == 0 ? 0 : 1;
 }
