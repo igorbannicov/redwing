@@ -1,0 +1,54 @@
+# SonarQube Cloud analysis of every pull request and push to main. C++ needs the list of compiler calls and the generated
+# sources, so the program is built first (with the ccache that ci.yml saves on main).
+name: sonar
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    # A pull request from a fork gets no SONAR_TOKEN
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0   # Sonar tells new code from old by the history
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake ccache libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev \
+            libssl-dev libpng-dev
+      - name: ONNX Runtime
+        run: NO_MODELS=1 bash tools/fetch-onnxruntime.sh
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-
+      - name: Build
+        run: |
+          cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build-ninja --parallel
+      - uses: SonarSource/sonarqube-scan-action@v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=igorbannicov
+            -Dsonar.projectKey=igorbannicov_redwing
+            -Dsonar.sources=Source,plugins,tools
+            -Dsonar.cfamily.compile-commands=build-ninja/compile_commands.json
