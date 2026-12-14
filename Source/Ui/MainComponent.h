@@ -87,6 +87,16 @@ private:
     void setThemeMode (theme::Mode);   // saved; with Mode::system the look follows the desktop while Redwing runs
     void applyDark (bool on);
     void timerCallback() override;     // follows the desktop's theme
+    // "Who is humming?": the piece is what played while the key was held
+    void whoHums();
+    void whoHumsReleased();
+    struct KeyWatch : juce::Timer
+    {
+        std::function<void()> tick;
+        void timerCallback() override { tick(); }
+    } humWatch;
+    int humKey = 0;
+    double humFrom = 0.0;
     juce::MenuBarComponent menuBar { this };
     TransportBar transport;
     TimelineView timeline;
