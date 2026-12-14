@@ -12,7 +12,7 @@
 
 <p align="center">
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
-  <img alt="Version 0.9.5-beta" src="https://img.shields.io/badge/version-0.9.5--beta-blue">
+  <img alt="Version 0.9.6-beta" src="https://img.shields.io/badge/version-0.9.6--beta-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -62,7 +62,7 @@
 Скачайте `.deb` на странице [Releases](../../releases) (собрано и проверено на Ubuntu 26.04; звук идёт через JACK, на PipeWire — через `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.9.5.beta_amd64.deb
+sudo apt install ./redwing_0.9.6.beta_amd64.deb
 redwing
 ```
 
