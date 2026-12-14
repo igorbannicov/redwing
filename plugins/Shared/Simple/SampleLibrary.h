@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Fetch.h"
 #include "Sfz.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <atomic>
@@ -149,156 +150,26 @@ inline std::shared_ptr<Bank> loadBank (const juce::File& presetFile, const juce:
     return bank;
 }
 
-// Downloads a catalog library into the libraries folder: the zip to a temporary file, then unpacked, then moved into place.
-// Progress goes 0..0.8 for the download and 0.8..1 for unpacking.
-class Downloader final : public juce::Thread
+// Downloads a catalog library into the libraries folder
+class Downloader final : public shared::ArchiveDownload
 {
 public:
-    Downloader() : Thread ("Sample library download") {}
-    ~Downloader() override { stopThread (60000); }
+    Downloader() : ArchiveDownload ("Sample library download") {}
 
     bool start (const juce::File& root, const CatalogEntry& entry)
     {
         if (isThreadRunning())
             return false;
-        libraries = root;
-        job = entry;
-        error = {};
-        progress = 0.0f;
-        finished = false;
-        startThread();
-        return true;
+        id = entry.id;
+        return begin (libraryDir (root, entry.id), entry.url, entry.megabytes, id);
     }
 
-    bool busy() const { return isThreadRunning(); }
-    float fraction() const { return progress.load(); }
-    juce::String currentId() const { return job.id; }
-    juce::String lastError() const { const juce::ScopedLock l (lock); return error; }
-    // true once after a download ended (well or not)
-    bool takeFinished() { return finished.exchange (false); }
+    juce::String currentId() const { return id; }
 
     // The place a library goes into
-    static juce::File libraryDir (const juce::File& root, const char* id) { return root.getChildFile (id); }
+    static juce::File libraryDir (const juce::File& root, const char* libraryId) { return root.getChildFile (libraryId); }
 
 private:
-    void fail (const juce::String& e)
-    {
-        const juce::ScopedLock l (lock);
-        error = e;
-    }
-
-    void run() override
-    {
-        const auto dest = libraryDir (libraries, job.id);
-        const juce::String address (job.url);
-        const bool isZip = address.endsWithIgnoreCase (".zip");
-        const auto zipFile = libraries.getChildFile ("." + juce::String (job.id) + (isZip ? ".zip" : address.fromLastOccurrenceOf (".", true, false)));
-        const auto part = libraries.getChildFile ("." + juce::String (job.id) + ".part");
-        libraries.createDirectory();
-        part.deleteRecursively();
-
-        {
-            juce::URL url (address);
-            auto in = url.createInputStream (juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
-                                                 .withConnectionTimeoutMs (20000)
-                                                 .withNumRedirectsToFollow (8));
-            if (in == nullptr)
-            {
-                fail ("Could not connect to the download server");
-                finished = true;
-                return;
-            }
-            zipFile.deleteFile();
-            juce::FileOutputStream out (zipFile);
-            if (out.failedToOpen())
-            {
-                fail ("Could not write to " + libraries.getFullPathName());
-                finished = true;
-                return;
-            }
-            const double expected = (double) job.megabytes * 1048576.0;
-            char buffer[1 << 16];
-            int64_t total = 0;
-            while (! threadShouldExit())
-            {
-                const int n = in->read (buffer, (int) sizeof (buffer));
-                if (n < 0)
-                {
-                    fail ("The download was interrupted");
-                    break;
-                }
-                if (n == 0)
-                    break;
-                out.write (buffer, (size_t) n);
-                total += n;
-                progress = (float) std::min (0.8, 0.8 * (double) total / expected);
-            }
-            out.flush();
-        }
-
-        if (error.isEmpty() && ! threadShouldExit())
-        {
-            if (isZip)
-            {
-                juce::ZipFile zip (zipFile);
-                if (zip.getNumEntries() == 0)
-                    fail ("The downloaded file is not a zip");
-                else
-                {
-                    for (int i = 0; i < zip.getNumEntries() && ! threadShouldExit(); ++i)
-                    {
-                        if (auto r = zip.uncompressEntry (i, part); r.failed())
-                        {
-                            fail ("Unpacking failed: " + r.getErrorMessage());
-                            break;
-                        }
-                        progress = 0.8f + 0.2f * (float) (i + 1) / (float) zip.getNumEntries();
-                    }
-                }
-            }
-            else
-            {
-                part.createDirectory();
-#if JUCE_WINDOWS
-                const auto tar = juce::File (juce::SystemStats::getEnvironmentVariable ("SystemRoot", "C:\\Windows")).getChildFile ("System32\\tar.exe");
-                const juce::StringArray unpack { tar.getFullPathName(), "-xf", zipFile.getFullPathName(), "-C", part.getFullPathName() };
-#else
-                const juce::StringArray unpack { "7z", "x", "-y", "-o" + part.getFullPathName(), zipFile.getFullPathName() };
-#endif
-                juce::ChildProcess process;
-                if (! process.start (unpack))
-                    fail ("Could not start tar.exe to unpack the library");
-                else
-                {
-                    while (process.isRunning() && ! threadShouldExit())
-                        wait (100);
-                    if (threadShouldExit())
-                        process.kill();
-                    else if (process.getExitCode() != 0)
-                        fail ("Unpacking failed: " + process.readAllProcessOutput().trim());
-                }
-            }
-        }
-        zipFile.deleteFile();
-
-        if (error.isEmpty() && ! threadShouldExit())
-        {
-            // a zip with one top folder: its content is the library
-            auto top = part.findChildFiles (juce::File::findFilesAndDirectories, false);
-            const auto from = top.size() == 1 && top[0].isDirectory() ? top[0] : part;
-            dest.deleteRecursively();
-            if (! from.moveFileTo (dest))
-                fail ("Could not move the library into place");
-        }
-        part.deleteRecursively();
-        finished = true;
-    }
-
-    juce::File libraries;
-    CatalogEntry job {};
-    std::atomic<float> progress { 0.0f };
-    std::atomic<bool> finished { false };
-    juce::CriticalSection lock;
-    juce::String error;
+    juce::String id;
 };
 }
