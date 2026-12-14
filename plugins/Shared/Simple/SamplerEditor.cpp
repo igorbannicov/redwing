@@ -1,14 +1,17 @@
-#include "Editor.h"
+#include "SamplerEditor.h"
+
+namespace db
+{
 
 namespace
 {
-juce::String presetPath (const db::LibraryInfo& lib, const db::PresetInfo& p, const juce::File& root)
+juce::String presetPath (const LibraryInfo& lib, const PresetInfo& p, const juce::File& root)
 {
     return p.file.getRelativePathFrom (root.getChildFile (lib.id)).replace ("\\", "/");
 }
 }
 
-BassEditor::BassEditor (BassProcessor& p) : AudioProcessorEditor (&p), proc (p)
+SamplerEditor::SamplerEditor (SamplerProcessor& p) : AudioProcessorEditor (&p), proc (p)
 {
     setLookAndFeel (&look);
     wasDark = soft::dark();
@@ -43,7 +46,7 @@ BassEditor::BassEditor (BassProcessor& p) : AudioProcessorEditor (&p), proc (p)
     getButton.onClick = [this] { showCatalog(); };
     folderButton.onClick = [this]
     {
-        chooser = std::make_unique<juce::FileChooser> (soft::tr ("Folder for the bass libraries"), proc.librariesRoot(), "", true);
+        chooser = std::make_unique<juce::FileChooser> (soft::tr (spec::folderTitle), proc.librariesRoot(), "", true);
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this] (const juce::FileChooser& fc)
         {
             if (fc.getResult() != juce::File())
@@ -57,11 +60,11 @@ BassEditor::BassEditor (BassProcessor& p) : AudioProcessorEditor (&p), proc (p)
     timerCallback();
 }
 
-BassEditor::~BassEditor() { setLookAndFeel (nullptr); }
+SamplerEditor::~SamplerEditor() { setLookAndFeel (nullptr); }
 
-void BassEditor::paint (juce::Graphics& g)
+void SamplerEditor::paint (juce::Graphics& g)
 {
-    soft::paintWindow (g, getWidth(), getHeight(), "BASS", "BS-01", soft::green);
+    soft::paintWindow (g, getWidth(), getHeight(), spec::title, spec::code, spec::accent);
     soft::screen (g, screenArea, soft::teal);
     soft::card (g, toneCard, "TONE", soft::orange);
     soft::card (g, outputCard, "OUTPUT", soft::teal);
@@ -71,7 +74,7 @@ void BassEditor::paint (juce::Graphics& g)
     const auto& pal = soft::pal();
     const auto root = proc.librariesRoot();
     juce::String name = proc.selectedLibrary().isEmpty() ? "-" : proc.selectedLibrary();
-    juce::String info[][2] = { { "LIBRARY", name }, { "MEMORY", proc.status() == BassProcessor::Status::ready ? juce::String (proc.loadedMegabytes()) + " MB" : juce::String ("-") },
+    juce::String info[][2] = { { "LIBRARY", name }, { "MEMORY", proc.status() == SamplerProcessor::Status::ready ? juce::String (proc.loadedMegabytes()) + " MB" : juce::String ("-") },
                                { "FOLDER", root.getFullPathName() } };
     float y = infoCard.getY() + 54.0f;
     for (auto& row : info)
@@ -82,11 +85,11 @@ void BassEditor::paint (juce::Graphics& g)
         g.drawText (row[1], (int) infoCard.getX() + 104, (int) y, (int) infoCard.getWidth() - 124, 22, juce::Justification::centredLeft, true);
         y += 30.0f;
     }
-    soft::drawSpaced (g, "LIBRARIES: KARORYFER LECOLDS, D. SMOLKEN (CC0, SFZINSTRUMENTS.GITHUB.IO)", { 22.0f, (float) getHeight() - 30.0f, (float) getWidth() - 44.0f, 20.0f },
+    soft::drawSpaced (g, spec::credits, { 22.0f, (float) getHeight() - 30.0f, (float) getWidth() - 44.0f, 20.0f },
                       soft::font (10.5f), pal.inkDim, 1.6f, juce::Justification::centredRight);
 }
 
-void BassEditor::resized()
+void SamplerEditor::resized()
 {
     libraryBox.setBounds (22, 92, 200, 40);
     presetBox.setBounds (232, 92, 250, 40);
@@ -106,7 +109,7 @@ void BassEditor::resized()
     level.setBounds ((int) outputCard.getCentreX() - 55, knobTop, 110, knobH);
 }
 
-void BassEditor::refreshLists()
+void SamplerEditor::refreshLists()
 {
     libs = proc.libraries();
     juce::String sig;
@@ -143,14 +146,14 @@ void BassEditor::refreshLists()
     }
 }
 
-void BassEditor::showCatalog()
+void SamplerEditor::showCatalog()
 {
     juce::PopupMenu m;
-    m.addSectionHeader (soft::tr ("Free bass libraries (CC0), downloaded from GitHub"));
+    m.addSectionHeader (soft::tr (spec::catalogTitle));
     const auto root = proc.librariesRoot();
     const bool busy = proc.downloader.busy();
     int id = 1;
-    for (auto& e : db::catalog())
+    for (auto& e : catalog())
     {
         const bool installed = root.getChildFile (e.id).isDirectory();
         m.addItem (id++, juce::String (e.name) + "  (" + juce::String (e.megabytes) + " MB)", ! installed && ! busy, installed);
@@ -158,11 +161,11 @@ void BassEditor::showCatalog()
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&getButton), [this] (int r)
     {
         if (r > 0)
-            proc.downloader.start (proc.librariesRoot(), db::catalog()[(size_t) r - 1]);
+            proc.downloader.start (proc.librariesRoot(), catalog()[(size_t) r - 1]);
     });
 }
 
-void BassEditor::timerCallback()
+void SamplerEditor::timerCallback()
 {
     if (soft::dark() != wasDark)
     {
@@ -171,14 +174,14 @@ void BassEditor::timerCallback()
         statusLabel.setColour (juce::Label::textColourId, soft::pal().ink);
         sendLookAndFeelChange();
     }
-    using S = BassProcessor::Status;
+    using S = SamplerProcessor::Status;
     juce::String s;
     if (proc.downloader.busy())
         s = soft::tr ("Downloading ") + proc.downloader.currentId() + "... " + juce::String (juce::roundToInt (proc.downloader.fraction() * 100.0f)) + "%";
     else if (proc.downloader.lastError().isNotEmpty())
         s = soft::tr ("Download failed: ") + proc.downloader.lastError();
     else if (proc.status() == S::noLibraries)
-        s = soft::tr ("No bass libraries yet. Press \"Get samples\" (free, CC0), or put them in") + proc.librariesRoot().getFullPathName();
+        s = soft::tr (spec::noLibraries) + proc.librariesRoot().getFullPathName();
     else if (proc.status() == S::loading)
         s = soft::tr ("Loading samples... ") + juce::String (juce::roundToInt (proc.loadProgress() * 100.0f)) + "%";
     else
@@ -190,4 +193,5 @@ void BassEditor::timerCallback()
     statusLabel.setText (s, juce::dontSendNotification);
     refreshLists();
     repaint (infoCard.toNearestInt());
+}
 }

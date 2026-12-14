@@ -847,7 +847,7 @@ countries: ru md
 "NOW: " = "СЕЙЧАС: "
 "LAST: " = "ПОСЛЕДНИЙ: "
 "SEED " = "SEED "
-"No bass libraries yet. Press \"Get samples\" (free, CC0), or put them in" = "Библиотек баса пока нет. Нажмите «Скачать сэмплы» (бесплатно, CC0) или положите их в "
+"No bass libraries yet. Press \"Get samples\" (free, CC0), or put them in " = "Библиотек баса пока нет. Нажмите «Скачать сэмплы» (бесплатно, CC0) или положите их в "
 "No piano libraries yet. Press \"Get samples\" (free, CC0), or put them in " = "Библиотек пианино пока нет. Нажмите «Скачать сэмплы» (бесплатно, CC0) или положите их в "
 "No guitar samples yet. Press \"Get samples\" (free, CC0, " = "Сэмплов гитары пока нет. Нажмите «Скачать сэмплы» (бесплатно, CC0, "
 "Stutter" = "Заикание"

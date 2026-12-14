@@ -1,3 +1,3 @@
-#include "Processor.h"
+#include "SamplerProcessor.h"
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new BassProcessor(); }
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new db::SamplerProcessor(); }

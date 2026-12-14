@@ -795,7 +795,7 @@ countries: es mx ar
 "NOW: " = "AHORA: "
 "LAST: " = "ÚLTIMO: "
 "SEED " = "SEED "
-"No bass libraries yet. Press \"Get samples\" (free, CC0), or put them in" = "Aún no hay bibliotecas de bajo. Pulse «Obtener samples» (gratis, CC0) o póngalas en "
+"No bass libraries yet. Press \"Get samples\" (free, CC0), or put them in " = "Aún no hay bibliotecas de bajo. Pulse «Obtener samples» (gratis, CC0) o póngalas en "
 "No piano libraries yet. Press \"Get samples\" (free, CC0), or put them in " = "Aún no hay bibliotecas de piano. Pulse «Obtener samples» (gratis, CC0) o póngalas en "
 "No guitar samples yet. Press \"Get samples\" (free, CC0, " = "Aún no hay samples de guitarra. Pulse «Obtener samples» (gratis, CC0, "
 "Stutter" = "Tartamudeo"

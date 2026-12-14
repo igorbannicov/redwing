@@ -847,7 +847,7 @@ countries: ro md
 "NOW: " = "ACUM: "
 "LAST: " = "ULTIMUL: "
 "SEED " = "SEED "
-"No bass libraries yet. Press \"Get samples\" (free, CC0), or put them in" = "Încă nu există biblioteci de bas. Apăsați „Descarcă sample” (gratuit, CC0) sau puneți-le în "
+"No bass libraries yet. Press \"Get samples\" (free, CC0), or put them in " = "Încă nu există biblioteci de bas. Apăsați „Descarcă sample” (gratuit, CC0) sau puneți-le în "
 "No piano libraries yet. Press \"Get samples\" (free, CC0), or put them in " = "Încă nu există biblioteci de pian. Apăsați „Descarcă sample” (gratuit, CC0) sau puneți-le în "
 "No guitar samples yet. Press \"Get samples\" (free, CC0, " = "Încă nu există sample de chitară. Apăsați „Descarcă sample” (gratuit, CC0, "
 "Stutter" = "Bâlbâit"

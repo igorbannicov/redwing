@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Library.h"
+#include "SampleLibrary.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -66,6 +66,8 @@ public:
             start (x, note, note, velocityGain (x.region, vel), 1.0f);
         }
     }
+
+    bool loops = true;   // false: loop points in the SFZ are ignored
 
     // The sustain pedal: while it is down a note-off does not let go of the note, the pedal does
     void sustain (bool down)
@@ -257,7 +259,7 @@ private:
         slot->releaseSeconds = x.region.releaseTime;
         slot->note = voiceNote;
         slot->offBy = x.region.offBy;
-        if (x.region.loopEnd > 0 && x.region.loopEnd < x.sample->frames - 1)
+        if (loops && x.region.loopEnd > 0 && x.region.loopEnd < x.sample->frames - 1)
         {
             slot->loopStart = (double) x.region.loopStart;
             slot->loopEnd = (double) x.region.loopEnd;

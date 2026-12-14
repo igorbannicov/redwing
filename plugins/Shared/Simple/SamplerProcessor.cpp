@@ -1,5 +1,8 @@
-#include "Processor.h"
-#include "Editor.h"
+#include "SamplerProcessor.h"
+#include "SamplerEditor.h"
+
+namespace db
+{
 
 namespace
 {
@@ -16,51 +19,52 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
 }
 }
 
-PianoProcessor::PianoProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+SamplerProcessor::SamplerProcessor()
+    : InstrumentProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "State", makeLayout())
 {
     pDrive = apvts.getRawParameterValue ("drive");
     pTone = apvts.getRawParameterValue ("tone");
     pLevel = apvts.getRawParameterValue ("level");
+    engine.loops = spec::loops;
     startLoad();
 }
 
-PianoProcessor::~PianoProcessor()
+SamplerProcessor::~SamplerProcessor()
 {
     cancelPendingUpdate();
     cancelLoad = true;
     loader.stopThread (60000);
 }
 
-juce::File PianoProcessor::librariesRoot() const
+juce::File SamplerProcessor::librariesRoot() const
 {
     // the folder is kept in the project state, which may come from someone else: only a local folder is taken (no network share)
     if (auto saved = apvts.state.getProperty ("librariesRoot").toString(); saved.isNotEmpty() && juce::File::isAbsolutePath (saved)
                                                                            && saved[0] != '/' && saved[0] != '\\' && juce::File (saved).isDirectory())
         return juce::File (saved);
-    if (auto env = juce::SystemStats::getEnvironmentVariable ("DAW_PIANO_LIBRARIES", {}); env.isNotEmpty())
+    if (auto env = juce::SystemStats::getEnvironmentVariable (spec::librariesVariable, {}); env.isNotEmpty())
         return juce::File (env);
-    return db::defaultLibrariesRoot();
+    return defaultLibrariesRoot();
 }
 
-void PianoProcessor::setLibrariesRoot (const juce::File& f)
+void SamplerProcessor::setLibrariesRoot (const juce::File& f)
 {
     apvts.state.setProperty ("librariesRoot", f.getFullPathName(), nullptr);
     startLoad();
 }
 
-void PianoProcessor::select (const juce::String& library, const juce::String& presetFile)
+void SamplerProcessor::select (const juce::String& library, const juce::String& presetFile)
 {
     apvts.state.setProperty ("library", library, nullptr);
     apvts.state.setProperty ("preset", presetFile, nullptr);
     startLoad();
 }
 
-void PianoProcessor::startLoad()
+void SamplerProcessor::startLoad()
 {
     const auto root = librariesRoot();
-    const auto libs = db::scanLibraries (root);
+    const auto libs = scanLibraries (root);
     if (libs.empty())
     {
         cancelLoad = true;
@@ -71,11 +75,11 @@ void PianoProcessor::startLoad()
     }
 
     // the chosen preset, or the first one of the first library when the choice is not there (any more)
-    const db::LibraryInfo* lib = &libs.front();
+    const LibraryInfo* lib = &libs.front();
     for (auto& l : libs)
         if (l.id == selectedLibrary())
             lib = &l;
-    const db::PresetInfo* preset = &lib->presets.front();
+    const PresetInfo* preset = &lib->presets.front();
     for (auto& p : lib->presets)
         if (p.file.getRelativePathFrom (root.getChildFile (lib->id)).replace ("\\", "/") == selectedPreset())
             preset = &p;
@@ -97,9 +101,9 @@ void PianoProcessor::startLoad()
     loader.startThread();
 }
 
-void PianoProcessor::Loader::run()
+void SamplerProcessor::Loader::run()
 {
-    std::shared_ptr<db::Bank> trash;
+    std::shared_ptr<Bank> trash;
     {
         const juce::SpinLock::ScopedLockType l (owner.handOver);   // an old bank the audio thread swapped out is freed here, not there
         trash = std::move (owner.pending);
@@ -107,7 +111,7 @@ void PianoProcessor::Loader::run()
     }
     trash.reset();
 
-    auto bank = db::loadBank (preset, library, owner.cancelLoad, &owner.progress);
+    auto bank = loadBank (preset, library, owner.cancelLoad, &owner.progress);
     if (bank == nullptr || threadShouldExit())
         return;
     owner.megabytes = (int) (bank->bytes / 1048576);
@@ -120,7 +124,7 @@ void PianoProcessor::Loader::run()
     owner.statusValue = Status::ready;
 }
 
-void PianoProcessor::prepareToPlay (double sampleRate, int maxBlock)
+void SamplerProcessor::prepareToPlay (double sampleRate, int maxBlock)
 {
     engine.prepare (sampleRate);
     {
@@ -133,7 +137,7 @@ void PianoProcessor::prepareToPlay (double sampleRate, int maxBlock)
     right.assign ((size_t) std::max (maxBlock, 1), 0.0f);
 }
 
-void PianoProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+void SamplerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
     {
@@ -170,7 +174,7 @@ void PianoProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
                 engine.noteOff (m.getNoteNumber());
             else if (m.isPitchWheel())
                 engine.pitchBend ((float) (m.getPitchWheelValue() - 8192) / 8192.0f * 2.0f);
-            else if (m.isController() && m.getControllerNumber() == 64)
+            else if (spec::pedal && m.isController() && m.getControllerNumber() == 64)
                 engine.sustain (m.getControllerValue() >= 64);
             else if (m.isAllNotesOff() || m.isAllSoundOff())
                 engine.allOff();
@@ -186,15 +190,15 @@ void PianoProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     }
 }
 
-juce::AudioProcessorEditor* PianoProcessor::createEditor() { return new PianoEditor (*this); }
+juce::AudioProcessorEditor* SamplerProcessor::createEditor() { return new SamplerEditor (*this); }
 
-void PianoProcessor::getStateInformation (juce::MemoryBlock& dest)
+void SamplerProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     if (auto xml = apvts.copyState().createXml())
         copyXmlToBinary (*xml, dest);
 }
 
-void PianoProcessor::setStateInformation (const void* data, int size)
+void SamplerProcessor::setStateInformation (const void* data, int size)
 {
     if (auto xml = getXmlFromBinary (data, size))
         if (xml->hasTagName (apvts.state.getType()))
@@ -202,4 +206,5 @@ void PianoProcessor::setStateInformation (const void* data, int size)
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
             triggerAsyncUpdate();   // the library and the folder may have changed
         }
+}
 }
