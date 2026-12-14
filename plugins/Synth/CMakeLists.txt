@@ -24,7 +24,7 @@ synth_embed(lang EMBED_LANG ${SYNTH_LANG})
 synth_embed(ui EMBED_UI "${CMAKE_CURRENT_SOURCE_DIR}/../../Resources/logo/mark-light.png" "${CMAKE_CURRENT_SOURCE_DIR}/../../Resources/logo/mark-dark.png")
 
 add_library(SynthCore STATIC
-    Source/Common.cpp
+    ../Shared/Common.cpp
     Source/Params.cpp
     Source/Engine.cpp
     Source/Model.cpp
@@ -63,7 +63,6 @@ target_sources(Synth PRIVATE
     Source/SynthPlugin.h
     Source/Ui/Editor.cpp
     Source/Ui/Editor.h
-    Source/Ui/Gfx.h
     Source/Ui/Hud.h
     Source/Ui/Controls.h
     Source/Ui/Panels.h

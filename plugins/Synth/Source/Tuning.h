@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common.h"
+#include "../../Shared/Common.h"
 #include <fstream>
 #include <sstream>
 

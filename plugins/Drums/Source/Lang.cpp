@@ -2,7 +2,7 @@
 // grooves and the parameter names a DAW shows stay as they are.
 
 #include "Lang.h"
-#include "Embedded.h"
+#include "../../Shared/Embedded.h"
 #include "../../Shared/Catalogue.h"
 
 namespace

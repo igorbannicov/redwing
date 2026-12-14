@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common.h"
+#include "../../Shared/Common.h"
 #include <vector>
 
 // 2x up/down sampling with a half-band FIR (Kaiser-windowed sinc); two of them in a row make 4x

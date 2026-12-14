@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Common.h"
-#include "Wav.h"
+#include "../../Shared/Common.h"
+#include "../../Shared/Wav.h"
 #include "KitPieces.h"
 #include <functional>
 #include "../../libs/pugixml/pugixml.hpp"

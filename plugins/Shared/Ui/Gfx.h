@@ -43,6 +43,8 @@ struct Rect
     Rect GetTranslated (float dx, float dy) const { return { L + dx, T + dy, R + dx, B + dy }; }
     Rect GetHPadded (float pad) const { return { L - pad, T, R + pad, B }; }
     Rect GetVPadded (float pad) const { return { L, T - pad, R, B + pad }; }
+    Rect GetHShifted (float dx) const { return { L + dx, T, R + dx, B }; }
+    Rect GetVShifted (float dy) const { return { L, T + dy, R, B + dy }; }
     Rect GetFromTop (float n) const { return { L, T, R, T + n }; }
     Rect GetFromBottom (float n) const { return { L, B - n, R, B }; }
     Rect GetFromLeft (float n) const { return { L, T, L + n, B }; }
@@ -51,6 +53,9 @@ struct Rect
     Rect GetReducedFromBottom (float n) const { return { L, T, R, B - n }; }
     Rect GetReducedFromLeft (float n) const { return { L + n, T, R, B }; }
     Rect GetReducedFromRight (float n) const { return { L, T, R - n, B }; }
+    Rect SubRectHorizontal (int n, int i) const { return { L + W() * (float) i / (float) n, T, L + W() * (float) (i + 1) / (float) n, B }; }
+    Rect Union (const Rect& o) const { return { std::min (L, o.L), std::min (T, o.T), std::max (R, o.R), std::max (B, o.B) }; }
+    Rect GetCentredInside (float w, float h) const { return { MW() - w * 0.5f, MH() - h * 0.5f, MW() + w * 0.5f, MH() + h * 0.5f }; }
     bool Contains (float x, float y) const { return x >= L && x < R && y >= T && y < B; }
     bool Intersects (const Rect& o) const { return L < o.R && o.L < R && T < o.B && o.T < B; }
 
@@ -67,6 +72,17 @@ struct StrokeOptions
 {
     Cap mCapOption = Cap::Butt;
     Join mJoinOption = Join::Miter;
+    bool mPreserve = false;   // keep the path after the stroke (to stroke it again)
+};
+
+// A picture (PNG), loaded once
+struct Bitmap
+{
+    juce::Image image;
+
+    int W() const { return image.getWidth(); }
+    int H() const { return image.getHeight(); }
+    static Bitmap load (const void* data, size_t size) { return { juce::ImageFileFormat::loadFrom (data, size) }; }
 };
 
 struct ColorStop { Color mColor; float mOffset; };
@@ -157,12 +173,24 @@ public:
         g.drawEllipse (x - r, y - r, 2 * r, 2 * r, thickness);
     }
 
+    void FillEllipse (const Color& c, const Rect& r)
+    {
+        g.setColour (c.juce());
+        g.fillEllipse (r.juce());
+    }
+
     void FillTriangle (const Color& c, float x1, float y1, float x2, float y2, float x3, float y3)
     {
         juce::Path p;
         p.addTriangle (x1, y1, x2, y2, x3, y3);
         g.setColour (c.juce());
         g.fillPath (p);
+    }
+
+    void DrawFittedBitmap (const Bitmap& b, const Rect& r)
+    {
+        if (b.W() > 0)
+            g.drawImage (b.image, r.juce(), juce::RectanglePlacement::stretchToFit);
     }
 
     // Text
@@ -196,6 +224,7 @@ public:
     void PathRect (const Rect& r) { path.addRectangle (r.juce()); }
     void PathRoundedRect (const Rect& r, float radius) { path.addRoundedRectangle (r.juce(), radius); }
     void PathCircle (float x, float y, float r) { path.addEllipse (x - r, y - r, 2 * r, 2 * r); }
+    void PathEllipse (const Rect& r) { path.addEllipse (r.juce()); }
 
     // Degrees clockwise from 12 o'clock
     void PathArc (float cx, float cy, float r, float a1, float a2)
@@ -209,7 +238,8 @@ public:
         setPaint (p);
         g.strokePath (path, juce::PathStrokeType (thickness, o.mJoinOption == Join::Round ? juce::PathStrokeType::curved : juce::PathStrokeType::beveled,   // JUCE has no miter limit: sharp corners of a jagged line would spike
                                                   o.mCapOption == Cap::Round ? juce::PathStrokeType::rounded : juce::PathStrokeType::butt));
-        path.clear();   // a stroke or a fill uses the path up
+        if (! o.mPreserve)
+            path.clear();   // a stroke or a fill uses the path up
     }
 
     void PathFill (const Paint& p)

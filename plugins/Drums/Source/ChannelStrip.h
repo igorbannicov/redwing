@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common.h"
+#include "../../Shared/Common.h"
 
 // Mixer channel processing, as on a drum console: a 3-band EQ (low shelf 100 Hz, bell 800 Hz, high shelf 6 kHz,
 // +-12 dB) and a one-knob compressor per mic, and the stereo "glue" compressor on the main output.

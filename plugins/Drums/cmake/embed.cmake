@@ -1,7 +1,7 @@
 # Writes a C++ file with the given files as byte arrays (see Source/Embedded.h).
 # cmake -DOUT=<file.cpp> -DLIST=<presets|wavetables|ui> -DFILES=<a;b;c> -P embed.cmake
 
-set(_body "#include \"${CMAKE_CURRENT_LIST_DIR}/../Source/Embedded.h\"\n\nnamespace\n{\n")
+set(_body "#include \"${CMAKE_CURRENT_LIST_DIR}/../../Shared/Embedded.h\"\n\nnamespace\n{\n")
 set(_entries "")
 set(_n 0)
 

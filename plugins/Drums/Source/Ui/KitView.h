@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Controls.h"
-#include "../Embedded.h"
+#include "../../../Shared/Embedded.h"
 #include "KitOutlines.h"
 
 namespace Names

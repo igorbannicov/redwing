@@ -34,7 +34,7 @@ drums_embed(ui EMBED_UI
     "${CMAKE_CURRENT_SOURCE_DIR}/Resources/lang/fr.txt")
 
 add_library(DrumsCore STATIC
-    Source/Common.cpp
+    ../Shared/Common.cpp
     Source/Params.cpp
     Source/Core.cpp
     Source/Pack.cpp
@@ -43,6 +43,7 @@ add_library(DrumsCore STATIC
     ../libs/pugixml/pugixml.cpp
     ${EMBED_UI})
 target_compile_features(DrumsCore PUBLIC cxx_std_17)
+target_compile_definitions(DrumsCore PUBLIC REDWING_FLAC)   # Shared/Wav.h also reads FLAC (Source/Flac.cpp)
 if(WIN32)
     target_link_libraries(DrumsCore PUBLIC bcrypt)
 else()   # AES-GCM for the packs
@@ -83,7 +84,6 @@ target_sources(Drums PRIVATE
     Source/DrumsPlugin.h
     Source/Ui/Editor.cpp
     Source/Ui/Editor.h
-    Source/Ui/Gfx.h
     Source/Ui/Hud.h
     Source/Ui/Controls.h
     Source/Ui/KitView.h

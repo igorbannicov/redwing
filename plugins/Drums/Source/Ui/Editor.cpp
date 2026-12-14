@@ -1,7 +1,7 @@
 #include "Editor.h"
 #include "Pages.h"
 #include <cmath>
-#include "../Embedded.h"
+#include "../../../Shared/Embedded.h"
 
 #ifdef _WIN32
  #include <windows.h>

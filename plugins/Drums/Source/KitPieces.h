@@ -2,7 +2,7 @@
 
 // Which drum or cymbal an instrument of a kit belongs to, by its name. Used by the kit picture and by piece swapping.
 
-#include "Common.h"
+#include "../../Shared/Common.h"
 #include <algorithm>
 #include <string>
 #include <vector>

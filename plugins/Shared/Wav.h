@@ -19,10 +19,18 @@ namespace Wav
     inline uint32_t le32 (const uint8_t* p) { return (uint32_t) p[0] | ((uint32_t) p[1] << 8) | ((uint32_t) p[2] << 16) | ((uint32_t) p[3] << 24); }
     inline uint16_t le16 (const uint8_t* p) { return (uint16_t) (p[0] | (p[1] << 8)); }
 
-    // false if this is no WAV we can read
+#ifdef REDWING_FLAC
+    bool readFlac (const void* bytes, size_t numBytes, Audio& out);   // Drums/Source/Flac.cpp
+#endif
+
+    // false if this is no WAV (or FLAC, with REDWING_FLAC) we can read
     inline bool read (const void* bytes, size_t numBytes, Audio& out)
     {
         const auto* p = static_cast<const uint8_t*> (bytes);
+#ifdef REDWING_FLAC
+        if (numBytes >= 4 && std::memcmp (p, "fLaC", 4) == 0)
+            return readFlac (bytes, numBytes, out);
+#endif
         if (numBytes < 12 || std::memcmp (p, "RIFF", 4) != 0 || std::memcmp (p + 8, "WAVE", 4) != 0)
             return false;
 

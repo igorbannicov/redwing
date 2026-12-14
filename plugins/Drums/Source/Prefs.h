@@ -2,7 +2,7 @@
 
 // Drums's own settings, for the app and the plugin alike: %LOCALAPPDATA%\Drums\preferences.ini (key=value). Not per project.
 
-#include "Common.h"
+#include "../../Shared/Common.h"
 #include <cstdlib>
 #include <fstream>
 #include <map>
