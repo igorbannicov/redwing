@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../Shared/Simple/SampleLibrary.h"
+#include "../../Shared/Simple/Soft.h"
 
 // Piano sample libraries: the catalog (all CC0) and the folder; reading and downloading are in Shared/Simple/SampleLibrary.h
 namespace db
@@ -21,5 +22,20 @@ inline const std::vector<CatalogEntry>& catalog()
 inline juce::File defaultLibrariesRoot()
 {
     return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Redwing").getChildFile ("Piano").getChildFile ("Libraries");
+}
+
+// The rest of what tells this sampler apart (Shared/Simple/Sampler*)
+namespace spec
+{
+inline constexpr const char* name = "Piano";
+inline constexpr const char* librariesVariable = "DAW_PIANO_LIBRARIES";
+inline constexpr bool pedal = true, loops = true;
+inline constexpr const char* title = "PIANO";
+inline constexpr const char* code = "PN-01";
+inline const juce::Colour accent = soft::amber;
+inline constexpr const char* folderTitle = "Folder for the piano libraries";
+inline constexpr const char* catalogTitle = "Free piano libraries (CC0)";
+inline constexpr const char* noLibraries = "No piano libraries yet. Press \"Get samples\" (free, CC0), or put them in ";
+inline constexpr const char* credits = "LIBRARIES: KARORYFER LECOLDS, D. SMOLKEN (CC0, SFZINSTRUMENTS.GITHUB.IO)";
 }
 }

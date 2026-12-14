@@ -135,10 +135,15 @@ foreach(_dir NoiseGate Compressor Overdrive AmpSim TubeAmp CabSim Filter Graphic
     add_subdirectory(${_dir})
 endforeach()
 
-# --- The small plugins with one soft window (Shared/Simple/Soft.h): <Folder>/Source/{Plugin,Processor,Editor}.cpp + Check.cpp ---
+# --- The small plugins with one soft window (Shared/Simple/Soft.h): <Folder>/Source/{Plugin,Processor,Editor}.cpp + Check.cpp (Bass, Piano: Plugin.cpp + Library.h) ---
 function(daw_simple folder name code synth)
-    add_library(${folder}Core STATIC ${folder}/Source/Processor.cpp ${folder}/Source/Editor.cpp "${_embed_out}")
-    target_include_directories(${folder}Core PRIVATE Shared/Simple)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${folder}/Source/Processor.cpp")
+        set(_sources ${folder}/Source/Processor.cpp ${folder}/Source/Editor.cpp)
+    else()   # a sampler: the code is shared, what tells it apart is in its Source/Library.h
+        set(_sources Shared/Simple/SamplerProcessor.cpp Shared/Simple/SamplerEditor.cpp)
+    endif()
+    add_library(${folder}Core STATIC ${_sources} "${_embed_out}")
+    target_include_directories(${folder}Core PUBLIC Shared/Simple ${folder}/Source)
     target_compile_features(${folder}Core PUBLIC cxx_std_20)
     target_compile_definitions(${folder}Core PUBLIC ${DAW_FX_JUCE_DEFINITIONS} DB_VERSION="${REDWING_VERSION}" DG_VERSION="${REDWING_VERSION}")
     target_compile_options(${folder}Core PUBLIC $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)

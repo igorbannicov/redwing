@@ -795,7 +795,7 @@ countries: fr be ch ca
 "NOW: " = "MAINTENANT : "
 "LAST: " = "DERNIER : "
 "SEED " = "SEED "
-"No bass libraries yet. Press \"Get samples\" (free, CC0), or put them in" = "Pas encore de banques de basse. Cliquez « Obtenir les samples » (gratuit, CC0) ou placez-les dans "
+"No bass libraries yet. Press \"Get samples\" (free, CC0), or put them in " = "Pas encore de banques de basse. Cliquez « Obtenir les samples » (gratuit, CC0) ou placez-les dans "
 "No piano libraries yet. Press \"Get samples\" (free, CC0), or put them in " = "Pas encore de banques de piano. Cliquez « Obtenir les samples » (gratuit, CC0) ou placez-les dans "
 "No guitar samples yet. Press \"Get samples\" (free, CC0, " = "Pas encore de samples de guitare. Cliquez « Obtenir les samples » (gratuit, CC0, "
 "Stutter" = "Bégaiement"

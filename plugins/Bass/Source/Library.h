@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../Shared/Simple/SampleLibrary.h"
+#include "../../Shared/Simple/Soft.h"
 
 // Bass sample libraries: the catalog (all CC0) and the folder; reading and downloading are in Shared/Simple/SampleLibrary.h
 namespace db
@@ -23,5 +24,20 @@ inline const std::vector<CatalogEntry>& catalog()
 inline juce::File defaultLibrariesRoot()
 {
     return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Redwing").getChildFile ("Bass").getChildFile ("Libraries");
+}
+
+// The rest of what tells this sampler apart (Shared/Simple/Sampler*)
+namespace spec
+{
+inline constexpr const char* name = "Bass";
+inline constexpr const char* librariesVariable = "DAW_BASS_LIBRARIES";
+inline constexpr bool pedal = false, loops = false;
+inline constexpr const char* title = "BASS";
+inline constexpr const char* code = "BS-01";
+inline const juce::Colour accent = soft::green;
+inline constexpr const char* folderTitle = "Folder for the bass libraries";
+inline constexpr const char* catalogTitle = "Free bass libraries (CC0), downloaded from GitHub";
+inline constexpr const char* noLibraries = "No bass libraries yet. Press \"Get samples\" (free, CC0), or put them in ";
+inline constexpr const char* credits = "LIBRARIES: KARORYFER LECOLDS, D. SMOLKEN (CC0, SFZINSTRUMENTS.GITHUB.IO)";
 }
 }
