@@ -51,4 +51,5 @@ jobs:
             -Dsonar.organization=igorbannicov
             -Dsonar.projectKey=igorbannicov_redwing
             -Dsonar.sources=Source,plugins,tools
+            -Dsonar.exclusions=plugins/NAM/**,plugins/libs/**
             -Dsonar.cfamily.compile-commands=build-ninja/compile_commands.json
