@@ -15,9 +15,12 @@ public:
     {
         const float oldL = shownL, oldR = shownR;
         const bool oldClipL = clipL, oldClipR = clipR;
+        const float oldHeldL = heldL, oldHeldR = heldR;
         step (shownL, l, clipL);
         step (shownR, r, clipR);
-        if (shownL != oldL || shownR != oldR || clipL != oldClipL || clipR != oldClipR)   // a silent meter does not repaint
+        hold (heldL, ageL, shownL);
+        hold (heldR, ageR, shownR);
+        if (shownL != oldL || shownR != oldR || heldL != oldHeldL || heldR != oldHeldR || clipL != oldClipL || clipR != oldClipR)   // a silent meter does not repaint
             repaint();
     }
 
@@ -30,14 +33,14 @@ public:
         if (isVertical)
         {
             const float half = bars.getWidth() * 0.5f;
-            bar (g, bars.removeFromLeft (half).reduced (0.5f, 0.0f), shownL, clipL);
-            bar (g, bars.reduced (0.5f, 0.0f), shownR, clipR);
+            bar (g, bars.removeFromLeft (half).reduced (0.5f, 0.0f), shownL, heldL, clipL);
+            bar (g, bars.reduced (0.5f, 0.0f), shownR, heldR, clipR);
         }
         else
         {
             const float half = bars.getHeight() * 0.5f;
-            bar (g, bars.removeFromTop (half).reduced (0.0f, 0.5f), shownL, clipL);
-            bar (g, bars.reduced (0.0f, 0.5f), shownR, clipR);
+            bar (g, bars.removeFromTop (half).reduced (0.0f, 0.5f), shownL, heldL, clipL);
+            bar (g, bars.reduced (0.0f, 0.5f), shownR, heldR, clipR);
         }
     }
 
@@ -55,13 +58,35 @@ private:
             clipped = true;
     }
 
-    void bar (juce::Graphics& g, juce::Rectangle<float> r, float level, bool clipped) const
+    // The loudest of the last second or so stays as a thin line, then falls
+    static void hold (float& held, int& age, float shown)
+    {
+        if (shown >= held)
+        {
+            held = shown;
+            age = 0;
+        }
+        else if (++age > 30)
+            held = juce::jmax (shown, held - 0.02f);
+    }
+
+    void bar (juce::Graphics& g, juce::Rectangle<float> r, float level, float held, bool clipped) const
     {
         using namespace theme;
-        auto lit = isVertical ? r.withTop (r.getBottom() - r.getHeight() * level) : r.withWidth (r.getWidth() * level);
-        const auto top = level > 0.88f ? red : level > 0.7f ? amber : green;
-        g.setColour (top);
-        g.fillRoundedRectangle (lit, 1.5f);
+        const auto part = [this, r] (float u) { return isVertical ? r.withTop (r.getBottom() - r.getHeight() * u)
+                                                                  : r.withWidth (r.getWidth() * u); };
+        juce::ColourGradient colours (green.darker (0.15f), r.getX(), isVertical ? r.getBottom() : r.getY(),
+                                      red, isVertical ? r.getX() : r.getRight(), r.getY(), false);
+        colours.addColour (0.65, green.brighter (0.2f));
+        colours.addColour (0.85, amber);
+        g.setGradientFill (colours);
+        g.fillRoundedRectangle (part (level), 1.5f);
+        if (held > 0.02f)
+        {
+            g.setColour (held > 0.88f ? red : held > 0.7f ? amber : green);
+            const auto line = part (held);
+            g.fillRect (isVertical ? line.withHeight (2.0f) : line.withLeft (line.getRight() - 2.0f));
+        }
         if (clipped)
         {
             g.setColour (red);
@@ -84,6 +109,8 @@ public:
 private:
     bool isVertical;
     float shownL = 0.0f, shownR = 0.0f;
+    float heldL = 0.0f, heldR = 0.0f;
+    int ageL = 0, ageR = 0;
     bool clipL = false, clipR = false;
 };
 }

@@ -842,3 +842,8 @@ countries: es mx ar
 "TENOR" = "TENOR"
 "ALTO" = "CONTRALTO"
 "SOPRANO" = "SOPRANO"
+"Devices" = "Dispositivos"
+"Your plugin folders" = "Tus carpetas de plugins"
+"The standard VST3 folders are always scanned too" = "Las carpetas VST3 estándar se analizan siempre"
+"Look and language" = "Aspecto e idioma"
+"Extras" = "Extras"

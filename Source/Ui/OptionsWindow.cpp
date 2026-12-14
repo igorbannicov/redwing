@@ -2,9 +2,7 @@
 #include "Core/Language.h"
 #include "Theme.h"
 #include <juce_audio_utils/juce_audio_utils.h>
-#if JUCE_WINDOWS
- #include <BinaryData.h>
-#endif
+#include <BinaryData.h>
 
 namespace daw
 {
@@ -12,12 +10,33 @@ using namespace theme;
 
 namespace
 {
+// Text painted rather than put in labels, so that it follows the theme when that changes
+void write (juce::Graphics& g, const juce::String& text, juce::Rectangle<int> r, float size, juce::Colour colour,
+            bool bold = false, juce::Justification just = juce::Justification::centredLeft, int lines = 1)
+{
+    g.setColour (colour);
+    g.setFont (font (size, bold));
+    g.drawFittedText (text, r, just, lines, 1.0f);
+}
+
+// A group of settings: a card with a coloured mark before its name
+void card (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& title, juce::Colour accent)
+{
+    if (r.isEmpty())
+        return;
+    raised (g, r.toFloat(), 8.0f);
+    g.setColour (accent);
+    g.fillRoundedRectangle ((float) r.getX() + 14.0f, (float) r.getY() + 13.0f, 4.0f, 16.0f, 2.0f);
+    write (g, title, { r.getX() + 26, r.getY() + 10, r.getWidth() - 40, 22 }, 15.0f, ink, true);
+}
+
 // A list of strings drawn in the soft style
 struct StringList : juce::ListBoxModel
 {
     std::function<int()> count;
     std::function<juce::String (int)> text;
     std::function<void()> onSelect;
+    std::function<void (int, juce::Graphics&, int, int)> paint;   // instead of the text
 
     int getNumRows() override { return count(); }
     void paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected) override
@@ -27,8 +46,10 @@ struct StringList : juce::ListBoxModel
         if (selected)
         {
             g.setColour (orange.withAlpha (0.2f));
-            g.fillRect (0, 0, w, h);
+            g.fillRoundedRectangle (0.0f, 1.0f, (float) w, (float) h - 2.0f, 6.0f);
         }
+        if (paint)
+            return paint (row, g, w, h);
         g.setColour (ink);
         g.setFont (font (13.5f));
         g.drawText (text (row), 8, 0, w - 12, h, juce::Justification::centredLeft, true);
@@ -55,9 +76,11 @@ public:
         addAndMakeVisible (note);
 #endif
     }
+    void paint (juce::Graphics& g) override { card (g, getLocalBounds().reduced (12), TRANS ("Devices"), orange); }
+
     void resized() override
     {
-        auto r = getLocalBounds().reduced (12);
+        auto r = getLocalBounds().reduced (24).withTrimmedTop (28);
 #if JUCE_WINDOWS
         auto foot = r.removeFromBottom (48);
         asio.setBounds (foot.removeFromLeft (52));
@@ -79,10 +102,6 @@ class PluginsPage : public juce::Component, private juce::ChangeListener
 public:
     explicit PluginsPage (AppState& a) : app (a)
     {
-        caption.setText (TRANS ("Plugin folders (the standard VST3 folders are always scanned too)"), juce::dontSendNotification);
-        caption.setFont (font (13.0f, true));
-        addAndMakeVisible (caption);
-
         folderModel.count = [this] { return app.pluginFolders.size(); };
         folderModel.text = [this] (int i) { return app.pluginFolders[i]; };
         folders.setModel (&folderModel);
@@ -114,7 +133,7 @@ public:
                 folders.repaint();
             }
         };
-        scan.setColour (juce::TextButton::buttonColourId, orange.withAlpha (0.25f));
+        scan.setToggleState (true, juce::dontSendNotification);   // the main thing to press here: filled with the accent
         scan.onClick = [this]
         {
             status.setText (app.scanPlugins(), juce::dontSendNotification);
@@ -130,21 +149,31 @@ public:
             addAndMakeVisible (*b);
 
         pluginModel.count = [this] { return types.size(); };
-        pluginModel.text = [this] (int i)
+        pluginModel.paint = [this] (int i, juce::Graphics& g, int w, int h)
         {
             auto& d = types.getReference (i);
-            return d.name + "   -   " + (d.manufacturerName.isEmpty() ? juce::String (TRANS ("unknown")) : d.manufacturerName) + "   -   "
-                   + d.pluginFormatName + (d.isInstrument ? TRANS ("   -   instrument") : "");
+            const auto colour = d.isInstrument ? violet : teal;
+            g.setColour (colour);
+            g.fillEllipse (8.0f, (float) h * 0.5f - 4.0f, 8.0f, 8.0f);
+            write (g, d.name, { 26, 0, w / 2, h }, 13.5f, ink, true);
+            write (g, d.manufacturerName.isEmpty() ? juce::String (TRANS ("unknown")) : d.manufacturerName, { w / 2 + 30, 0, w / 2 - 140, h }, 12.5f, inkDim);
+            if (d.isInstrument)
+            {
+                const juce::Rectangle<int> badge (w - 100, h / 2 - 9, 90, 18);
+                g.setColour (colour.withAlpha (0.18f));
+                g.fillRoundedRectangle (badge.toFloat(), 9.0f);
+                write (g, TRANS ("instrument"), badge, 11.5f, dark ? colour.brighter (0.4f) : colour.darker (0.3f), true, juce::Justification::centred);
+            }
         };
         plugins.setModel (&pluginModel);
-        plugins.setRowHeight (24);
+        plugins.setRowHeight (28);
         addAndMakeVisible (plugins);
 
         status.setFont (font (13.0f));
         status.setJustificationType (juce::Justification::centredLeft);
         addAndMakeVisible (status);
-        addAndMakeVisible (listCaption);
-        listCaption.setFont (font (13.0f, true));
+        folders.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
+        plugins.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
 
         app.knownPlugins.addChangeListener (this);
         refresh();
@@ -154,24 +183,32 @@ public:
 
     ~PluginsPage() override { app.knownPlugins.removeChangeListener (this); }
 
+    void paint (juce::Graphics& g) override
+    {
+        card (g, foldersCard, TRANS ("Your plugin folders"), violet);
+        write (g, TRANS ("The standard VST3 folders are always scanned too"), foldersCard.reduced (14, 0).withTrimmedTop (32).withHeight (18), 12.0f, inkDim);
+        card (g, listCard, TRANS ("Plugins found: ") + juce::String (types.size()), teal);
+    }
+
     void resized() override
     {
         auto r = getLocalBounds().reduced (12);
-        caption.setBounds (r.removeFromTop (22));
-        folders.setBounds (r.removeFromTop (100));
-        r.removeFromTop (8);
-        auto row = r.removeFromTop (30);
-        addFolder.setBounds (row.removeFromLeft (120));
+        foldersCard = r.removeFromTop (190);
+        r.removeFromTop (12);
+        listCard = r;
+        auto top = foldersCard.reduced (14).withTrimmedTop (42);
+        auto row = top.removeFromBottom (30);
+        folders.setBounds (top.withTrimmedBottom (8));
+        addFolder.setBounds (row.removeFromLeft (130));
         row.removeFromLeft (8);
-        removeFolder.setBounds (row.removeFromLeft (120));
-        scan.setBounds (row.removeFromRight (170));
-        r.removeFromTop (10);
-        listCaption.setBounds (r.removeFromTop (22));
-        auto bottom = r.removeFromBottom (30);
+        removeFolder.setBounds (row.removeFromLeft (110));
+        scan.setBounds (row.removeFromRight (180));
+        auto list = listCard.reduced (14).withTrimmedTop (26);
+        auto bottom = list.removeFromBottom (30);
         clear.setBounds (bottom.removeFromRight (120));
         status.setBounds (bottom);
-        r.removeFromBottom (6);
-        plugins.setBounds (r);
+        list.removeFromBottom (6);
+        plugins.setBounds (list);
     }
 
 private:
@@ -181,13 +218,14 @@ private:
     {
         types = app.knownPlugins.getTypes();
         std::sort (types.begin(), types.end(), [] (auto& a, auto& b) { return a.name.compareIgnoreCase (b.name) < 0; });
-        listCaption.setText (TRANS ("Plugins found: ") + juce::String (types.size()), juce::dontSendNotification);
+        repaint();
         plugins.updateContent();
         plugins.repaint();
     }
 
     AppState& app;
-    juce::Label caption, status, listCaption;
+    juce::Label status;
+    juce::Rectangle<int> foldersCard, listCard;
     StringList folderModel, pluginModel;
     juce::ListBox folders, plugins;
     juce::TextButton addFolder { TRANS ("Add folder...") }, removeFolder { TRANS ("Remove") }, scan { TRANS ("Scan for plugins") }, clear { TRANS ("Clear list") };
@@ -288,11 +326,9 @@ class ShortcutsPage : public juce::Component, private juce::ListBoxModel
 public:
     explicit ShortcutsPage (AppState& a) : app (a)
     {
-        hint.setText (TRANS ("Select an action, then press Set. The defaults follow Reaper."), juce::dontSendNotification);
-        hint.setFont (font (13.0f));
-        addAndMakeVisible (hint);
         list.setModel (this);
-        list.setRowHeight (26);
+        list.setRowHeight (30);
+        list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
         addAndMakeVisible (list);
 
         set.onClick = [this] { capture(); };
@@ -321,19 +357,24 @@ public:
             addAndMakeVisible (*b);
     }
 
+    void paint (juce::Graphics& g) override
+    {
+        const auto r = getLocalBounds().reduced (12);
+        card (g, r, TRANS ("Select an action, then press Set. The defaults follow Reaper."), teal);
+    }
+
     void resized() override
     {
-        auto r = getLocalBounds().reduced (12);
-        hint.setBounds (r.removeFromTop (22));
-        auto row = r.removeFromBottom (34);
+        auto r = getLocalBounds().reduced (26).withTrimmedTop (26);
+        auto row = r.removeFromBottom (32);
         r.removeFromBottom (8);
         list.setBounds (r);
-        set.setBounds (row.removeFromLeft (110));
+        set.setBounds (row.removeFromLeft (90));
         row.removeFromLeft (8);
-        clear.setBounds (row.removeFromLeft (110));
+        clear.setBounds (row.removeFromLeft (120));
         row.removeFromLeft (8);
-        reset.setBounds (row.removeFromLeft (150));
-        resetAll.setBounds (row.removeFromRight (170));
+        reset.setBounds (row.removeFromLeft (130));
+        resetAll.setBounds (row.removeFromRight (180));
     }
 
 private:
@@ -372,80 +413,157 @@ private:
         if (isSelected)
         {
             g.setColour (orange.withAlpha (0.2f));
-            g.fillRect (0, 0, w, h);
+            g.fillRoundedRectangle (0.0f, 1.0f, (float) w, (float) h - 2.0f, 6.0f);
         }
-        g.setColour (inkDim);
-        g.setFont (font (12.0f));
-        g.drawText (info.category, 10, 0, 90, h, juce::Justification::centredLeft, true);
-        g.setColour (ink);
-        g.setFont (font (13.5f));
-        g.drawText (info.name, 104, 0, w / 2 - 80, h, juce::Justification::centredLeft, true);
-        const auto keys = app.shortcuts.describe (info.command);
-        g.setColour (keys.isEmpty() ? inkDim : ink);
-        g.setFont (mono (13.0f, true));
-        g.drawText (keys.isEmpty() ? "-" : keys, w / 2 + 40, 0, w / 2 - 50, h, juce::Justification::centredLeft, true);
+        // one colour for a category, always the same
+        const juce::Colour accents[] { orange, violet, teal, blue, pink, green };
+        const auto colour = accents[(size_t) juce::String (info.category).hashCode() % std::size (accents)];
+        g.setColour (colour);
+        g.fillEllipse (8.0f, (float) h * 0.5f - 3.5f, 7.0f, 7.0f);
+        write (g, TRANS (juce::String (info.category)), { 22, 0, 90, h }, 12.0f, inkDim);
+        write (g, info.name, { 118, 0, w / 2 - 70, h }, 13.5f, ink);
+
+        // each key of the command on its own cap
+        float x = (float) w * 0.5f + 56.0f;
+        g.setFont (mono (12.5f, true));
+        for (auto& k : app.shortcuts.keysFor (info.command))
+        {
+            const auto text = Shortcuts::describe (k);
+            const float width = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text) + 18.0f;
+            const juce::Rectangle<float> cap (x, (float) h * 0.5f - 11.0f, width, 21.0f);
+            g.setColour (shade.withAlpha (0.18f));
+            g.fillRoundedRectangle (cap.translated (0.0f, 2.0f), 5.0f);
+            g.setGradientFill (juce::ColourGradient::vertical (cardTop, cap.getY(), cardBottom, cap.getBottom()));
+            g.fillRoundedRectangle (cap, 5.0f);
+            g.setColour (groove);
+            g.drawRoundedRectangle (cap, 5.0f, 1.0f);
+            g.setColour (ink);
+            g.drawText (text, cap, juce::Justification::centred, false);
+            x += width + 6.0f;
+        }
     }
 
     void listBoxItemDoubleClicked (int, const juce::MouseEvent&) override { capture(); }
 
     AppState& app;
-    juce::Label hint;
     juce::ListBox list;
     juce::TextButton set { TRANS ("Set...") }, clear { TRANS ("Remove keys") }, reset { TRANS ("Back to default") }, resetAll { TRANS ("Reset all to defaults") };
+};
+
+// The three looks as small pictures of the window: light, dark, or whatever the desktop uses
+class ThemeTiles : public juce::Component
+{
+public:
+    explicit ThemeTiles (AppState& a) : app (a) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+
+    void paint (juce::Graphics& g) override
+    {
+        const char* names[] { "Light", "Dark", "Follow the system theme" };
+        for (int i = 0; i < 3; ++i)
+        {
+            auto r = tile (i);
+            const auto label = r.removeFromBottom (22.0f);
+            const bool on = (int) theme::mode == i;
+            if (on)
+            {
+                g.setColour (orange.withAlpha (0.28f));
+                g.fillRoundedRectangle (r.expanded (4.0f), 11.0f);
+            }
+            picture (g, r, i == 1);
+            if (i == 2)   // half light, half dark
+            {
+                juce::Graphics::ScopedSaveState state (g);
+                juce::Path half;
+                half.addTriangle (r.getRight(), r.getY(), r.getRight(), r.getBottom(), r.getX(), r.getBottom());
+                g.reduceClipRegion (half);
+                picture (g, r, true);
+            }
+            g.setColour (on ? orange : groove);
+            g.drawRoundedRectangle (r, 8.0f, on ? 2.5f : 1.0f);
+            write (g, TRANS (juce::String (names[i])), label.toNearestInt(), 12.5f, on ? ink : inkDim, on, juce::Justification::centred);
+        }
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        for (int i = 0; i < 3; ++i)
+            if (tile (i).contains (e.position) && app.setThemeMode)
+                app.setThemeMode (i);
+    }
+
+private:
+    juce::Rectangle<float> tile (int i) const
+    {
+        const float w = ((float) getWidth() - 36.0f) / 3.0f;
+        return { 4.0f + (float) i * (w + 14.0f), 4.0f, w, (float) getHeight() - 6.0f };
+    }
+
+    // a window in miniature: a bar, three tracks with a clip each
+    static void picture (juce::Graphics& g, juce::Rectangle<float> r, bool night)
+    {
+        g.setColour (juce::Colour (night ? 0xff2a2a2a : 0xffeef2f8));
+        g.fillRoundedRectangle (r, 8.0f);
+        auto in = r.reduced (8.0f);
+        g.setColour (juce::Colour (night ? 0xff444444 : 0xffd3dae8));
+        g.fillRoundedRectangle (in.removeFromTop (9.0f), 3.0f);
+        const juce::Colour clips[] { orange, violet, teal };
+        const float h = (in.getHeight() - 6.0f) / 3.0f;
+        for (int i = 0; i < 3; ++i)
+        {
+            in.removeFromTop (3.0f);
+            const auto lane = in.removeFromTop (h - 1.0f);
+            g.setColour (clips[i]);
+            g.fillRoundedRectangle (lane.withTrimmedLeft (lane.getWidth() * (0.1f + 0.15f * (float) i)).withTrimmedRight (lane.getWidth() * (0.3f - 0.12f * (float) i)), 3.0f);
+        }
+    }
+
+    AppState& app;
+};
+
+// A row of values to pick one of
+class Choices : public juce::Component
+{
+public:
+    std::vector<int> values;
+    int value = 0;
+    std::function<void (int)> onChange;
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto all = getLocalBounds().toFloat();
+        inset (g, all, 7.0f);
+        const float w = all.getWidth() / (float) values.size();
+        for (size_t i = 0; i < values.size(); ++i)
+        {
+            const auto r = juce::Rectangle<float> ((float) i * w, 0.0f, w, all.getHeight()).reduced (2.5f);
+            const bool on = values[i] == value;
+            if (on)
+            {
+                g.setGradientFill (juce::ColourGradient::vertical (blue.brighter (0.15f), r.getY(), blue.darker (0.1f), r.getBottom()));
+                g.fillRoundedRectangle (r, 5.0f);
+            }
+            write (g, juce::String (values[i]), r.toNearestInt(), 12.5f, on ? juce::Colours::white : ink, on, juce::Justification::centred);
+        }
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! getLocalBounds().contains (e.getPosition()))
+            return;
+        value = values[(size_t) juce::jlimit (0, (int) values.size() - 1, e.x * (int) values.size() / juce::jmax (1, getWidth()))];
+        repaint();
+        if (onChange)
+            onChange (value);
+    }
 };
 
 class GeneralPage : public juce::Component
 {
 public:
-    explicit GeneralPage (AppState& a) : app (a)
+    explicit GeneralPage (AppState& a) : app (a), tiles (a)
     {
-        for (auto* l : { &rootCaption, &rootPath, &ffmpegText })
-        {
-            l->setFont (font (13.5f));
-            addAndMakeVisible (*l);
-        }
-        rootCaption.setFont (font (13.5f, true));
-        rootCaption.setText (TRANS ("New sessions are created in"), juce::dontSendNotification);
-        rootPath.setText (Project::sessionsRoot().getFullPathName(), juce::dontSendNotification);
-        change.onClick = [this]
-        {
-            chooser = std::make_shared<juce::FileChooser> (TRANS ("Folder for new sessions"), Project::sessionsRoot());
-            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this] (const juce::FileChooser& c)
-            {
-                if (c.getResult().isDirectory())
-                {
-                    Project::sessionsRoot() = c.getResult();
-                    app.saveSessionsRoot();
-                    rootPath.setText (c.getResult().getFullPathName(), juce::dontSendNotification);
-                }
-            });
-        };
-        addAndMakeVisible (change);
+        addAndMakeVisible (tiles);
 
-        const auto ffmpeg = findFfmpeg();
-        ffmpegText.setText (ffmpeg == juce::File() ? TRANS ("MP3 export: ffmpeg is not installed (winget install Gyan.FFmpeg), WAV export works")
-                                                   : TRANS ("MP3 export: ready (ffmpeg found at ") + ffmpeg.getFullPathName() + ")",
-                            juce::dontSendNotification);
-        ffmpegText.setJustificationType (juce::Justification::topLeft);
-
-        apiText.setFont (font (13.0f));
-        apiText.setColour (juce::Label::textColourId, inkDim);
-        apiText.setJustificationType (juce::Justification::topLeft);
-        addAndMakeVisible (apiText);
-        apiToggle.setToggleState (app.remoteControlPort && app.remoteControlPort() > 0, juce::dontSendNotification);
-        apiToggle.onClick = [this]
-        {
-            if (app.setRemoteControl)
-                if (auto error = app.setRemoteControl (apiToggle.getToggleState()); error.isNotEmpty())
-                    apiToggle.setToggleState (false, juce::dontSendNotification);
-            showApiState();
-        };
-        addAndMakeVisible (apiToggle);
-        showApiState();
-
-        languageCaption.setFont (font (13.5f, true));
-        languageCaption.setText (TRANS ("Language"), juce::dontSendNotification);
-        addAndMakeVisible (languageCaption);
         languageBox.addItem (TRANS ("As the system"), 1);
         const auto names = language::names();
         for (int i = 0; i < names.size(); ++i)
@@ -456,124 +574,272 @@ public:
         languageBox.onChange = [this]
         {
             language::choose (language::codes()[languageBox.getSelectedId() - 2]);   // TRANS ("As the system") gives an empty code
-            languageNote.setText (TRANS ("The language will change after the program is restarted."), juce::dontSendNotification);
+            languageChanged = true;
+            repaint();
         };
         addAndMakeVisible (languageBox);
-        languageNote.setFont (font (13.0f));
-        languageNote.setColour (juce::Label::textColourId, inkDim);
-        addAndMakeVisible (languageNote);
 
-        themeCaption.setFont (font (13.5f, true));
-        themeCaption.setText (TRANS ("Theme"), juce::dontSendNotification);
-        addAndMakeVisible (themeCaption);
-        themeBox.addItem (TRANS ("Follow the system theme"), 3);
-        themeBox.addItem (TRANS ("Light"), 1);
-        themeBox.addItem (TRANS ("Dark"), 2);
-        themeBox.setSelectedId (theme::mode == theme::Mode::system ? 3 : theme::mode == theme::Mode::dark ? 2 : 1, juce::dontSendNotification);
-        themeBox.onChange = [this]
+        change.onClick = [this]
         {
-            if (app.setThemeMode)
-                app.setThemeMode (themeBox.getSelectedId() == 3 ? 2 : themeBox.getSelectedId() - 1);
+            chooser = std::make_shared<juce::FileChooser> (TRANS ("Folder for new sessions"), Project::sessionsRoot());
+            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this] (const juce::FileChooser& c)
+            {
+                if (c.getResult().isDirectory())
+                {
+                    Project::sessionsRoot() = c.getResult();
+                    app.saveSessionsRoot();
+                    repaint();
+                }
+            });
         };
-        addAndMakeVisible (themeBox);
+        addAndMakeVisible (change);
 
-        sessionsCaption.setFont (font (13.5f, true));
-        sessionsCaption.setText (TRANS ("Sessions"), juce::dontSendNotification);
-        addAndMakeVisible (sessionsCaption);
-        struct Choice { const char* key; juce::String label; std::vector<int> values; };
-        const Choice choices[] = {
+        const SessionRow rows[] = {
             { "backupMinutes", TRANS ("Backup at most every (minutes)"), { 1, 5, 15, 60 } },
             { "backupsKept", TRANS ("Backups kept"), { 10, 20, 40, 100 } },
             { "autosaveSeconds", TRANS ("Autosave after a change (seconds)"), { 3, 10, 30, 60, 300 } },
             { "undoDepth", TRANS ("Undo steps kept"), { 20, 50, 100, 200, 500 } },
         };
-        for (size_t i = 0; i < std::size (choices); ++i)
+        for (size_t i = 0; i < std::size (rows); ++i)
         {
-            auto& row = sessionRows[i];
-            row.key = choices[i].key;
-            row.label.setFont (font (13.5f));
-            row.label.setText (choices[i].label, juce::dontSendNotification);
-            addAndMakeVisible (row.label);
-            for (const int v : choices[i].values)
-                row.box.addItem (juce::String (v), v);
-            const int now = app.sessionOption (row.key);
-            if (row.box.indexOfItemId (now) < 0)
-                row.box.addItem (juce::String (now), now);   // a value written into the settings by hand
-            row.box.setSelectedId (now, juce::dontSendNotification);
-            row.box.onChange = [this, &row] { app.setSessionOption (row.key, row.box.getSelectedId()); };
-            addAndMakeVisible (row.box);
+            const juce::String key (rows[i].key);
+            labels[i] = rows[i].label;
+            auto& box = choices[i];
+            box.values = rows[i].values;
+            box.value = app.sessionOption (key);
+            if (std::find (box.values.begin(), box.values.end(), box.value) == box.values.end())   // written into the settings by hand
+                box.values.insert (std::upper_bound (box.values.begin(), box.values.end(), box.value), box.value);
+            box.onChange = [this, key] (int v) { app.setSessionOption (key, v); };
+            addAndMakeVisible (box);
         }
         openLast.setToggleState (app.sessionOption ("openLastSession") != 0, juce::dontSendNotification);
         openLast.onClick = [this] { app.setSessionOption ("openLastSession", openLast.getToggleState() ? 1 : 0); };
         addAndMakeVisible (openLast);
+
+        ffmpeg = findFfmpeg();
+
+        apiToggle.setToggleState (app.remoteControlPort && app.remoteControlPort() > 0, juce::dontSendNotification);
+        apiToggle.onClick = [this]
+        {
+            if (app.setRemoteControl)
+                if (auto error = app.setRemoteControl (apiToggle.getToggleState()); error.isNotEmpty())
+                    apiToggle.setToggleState (false, juce::dontSendNotification);
+            repaint();
+        };
+        addAndMakeVisible (apiToggle);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        card (g, lookCard, TRANS ("Look and language"), orange);
+        write (g, TRANS ("Language"), languageBox.getBounds().withX (lookCard.getX() + 16).withWidth (120), 13.5f, ink);
+        if (languageChanged)
+            write (g, TRANS ("The language will change after the program is restarted."),
+                   { languageBox.getRight() + 12, languageBox.getY(), lookCard.getRight() - languageBox.getRight() - 24, languageBox.getHeight() }, 12.0f, inkDim, false,
+                   juce::Justification::centredLeft, 2);
+
+        card (g, sessionCard, TRANS ("Sessions"), blue);
+        const auto inner = sessionCard.reduced (16, 0);
+        write (g, TRANS ("New sessions are created in"), inner.withY (sessionCard.getY() + 36).withHeight (18), 12.0f, inkDim);
+        write (g, Project::sessionsRoot().getFullPathName(), { inner.getX(), change.getY(), inner.getWidth() - 120, change.getHeight() }, 13.5f, ink, true);
+        for (int i = 0; i < 4; ++i)
+            write (g, labels[i], { inner.getX(), choices[i].getY(), choices[i].getX() - inner.getX() - 8, choices[i].getHeight() }, 13.0f, ink, false,
+                   juce::Justification::centredLeft, 2);
+
+        card (g, extraCard, TRANS ("Extras"), teal);
+        const bool ready = ffmpeg != juce::File();
+        const int y = extraCard.getY() + 36;
+        g.setColour (ready ? green : amber);
+        g.fillEllipse ((float) extraCard.getX() + 17.0f, (float) y + 5.0f, 9.0f, 9.0f);
+        write (g, ready ? TRANS ("MP3 export: ready (ffmpeg found at ") + ffmpeg.getFullPathName() + ")"
+                        : TRANS ("MP3 export: ffmpeg is not installed (winget install Gyan.FFmpeg), WAV export works"),
+               { extraCard.getX() + 34, y, extraCard.getWidth() - 48, 20 }, 13.0f, ink);
+        const int port = app.remoteControlPort ? app.remoteControlPort() : 0;
+        write (g, port > 0 ? TRANS ("Listening on 127.0.0.1:") + juce::String (port) + TRANS (" (the port and the secret are in api.json in the settings folder). Off again after Redwing restarts.")
+                           : TRANS ("Lets tools such as Claude drive Redwing (local only). Off by default."),
+               { extraCard.getX() + 16, apiToggle.getBottom() + 2, extraCard.getWidth() - 32, 32 }, 12.0f, inkDim, false, juce::Justification::topLeft, 2);
     }
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (16);
-        rootCaption.setBounds (r.removeFromTop (24));
-        auto row = r.removeFromTop (32);
-        change.setBounds (row.removeFromRight (110));
-        row.removeFromRight (8);
-        rootPath.setBounds (row);
-        r.removeFromTop (24);
-        ffmpegText.setBounds (r.removeFromTop (48));
-        r.removeFromTop (16);
-        apiToggle.setBounds (r.removeFromTop (28));
-        apiText.setBounds (r.removeFromTop (40));
-        r.removeFromTop (16);
-        languageCaption.setBounds (r.removeFromTop (24));
-        languageBox.setBounds (r.removeFromTop (28).removeFromLeft (220));
-        languageNote.setBounds (r.removeFromTop (24));
-        r.removeFromTop (16);
-        themeCaption.setBounds (r.removeFromTop (24));
-        themeBox.setBounds (r.removeFromTop (28).removeFromLeft (220));
-        r.removeFromTop (16);
-        sessionsCaption.setBounds (r.removeFromTop (24));
-        for (auto& row : sessionRows)
+        auto r = getLocalBounds().reduced (12);
+        lookCard = r.removeFromTop (196);
+        r.removeFromTop (10);
+        sessionCard = r.removeFromTop (290);
+        r.removeFromTop (10);
+        extraCard = r.removeFromTop (132);
+
+        auto look = lookCard.reduced (14).withTrimmedTop (24);
+        tiles.setBounds (look.removeFromTop (106));
+        look.removeFromTop (6);
+        languageBox.setBounds (look.removeFromTop (28).withTrimmedLeft (122).removeFromLeft (200));
+
+        auto s = sessionCard.reduced (16, 0).withTrimmedTop (54);
+        change.setBounds (s.removeFromTop (28).removeFromRight (110));
+        s.removeFromTop (8);
+        for (auto& box : choices)
         {
-            auto line = r.removeFromTop (28);
-            row.label.setBounds (line.removeFromLeft (300));
-            row.box.setBounds (line.removeFromLeft (100));
-            r.removeFromTop (6);
+            box.setBounds (s.removeFromTop (28).removeFromRight (290));
+            s.removeFromTop (6);
         }
-        openLast.setBounds (r.removeFromTop (28));
+        openLast.setBounds (s.removeFromTop (28));
+
+        apiToggle.setBounds (extraCard.reduced (14, 0).withTrimmedTop (62).withHeight (28));
     }
 
 private:
-    void showApiState()
-    {
-        const int port = app.remoteControlPort ? app.remoteControlPort() : 0;
-        apiText.setText (port > 0 ? TRANS ("Listening on 127.0.0.1:") + juce::String (port) + TRANS (" (the port and the secret are in api.json in the settings folder). Off again after Redwing restarts.")
-                                  : TRANS ("Lets tools such as Claude drive Redwing (local only). Off by default."),
-                         juce::dontSendNotification);
-    }
-
+    struct SessionRow { const char* key; juce::String label; std::vector<int> values; };
     AppState& app;
-    juce::Label rootCaption, rootPath, ffmpegText, apiText, languageCaption, languageNote, themeCaption;
-    juce::ComboBox languageBox, themeBox;
-    juce::Label sessionsCaption;
-    struct SessionRow { juce::String key; juce::Label label; juce::ComboBox box; };
-    SessionRow sessionRows[4];
+    ThemeTiles tiles;
+    Choices choices[4];
+    juce::String labels[4];
+    juce::ComboBox languageBox;
     juce::ToggleButton openLast { TRANS ("Open the last session at start") };
     juce::ToggleButton apiToggle { TRANS ("Remote control (API)") };
     juce::TextButton change { TRANS ("Change...") };
+    juce::Rectangle<int> lookCard, sessionCard, extraCard;
+    juce::File ffmpeg;
+    bool languageChanged = false;
     std::shared_ptr<juce::FileChooser> chooser;
 };
 
-class OptionsContent : public juce::TabbedComponent
+// The window: the sections down the left side, each with its icon and colour; the chosen page beside them
+class OptionsContent : public juce::Component
 {
 public:
-    explicit OptionsContent (AppState& a) : juce::TabbedComponent (juce::TabbedButtonBar::TabsAtTop)
+    explicit OptionsContent (AppState& a)
     {
-        setTabBarDepth (26);   // JUCE sizes the tab text from this: 26 gives the 13 of the labels
-        setOutline (0);
-        addTab (TRANS ("Audio and MIDI"), bodyTop, new AudioPage (a), true);
-        addTab (TRANS ("Plugins"), bodyTop, new PluginsPage (a), true);
-        addTab (TRANS ("Shortcuts"), bodyTop, new ShortcutsPage (a), true);
-        addTab (TRANS ("General"), bodyTop, new GeneralPage (a), true);
-        setSize (700, 690);
+        pages[0] = std::make_unique<AudioPage> (a);
+        pages[1] = std::make_unique<PluginsPage> (a);
+        pages[2] = std::make_unique<ShortcutsPage> (a);
+        pages[3] = std::make_unique<GeneralPage> (a);
+        for (auto& p : pages)
+            addChildComponent (*p);
+        setSize (sideWidth + 600, 690);
+        show (0);
     }
+
+    void show (int page)
+    {
+        current = juce::jlimit (0, 3, page);
+        for (int i = 0; i < 4; ++i)
+            pages[i]->setVisible (i == current);
+        repaint();
+    }
+
+    void resized() override
+    {
+        for (auto& p : pages)
+            p->setBounds (getLocalBounds().withTrimmedLeft (sideWidth));
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        body (g, getLocalBounds());
+        const juce::String names[] { TRANS ("Audio and MIDI"), TRANS ("Plugins"), TRANS ("Shortcuts"), TRANS ("General") };
+        for (int i = 0; i < 4; ++i)
+        {
+            const auto r = item (i).toFloat();
+            const auto accent = colourOf (i);
+            const bool on = i == current;
+            if (on || i == hovered)
+            {
+                g.setColour (accent.withAlpha (on ? 0.2f : 0.09f));
+                g.fillRoundedRectangle (r, 9.0f);
+            }
+            if (on)
+            {
+                g.setColour (accent);
+                g.fillRoundedRectangle (r.getX(), r.getY() + 9.0f, 4.0f, r.getHeight() - 18.0f, 2.0f);
+            }
+            const auto badge = juce::Rectangle<float> (32.0f, 32.0f).withCentre ({ r.getX() + 30.0f, r.getCentreY() });
+            g.setGradientFill (juce::ColourGradient::vertical (accent.brighter (0.2f), badge.getY(), accent.darker (0.12f), badge.getBottom()));
+            g.fillRoundedRectangle (badge, 9.0f);
+            icon (g, i, badge.getCentre());
+            write (g, names[i], r.toNearestInt().withTrimmedLeft (54), 13.5f, on ? ink : inkDim, on, juce::Justification::centredLeft, 2);
+        }
+        const auto mark = juce::ImageCache::getFromMemory (dark ? BinaryData::markdark_png : BinaryData::marklight_png,
+                                                           dark ? BinaryData::markdark_pngSize : BinaryData::marklight_pngSize);
+        g.drawImage (mark, juce::Rectangle<float> (16.0f, (float) getHeight() - 62.0f, (float) sideWidth - 32.0f, 46.0f), juce::RectanglePlacement::centred);
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override { hover (at (e.getPosition())); }
+    void mouseExit (const juce::MouseEvent&) override { hover (-1); }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (const int i = at (e.getPosition()); i >= 0)
+            show (i);
+    }
+
+private:
+    static constexpr int sideWidth = 190;
+
+    static juce::Colour colourOf (int i)
+    {
+        const juce::Colour colours[] { orange, violet, teal, blue };
+        return colours[i];
+    }
+
+    juce::Rectangle<int> item (int i) const { return { 10, 12 + i * 56, sideWidth - 16, 50 }; }
+
+    int at (juce::Point<int> p) const
+    {
+        for (int i = 0; i < 4; ++i)
+            if (item (i).contains (p))
+                return i;
+        return -1;
+    }
+
+    void hover (int i)
+    {
+        setMouseCursor (i >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+        if (i != hovered)
+        {
+            hovered = i;
+            repaint();
+        }
+    }
+
+    // a speaker, a plug, a keyboard, two sliders
+    static void icon (juce::Graphics& g, int i, juce::Point<float> c)
+    {
+        g.setColour (juce::Colours::white);
+        juce::Path p;
+        if (i == 0)
+        {
+            p.addRectangle (c.x - 8.0f, c.y - 3.5f, 4.0f, 7.0f);
+            p.addTriangle (c.x - 5.0f, c.y, c.x + 2.0f, c.y - 8.0f, c.x + 2.0f, c.y + 8.0f);
+            g.fillPath (p);
+            juce::Path waves;
+            waves.addCentredArc (c.x + 2.0f, c.y, 5.0f, 5.0f, 0.0f, 0.6f, 2.5f, true);
+            waves.addCentredArc (c.x + 2.0f, c.y, 9.0f, 9.0f, 0.0f, 0.7f, 2.4f, true);
+            g.strokePath (waves, juce::PathStrokeType (1.6f));
+        }
+        else if (i == 1)
+        {
+            g.fillRoundedRectangle (c.x - 6.0f, c.y - 3.0f, 12.0f, 8.0f, 3.0f);
+            g.fillRect (c.x - 4.0f, c.y - 9.0f, 2.5f, 7.0f);
+            g.fillRect (c.x + 1.5f, c.y - 9.0f, 2.5f, 7.0f);
+            g.fillRect (c.x - 1.2f, c.y + 4.0f, 2.4f, 6.0f);
+        }
+        else if (i == 2)
+        {
+            g.drawRoundedRectangle (c.x - 10.0f, c.y - 6.5f, 20.0f, 13.0f, 3.0f, 1.6f);
+            for (int k = 0; k < 4; ++k)
+                g.fillRect (c.x - 7.0f + (float) k * 4.0f, c.y - 3.0f, 2.0f, 2.0f);
+            g.fillRect (c.x - 5.0f, c.y + 1.5f, 10.0f, 2.0f);
+        }
+        else
+            for (int k = 0; k < 3; ++k)
+            {
+                const float y = c.y - 6.0f + (float) k * 6.0f, x = c.x + (k == 1 ? 3.5f : -3.0f);
+                g.fillRect (c.x - 9.0f, y - 0.8f, 18.0f, 1.6f);
+                g.fillEllipse (x - 2.8f, y - 2.8f, 5.6f, 5.6f);
+            }
+    }
+
+    std::unique_ptr<juce::Component> pages[4];
+    int current = 0, hovered = -1;
 };
 
 juce::Component::SafePointer<juce::DialogWindow> openWindow;
@@ -589,13 +855,13 @@ void OptionsWindow::show (AppState& app, Page page)
         o.dialogBackgroundColour = bodyTop;
         o.escapeKeyTriggersCloseButton = true;
         o.useNativeTitleBar = true;
-        o.resizable = true;
+        o.resizable = false;
         openWindow = o.launchAsync();
     }
     if (openWindow != nullptr)
     {
-        if (auto* tabs = dynamic_cast<juce::TabbedComponent*> (openWindow->getContentComponent()))
-            tabs->setCurrentTabIndex ((int) page);
+        if (auto* content = dynamic_cast<OptionsContent*> (openWindow->getContentComponent()))
+            content->show ((int) page);
         openWindow->toFront (true);
     }
 }

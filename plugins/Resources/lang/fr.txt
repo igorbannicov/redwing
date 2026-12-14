@@ -842,3 +842,8 @@ countries: fr be ch ca
 "TENOR" = "TÉNOR"
 "ALTO" = "ALTO"
 "SOPRANO" = "SOPRANO"
+"Devices" = "Périphériques"
+"Your plugin folders" = "Vos dossiers de plugins"
+"The standard VST3 folders are always scanned too" = "Les dossiers VST3 standard sont toujours analysés"
+"Look and language" = "Apparence et langue"
+"Extras" = "Extras"

@@ -201,6 +201,7 @@ void TrackHeader::refresh()
     fx.payload = t->plugins.empty() ? juce::String() : pluginmenu::chainDragText (trackId);
     fx.setToggleState (! t->plugins.empty(), juce::dontSendNotification);
     fx.setColour (juce::TextButton::buttonOnColourId, t->colour);
+    vol.setColour (juce::Slider::trackColourId, t->colour);
     rec.setTooltip (TRANS ("Arm for recording. Right click: input (") + juce::String (t->input == Track::Input::midi ? TRANS ("MIDI in")
                          : t->inputStereo ? TRANS ("In ") + juce::String (t->inputChannel + 1) + "+" + juce::String (t->inputChannel + 2)
                                           : TRANS ("In ") + juce::String (t->inputChannel + 1)) + ")");
@@ -219,8 +220,12 @@ void TrackHeader::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff4a90c8).withAlpha (0.18f));
         g.fillRoundedRectangle (r, 8.0f);
     }
+    const bool chosen = app.isTrackSelected (trackId);
+    g.setGradientFill (juce::ColourGradient (t->colour.withAlpha (chosen ? 0.42f : 0.24f), r.getX(), 0.0f,
+                                             t->colour.withAlpha (chosen ? 0.12f : 0.0f), r.getX() + r.getWidth() * 0.75f, 0.0f, false));
+    g.fillRoundedRectangle (r, 7.0f);
     g.setColour (t->colour);
-    g.fillRect (r.getX(), r.getY(), 3.0f, r.getHeight());
+    g.fillRoundedRectangle (r.getX(), r.getY(), 5.0f, r.getHeight(), 2.5f);
     if (app.isTrackSelected (trackId))
     {
         g.setColour (t->colour.withAlpha (0.7f));
@@ -976,8 +981,8 @@ void TimelineView::timerCallback()
     const int x = (int) xAtTime (ph);
     if (x != lastPlayheadX)
     {
-        repaint (lastPlayheadX - 8, 0, 16, getHeight());
-        repaint (x - 8, 0, 16, getHeight());
+        repaint (lastPlayheadX - 30, 0, 38, getHeight());
+        repaint (x - 30, 0, 38, getHeight());
         lastPlayheadX = x;
     }
     if (app.engine->isRecording())   // only the take in progress changes
@@ -1301,16 +1306,28 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
     const bool sel = app.isSelected (c.id);
     const auto colour = track.colour;
     
+    const float radius = juce::jmin (6.0f, r.getWidth() * 0.5f);
+    const float band = r.getHeight() >= 34.0f ? 16.0f : 0.0f;   // the name's strip, when there is room for it
+    juce::Path shape;
+    shape.addRoundedRectangle (r, radius);
     g.setColour (cardTop);
-    g.fillRect (r);
-    g.setColour (colour.withAlpha (sel ? 0.5f : 0.36f));
-    g.fillRect (r);
+    g.fillPath (shape);
+    g.setGradientFill (juce::ColourGradient (colour.withAlpha (sel ? 0.62f : 0.46f), 0.0f, r.getY(),
+                                             colour.withAlpha (sel ? 0.36f : 0.22f), 0.0f, r.getBottom(), false));
+    g.fillPath (shape);
+    if (band > 0.0f)
+    {
+        juce::Graphics::ScopedSaveState s (g);
+        g.reduceClipRegion (shape);
+        g.setColour (dark ? colour.darker (0.25f) : colour);
+        g.fillRect (r.withHeight (band));
+    }
 
     {
         juce::Graphics::ScopedSaveState s (g);
         g.reduceClipRegion (r.toNearestInt());
 
-        auto body = r.reduced (0.0f, 3.0f);
+        auto body = r.withTrimmedTop (band).reduced (0.0f, 3.0f);
         g.setColour (ink.withAlpha (0.18f));
         g.fillRect (r.getX(), body.getCentreY(), r.getWidth(), 1.0f);   // the zero line
 
@@ -1387,7 +1404,8 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
                 }
                 const float rows = (float) juce::jmax (12, hi - lo + 1);
                 const float h = body.getHeight() / rows;
-                g.setColour (colour.darker (0.55f));
+                const auto ink2 = dark ? colour.brighter (0.6f) : colour.darker (0.55f);   // the notes, seen on either look
+                g.setColour (ink2);
                 for (auto& n : c.notes)
                 {
                     const float nx = xAtTime (c.start + n.start), nw = juce::jmax (2.0f, (float) (n.length * pps));
@@ -1395,7 +1413,7 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
                 }
                 if (c.loopLength > 0.0)   // the repeats of the pattern, and a mark where each begins
                 {
-                    g.setColour (colour.darker (0.55f).withAlpha (0.8f));
+                    g.setColour (ink2.withAlpha (0.8f));
                     for (auto& n : c.repeatedNotes())
                     {
                         const float nx = xAtTime (c.start + n.start), nw = juce::jmax (2.0f, (float) (n.length * pps));
@@ -1488,9 +1506,10 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
     {
         juce::Graphics::ScopedSaveState s (g);
         g.reduceClipRegion (r.toNearestInt());
-        g.setColour (ink.withAlpha (0.9f));
+        const auto onBand = (dark ? colour.darker (0.25f) : colour).getPerceivedBrightness() > 0.55f ? juce::Colour (0xff17202c) : juce::Colours::white;
+        g.setColour (band > 0.0f ? onBand : ink.withAlpha (0.9f));
         g.setFont (font (12.0f, true));
-        g.drawText (c.name, juce::Rectangle<float> (juce::jmax (r.getX() + (c.type == Clip::Type::audio ? 18.0f : 7.0f), (float) lanes.getX() + 5.0f), r.getY() + 2.0f, 320.0f, 16.0f),
+        g.drawText (c.name, juce::Rectangle<float> (juce::jmax (r.getX() + (c.type == Clip::Type::audio ? 18.0f : 7.0f), (float) lanes.getX() + 5.0f), r.getY() + (band > 0.0f ? 0.0f : 2.0f), 320.0f, 16.0f),
                     juce::Justification::centredLeft, false);
     }
 
@@ -1509,11 +1528,13 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
     }
 
     g.setColour (sel ? juce::Colours::white : colour.darker (0.25f).withAlpha (0.8f));
-    g.drawRect (r.reduced (0.5f), sel ? 2.0f : 1.0f);
+    g.drawRoundedRectangle (r.reduced (0.5f), radius, sel ? 2.0f : 1.0f);
     if (sel)
     {
         g.setColour (colour.darker (0.4f));
-        g.drawRoundedRectangle (r.reduced (1.5f), 5.0f, 1.0f);
+        g.drawRoundedRectangle (r.reduced (1.8f), juce::jmax (0.0f, radius - 1.5f), 1.0f);
+        g.setColour (colour.withAlpha (0.35f));
+        g.drawRoundedRectangle (r.expanded (1.5f), radius + 1.5f, 3.0f);
     }
 }
 
@@ -1718,6 +1739,12 @@ void TimelineView::paintOverChildren (juce::Graphics& g)
     const float x = xAtTime (playhead());
     if (x < (float) headerWidth || x > (float) (getWidth() - barSize))
         return;
+    if (app.engine->isPlaying())   // a short wake behind the moving line
+    {
+        g.setGradientFill (juce::ColourGradient (orange.withAlpha (0.0f), x - 26.0f, 0.0f, orange.withAlpha (0.26f), x, 0.0f, false));
+        const float left = juce::jmax ((float) headerWidth, x - 26.0f);
+        g.fillRect (left, (float) rulerHeight, x - left, (float) (getHeight() - rulerHeight - barSize));
+    }
     g.setColour (orange);
     g.fillRect (x - 0.5f, 0.0f, 2.0f, (float) (getHeight() - barSize));
     juce::Path p;

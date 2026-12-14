@@ -57,14 +57,16 @@ void setDark (bool on)
     }
 }
 
+// Corners are softened, not round: cards and displays ask for more than they get
+static float soften (float radius) { return juce::jmin (radius, 7.0f); }
+
 void shadow (juce::Graphics& g, juce::Rectangle<float> r, float radius, float size, float strength, float dy)
 {
-    return;   // flat: no shadows
     size *= 0.3f;
     strength *= 0.6f;
     dy *= 0.5f;
-    radius = 0.0f;
-    constexpr int layers = 3;
+    radius = soften (radius);
+    constexpr int layers = 2;
     for (int i = layers; i >= 1; --i)
     {
         const float pad = size * (float) i / (float) layers;
@@ -75,23 +77,23 @@ void shadow (juce::Graphics& g, juce::Rectangle<float> r, float radius, float si
 
 void fillGradient (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour top, juce::Colour bottom)
 {
-    radius = 0.0f;   // no rounded corners anywhere
+    radius = soften (radius);
     g.setGradientFill (juce::ColourGradient (top, r.getX(), r.getY(), bottom, r.getX(), r.getBottom(), false));
     g.fillRoundedRectangle (r, radius);
 }
 
 void raised (juce::Graphics& g, juce::Rectangle<float> r, float radius, float opacity)
 {
-    radius = 0.0f;
+    radius = soften (radius);
     shadow (g, r, radius, 7.0f, 0.18f * opacity, 3.0f);
     fillGradient (g, r, radius, cardTop.withMultipliedAlpha (opacity), cardBottom.withMultipliedAlpha (opacity));
-    g.setColour (groove.withMultipliedAlpha (opacity));
-    g.drawRect (r, 1.0f);
+    g.setColour (groove.withMultipliedAlpha (opacity * 0.8f));
+    g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
 }
 
 void inset (juce::Graphics& g, juce::Rectangle<float> r, float radius)
 {
-    radius = 0.0f;
+    radius = soften (radius);
     g.setColour (dark ? rgb (0xff1f1f1f) : rgb (0xffd2d9e6));
     g.fillRoundedRectangle (r, radius);
     g.setColour (dark ? rgb (0xff4a4a4a) : rgb (0xffbcc4d4));
@@ -102,7 +104,7 @@ void inset (juce::Graphics& g, juce::Rectangle<float> r, float radius)
 
 void screen (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour accent)
 {
-    radius = 0.0f;
+    radius = soften (radius);
     g.setColour (dark ? rgb (0xff4a4a4a) : rgb (0xffc2cadb));
     g.fillRoundedRectangle (r.expanded (1.0f), radius + 1.0f);
     fillGradient (g, r, radius, screenTop, screenBottom);
@@ -207,7 +209,7 @@ void SoftLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b, 
 {
     using namespace theme;
     auto r = b.getLocalBounds().toFloat().reduced (1.0f);
-    const float radius = 0.0f;
+    const float radius = 6.0f;
     const bool on = b.getToggleState();
     const auto accent = b.findColour (juce::TextButton::buttonOnColourId);
 
@@ -236,6 +238,43 @@ void SoftLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b, bo
     g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (4, 1), juce::Justification::centred, 1);
 }
 
+void SoftLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bool highlighted, bool)
+{
+    using namespace theme;
+    const bool on = b.getToggleState();
+    const float alpha = b.isEnabled() ? 1.0f : 0.45f, h = juce::jmin (18.0f, (float) b.getHeight() - 2.0f), w = h * 1.75f;
+    const juce::Rectangle<float> track (1.0f, ((float) b.getHeight() - h) * 0.5f, w, h);   // a switch
+    g.setColour ((on ? green : groove).withMultipliedAlpha (alpha));
+    g.fillRoundedRectangle (track, h * 0.5f);
+    const float knob = h - 4.0f, x = on ? track.getRight() - knob - 2.0f : track.getX() + 2.0f;
+    g.setColour (juce::Colour (0xfff8fafd).withMultipliedAlpha (alpha));
+    g.fillEllipse (x, track.getY() + 2.0f, knob, knob);
+    if (highlighted)
+    {
+        g.setColour (ink.withAlpha (0.25f));
+        g.drawRoundedRectangle (track, h * 0.5f, 1.0f);
+    }
+    g.setColour (b.findColour (juce::ToggleButton::textColourId).withMultipliedAlpha (alpha));
+    g.setFont (font (13.5f));
+    g.drawFittedText (b.getButtonText(), b.getLocalBounds().withTrimmedLeft ((int) w + 10), juce::Justification::centredLeft, 2);
+}
+
+void SoftLookAndFeel::drawComboBox (juce::Graphics& g, int w, int h, bool down, int, int, int, int, juce::ComboBox& box)
+{
+    using namespace theme;
+    const auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) w, (float) h).reduced (0.5f);
+    fillGradient (g, r, 6.0f, cardTop, cardBottom);
+    g.setColour (box.hasKeyboardFocus (true) || down ? orange : groove);
+    g.drawRoundedRectangle (r, 6.0f, 1.0f);
+    juce::Path arrow;
+    const float cx = (float) w - 14.0f, cy = (float) h * 0.5f;
+    arrow.startNewSubPath (cx - 4.0f, cy - 2.0f);
+    arrow.lineTo (cx, cy + 2.5f);
+    arrow.lineTo (cx + 4.0f, cy - 2.0f);
+    g.setColour (box.findColour (juce::ComboBox::arrowColourId).withAlpha (box.isEnabled() ? 1.0f : 0.4f));
+    g.strokePath (arrow, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
 void SoftLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float, float,
                                         juce::Slider::SliderStyle style, juce::Slider& s)
 {
@@ -248,12 +287,16 @@ void SoftLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, 
         const float cx = (float) x + (float) w * 0.5f;
         const juce::Rectangle<float> groove ((float) cx - 2.0f, (float) y + 4.0f, 4.0f, (float) h - 8.0f);
         inset (g, groove, 2.0f);
-        const juce::Rectangle<float> thumb (cx - 9.0f, pos - 5.0f, 18.0f, 10.0f);
-        fillGradient (g, thumb, 0.0f, cardTop, cardBottom);
-        g.setColour (groove.isEmpty() ? juce::Colours::grey : theme::groove);
-        g.drawRect (thumb, 1.0f);
+        const juce::Rectangle<float> thumb (cx - 11.0f, pos - 12.0f, 22.0f, 24.0f);
+        shadow (g, thumb, 5.0f, 9.0f, 0.45f, 3.0f);
+        fillGradient (g, thumb, 5.0f, cardTop, cardBottom);
+        g.setColour (theme::groove);
+        g.drawRoundedRectangle (thumb, 5.0f, 1.0f);
+        g.setColour (theme::groove.withAlpha (0.7f));
+        for (float dy : { -7.0f, -4.0f, 4.0f, 7.0f })
+            g.fillRect (cx - 7.0f, pos + dy, 14.0f, 1.0f);
         g.setColour (accent.withAlpha (enabled ? 1.0f : 0.4f));
-        g.fillRect (cx - 8.0f, pos - 0.5f, 16.0f, 1.0f);
+        g.fillRoundedRectangle (cx - 9.0f, pos - 1.5f, 18.0f, 3.0f, 1.5f);
         return;
     }
 
@@ -263,9 +306,9 @@ void SoftLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, 
     g.setColour (accent.withAlpha (enabled ? 0.9f : 0.35f));
     g.fillRoundedRectangle (groove.getX() + 1.0f, groove.getY() + 1.0f, juce::jmax (2.0f, pos - groove.getX() - 1.0f), groove.getHeight() - 2.0f, 1.0f);
     const juce::Rectangle<float> thumb (pos - 3.0f, cy - 6.0f, 6.0f, 12.0f);
-    fillGradient (g, thumb, 0.0f, cardTop, cardBottom);
+    fillGradient (g, thumb, 3.0f, cardTop, cardBottom);
     g.setColour (theme::groove);
-    g.drawRect (thumb, 1.0f);
+    g.drawRoundedRectangle (thumb, 3.0f, 1.0f);
 }
 
 void SoftLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float start, float end, juce::Slider& s)

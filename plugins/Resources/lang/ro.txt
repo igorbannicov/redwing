@@ -894,3 +894,8 @@ countries: ro md
 "TENOR" = "TENOR"
 "ALTO" = "ALTO"
 "SOPRANO" = "SOPRANĂ"
+"Devices" = "Dispozitive"
+"Your plugin folders" = "Dosarele tale cu pluginuri"
+"The standard VST3 folders are always scanned too" = "Dosarele VST3 standard sunt mereu scanate"
+"Look and language" = "Aspect și limbă"
+"Extras" = "Suplimente"
