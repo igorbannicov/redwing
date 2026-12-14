@@ -1104,7 +1104,7 @@ When you use several Drums plugins in one project, they share one copy of the ki
 
 # Bass, Guitar and Piano
 
-**Bass**, **Guitar** and **Piano** are sample players. Their samples are free (CC0 and similar) and are not part of Redwing: add the plugin to a MIDI track and press **GET SAMPLES**, choose a library and wait for the download. **FOLDER** points the plugin at samples you already have.
+**Bass**, **Guitar** and **Piano** are sample players. Their samples are free (CC0 and similar) and are not part of Redwing: add the plugin to a MIDI track and press **GET SAMPLES**, choose a library and wait for the download. **FOLDER** points the plugin at samples you already have. On Linux the download needs `curl`, and the piano libraries packed as 7z need `7zip`; both are Ubuntu packages.
 
 ![Guitar before its samples are downloaded.](img/guitar.png)
 

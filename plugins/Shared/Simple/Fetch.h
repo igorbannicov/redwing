@@ -53,6 +53,7 @@ private:
         parent.createDirectory();
         part.deleteRecursively();
 
+#if JUCE_WINDOWS
         {
             juce::URL url (address);
             auto in = url.createInputStream (juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
@@ -91,6 +92,28 @@ private:
             }
             out.flush();
         }
+#else
+        {
+            // built with JUCE_USE_CURL=0, so JUCE's own stream can't do https here: the system's curl fetches it
+            zipFile.deleteFile();
+            juce::ChildProcess curl;
+            if (! curl.start (juce::StringArray { "curl", "-fsSL", "--connect-timeout", "20", "-o", zipFile.getFullPathName(), address }))
+                fail ("Could not start curl to download the library");
+            else
+            {
+                const double expected = (double) megabytes * 1048576.0;
+                while (curl.isRunning() && ! threadShouldExit())
+                {
+                    wait (100);
+                    progress = (float) std::min (0.8, 0.8 * (double) zipFile.getSize() / expected);
+                }
+                if (threadShouldExit())
+                    curl.kill();
+                else if (curl.getExitCode() != 0)
+                    fail ("Download failed: " + curl.readAllProcessOutput().trim());
+            }
+        }
+#endif
 
         if (error.isEmpty() && ! threadShouldExit())
         {
