@@ -337,6 +337,15 @@ A progress window appears; you can cancel it.
 !!! note "MP3 needs ffmpeg"
     MP3 export uses ffmpeg, which is installed separately (on Ubuntu: `sudo apt install ffmpeg`). **Options → General** shows whether Redwing found it. WAV export works without it.
 
+# Who is humming?
+
+Something booms or hurts in the mix? While the project plays, hold **H** as long as you hear it (a short tap means "just now"). Playback stops and a window opens with up to three frequencies that stick out in that piece, and the tracks each one comes from, with their part in percent. With the project stopped, select a piece of time and choose **File → Who is humming?**.
+
+- **Hear** next to a frequency loops only that band of the mix; next to a track, only that track's part of it. **Play** loops the whole piece, **Stop** ends it.
+- **Cut -4 dB** puts a bell cut at that frequency on the track's EQ. The piece is measured again, and **Before** plays it as it was. **Ctrl+Z** undoes the cut.
+
+The frequencies are candidates, not a verdict: a plain loud note sticks out too, so let your ear decide with **Hear**.
+
 # Mix doctor and reference
 
 **File → Mix doctor** renders the master and every track and measures loudness (LUFS), peaks, clipping, phase, DC offset and spectrum, then lists what looks wrong.

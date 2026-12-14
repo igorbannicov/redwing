@@ -135,4 +135,23 @@ std::vector<float> shares (const std::vector<Spectrum>& tracks, int band)
         out.push_back (sum > 0.0 ? (float) (p / sum) : 0.0f);
     return out;
 }
+
+juce::AudioBuffer<float> bandOnly (const juce::AudioBuffer<float>& audio, double rate, float hz)
+{
+    juce::AudioBuffer<float> out;
+    out.makeCopyOf (audio);
+    const auto band = juce::IIRCoefficients::makeBandPass (rate, hz, 4.3);
+    for (int c = 0; c < out.getNumChannels(); ++c)
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            juce::IIRFilter filter;
+            filter.setCoefficients (band);
+            filter.processSamples (out.getWritePointer (c), out.getNumSamples());
+        }
+    // short fades, so that the loop does not click
+    const int fade = juce::jmin (out.getNumSamples() / 2, (int) (0.01 * rate));
+    out.applyGainRamp (0, fade, 0.0f, 1.0f);
+    out.applyGainRamp (out.getNumSamples() - fade, fade, 1.0f, 0.0f);
+    return out;
+}
 }

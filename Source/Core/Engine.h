@@ -66,6 +66,9 @@ public:
     bool isPlaying() const { return rt.playing.load(); }
     double playStart = 0.0;   // where playback or recording began: stopping with Space returns here (as the edit cursor does in Reaper)
     bool isRecording() const { return recording.load(); }
+    // Loops a piece of audio (at the device's rate) to the master's outputs, past all the processing; null stops it.
+    // The transport stops, and starting it ends the piece.
+    void audition (std::shared_ptr<const juce::AudioBuffer<float>> piece);
     double recordingLength() const;   // seconds recorded so far
     static constexpr int peakStep = 256, maxPeaks = 1 << 20;   // one live-waveform peak per peakStep samples
     std::vector<float> recordingPeaks (const juce::Uuid& trackId) const;   // the level of the take in progress
@@ -230,6 +233,9 @@ private:
     juce::int64 lastAutoPos = -1;
     mutable RtSnapshot<TempoMapRT> metronomeTempo, hostTempo;   // two readers: the click and the plugins' play head
     std::atomic<const TempoMapRT*> blockTempo { nullptr };   // hostTempo of this block: the plugins ask from several threads
+    RtSnapshot<juce::AudioBuffer<float>> auditioned;
+    const juce::AudioBuffer<float>* lastAudition = nullptr;
+    int auditionPos = 0;
     int clickLeft = 0, clickTotal = 0;
     float clickFreq = 1000.0f;
 

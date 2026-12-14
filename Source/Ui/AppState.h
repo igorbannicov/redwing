@@ -133,9 +133,12 @@ public:
     // a moment. Returns an error text, empty when done.
     struct HumReport
     {
-        struct Track { juce::Uuid id; juce::String name; float share = 0.0f; };
+        using Audio = std::shared_ptr<const juce::AudioBuffer<float>>;
+        struct Track { juce::Uuid id; juce::String name; float share = 0.0f; Audio audio; };   // audio: the piece, at the fader's level
         struct Hum { float hz = 0.0f, excessDb = 0.0f; std::vector<Track> tracks; };   // the biggest part first
         std::vector<Hum> hums;   // the worst first
+        Audio mix;               // the piece of the master
+        double sampleRate = 48000.0;
     };
     juce::String findHums (double from, double to, HumReport& report);
     void changeMasterGain (float deltaDb, bool newUndoStep = true);   // undoable

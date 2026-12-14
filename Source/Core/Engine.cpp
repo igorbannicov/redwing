@@ -141,6 +141,7 @@ void Engine::togglePlay()
         finishRecording();
     if (! rt.playing.load())
         playStart = getPositionSeconds();
+    auditioned.publish (nullptr);
     rt.playing = ! rt.playing.load();
 }
 
@@ -149,6 +150,13 @@ void Engine::stop()
     if (recording)
         finishRecording();
     rt.playing = false;
+}
+
+void Engine::audition (std::shared_ptr<const juce::AudioBuffer<float>> piece)
+{
+    if (piece != nullptr)
+        stop();
+    auditioned.publish (std::move (piece));
 }
 
 void Engine::setPosition (double seconds)
@@ -1155,6 +1163,7 @@ void Engine::timerCallback()
     metronomeTempo.collect();
     hostTempo.collect();
     automation.collect();
+    auditioned.collect();
     runner.collect();
 }
 
@@ -1483,6 +1492,21 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
                     --clickLeft;
                 }
             }
+
+        if (auto* piece = auditioned.acquire(); piece != nullptr && piece->getNumSamples() > 0 && ! playing)
+        {
+            if (piece != lastAudition)
+                auditionPos = 0;
+            lastAudition = piece;
+            for (int i = 0; i < chunk; ++i, ++auditionPos)
+            {
+                auditionPos %= piece->getNumSamples();
+                for (int c = 0; c < 2; ++c)
+                    view.addSample (masterPair.load() + c, i, piece->getSample (juce::jmin (c, piece->getNumChannels() - 1), auditionPos));
+            }
+        }
+        else
+            lastAudition = nullptr;
 
         if (playing)
             rt.pos = pos + chunk;

@@ -28,5 +28,8 @@ std::vector<Peak> find (const juce::AudioBuffer<float>& mix, double sampleRate, 
 
 // The part (0..1) of each track in a peak: the power within one band either side of it
 std::vector<float> shares (const std::vector<Spectrum>& tracks, int band);
+
+// Only the third of an octave around hz, to listen to it alone
+juce::AudioBuffer<float> bandOnly (const juce::AudioBuffer<float>& audio, double sampleRate, float hz);
 }
 }

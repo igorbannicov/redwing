@@ -1891,18 +1891,29 @@ juce::String AppState::findHums (double from, double to, HumReport& report)
 
     std::vector<hums::Peak> found;
     std::vector<hums::Spectrum> spectra;
+    std::vector<HumReport::Audio> pieces;
     const auto error = renderParts (*this, TRANS ("Looking for the hum..."), renders,
                                     [&] (size_t i, const juce::AudioBuffer<float>& audio, double rate)
     {
         if (i == 0)
         {
             found = hums::find (audio, rate, from, to);
+            const int start = juce::jlimit (0, audio.getNumSamples(), (int) (from * rate));
+            const int num = juce::jlimit (0, audio.getNumSamples() - start, (int) ((to - from) * rate));
+            auto piece = std::make_shared<juce::AudioBuffer<float>> (audio.getNumChannels(), num);
+            for (int c = 0; c < audio.getNumChannels(); ++c)
+                piece->copyFrom (c, 0, audio, c, start, num);
+            report.mix = std::move (piece);
+            report.sampleRate = rate;
             return;
         }
         auto s = hums::spectrum (audio, rate, 0, audio.getNumSamples());
         for (auto& power : s)
             power *= (double) gains[i] * gains[i];
         spectra.push_back (std::move (s));
+        auto piece = std::make_shared<juce::AudioBuffer<float>> (audio);
+        piece->applyGain (gains[i]);
+        pieces.push_back (std::move (piece));
     });
     if (error.isNotEmpty())
         return error;
@@ -1912,7 +1923,7 @@ juce::String AppState::findHums (double from, double to, HumReport& report)
         HumReport::Hum hum { hums::centre (peak.band), peak.excessDb, {} };
         const auto part = hums::shares (spectra, peak.band);
         for (size_t i = 0; i < part.size(); ++i)
-            hum.tracks.push_back ({ renders[i + 1].track, renders[i + 1].name, part[i] });
+            hum.tracks.push_back ({ renders[i + 1].track, renders[i + 1].name, part[i], pieces[i] });
         std::stable_sort (hum.tracks.begin(), hum.tracks.end(), [] (auto& a, auto& b) { return a.share > b.share; });
         report.hums.push_back (std::move (hum));
     }

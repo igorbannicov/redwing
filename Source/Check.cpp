@@ -1750,6 +1750,9 @@ int runChecks (const juce::File& logFile)
             const auto shares = hums::shares ({ part (bass), part (guitar), part (tone (1000.0, 0.1f, 1.0f, 12)) }, peaks.empty() ? 0 : peaks[0].band);
             rep.check (shares[0] > 0.7f && shares[1] > 0.1f && shares[2] < 0.01f,
                        "who hums: most of it is the bass, some the guitar (" + juce::String (shares[0], 2) + " / " + juce::String (shares[1], 2) + ")");
+            const auto alone = hums::bandOnly (mix, rate, 240.0f);
+            const auto kept = hums::spectrum (alone, rate, (int) (4.0 * rate), (int) rate), was = hums::spectrum (mix, rate, (int) (4.0 * rate), (int) rate);
+            rep.check (kept[11] + kept[12] > 0.5 * (was[11] + was[12]) && kept[24] < 0.001 * was[24], "who hums: hearing the band alone keeps 240 Hz and drops 1 kHz");
             const auto elsewhere = hums::find (mix, rate, 8.0, 9.0);
             rep.check (std::none_of (elsewhere.begin(), elsewhere.end(), [] (auto& p) { return std::abs (hums::centre (p.band) - 240.0f) < 30.0f; }),
                        "who hums: and not where they are silent");
