@@ -110,7 +110,7 @@ struct Tuning
         const auto refCents = keyCents (refNote, ok);
         auto t = std::make_unique<Tuning>();
         t->name = std::move (name);
-        auto last = (float) (69 - 69);
+        auto last = 0.0f;
         for (int n = 0; n < 128; ++n)
         {
             const auto c = keyCents (n, ok);

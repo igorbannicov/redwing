@@ -168,6 +168,6 @@ for await (const chunk of Bun.stdin.stream()) {
   while ((newline = buffer.indexOf("\n")) >= 0) {
     const line = buffer.slice(0, newline).trim();
     buffer = buffer.slice(newline + 1);
-    if (line) handle(JSON.parse(line));
+    if (line) void handle(JSON.parse(line)); // handle() reports its own errors
   }
 }
