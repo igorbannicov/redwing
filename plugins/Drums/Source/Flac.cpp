@@ -1,6 +1,6 @@
 // FLAC samples for SFZ kits, through dr_flac (public domain / MIT-0, libs/dr_flac.h)
 
-#include "Wav.h"
+#include "../../Shared/Wav.h"
 
 #define DR_FLAC_IMPLEMENTATION
 #define DR_FLAC_NO_STDIO

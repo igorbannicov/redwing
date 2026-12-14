@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common.h"
+#include "../../Shared/Common.h"
 
 // Every parameter of the synth, in host order. The index (Pid) is what the engine, the editor and the host use;
 // the text id ("cutoff") is what presets and the saved state use, so the order can change without breaking them.

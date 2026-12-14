@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common.h"
+#include "../../Shared/Common.h"
 #include <cstring>
 
 // Built-in grooves (our own patterns), grouped by style. Notes are General MIDI drum notes, which the kits'

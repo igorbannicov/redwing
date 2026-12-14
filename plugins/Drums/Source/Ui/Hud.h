@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Gfx.h"
-#include "../Embedded.h"
+#include "../../../Shared/Ui/Gfx.h"
+#include "../../../Shared/Embedded.h"
 
 // The look shared by our plugins: a futuristic HUD — dark blue background with
 // a faint grid, flat cards, cyan lines and a royal-blue accent, chamfered corners, the Bahnschrift font, photo-real knobs.

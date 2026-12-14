@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Gfx.h"
+#include "../../../Shared/Ui/Gfx.h"
 
 // The look shared by our plugins: a futuristic HUD — dark blue background with
 // a faint grid, flat cards, cyan and orchid (pink-violet) accents, chamfered corners, the Bahnschrift font, photo-real knobs.

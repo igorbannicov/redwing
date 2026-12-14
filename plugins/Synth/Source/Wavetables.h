@@ -1,9 +1,9 @@
 #pragma once
 
-#include "Common.h"
+#include "../../Shared/Common.h"
 #include "Embedded.h"
 #include "Fft.h"
-#include "Wav.h"
+#include "../../Shared/Wav.h"
 
 // A wavetable: frames that the Position knob morphs through, each stored band-limited at 9 levels (one per
 // octave), so high notes read a version without harmonics above Nyquist. Built-in tables are generated at

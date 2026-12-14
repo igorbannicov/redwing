@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common.h"
+#include "../../Shared/Common.h"
 
 // Every parameter, in host order (as in the JUCE version). The index (Pid) is what the core, the editor and the
 // host use; the text id ("mic3Vol") is what the saved state uses.

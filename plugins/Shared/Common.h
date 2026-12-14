@@ -71,8 +71,18 @@ namespace cx
 
     inline std::string upper (std::string s)
     {
-        for (auto& c : s)
-            if (c >= 'a' && c <= 'z') c = (char) (c - 'a' + 'A');
+        for (size_t i = 0; i < s.size(); ++i)
+        {
+            const auto c = (unsigned char) s[i], d = i + 1 < s.size() ? (unsigned char) s[i + 1] : (unsigned char) 0;
+            auto two = [&] (unsigned char first, unsigned char second) { s[i] = (char) first; s[i + 1] = (char) second; ++i; };
+            if (c >= 'a' && c <= 'z')                  s[i] = (char) (c - 'a' + 'A');
+            else if (c == 0xd0 && d >= 0xb0 && d <= 0xbf)   two (0xd0, (unsigned char) (d - 0x20));   // Cyrillic
+            else if (c == 0xd1 && d >= 0x80 && d <= 0x8f)   two (0xd0, (unsigned char) (d + 0x20));
+            else if (c == 0xd1 && d == 0x91)                two (0xd0, 0x81);
+            else if (c == 0xc4 && d == 0x83)                two (0xc4, 0x82);                         // Romanian
+            else if (c == 0xc3 && (d == 0xa2 || d == 0xae)) two (0xc3, (unsigned char) (d - 0x20));
+            else if (c == 0xc8 && (d == 0x99 || d == 0x9b)) two (0xc8, (unsigned char) (d - 1));
+        }
         return s;
     }
 
@@ -110,7 +120,11 @@ namespace cx
     inline int roundInt (double v) { return (int) std::lround (v); }
 
     // Paths: UTF-8 in our code, wide on Windows
+#ifdef __cpp_char8_t
     inline fs::path toPath (const std::string& utf8) { return fs::path (std::u8string (utf8.begin(), utf8.end())); }
+#else
+    inline fs::path toPath (const std::string& utf8) { return fs::u8path (utf8); }
+#endif
     inline std::string fromPath (const fs::path& p)  { auto s = p.u8string(); return std::string (s.begin(), s.end()); }
 
     std::string readFile (const fs::path&, bool& ok);

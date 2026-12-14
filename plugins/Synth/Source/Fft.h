@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common.h"
+#include "../../Shared/Common.h"
 #include <complex>
 
 // Radix-2 FFT for the wavetable builder and the spectrum display (not on the audio thread).
