@@ -6,7 +6,7 @@
 #include <map>
 #include <set>
 
-// A reader for the part of SFZ that sampled piano libraries use: #define and #include, <control>/<global>/<master>/<group>/<region>
+// A reader for the part of SFZ that sampled instrument libraries (Bass, Piano) use: #define and #include, <control>/<global>/<master>/<group>/<region>
 // inheritance, key and velocity ranges, random ranges and sequence positions (round-robin), keyswitches, release triggers, choke
 // groups, volume, pan, tuning, envelope times, loops (loop_continuous and loop_sustain with loop_start/loop_end). Controllers are worked out at
 // their default values (set_ccN, else 0): a region whose loccN/hiccN excludes that is dropped, and modulation by controllers (xxx_onccN), filters
