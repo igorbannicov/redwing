@@ -20,7 +20,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
 }
 
 SamplerProcessor::SamplerProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+    : InstrumentProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "State", makeLayout())
 {
     pDrive = apvts.getRawParameterValue ("drive");

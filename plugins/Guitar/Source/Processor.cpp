@@ -22,7 +22,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
 }
 
 GuitarProcessor::GuitarProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+    : InstrumentProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "State", makeLayout())
 {
     pGuitar = apvts.getRawParameterValue ("guitar");

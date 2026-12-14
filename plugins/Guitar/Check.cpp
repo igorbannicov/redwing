@@ -2,19 +2,10 @@
 // the audio (finite, level, silence after the notes, string noise, legato). Writes the riffs to <out dir> as WAV. Prints ALL OK.
 //   GuitarCheck [out dir]
 #include "Source/Processor.h"
-#include <cstdio>
+#include "CheckUtil.h"
 
 namespace
 {
-int failures = 0;
-
-void expect (bool ok, const juce::String& what)
-{
-    std::printf ("%s  %s\n", ok ? "ok  " : "FAIL", what.toRawUTF8());
-    if (! ok)
-        ++failures;
-}
-
 void setParam (GuitarProcessor& p, const char* id, float plain)
 {
     auto* par = p.apvts.getParameter (id);
@@ -27,62 +18,18 @@ void waitReady (GuitarProcessor& p)
         juce::Thread::sleep (50);
 }
 
-struct Note { double at, length; int key, vel; };
-
 // A delta-blues turnaround: thumb bass on E and A, a hammer-on on top, then a fall-off
 const std::vector<Note> riff = {
     { 0.0, 0.4, 40, 100 }, { 0.5, 0.2, 52, 85 }, { 0.75, 0.2, 55, 90 }, { 1.0, 0.4, 40, 100 }, { 1.5, 0.3, 54, 85 }, { 1.55, 0.3, 55, 95 },
     { 2.0, 0.4, 45, 100 }, { 2.5, 0.2, 57, 80 }, { 2.75, 0.2, 60, 90 }, { 3.0, 1.0, 40, 110 }, { 3.0, 1.0, 59, 70 }, { 3.0, 1.0, 64, 70 } };
 
-juce::AudioBuffer<float> render (GuitarProcessor& p, double sr, double seconds)
-{
-    const int block = 512, total = (int) (seconds * sr);
-    juce::AudioBuffer<float> out (2, total);
-    out.clear();
-    p.prepareToPlay (sr, block);
-    for (int pos = 0; pos < total; pos += block)
-    {
-        const int n = std::min (block, total - pos);
-        juce::MidiBuffer midi;
-        for (auto& note : riff)
-        {
-            const int on = (int) (note.at * sr), off = (int) ((note.at + note.length) * sr);
-            if (on >= pos && on < pos + n)
-                midi.addEvent (juce::MidiMessage::noteOn (1, note.key, (juce::uint8) note.vel), on - pos);
-            if (off >= pos && off < pos + n)
-                midi.addEvent (juce::MidiMessage::noteOff (1, note.key), off - pos);
-        }
-        juce::AudioBuffer<float> b (2, n);
-        b.clear();
-        p.processBlock (b, midi);
-        for (int c = 0; c < 2; ++c)
-            out.copyFrom (c, pos, b, c, 0, n);
-    }
-    return out;
-}
-
-bool finite (const juce::AudioBuffer<float>& b)
-{
-    for (int c = 0; c < b.getNumChannels(); ++c)
-        for (int i = 0; i < b.getNumSamples(); ++i)
-            if (! std::isfinite (b.getSample (c, i)))
-                return false;
-    return true;
-}
+juce::AudioBuffer<float> render (GuitarProcessor& p, double sr, double seconds) { return ::render (p, riff, sr, seconds); }
 
 float rms (const juce::AudioBuffer<float>& b, double from, double to, double sr)
 {
     return b.getRMSLevel (0, (int) (from * sr), (int) ((to - from) * sr));
 }
 
-void writeWav (const juce::AudioBuffer<float>& b, double sr, const juce::File& f)
-{
-    f.deleteFile();
-    juce::WavAudioFormat wav;
-    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (f);
-    if (auto w = wav.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (sr).withNumChannels (2).withBitsPerSample (24)))
-        w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
-}
 }
 
 int main (int argc, char** argv)
