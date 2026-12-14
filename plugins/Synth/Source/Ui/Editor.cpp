@@ -643,7 +643,7 @@ bool Editor::keyPressed (const juce::KeyPress& k)
            : code == juce::KeyPress::backspaceKey ? kVK_BACK : code == juce::KeyPress::upKey ? kVK_UP
            : code == juce::KeyPress::downKey ? kVK_DOWN : code >= 32 && code < 127 ? std::toupper (code) : code;
     const auto text = juce::String::charToString (k.getTextCharacter()).toStdString();
-    std::strncpy (key.utf8, text.c_str(), sizeof (key.utf8) - 1);
+    text.copy (key.utf8, sizeof (key.utf8) - 1);
     key.C = k.getModifiers().isCtrlDown();
     key.A = k.getModifiers().isAltDown();
     key.S = k.getModifiers().isShiftDown();
@@ -666,7 +666,7 @@ bool Editor::keyStateChanged (bool)
         const auto note = qwertyBase + i;
         const auto mods = juce::ModifierKeys::currentModifiers;
         const auto held = ! typing && ! mods.isCtrlDown() && ! mods.isAltDown() && juce::KeyPress::isKeyCurrentlyDown (pianoKeys[i]);
-        if (note > 127 || held == qwertyDown[note])
+        if (note > 127 || held == qwertyDown[note])   // NOSONAR: qwertyBase is 72, the note stays within 0..127
             continue;
         qwertyDown[note] = held;
         plug.sendNote (note, held ? 127 : 0);

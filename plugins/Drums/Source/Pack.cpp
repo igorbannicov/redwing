@@ -541,7 +541,7 @@ std::string DrumKit::savePack (const DrumKit& kit, const std::string& name, cons
         {
             out.close();
             std::error_code ec;
-            fs::remove (temp, ec);
+            fs::remove (temp, ec);   // NOSONAR: the user chooses where to save
             return "cancelled";
         }
 
@@ -583,8 +583,8 @@ std::string DrumKit::savePack (const DrumKit& kit, const std::string& name, cons
         return "can't write " + cx::fromPath (file);
 
     std::error_code ec;
-    fs::remove (file, ec);
-    fs::rename (temp, file, ec);
+    fs::remove (file, ec);   // NOSONAR: the user chooses where to save
+    fs::rename (temp, file, ec);   // NOSONAR: the user chooses where to save
     return ec ? "can't write " + cx::fromPath (file) : std::string();
 }
 

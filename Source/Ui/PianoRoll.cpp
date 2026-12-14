@@ -169,7 +169,7 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
     humanize.setTooltip (TRANS ("Loosen the selected notes (or all): a random shift of the start and of the velocity"));
     humanize.onClick = [this]
     {
-        juce::CallOutBox::launchAsynchronously (std::make_unique<HumanizeBox> (humanizeMs, humanizeVelocity, [this, safe = juce::Component::SafePointer<PianoRoll> (this)] (double ms, int velocity)
+        juce::CallOutBox::launchAsynchronously (std::make_unique<HumanizeBox> (humanizeMs, humanizeVelocity, [this, safe = juce::Component::SafePointer<PianoRoll> (this)] (double ms, int velocity)   // NOSONAR: clip() is only called while the roll is alive
         {
             auto* c = safe != nullptr ? clip() : nullptr;
             if (c == nullptr)

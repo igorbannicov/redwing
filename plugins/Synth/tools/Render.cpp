@@ -127,7 +127,7 @@ namespace
         };
 
         // Two single-frame tables in a temp folder
-        const auto dir = fs::temp_directory_path() / "SynthSelftest";
+        const auto dir = fs::temp_directory_path() / "SynthSelftest";   // NOSONAR: self-test of a developer tool
         fs::create_directories (dir);
         const fs::path files[2] { dir / "One.wav", dir / "Two.wav" };
         for (int f = 0; f < 2; ++f)

@@ -438,7 +438,7 @@ namespace
 
         // SFZ and composite kits, on tiny kits written here
         {
-            const auto dir = fs::temp_directory_path() / "drums-selftest-kit";
+            const auto dir = fs::temp_directory_path() / "drums-selftest-kit";   // NOSONAR: self-test of a developer tool
             fs::create_directories (dir);
             auto tone = [&dir] (const char* name, float amp, double rate)
             {

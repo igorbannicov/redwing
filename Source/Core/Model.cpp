@@ -1132,12 +1132,12 @@ juce::File Project::unsavedRoot()
     // /tmp (JUCE's temp folder is on the disk) is shared: the folder must be a real one, ours and closed to others
     static const juce::File root = []
     {
-        const auto path = "/tmp/redwing-" + juce::String ((int) getuid());
+        const auto path = "/tmp/redwing-" + juce::String ((int) getuid());   // NOSONAR: the folder is checked to be ours and closed to others
         mkdir (path.toRawUTF8(), 0700);
         struct stat info;
         if (lstat (path.toRawUTF8(), &info) == 0 && S_ISDIR (info.st_mode) && info.st_uid == getuid() && chmod (path.toRawUTF8(), 0700) == 0)
             return juce::File (path);
-        char fresh[] = "/tmp/redwing-XXXXXX";   // someone else took the name
+        char fresh[] = "/tmp/redwing-XXXXXX";   // someone else took the name   // NOSONAR: mkdtemp makes a private folder
         if (mkdtemp (fresh) != nullptr)
             return juce::File (fresh);
         return juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".cache/Redwing/unsaved");

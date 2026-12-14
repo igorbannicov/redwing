@@ -358,7 +358,7 @@ void MainComponent::resized()
 
 void MainComponent::mouseDown (const juce::MouseEvent& e)
 {
-    if (dynamic_cast<juce::TextEditor*> (e.originalComponent) == nullptr && e.originalComponent->findParentComponentOfClass<juce::TextEditor>() == nullptr)
+    if (dynamic_cast<juce::TextEditor*> (e.originalComponent) == nullptr && e.originalComponent->findParentComponentOfClass<juce::TextEditor>() == nullptr)   // NOSONAR: a mouse event always has its component
         if (! hasKeyboardFocus (true) || dynamic_cast<juce::Label*> (e.originalComponent) == nullptr)
             if (e.originalComponent != &roll && e.originalComponent->findParentComponentOfClass<PianoRoll>() == nullptr)
                 grabKeyboardFocus();
