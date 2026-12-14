@@ -10,7 +10,7 @@
 //   DrumsRender --pack <kit> <out.drumpack> [name]   writes a kit, with --swap too, to a .drumpack pack
 //   DrumsRender ... --bits 24         keep the kit at 24 bits (--info, --groove and the test groove)
 //   DrumsRender --kits                the kit list as the plugin shows it
-//   DrumsRender --selftest [kit.xml]  mixer: mute, routing to Out 2 (and back to Main when Out 2 is off), a restored
+//   DrumsRender --selftest [kit.xml]  (CrocellKit; taken from the kit folder when not named) mixer: mute, routing to Out 2 (and back to Main when Out 2 is off), a restored
 //                                     session keeps its mixer, a newly loaded kit resets it, humanize, grooves, drum
 //                                     maps, MIDI export, channel strips (exit code 1 on failure)
 // Without kit.xml the default kit from Documents\Drums\Kits is used; an .sfz instrument works wherever kit.xml does.
@@ -811,7 +811,20 @@ int main (int argc, char* argv[])
         return error.empty() ? 0 : 1;
     }
     if (arg (0) == "--selftest")
-        return selftest (kitArg (args, 1));
+    {
+        // its checks name CrocellKit's mics and instruments: without a kit on the line it takes that one
+        auto kit = args.size() > 1 ? kitArg (args, 1) : fs::path();
+        if (kit.empty())
+            for (const auto& f : DrumsCore::findKits())
+                if (f.filename() == "CrocellKit_full.xml")
+                    kit = f;
+        if (kit.empty())
+        {
+            std::cout << "the self-test needs CrocellKit: get it in the plugin, or pass the path of its CrocellKit_full.xml\n";
+            return 1;
+        }
+        return selftest (kit);
+    }
     if (arg (0) == "--groove")
         return renderGroove (std::atoi (arg (1).c_str()), std::atof (arg (2).c_str()), fs::absolute (cx::toPath (arg (3))), kitArg (args, 4));
 
