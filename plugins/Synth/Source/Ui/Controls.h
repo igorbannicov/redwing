@@ -59,7 +59,7 @@ public:
         {
             if (auto* c = dynamic_cast<CControl*> (child); c != nullptr && c->isVisible() && c->poll())
                 c->repaint();
-            pollTree (*child);
+            pollTree (*child);   // NOSONAR: getChildren() holds no null pointers
         }
     }
 

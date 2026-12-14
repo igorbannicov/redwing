@@ -59,7 +59,7 @@ def open_source_drum_kit():
     lines = ["// The Open Source Drum Kit by Real Music Media (public domain). Map made by tools/map_kits.py.",
              "<global> loop_mode=one_shot amp_veltrack=0"]
     for note, folder, stem in pieces:
-        files = [f for f in (root / folder).glob("*.wav") if re.sub(r"\d+$", "", f.stem) == stem or (not stem)]
+        files = [f for f in (root / folder).glob("*.wav") if f.stem.rstrip("0123456789") == stem or (not stem)]
         if not files:
             print("  nothing for", folder, stem)
             continue

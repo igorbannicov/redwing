@@ -70,7 +70,7 @@ Engine::~Engine()
     deviceManager.removeMidiInputDeviceCallback ({}, this);
     deviceManager.removeAudioCallback (this);
     if (recording)
-        finishRecording();
+        finishRecording();   // NOSONAR: only running out of memory could throw here
     deviceManager.closeAudioDevice();
     writerThread.stopThread (3000);
 }
@@ -1401,7 +1401,7 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
                 {
                     const float* ptrs[2];
                     for (int c = 0; c < r->numChannels; ++c)
-                        ptrs[c] = r->channel + c < nIn ? inPtr[r->channel + c] : silence.data();
+                        ptrs[c] = r->channel + c < nIn ? inPtr[r->channel + c] : silence.data();   // NOSONAR: the channel is clamped to 0..62 wherever it is set
                     if (! r->more.empty())
                     {
                         // the inputs of the track are summed; a mono one plays on both sides of a stereo take

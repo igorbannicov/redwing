@@ -100,7 +100,7 @@ SignalMetrics analyzeSignal (const juce::AudioBuffer<float>& audio, double rate)
         ll += (double) ch[0][i] * ch[0][i];
         rr += (double) ch[1][i] * ch[1][i];
         lr += (double) ch[0][i] * ch[1][i];
-        if (std::abs (ch[0][i]) >= 0.999f || std::abs (ch[channels - 1][i]) >= 0.999f)
+        if (std::abs (ch[0][i]) >= 0.999f || std::abs (ch[channels - 1][i]) >= 0.999f)   // NOSONAR: channels is 1 or 2 here, 0 returned above
         {
             if (++run == 3)
             {

@@ -124,9 +124,9 @@ public:
             buildJacks (m);
 
         // --- cables
-        auto jackIndex = [&] (int module, bool output, Jack::Group group, Jack::Part part, int index)
+        auto jackIndex = [&] (int unit, bool output, Jack::Group group, Jack::Part part, int index)
         {
-            auto& jacks = modules[(size_t) module].jacks;
+            auto& jacks = modules[(size_t) unit].jacks;
             for (size_t i = 0; i < jacks.size(); ++i)
                 if (jacks[i].isOutput == output && jacks[i].group == group && jacks[i].part == part && jacks[i].index == index)
                     return (int) i;
@@ -160,7 +160,7 @@ public:
                     c.to = { moduleOf[t->out.track.toString()], jackIndex (moduleOf[t->out.track.toString()], false, Jack::Group::main, Jack::Part::pair, 0) };
                 else if (t->out.kind == Output::Kind::hardware)
                 {
-                    c.to.module = deviceOut;
+                    c.to.unit = deviceOut;
                     hwTarget (t->out.channel, true, c.to.jack);
                 }
                 else
@@ -184,7 +184,7 @@ public:
                     c.to = { masterModule, jackIndex (masterModule, false, Jack::Group::main, Jack::Part::pair, 0) };
                 else if (s.to == Send::To::hardware)
                 {
-                    c.to.module = deviceOut;
+                    c.to.unit = deviceOut;
                     hwTarget (s.toChannel, s.mono == 0, c.to.jack);
                 }
                 else if (auto dest = moduleOf.find (s.dest.toString()); dest != moduleOf.end())
@@ -217,7 +217,7 @@ public:
                 else
                 {
                     c.stereo = t->inputStereo;
-                    c.from.module = deviceIn;
+                    c.from.unit = deviceIn;
                     const int pair = t->inputChannel & ~1;
                     const auto part = t->inputStereo ? Jack::Part::pair : (t->inputChannel & 1) ? Jack::Part::right : Jack::Part::left;
                     c.from.jack = jackIndex (deviceIn, true, Jack::Group::device, part, pair);
@@ -245,7 +245,7 @@ public:
             c.stereo = true;
             c.colour = orange;
             c.from = { masterModule, jackIndex (masterModule, true, Jack::Group::main, Jack::Part::pair, 0) };
-            c.to.module = deviceOut;
+            c.to.unit = deviceOut;
             hwTarget (project.masterOut, true, c.to.jack);
             add (c);
         }
@@ -263,7 +263,7 @@ public:
             c.from = { masterModule, jackIndex (masterModule, true, Jack::Group::main, part, 0) };
             if (s.to == Send::To::hardware)
             {
-                c.to.module = deviceOut;
+                c.to.unit = deviceOut;
                 hwTarget (s.toChannel, s.mono == 0, c.to.jack);
             }
             else if (auto dest = moduleOf.find (s.dest.toString()); dest != moduleOf.end())
@@ -310,8 +310,8 @@ public:
         std::set<std::pair<int, int>> lit;   // the sockets that have a cable
         for (auto& c : cables)
         {
-            lit.insert ({ c.from.module, c.from.jack });
-            lit.insert ({ c.to.module, c.to.jack });
+            lit.insert ({ c.from.unit, c.from.jack });
+            lit.insert ({ c.to.unit, c.to.jack });
         }
         for (size_t m = 0; m < modules.size(); ++m)
             for (size_t j = 0; j < modules[m].jacks.size(); ++j)
@@ -327,11 +327,11 @@ public:
             juce::Path p;
             hang (p, a, dragPoint);
             g.setColour (juce::Colours::white.withAlpha (0.5f));
-            g.strokePath (p, juce::PathStrokeType (jackAt (dragPoint, true).module >= 0 ? 4.5f : 3.5f));
+            g.strokePath (p, juce::PathStrokeType (jackAt (dragPoint, true).unit >= 0 ? 4.5f : 3.5f));
             g.setColour (orange.withAlpha (0.9f));
             g.strokePath (p, juce::PathStrokeType (2.5f));
             const auto target = jackAt (dragPoint, true);
-            if (target.module >= 0 && canConnect (dragFrom, target))
+            if (target.unit >= 0 && canConnect (dragFrom, target))
             {
                 const auto c = jackPoint (target);
                 g.setColour (green);
@@ -362,7 +362,7 @@ public:
     {
         const auto p = e.position;
         int newHover = -1;
-        const bool overJack = jackAt (p, false).module >= 0 && jackIsOutput (jackAt (p, false));
+        const bool overJack = jackAt (p, false).unit >= 0 && jackIsOutput (jackAt (p, false));
         if (! overJack)
             newHover = cableAt (p);
         setMouseCursor (overJack ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
@@ -406,19 +406,19 @@ public:
             repaint();
             return;
         }
-        if (const auto jack = jackAt (e.position, false); jack.module >= 0 && jackIsOutput (jack))
+        if (const auto jack = jackAt (e.position, false); jack.unit >= 0 && jackIsOutput (jack))
         {
             dragging = true;
             dragFrom = jack;
             dragPoint = e.position;
             return;
         }
-        if (const auto jack = jackAt (e.position, true); jack.module >= 0)
+        if (const auto jack = jackAt (e.position, true); jack.unit >= 0)
         {
             // the end of the only cable that arrives here: drag it to another socket
             int found = -1, count = 0;
             for (size_t k = 0; k < cables.size(); ++k)
-                if (cables[k].to.module == jack.module && cables[k].to.jack == jack.jack)
+                if (cables[k].to.unit == jack.unit && cables[k].to.jack == jack.jack)
                 {
                     found = (int) k;
                     ++count;
@@ -564,7 +564,7 @@ public:
             return;
         dragging = false;
         auto to = jackAt (e.position, true);
-        if (to.module < 0)
+        if (to.unit < 0)
             to = moduleDefaultInput (e.position);
         const auto grabbed = std::exchange (grabbedKey, juce::String());
         if (grabbed.isNotEmpty())
@@ -574,7 +574,7 @@ public:
             for (size_t i = 0; i < cables.size(); ++i)
                 if (cables[i].key == grabbed)
                     k = (int) i;
-            if (k >= 0 && to.module >= 0 && (to.module != cables[(size_t) k].to.module || to.jack != cables[(size_t) k].to.jack) && canConnect (dragFrom, to))
+            if (k >= 0 && to.unit >= 0 && (to.unit != cables[(size_t) k].to.unit || to.jack != cables[(size_t) k].to.jack) && canConnect (dragFrom, to))
             {
                 removeCable (k);
                 stepSuppressed = true;
@@ -585,7 +585,7 @@ public:
                 repaint();
             return;
         }
-        if (to.module >= 0 && canConnect (dragFrom, to))
+        if (to.unit >= 0 && canConnect (dragFrom, to))
             connect (dragFrom, to);
         else
             repaint();
@@ -670,7 +670,7 @@ private:
     };
     struct JackRef
     {
-        int module = -1, jack = -1;
+        int unit = -1, jack = -1;
     };
     struct Cable
     {
@@ -741,15 +741,15 @@ private:
 
     static bool editable (const Cable& c) { return c.kind == Cable::Kind::send || c.kind == Cable::Kind::masterSend; }
 
-    bool jackIsOutput (const JackRef& r) const { return modules[(size_t) r.module].jacks[(size_t) r.jack].isOutput; }
-    const Jack& jackOf (const JackRef& r) const { return modules[(size_t) r.module].jacks[(size_t) r.jack]; }
+    bool jackIsOutput (const JackRef& r) const { return modules[(size_t) r.unit].jacks[(size_t) r.jack].isOutput; }
+    const Jack& jackOf (const JackRef& r) const { return modules[(size_t) r.unit].jacks[(size_t) r.jack]; }
 
     bool canConnect (const JackRef& from, const JackRef& to) const
     {
-        if (from.module == to.module || ! jackIsOutput (from) || jackIsOutput (to))
+        if (from.unit == to.unit || ! jackIsOutput (from) || jackIsOutput (to))
             return false;
-        auto& f = modules[(size_t) from.module];
-        auto& t = modules[(size_t) to.module];
+        auto& f = modules[(size_t) from.unit];
+        auto& t = modules[(size_t) to.unit];
         auto& fj = jackOf (from);
         auto& tj = jackOf (to);
         if (f.type == Module::Type::deviceIn || f.type == Module::Type::midiIn)
@@ -768,8 +768,8 @@ private:
     // Makes the connection in the project: the main output of a track when it has none, else a send
     void connect (const JackRef& from, const JackRef& to)
     {
-        const auto f = modules[(size_t) from.module];   // copies: the change rebuilds the rack
-        const auto t = modules[(size_t) to.module];
+        const auto f = modules[(size_t) from.unit];   // copies: the change rebuilds the rack
+        const auto t = modules[(size_t) to.unit];
         const auto fj = jackOf (from);
         const auto tj = jackOf (to);
         auto& project = app.project;
@@ -1153,7 +1153,7 @@ private:
         std::vector<std::vector<int>> feeders (modules.size());
         for (auto& c : cables)
             if (c.kind != Cable::Kind::input)
-                feeders[(size_t) c.to.module].push_back (c.from.module);
+                feeders[(size_t) c.to.unit].push_back (c.from.unit);
         std::vector<int> level (modules.size(), -1);
         std::function<int (int, int)> levelOf = [&] (int i, int depth) -> int
         {
@@ -1192,7 +1192,7 @@ private:
 
     juce::Point<float> jackPoint (const JackRef& r) const
     {
-        auto& m = modules[(size_t) r.module];
+        auto& m = modules[(size_t) r.unit];
         return m.r.getPosition().toFloat() + m.jacks[(size_t) r.jack].rel;
     }
 
@@ -1332,7 +1332,7 @@ private:
         auto& jack = modules[(size_t) m].jacks[(size_t) j];
         const auto c = modules[(size_t) m].r.getPosition().toFloat() + jack.rel;
         const float r = jackRadius (jack);
-        const bool target = dragging && jackAt (dragPoint, true).module == m && jackAt (dragPoint, true).jack == j && canConnect (dragFrom, { m, j });
+        const bool target = dragging && jackAt (dragPoint, true).unit == m && jackAt (dragPoint, true).jack == j && canConnect (dragFrom, { m, j });
         g.setColour (juce::Colours::black.withAlpha (0.35f));   // the nut around the socket
         g.fillEllipse (c.x - r - 2.0f, c.y - r - 2.0f, (r + 2.0f) * 2.0f, (r + 2.0f) * 2.0f);
         g.setColour (jack.isOutput ? inkDim : inkDim.darker (0.3f));

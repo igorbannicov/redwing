@@ -54,7 +54,7 @@ namespace tube
         double couplingC = 22e-9, seriesR = 470e3, leakR = 1e6, stopR = 0.0, millerC = 100e-12;
 
         // Idle point: the cathode and plate voltages with the grid at 0 V
-        void bias (double& vkOut, double& vpOut) const
+        void bias (double& vkOut, double& vpOut)
         {
             auto lo = 0.0, hi = supply / (plateR + cathodeR);
             for (int i = 0; i < 80; ++i)
@@ -135,7 +135,7 @@ namespace tube
             return vp;
         }
 
-        mutable double idleCurrent = 0.0;
+        double idleCurrent = 0.0;
 
     private:
         double step = 1.0 / 192000.0, vk = 0.0, vp = 0.0, plateI = 0.0, capV = 0.0, grid = 0.0;
@@ -399,7 +399,7 @@ public:
     static constexpr double outputScale = 0.32;      // the power stage's knee as a plugin level
 
     static int voicingCount() { return (int) voicings().size(); }
-    static const tube::Voicing& voicing (int i) { return voicings()[(size_t) cx::clamp (0, voicingCount() - 1, i)]; }
+    static const tube::Voicing& voicing (int i) { return voicings()[(size_t) cx::clamp (0, voicingCount() - 1, i)]; }   // NOSONAR: the index is clamped to the voicings
 
 protected:
     static constexpr int chunk = 64;   // oversampled samples between control updates
