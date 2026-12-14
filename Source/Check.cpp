@@ -6,6 +6,7 @@
 #include "Core/Glue.h"
 #include "Core/GraphRunner.h"
 #include "Core/MixAnalysis.h"
+#include "Core/WhoHums.h"
 #include "Ui/Shortcuts.h"
 #include "Ui/Theme.h"
 #include "Core/Mp3.h"
@@ -1735,6 +1736,24 @@ int runChecks (const juce::File& logFile)
             for (int i = 0; i < loud.getNumSamples(); ++i)
                 loud.setSample (c, i, juce::jlimit (-1.0f, 1.0f, loud.getSample (c, i)));
         rep.check (analyzeSignal (loud, rate).clippedRuns >= 1, "mix doctor: a hard-clipped sine is found clipping");
+
+        {
+            // Who is humming: two tracks clash at 240 Hz from 4 to 5 s of a 12 s song with a steady tone at 1 kHz
+            auto mix = tone (1000.0, 0.1f, 1.0f, 12), bass = tone (235.0, 0.2f, 1.0f, 12), guitar = tone (245.0, 0.1f, 1.0f, 12);
+            for (int c = 0; c < 2; ++c)
+                for (auto* b : { &bass, &guitar })
+                    mix.addFrom (c, (int) (4.0 * rate), *b, c, (int) (4.0 * rate), (int) rate);
+            const auto peaks = hums::find (mix, rate, 4.0, 5.0);
+            rep.check (! peaks.empty() && std::abs (hums::centre (peaks[0].band) - 240.0f) < 30.0f,
+                       "who hums: the clash at 240 Hz is what sticks out (" + juce::String (peaks.empty() ? 0.0f : hums::centre (peaks[0].band), 0) + " Hz)");
+            auto part = [&] (const juce::AudioBuffer<float>& b) { return hums::spectrum (b, rate, (int) (4.0 * rate), (int) rate); };
+            const auto shares = hums::shares ({ part (bass), part (guitar), part (tone (1000.0, 0.1f, 1.0f, 12)) }, peaks.empty() ? 0 : peaks[0].band);
+            rep.check (shares[0] > 0.7f && shares[1] > 0.1f && shares[2] < 0.01f,
+                       "who hums: most of it is the bass, some the guitar (" + juce::String (shares[0], 2) + " / " + juce::String (shares[1], 2) + ")");
+            const auto elsewhere = hums::find (mix, rate, 8.0, 9.0);
+            rep.check (std::none_of (elsewhere.begin(), elsewhere.end(), [] (auto& p) { return std::abs (hums::centre (p.band) - 240.0f) < 30.0f; }),
+                       "who hums: and not where they are silent");
+        }
 
         std::vector<NamedSignal> tracks;
         tracks.push_back ({ "Kick", 0.0f, analyzeSignal (tone (80.0, 0.3f), rate) });

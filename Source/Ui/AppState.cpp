@@ -1,4 +1,5 @@
 #include "AppState.h"
+#include "Core/WhoHums.h"
 
 namespace daw
 {
@@ -1752,6 +1753,72 @@ void AppState::changeTrackGain (const juce::Uuid& id, float deltaDb)
     project.sendMix();
 }
 
+namespace
+{
+// Renders each part (track null: the master) and hands its audio to `use`, behind a progress window. Error text, empty when done.
+struct RenderPart
+{
+    juce::Uuid track;
+    juce::String name;
+    double start, end;
+};
+
+juce::String renderParts (AppState& app, const juce::String& title, const std::vector<RenderPart>& parts,
+                          const std::function<void (size_t, const juce::AudioBuffer<float>&, double)>& use)
+{
+    class Job : public juce::ThreadWithProgressWindow
+    {
+    public:
+        Job (const juce::String& title, AppState& a, const std::vector<RenderPart>& p,
+             const std::function<void (size_t, const juce::AudioBuffer<float>&, double)>& u)
+            : ThreadWithProgressWindow (title, true, true), app (a), parts (p), use (u) {}
+
+        void run() override
+        {
+            const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("redwing-mixdoctor-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt()));
+            folder.createDirectory();
+            for (size_t i = 0; i < parts.size(); ++i)
+            {
+                setStatusMessage (TRANS ("Rendering ") + parts[i].name);
+                Engine::RenderFormat format;
+                format.bits = 32;
+                format.tapTrack = parts[i].track;
+                const auto file = folder.getChildFile (juce::String ((int) i) + ".wav");
+                const auto result = app.engine->renderToFile (file, parts[i].start, parts[i].end, 0.0, [&] (float p)
+                {
+                    setProgress (((float) i + p) / (float) parts.size());
+                    return ! threadShouldExit();
+                }, format);
+                if (! result.ok)
+                {
+                    error = TRANS ("Analysis cancelled");
+                    break;
+                }
+                std::unique_ptr<juce::AudioFormatReader> reader (app.media.formatManager().createReaderFor (file));
+                if (reader == nullptr)
+                {
+                    error = TRANS ("Cannot read the rendered audio");
+                    break;
+                }
+                juce::AudioBuffer<float> audio ((int) reader->numChannels, (int) reader->lengthInSamples);
+                reader->read (&audio, 0, audio.getNumSamples(), 0, true, true);
+                use (i, audio, reader->sampleRate);
+            }
+            folder.deleteRecursively();
+        }
+
+        AppState& app;
+        const std::vector<RenderPart>& parts;
+        const std::function<void (size_t, const juce::AudioBuffer<float>&, double)>& use;
+        juce::String error;
+    };
+
+    Job job (title, app, parts, use);
+    job.runThread();
+    return job.error;
+}
+}
+
 juce::String AppState::analyzeMix (MixReport& report, bool masterOnly)
 {
     double start = 0.0, end = project.length();
@@ -1778,67 +1845,77 @@ juce::String AppState::analyzeMix (MixReport& report, bool masterOnly)
         if (! masterOnly && ! t->clips.empty() && ! t->mute)
             parts.push_back ({ t->id, t->name, t->volumeDb });
 
-    class Job : public juce::ThreadWithProgressWindow
-    {
-    public:
-        Job (AppState& a, const std::vector<Part>& p, double s, double e)
-            : ThreadWithProgressWindow (TRANS ("Analysing the mix..."), true, true), app (a), parts (p), start (s), end (e) {}
-
-        void run() override
-        {
-            const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("redwing-mixdoctor-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt()));
-            folder.createDirectory();
-            for (size_t i = 0; i < parts.size(); ++i)
-            {
-                setStatusMessage (TRANS ("Rendering ") + parts[i].name);
-                Engine::RenderFormat format;
-                format.bits = 32;
-                format.tapTrack = parts[i].track;
-                const auto file = folder.getChildFile (juce::String ((int) i) + ".wav");
-                const auto result = app.engine->renderToFile (file, start, end, 0.0, [&] (float p)
-                {
-                    setProgress (((float) i + p) / (float) parts.size());
-                    return ! threadShouldExit();
-                }, format);
-                if (! result.ok)
-                {
-                    error = TRANS ("Analysis cancelled");
-                    break;
-                }
-                std::unique_ptr<juce::AudioFormatReader> reader (app.media.formatManager().createReaderFor (file));
-                if (reader == nullptr)
-                {
-                    error = TRANS ("Cannot read the rendered audio");
-                    break;
-                }
-                juce::AudioBuffer<float> audio ((int) reader->numChannels, (int) reader->lengthInSamples);
-                reader->read (&audio, 0, audio.getNumSamples(), 0, true, true);
-                metrics.push_back (analyzeSignal (audio, reader->sampleRate));
-            }
-            folder.deleteRecursively();
-        }
-
-        AppState& app;
-        std::vector<Part> parts;
-        double start, end;
-        std::vector<SignalMetrics> metrics;
-        juce::String error;
-    };
-
-    Job job (*this, parts, start, end);
-    job.runThread();
-    if (job.error.isNotEmpty())
-        return job.error;
+    std::vector<RenderPart> renders;
+    for (auto& p : parts)
+        renders.push_back ({ p.track, p.name, start, end });
+    std::vector<SignalMetrics> metrics;
+    const auto error = renderParts (*this, TRANS ("Analysing the mix..."), renders,
+                                    [&] (size_t, const juce::AudioBuffer<float>& audio, double rate) { metrics.push_back (analyzeSignal (audio, rate)); });
+    if (error.isNotEmpty())
+        return error;
 
     report = {};
     report.startSec = start;
-    report.master = job.metrics[0];
+    report.master = metrics[0];
     for (size_t i = 1; i < parts.size(); ++i)
     {
         report.trackIds.push_back (parts[i].track);
-        report.signals.push_back ({ parts[i].name, parts[i].faderDb, job.metrics[i] });
+        report.signals.push_back ({ parts[i].name, parts[i].faderDb, metrics[i] });
     }
     report.findings = diagnoseMix (report.signals, report.master);
+    return {};
+}
+
+juce::String AppState::findHums (double from, double to, HumReport& report)
+{
+    report = {};
+    const double length = project.length();
+    from = juce::jlimit (0.0, length, from);
+    to = juce::jlimit (0.0, length, to);
+    if (to - from < 0.2)
+        return TRANS ("Nothing to analyse: the piece is too short");
+
+    engine->stop();
+    renderStretchesNow();
+    engine->syncPluginStates();
+
+    // the master over the whole song (for what is usual), the tracks only over the piece
+    std::vector<RenderPart> renders { { juce::Uuid::null(), TRANS ("Master"), 0.0, length } };
+    std::vector<float> gains { 1.0f };
+    for (auto& t : project.tracks)
+        if (! t->clips.empty() && ! t->mute)
+        {
+            renders.push_back ({ t->id, t->name, from, to });
+            gains.push_back (juce::Decibels::decibelsToGain (t->volumeDb, -60.0f));
+        }
+
+    std::vector<hums::Peak> found;
+    std::vector<hums::Spectrum> spectra;
+    const auto error = renderParts (*this, TRANS ("Looking for the hum..."), renders,
+                                    [&] (size_t i, const juce::AudioBuffer<float>& audio, double rate)
+    {
+        if (i == 0)
+        {
+            found = hums::find (audio, rate, from, to);
+            return;
+        }
+        auto s = hums::spectrum (audio, rate, 0, audio.getNumSamples());
+        for (auto& power : s)
+            power *= (double) gains[i] * gains[i];
+        spectra.push_back (std::move (s));
+    });
+    if (error.isNotEmpty())
+        return error;
+
+    for (auto& peak : found)
+    {
+        HumReport::Hum hum { hums::centre (peak.band), peak.excessDb, {} };
+        const auto part = hums::shares (spectra, peak.band);
+        for (size_t i = 0; i < part.size(); ++i)
+            hum.tracks.push_back ({ renders[i + 1].track, renders[i + 1].name, part[i] });
+        std::stable_sort (hum.tracks.begin(), hum.tracks.end(), [] (auto& a, auto& b) { return a.share > b.share; });
+        report.hums.push_back (std::move (hum));
+    }
     return {};
 }
 
