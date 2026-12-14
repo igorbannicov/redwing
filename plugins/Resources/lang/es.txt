@@ -862,3 +862,8 @@ countries: es mx ar
 "Sizzle" = "Siseo"
 "After the cut" = "Tras el corte"
 "The piece" = "El fragmento"
+"Devices" = "Dispositivos"
+"Your plugin folders" = "Tus carpetas de plugins"
+"The standard VST3 folders are always scanned too" = "Las carpetas VST3 estándar se analizan siempre"
+"Look and language" = "Aspecto e idioma"
+"Extras" = "Extras"

@@ -308,6 +308,7 @@ void ChannelStrip::refresh()
         return;
     nameLabel.setText (t->name, juce::dontSendNotification);
     fader.setValue (t->volumeDb, juce::dontSendNotification);
+    fader.setColour (juce::Slider::trackColourId, t->colour);
     dbLabel.setText (t->volumeDb <= -59.9f ? "-inf" : juce::String (t->volumeDb, 1) + TRANS (" dB"), juce::dontSendNotification);
     pan.setValue (t->pan, juce::dontSendNotification);
     rec.setToggleState (t->armed, juce::dontSendNotification);
@@ -366,16 +367,15 @@ void ChannelStrip::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat().reduced (3.0f, 2.0f);
     raised (g, r, 8.0f);
-    if (auto* t = track())
-    {
-        g.setColour (t->colour);
-        g.fillRoundedRectangle (r.getX() + 8.0f, r.getY() + 5.0f, r.getWidth() - 16.0f, 4.0f, 2.0f);
-    }
-    else
-    {
-        g.setColour (orange);
-        g.fillRoundedRectangle (r.getX() + 8.0f, r.getY() + 5.0f, r.getWidth() - 16.0f, 4.0f, 2.0f);
-    }
+    const auto* t = track();
+    const auto colour = t != nullptr ? t->colour : orange;
+    // the strip's colour glows down from its top, and faintly back up from its foot
+    g.setGradientFill (juce::ColourGradient (colour.withAlpha (0.42f), 0.0f, r.getY(), colour.withAlpha (0.0f), 0.0f, r.getY() + 70.0f, false));
+    g.fillRoundedRectangle (r.withHeight (70.0f), 7.0f);
+    g.setGradientFill (juce::ColourGradient (colour.withAlpha (0.0f), 0.0f, r.getBottom() - 90.0f, colour.withAlpha (0.18f), 0.0f, r.getBottom(), false));
+    g.fillRoundedRectangle (r.withTop (r.getBottom() - 90.0f), 7.0f);
+    g.setColour (colour);
+    g.fillRoundedRectangle (r.getX() + 8.0f, r.getY() + 4.0f, r.getWidth() - 16.0f, 4.0f, 2.0f);
     if (hover)
     {
         g.setColour (green);

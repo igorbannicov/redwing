@@ -932,3 +932,8 @@ countries: ru md
 "Sizzle" = "Свистит"
 "After the cut" = "После среза"
 "The piece" = "Отрезок"
+"Devices" = "Устройства"
+"Your plugin folders" = "Ваши папки с плагинами"
+"The standard VST3 folders are always scanned too" = "Стандартные папки VST3 сканируются всегда"
+"Look and language" = "Вид и язык"
+"Extras" = "Дополнительно"

@@ -889,12 +889,12 @@ void AppState::separateStemsSelected (bool sixStems)
                     folderTrack->colour = Project::trackColour ((int) project.tracks.size());
                     folderTrack->name = name + TRANS (" stems");
                     const auto folderId = folderTrack->id;
-                    const auto colour = folderTrack->colour;
+                    const int first = (int) project.tracks.size() + 1;   // each stem gets its own colour, after the folder's
                     project.tracks.push_back (std::move (folderTrack));
                     for (size_t i = 0; i < files.size(); ++i)
                     {
                         auto t = std::make_unique<Track>();
-                        t->colour = colour;
+                        t->colour = Project::trackColour (first + (int) i);
                         t->name = stemNames[i];
                         t->parent = folderId;
                         t->out.kind = Output::Kind::track;

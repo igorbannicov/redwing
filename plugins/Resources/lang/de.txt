@@ -862,3 +862,8 @@ countries: de at ch
 "Sizzle" = "Zischeln"
 "After the cut" = "Nach dem Schnitt"
 "The piece" = "Ausschnitt"
+"Devices" = "Geräte"
+"Your plugin folders" = "Eigene Plugin-Ordner"
+"The standard VST3 folders are always scanned too" = "Die Standard-VST3-Ordner werden immer mit durchsucht"
+"Look and language" = "Aussehen und Sprache"
+"Extras" = "Extras"
