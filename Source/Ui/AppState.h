@@ -134,7 +134,7 @@ public:
     struct HumReport
     {
         using Audio = std::shared_ptr<const juce::AudioBuffer<float>>;
-        struct Track { juce::Uuid id; juce::String name; float share = 0.0f; Audio audio; };   // audio: the piece, at the fader's level
+        struct Track { juce::Uuid id; juce::String name; float share = 0.0f; Audio audio; juce::Colour colour; };   // audio: the piece, at the fader's level
         struct Hum { float hz = 0.0f, excessDb = 0.0f; std::vector<Track> tracks; };   // the biggest part first
         std::vector<Hum> hums;   // the worst first
         Audio mix;               // the piece of the master

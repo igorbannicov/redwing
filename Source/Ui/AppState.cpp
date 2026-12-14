@@ -1923,7 +1923,10 @@ juce::String AppState::findHums (double from, double to, HumReport& report)
         HumReport::Hum hum { hums::centre (peak.band), peak.excessDb, {} };
         const auto part = hums::shares (spectra, peak.band);
         for (size_t i = 0; i < part.size(); ++i)
-            hum.tracks.push_back ({ renders[i + 1].track, renders[i + 1].name, part[i], pieces[i] });
+        {
+            auto* track = project.findTrack (renders[i + 1].track);
+            hum.tracks.push_back ({ renders[i + 1].track, renders[i + 1].name, part[i], pieces[i], track != nullptr ? track->colour : juce::Colours::grey });
+        }
         std::stable_sort (hum.tracks.begin(), hum.tracks.end(), [] (auto& a, auto& b) { return a.share > b.share; });
         report.hums.push_back (std::move (hum));
     }
