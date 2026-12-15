@@ -23,7 +23,8 @@ public:
     struct Hooks
     {
         std::function<void (int command)> menuCommand;           // runs a menu command (only the ones without a dialog)
-        std::function<void (const juce::String& dock)> setDock;   // "mixer", "roll", "routing" or "hidden"
+        std::function<void (const juce::Uuid& track, const juce::Uuid& slot)> pinPlugin;   // the plugin of the "plugin" view
+        std::function<void (const juce::String& dock)> setDock;   // as the parameters of ui.dock
         std::function<juce::String()> dock;                       // the dock that is showing
         std::function<juce::Image()> screenshot;                  // the main window
     };

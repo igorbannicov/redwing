@@ -10,7 +10,7 @@ juce::String chainDragText (const juce::Uuid& trackId);   // the FX button: the 
 bool isDrag (const juce::var& description);
 void drop (AppState&, const juce::var& description, const juce::Uuid& trackId, int index = -1);
 
-// "Add plugin" menu: the scanned plugins by manufacturer (instruments first on MIDI tracks)
+// "Add plugin" menu: the scanned plugins in groups
 void showAddMenu (AppState&, const juce::Uuid& trackId, juce::Component* target);
 
 // The menu of one plugin slot

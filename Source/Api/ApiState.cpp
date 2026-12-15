@@ -709,14 +709,21 @@ void registerStateMethods (Api& api)
         return juce::var (Obj().set ("file", f.getFullPathName()).set ("width", image.getWidth()).set ("height", image.getHeight()));
     });
 
-    api.add ("ui.dock", "Shows the mixer, the piano roll, the routing view or hides the dock. params: dock (\"mixer\", \"roll\", \"routing\", \"hidden\"); without it, tells which is showing",
+    api.add ("ui.dock", "Shows a view in the bottom panel. params: dock (\"mixer\", \"roll\", \"routing\", \"keyboard\", \"chain\" (the selected track's plugins), \"plugin\" (one plugin, with slot or track + plugin), \"hidden\"); without it, tells what the panel shows",
              [self] (const juce::var& p)
     {
         if (Api::has (p, "dock"))
         {
             const auto d = Api::str (p, "dock");
-            if (d != "mixer" && d != "roll" && d != "routing" && d != "hidden")
-                throw ApiError ("dock must be mixer, roll, routing or hidden");
+            if (d != "mixer" && d != "roll" && d != "routing" && d != "keyboard" && d != "chain" && d != "plugin" && d != "hidden")
+                throw ApiError ("dock must be mixer, roll, routing, keyboard, chain, plugin or hidden");
+            if (d == "plugin")
+            {
+                Track* owner = nullptr;
+                const auto& pinned = self->slot (p, &owner);
+                if (self->hooks.pinPlugin)
+                    self->hooks.pinPlugin (owner->id, pinned.id);
+            }
             if (self->hooks.setDock)
                 self->hooks.setDock (d);
         }

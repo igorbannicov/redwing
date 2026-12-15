@@ -265,7 +265,13 @@ ChannelStrip::ChannelStrip (AppState& a, const juce::Uuid& id) : trackId (id), a
         sendBtn.onClick = [this] { showSends(); };
         addAndMakeVisible (sendBtn);
     }
-    addFx.onClick = [this] { pluginmenu::showAddMenu (app, owner(), &addFx); };
+    addFx.onClick = [this]
+    {
+        if (chainFolded && ! slots.empty() && app.openPluginEditor)
+            app.openPluginEditor (owner(), juce::Uuid::null());
+        else
+            pluginmenu::showAddMenu (app, owner(), &addFx);
+    };
     addAndMakeVisible (addFx);
     refresh();
 }
@@ -339,6 +345,7 @@ void ChannelStrip::refreshSlotStates()
 void ChannelStrip::rebuildSlots (const std::vector<PluginSlot>& plugins, juce::Colour colour)
 {
     slots.clear();
+    chainColour = colour;
     for (auto& s : plugins)
     {
         auto b = std::make_unique<SlotButton>();
@@ -390,32 +397,65 @@ void ChannelStrip::resized()
     nameLabel.setBounds (r.removeFromTop (18));
     r.removeFromTop (2);
 
-    for (int i = 0; i < (int) slots.size(); ++i)
+    // A short strip gives up its controls, the least used first, so that the fader stays long enough to work:
+    // the plugin list (folded into one button), output and sends, the dB value, pan, the plugin button.
+    // Name, fader, meter and R M S always stay.
+    int spare = r.getHeight() - 64 - (isMaster() ? 0 : 22);
+    bool enough = true;
+    auto fits = [&] (int h)
     {
-        auto row = r.removeFromTop (18);
-        slots[(size_t) i]->setBounds (row.reduced (0, 1));
+        enough = enough && spare >= h;
+        if (enough)
+            spare -= h;
+        return enough;
+    };
+    const bool showFx = fits (18);
+    const bool showPan = ! isMaster() && fits (33);
+    const bool showDb = fits (18);
+    const bool showRouting = fits (21);
+    const bool showList = fits (18 * (int) slots.size());
+
+    chainFolded = ! showList && ! slots.empty();
+    addFx.setButtonText (chainFolded ? "FX " + juce::String ((int) slots.size()) : TRANS ("+ plugin"));
+    addFx.setColour (juce::TextButton::buttonOnColourId, chainColour);
+    addFx.setToggleState (chainFolded, juce::dontSendNotification);
+
+    for (auto& s : slots)
+    {
+        s->setVisible (showList);
+        if (showList)
+            s->setBounds (r.removeFromTop (18).reduced (0, 1));
     }
-    addFx.setBounds (r.removeFromTop (18).reduced (0, 1));
-    if (isMaster())
+    addFx.setVisible (showFx);
+    if (showFx)
+        addFx.setBounds (r.removeFromTop (18).reduced (0, 1));
+
+    pan.setVisible (showPan);
+    outBtn.setVisible (showRouting);
+    sendBtn.setVisible (showRouting && ! isMaster());
+    if (showPan)
     {
-        r.removeFromTop (3);
-        outBtn.setBounds (r.removeFromTop (18).reduced (0, 1));
-    }
-    else
-    {
-        r.removeFromTop (3);
-        pan.setBounds (r.removeFromTop (32).withSizeKeepingCentre (32, 32));
         r.removeFromTop (1);
+        pan.setBounds (r.removeFromTop (32).withSizeKeepingCentre (32, 32));
+    }
+    if (showRouting)
+    {
+        r.removeFromTop (3);
         auto routing = r.removeFromTop (18).reduced (0, 1);
-        outBtn.setBounds (routing.removeFromLeft (routing.getWidth() / 2 - 1));
-        routing.removeFromLeft (2);
-        sendBtn.setBounds (routing);
+        if (isMaster())
+            outBtn.setBounds (routing);
+        else
+        {
+            outBtn.setBounds (routing.removeFromLeft (routing.getWidth() / 2 - 1));
+            routing.removeFromLeft (2);
+            sendBtn.setBounds (routing);
+        }
     }
 
-    auto bottom = r.removeFromBottom (isMaster() ? 18 : 40);
     if (! isMaster())
     {
-        auto buttons = bottom.removeFromBottom (20);
+        auto buttons = r.removeFromBottom (20);
+        r.removeFromBottom (2);
         const int bw = (buttons.getWidth() - 4) / 3;
         rec.setBounds (buttons.removeFromLeft (bw));
         buttons.removeFromLeft (2);
@@ -423,7 +463,10 @@ void ChannelStrip::resized()
         buttons.removeFromLeft (2);
         solo.setBounds (buttons);
     }
-    dbLabel.setBounds (bottom.removeFromTop (18));
+    dbLabel.setVisible (showDb);
+    if (showDb)
+        dbLabel.setBounds (r.removeFromBottom (18));
+    fader.setPopupDisplayEnabled (! showDb, false, getTopLevelComponent());   // the value is still seen while dragging
     r.removeFromBottom (2);
 
     meter.setBounds (r.removeFromRight (12).reduced (0, 4));

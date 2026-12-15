@@ -123,7 +123,7 @@ void AppState::changeListenerCallback (juce::ChangeBroadcaster*)
 namespace
 {
 struct SessionOptionDefault { const char* key; int value; };
-constexpr SessionOptionDefault sessionOptionDefaults[] = { { "backupMinutes", 1 }, { "backupsKept", 40 }, { "autosaveSeconds", 3 }, { "undoDepth", 100 }, { "openLastSession", 1 } };
+constexpr SessionOptionDefault sessionOptionDefaults[] = { { "backupMinutes", 1 }, { "backupsKept", 40 }, { "autosaveSeconds", 3 }, { "undoDepth", 100 }, { "openLastSession", 1 }, { "fuseOn", 1 }, { "fuseDb", 6 } };
 }
 
 int AppState::sessionOption (const juce::String& key)
@@ -148,6 +148,7 @@ void AppState::applySessionOptions()
     Project::backupsKept = juce::jmax (1, sessionOption ("backupsKept"));
     Project::undoDepth = juce::jmax (1, sessionOption ("undoDepth"));
     startTimer (1000 * juce::jmax (1, sessionOption ("autosaveSeconds")));
+    engine->setFuse (sessionOption ("fuseOn") != 0, (float) sessionOption ("fuseDb"));
 }
 
 void AppState::timerCallback()

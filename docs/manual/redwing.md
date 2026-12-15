@@ -56,6 +56,8 @@ A project in Redwing is called a **session**. It is a folder holding `session.re
 
 Open **File → Options** (<kbd>Ctrl</kbd>+<kbd>P</kbd>) and choose the **Audio and MIDI** page. Pick the audio device, sample rate and buffer size, and enable your MIDI inputs. A smaller buffer means less delay when you play through effects and more load on the computer. On Windows the device type list also offers ASIO® drivers, the best choice for low delay (ASIO is a registered trademark of Steinberg Media Technologies GmbH). The top right of the main window shows the sample rate, the buffer size, the CPU load, the input and output delay, and XRUN: the number of dropouts since the device was opened. If it grows while you play, raise the buffer size. Tracks that do not feed each other are processed on different processor cores.
 
+**Safety fuse** (on the same page, on by default at +6 dB) protects your ears. A track that gets louder than the chosen level is muted at once, before the loud sound gets out; lower it and press **M** again. If the output as a whole gets past that level, everything goes silent until you press **Turn sound on**. Rendering to a file is not affected. The level is digital (dBFS): how loud it is in the room still depends on your volume knob.
+
 The Options window has four pages:
 
 | Page | What it holds |
@@ -98,6 +100,8 @@ Left to right: **New track**, go to start, stop, play, record, the position disp
 
 Every track header shows the name, a volume slider with its value, a pan knob, **M** (mute), **S** (solo), the round **R** (arm for recording), a level meter, the **FX** button (the plugin chain) and **Env** (automation lanes). Drag the right edge of the header area to make it wider. Drag the **bottom edge** of a track to change its height; a taller track gets bigger controls. Double-click the edge to go back to the common height, and use <kbd>Ctrl</kbd> + wheel over the track list to change the common height. Over a header's volume or pan the mouse wheel scrolls the tracks as usual; hold <kbd>Ctrl</kbd> to change the value with the wheel (<kbd>Ctrl</kbd>+<kbd>Shift</kbd> for fine steps).
 
+A very low track (under 40 pixels) keeps one row: the name, **M**, **S** and the volume; **R**, **FX** and the pan knob join them when the header is wide enough.
+
 Below the last track, double-click to add a track, or right-click for the add menu (**New track**, **New drum kit**, **Import**, **Paste here**). Drag a header by the track name to reorder tracks.
 
 **Choosing several tracks.** <kbd>Ctrl</kbd>+click on a header adds a track to the choice or takes it out, <kbd>Shift</kbd>+click chooses everything from the last chosen track to this one; a plain click chooses one track again. Chosen tracks have a frame. Then **M**, **S** and **R** of one of them switch all of them, the volume and pan sliders move all of them by the same amount, **Colour**, **Move into folder**, **Delete** and **Save as a track template…** in the right-click menu work on all of them (one undo step), and dragging a header moves them together, keeping their order.
@@ -115,15 +119,20 @@ Right-click a header for:
 
 A track that is **frozen** is tinted blue and marked FROZEN in its header.
 
-## The bottom panel
+## Panels
 
-Three views share the bottom panel; switch with the buttons below it or the **View** menu:
+Four views share the bottom panel; switch with the buttons below it or the **View** menu:
 
 - **Mixer**: a strip for every track and the master.
 - **Piano roll**: the editor for the selected MIDI clip.
 - **Routing**: the rack, where every route of the project is a cable.
+- **Keyboard**: a MIDI keyboard played with the mouse. It plays, and records, the armed MIDI tracks; with none armed, it plays the selected track.
 
-**Hide** closes the panel, and a drag on its top edge changes its size. <kbd>Alt</kbd>+<kbd>M</kbd> shows or hides the mixer.
+The other two icons there close the bottom panel and move its view into a window of its own (the panel hides); a drag on the top edge of the bottom panel changes its size. <kbd>Alt</kbd>+<kbd>M</kbd> shows or hides the mixer.
+
+**Drag a window into the bottom panel** by its header: a detached view, a track's plugin window, or one plugin's own window. Drop it on the open panel, or at the bottom edge of the main window where a closed one would open (the place lights up). **Track plugins** then follows the selected track; **Pinned plugin** keeps the one plugin until the session is closed. The panel grows to the plugin's height; if the window has no room, it says so. Redwing remembers the layout.
+
+When the mixer is too low for everything, its strips give up controls, the least used first: the plugin list folds into one **FX** button with their number (it opens the plugin chain), then output and sends go, then the dB value (it shows while you drag the fader), the pan knob and the plugin button. The name, the fader, the meter and **R**, **M**, **S** always stay.
 
 ## Zoom, scroll and follow
 
@@ -257,7 +266,7 @@ Each track has a strip: a **+ plugin** slot list, a pan knob, an output selector
 
 ## Plugins and VST3
 
-Click **+ plugin** (or the **FX** button on a track header) to add an effect or an instrument. Open **File → Options → Plugins** and scan the folders first; Redwing finds the VST3 plugins in the standard folders and in the ones you add. The FX window shows the track's chain on the left and the editor of the picked plugin on the right; **double-click a plugin name** to open its editor in a window of its own. The plugin state is saved with the session.
+Click **+ plugin** (or the **FX** button on a track header) to add an effect or an instrument. The menu is in groups: instruments, our effects by what they do (guitar, dynamics, EQ and so on), other makers' effects by the maker. Open **File → Options → Plugins** and scan the folders first; Redwing finds the VST3 plugins in the standard folders and in the ones you add. The FX window shows the track's chain on the left and the editor of the picked plugin on the right; **double-click a plugin name** to open its editor in a window of its own. The plugin state is saved with the session.
 
 **Dragging plugins.** Drag a row of the FX window or a slot in the mixer onto another track or another place in a chain. Dragging a track's **FX** button carries the whole chain. Hold <kbd>Ctrl</kbd> to copy instead of moving. Undo and redo work.
 

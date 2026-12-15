@@ -45,6 +45,19 @@ struct TrackRT
     std::vector<ClipRT> clips;
 };
 
+// Too loud for the fuse (a NaN counts as too loud)
+inline bool overLimit (const juce::AudioBuffer<float>& buffer, float limit)
+{
+    for (int c = 0; c < buffer.getNumChannels(); ++c)
+    {
+        const auto* d = buffer.getReadPointer (c);
+        for (int i = 0; i < buffer.getNumSamples(); ++i)
+            if (! (std::abs (d[i]) <= limit))
+                return true;
+    }
+    return false;
+}
+
 class NodeBase : public juce::AudioProcessor
 {
 public:
@@ -126,6 +139,9 @@ public:
     std::atomic<juce::AudioBuffer<float>*> tap { nullptr };   // a render copies what comes in here (before the fader) to this
     std::atomic<bool> overrideVolume { false }, overridePan { false };           // ... or instead of it (Read, Touch, Latch, Write)
     std::atomic<float> peakL { 0.0f }, peakR { 0.0f };
+    // The safety fuse: a level (linear, 0 = off) above which the strip goes silent and stays so until blown is cleared
+    std::atomic<float> fuse { 0.0f };
+    std::atomic<bool> blown { false };
 
 private:
     struct Biquad

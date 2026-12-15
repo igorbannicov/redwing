@@ -339,11 +339,11 @@ void TrackHeader::resized()
     r.removeFromRight (6);
     r.reduce (2, 1);
 
-    // inside a half folded folder (or squeezed by Ctrl + wheel): one row with the name, volume, pan and FX
+    // inside a half folded folder (or squeezed by Ctrl + wheel): one row. Name, M, S and volume stay; record, FX and pan
+    // join them, in that order, as far as the width allows
     const bool tiny = getHeight() < 40;
-    rec.setVisible (true);
-    mute.setVisible (! tiny);
-    solo.setVisible (! tiny);
+    mute.setVisible (true);
+    solo.setVisible (true);
     if (tiny)
     {
         if (fold.isVisible())
@@ -351,21 +351,33 @@ void TrackHeader::resized()
             fold.setBounds (r.removeFromLeft (14));
             r.removeFromLeft (2);
         }
-        fx.setVisible (true);
-        fx.setBounds (r.removeFromRight (34));
-        r.removeFromRight (3);
-        rec.setBounds (r.removeFromRight (r.getHeight()));
-        r.removeFromRight (3);
-        pan.setVisible (true);
-        pan.setBounds (r.removeFromRight (r.getHeight()));
-        r.removeFromRight (3);
-        nameLabel.setBounds (r.removeFromLeft (r.getWidth() * 2 / 5));
+        const int size = juce::jmin (18, r.getHeight());
+        nameLabel.setBounds (r.removeFromLeft (r.getWidth() / 3));
+        auto button = [&] (juce::Component& c, int w)
+        {
+            c.setBounds (r.removeFromRight (w).withSizeKeepingCentre (w, size));
+            r.removeFromRight (2);
+        };
+        button (solo, size);
+        button (mute, size);
+        bool enough = true;
+        auto extra = [&] (juce::Component& c, int w)
+        {
+            enough = enough && r.getWidth() - w - 2 >= 36;   // what is left for the volume
+            c.setVisible (enough);
+            if (enough)
+                button (c, w);
+        };
+        extra (rec, size);
+        extra (fx, 34);
+        extra (pan, size);
         vol.setVisible (true);
         vol.setBounds (r);
         env.setVisible (false);
         volText = panText = {};
         return;
     }
+    rec.setVisible (true);
 
     const float k = juce::jlimit (1.0f, juce::jmax (1.0f, (float) getWidth() / 160.0f), (float) getHeight() / 60.0f);   // a taller track has bigger controls, as the width allows
     auto scaled = [k] (int v) { return (int) std::round ((float) v * k); };

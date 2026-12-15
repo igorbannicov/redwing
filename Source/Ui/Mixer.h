@@ -80,6 +80,8 @@ private:
     juce::TextButton addFx { TRANS ("+ plugin") }, rec { "R" }, mute { "M" }, solo { "S" };
     DragButton outBtn, sendBtn;
     bool hover = false;   // a drag is over the strip
+    bool chainFolded = false;   // too short for the plugin list: one button with their number
+    juce::Colour chainColour;
     Knob pan;
     FineSlider fader { juce::Slider::LinearVertical, juce::Slider::NoTextBox };
     MeterBar meter { true };
