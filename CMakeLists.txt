@@ -66,6 +66,7 @@ if(UNIX AND NOT APPLE)
     # JUCE loads libjack at run time; building needs only its headers (libjack-jackd2-dev)
     target_compile_definitions(Redwing PRIVATE JUCE_JACK=1 JUCE_JACK_CLIENT_NAME="Redwing")
     include(cmake/PatchJuceJack.cmake)
+    include(cmake/PatchJuceEventLoop.cmake)
 endif()
 
 if(MSVC)
