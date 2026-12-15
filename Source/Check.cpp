@@ -150,6 +150,33 @@ int runChecks (const juce::File& logFile)
     rep.check (std::abs (zc - 1000) <= 4, "resampled 44.1 kHz file keeps its pitch (" + juce::String (zc) + " crossings in 0.5 s)");
     rep.check (r.peak (0, 1.0, 1.0005) < 0.2f, "clip starts with a fade-in");
 
+    {   // safety fuse: a track past the limit is muted before anything of it gets out; renders are not touched
+        float peak = 0.0f;
+        auto play = [&]
+        {
+            juce::AudioBuffer<float> out (2, 512);
+            engine.setPosition (1.2);
+            engine.togglePlay();
+            engine.audioDeviceIOCallbackWithContext (nullptr, 0, out.getArrayOfWritePointers(), 2, 512, {});
+            engine.togglePlay();
+            peak = out.getMagnitude (0, 512);
+        };
+        engine.setFuse (true, -12.0f);   // the clip plays at -6 dB
+        play();
+        engine.pollFuses();
+        rep.check (peak == 0.0f && a.mute, "safety fuse: a loud track is silent at once and gets muted");
+        engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+        read (out, pool.formatManager(), r);
+        a.mute = false;
+        project.sendMix();
+        engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+        read (out, pool.formatManager(), r);
+        rep.check (std::abs (r.peak (0, 1.1, 1.9) - 0.5f) < 0.02f, "safety fuse: a render is not muted");
+        engine.setFuse (false, 0.0f);
+        play();
+        rep.check (peak > 0.1f && ! a.mute, "safety fuse: off lets the track through");
+    }
+
     {   // a clip pulled out past the end of its file repeats the file (loop source)
         auto& b = project.addTrack();
         const auto bId = b.id;

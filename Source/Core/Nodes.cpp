@@ -232,5 +232,11 @@ void Strip::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
     peakL.store (juce::jmax (peakL.load(), buffer.getMagnitude (0, 0, n)));
     if (buffer.getNumChannels() > 1)
         peakR.store (juce::jmax (peakR.load(), buffer.getMagnitude (1, 0, n)));
+
+    if (const float limit = fuse.load(); limit > 0.0f && (blown.load() || overLimit (buffer, limit)))
+    {
+        blown = true;
+        buffer.clear();   // the loud block itself does not get out
+    }
 }
 }

@@ -8,6 +8,28 @@ juce::PopupMenu::Options optionsFor (juce::Component* target)
 {
     return juce::PopupMenu::Options().withTargetComponent (target);
 }
+
+// The group of the "Add plugin" menu: ours by what they do, other makers' effects by the maker, all instruments together
+juce::String groupOf (const juce::PluginDescription& d)
+{
+    if (d.isInstrument)
+        return "Instruments";
+    if (d.manufacturerName != "DarkRooms")
+        return d.manufacturerName.isEmpty() ? juce::String ("Other") : d.manufacturerName;
+    static const std::pair<const char*, const char*> groups[] {
+        { "Guitar", "Amp Sim,Tube Amp,Cab Sim,Overdrive,Fuzz" },
+        { "Dynamics", "Noise Gate,Compressor,De-Esser,Leveler,Limiter,Multiband Comp,Transient Shaper" },
+        { "EQ and filters", "Graphic EQ,Parametric EQ,Spectra EQ,High Pass,Low Pass,Band Pass" },
+        { "Distortion", "Saturator,Bit Crusher,Lo-Fi" },
+        { "Modulation", "Chorus,Flanger,Phaser,Tremolo,Ring Mod" },
+        { "Delay and reverb", "Delay,Reverb,Shimmer" },
+        { "Pitch", "Pitch Correction,Harmonizer" },
+        { "Utility", "Tuner,Denoiser,Utility,Meter" } };
+    for (auto& [group, names] : groups)
+        if (juce::StringArray::fromTokens (names, ",", {}).contains (d.name))
+            return group;
+    return "Other";
+}
 }
 
 juce::String dragText (const juce::Uuid& trackId, const juce::Uuid& slotId) { return "plugin:" + trackId.toString() + ":" + slotId.toString(); }
@@ -58,17 +80,21 @@ void showAddMenu (AppState& app, const juce::Uuid& trackId, juce::Component* tar
     std::vector<juce::PluginDescription> list (types.begin(), types.end());
     std::sort (list.begin(), list.end(), [] (auto& a, auto& b) { return a.name.compareIgnoreCase (b.name) < 0; });
 
-    std::map<juce::String, juce::PopupMenu> byMaker;
+    std::map<juce::String, juce::PopupMenu> byGroup;
     int id = 1;
     for (auto& d : list)
-    {
-        const auto maker = d.manufacturerName.isEmpty() ? juce::String (TRANS ("Other")) : d.manufacturerName;
-        byMaker[maker].addItem (id++, d.name + (d.isInstrument ? TRANS ("  (instrument)") : ""));
-    }
+        byGroup[groupOf (d)].addItem (id++, d.name);
+
+    // ours in this order, then the other makers by name
+    juce::StringArray order { "Instruments", "Guitar", "Dynamics", "EQ and filters", "Distortion", "Modulation",
+                              "Delay and reverb", "Pitch", "Utility" };
+    for (auto& [group, sub] : byGroup)
+        order.addIfNotAlreadyThere (group);
 
     juce::PopupMenu menu;
-    for (auto& [maker, sub] : byMaker)
-        menu.addSubMenu (maker, sub);
+    for (auto& group : order)
+        if (const auto it = byGroup.find (group); it != byGroup.end())
+            menu.addSubMenu (TRANS (group), it->second);
     menu.addSeparator();
     menu.addItem (100000, TRANS ("Manage plugins..."));
 

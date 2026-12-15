@@ -61,6 +61,43 @@ struct StringList : juce::ListBoxModel
     }
 };
 
+// A row of values to pick one of
+class Choices : public juce::Component
+{
+public:
+    std::vector<int> values;
+    int value = 0;
+    std::function<void (int)> onChange;
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto all = getLocalBounds().toFloat();
+        inset (g, all, 7.0f);
+        const float w = all.getWidth() / (float) values.size();
+        for (size_t i = 0; i < values.size(); ++i)
+        {
+            const auto r = juce::Rectangle<float> ((float) i * w, 0.0f, w, all.getHeight()).reduced (2.5f);
+            const bool on = values[i] == value;
+            if (on)
+            {
+                g.setGradientFill (juce::ColourGradient::vertical (blue.brighter (0.15f), r.getY(), blue.darker (0.1f), r.getBottom()));
+                g.fillRoundedRectangle (r, 5.0f);
+            }
+            write (g, juce::String (values[i]), r.toNearestInt(), 12.5f, on ? juce::Colours::white : ink, on, juce::Justification::centred);
+        }
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! getLocalBounds().contains (e.getPosition()))
+            return;
+        value = values[(size_t) juce::jlimit (0, (int) values.size() - 1, e.x * (int) values.size() / juce::jmax (1, getWidth()))];
+        repaint();
+        if (onChange)
+            onChange (value);
+    }
+};
+
 class AudioPage : public juce::Component
 {
 public:
@@ -68,6 +105,13 @@ public:
         : selector (a.engine->deviceManager, 0, 64, 0, 2, true, false, false, false)
     {
         addAndMakeVisible (selector);
+        fuse.setToggleState (a.sessionOption ("fuseOn") != 0, juce::dontSendNotification);
+        fuse.onClick = [this, &a] { a.setSessionOption ("fuseOn", fuse.getToggleState() ? 1 : 0); };
+        addAndMakeVisible (fuse);
+        level.values = { -12, -6, -3, 0, 3, 6, 12 };
+        level.value = a.sessionOption ("fuseDb");
+        level.onChange = [&a] (int v) { a.setSessionOption ("fuseDb", v); };
+        addAndMakeVisible (level);
 #if JUCE_WINDOWS
         asio.setImage (juce::ImageFileFormat::loadFrom (BinaryData::asiocompatiblelogo_png, BinaryData::asiocompatiblelogo_pngSize));
         note.setText ("ASIO is a registered trademark of Steinberg Media Technologies GmbH.", juce::dontSendNotification);
@@ -86,11 +130,17 @@ public:
         asio.setBounds (foot.removeFromLeft (52));
         note.setBounds (foot.reduced (8, 0));
 #endif
+        auto safety = r.removeFromBottom (28);
+        level.setBounds (safety.removeFromRight (290));
+        fuse.setBounds (safety);
+        r.removeFromBottom (8);
         selector.setBounds (r);
     }
 
 private:
     juce::AudioDeviceSelectorComponent selector;
+    juce::ToggleButton fuse { TRANS ("Safety fuse: mute above (dB)") };
+    Choices level;
 #if JUCE_WINDOWS
     juce::ImageComponent asio;
     juce::Label note;
@@ -518,43 +568,6 @@ private:
     }
 
     AppState& app;
-};
-
-// A row of values to pick one of
-class Choices : public juce::Component
-{
-public:
-    std::vector<int> values;
-    int value = 0;
-    std::function<void (int)> onChange;
-
-    void paint (juce::Graphics& g) override
-    {
-        const auto all = getLocalBounds().toFloat();
-        inset (g, all, 7.0f);
-        const float w = all.getWidth() / (float) values.size();
-        for (size_t i = 0; i < values.size(); ++i)
-        {
-            const auto r = juce::Rectangle<float> ((float) i * w, 0.0f, w, all.getHeight()).reduced (2.5f);
-            const bool on = values[i] == value;
-            if (on)
-            {
-                g.setGradientFill (juce::ColourGradient::vertical (blue.brighter (0.15f), r.getY(), blue.darker (0.1f), r.getBottom()));
-                g.fillRoundedRectangle (r, 5.0f);
-            }
-            write (g, juce::String (values[i]), r.toNearestInt(), 12.5f, on ? juce::Colours::white : ink, on, juce::Justification::centred);
-        }
-    }
-
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        if (! getLocalBounds().contains (e.getPosition()))
-            return;
-        value = values[(size_t) juce::jlimit (0, (int) values.size() - 1, e.x * (int) values.size() / juce::jmax (1, getWidth()))];
-        repaint();
-        if (onChange)
-            onChange (value);
-    }
 };
 
 class GeneralPage : public juce::Component

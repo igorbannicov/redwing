@@ -123,6 +123,14 @@ public:
 
     std::function<void()> onRecordingFinished;   // message thread, after the new clips are in the project
 
+    // Safety fuse: a track that gets louder than db (dBFS) is muted at once; past the same level the whole output goes
+    // silent until resetOutputFuse(). Renders are not touched.
+    void setFuse (bool on, float db);
+    void pollFuses();   // message thread (the timer): mutes the tracks whose fuse blew
+    void resetOutputFuse() { outputBlown = false; outputReported = false; }
+    bool outputFuseBlown() const { return outputBlown.load(); }
+    std::function<void (const juce::String& trackName)> onFuse;   // empty name: the output
+
     // AudioIODeviceCallback
     void audioDeviceAboutToStart (juce::AudioIODevice*) override;
     void audioDeviceStopped() override;
@@ -141,6 +149,7 @@ private:
         Node::Ptr player, strip;
         TrackPlayer* p = nullptr;
         Strip* s = nullptr;
+        bool fuseReported = false;   // the track is muted for it: unmuting puts the fuse back
     };
 
     struct Recorder
@@ -224,6 +233,9 @@ private:
     juce::AudioBuffer<float> scratch;
     std::vector<float> silence;
 
+    std::atomic<float> fuseLimit { 0.0f };   // linear; 0 = off
+    std::atomic<bool> outputBlown { false };
+    bool outputReported = false;
     std::atomic<bool> loopOn { false }, metronome { false }, clickAccent { true };
     std::atomic<int> clickSound { 0 };
     std::atomic<float> clickGain { 0.35f };

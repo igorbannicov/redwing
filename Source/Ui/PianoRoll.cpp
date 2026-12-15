@@ -152,7 +152,7 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
     };
     addAndMakeVisible (poly);
 
-    quantize.setTooltip (TRANS ("Snap the start of the selected notes (or all) to the grid"));
+    quantize.setTooltip (TRANS ("Quantize") + ": " + TRANS ("Snap the start of the selected notes (or all) to the grid"));
     quantize.onClick = [this]
     {
         auto* c = clip();
@@ -166,7 +166,7 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
     };
     addAndMakeVisible (quantize);
 
-    humanize.setTooltip (TRANS ("Loosen the selected notes (or all): a random shift of the start and of the velocity"));
+    humanize.setTooltip (TRANS ("Humanize") + ": " + TRANS ("Loosen the selected notes (or all): a random shift of the start and of the velocity"));
     humanize.onClick = [this]
     {
         juce::CallOutBox::launchAsynchronously (std::make_unique<HumanizeBox> (humanizeMs, humanizeVelocity, [this, safe = juce::Component::SafePointer<PianoRoll> (this)] (double ms, int velocity)   // NOSONAR: clip() is only called while the roll is alive
@@ -350,9 +350,9 @@ void PianoRoll::resized()
     for (int i = 2; i >= 0; --i)
         shapeButtons[i]->setBounds (r.removeFromRight (28));
     r.removeFromRight (6);
-    humanize.setBounds (r.removeFromRight (90));
+    humanize.setBounds (r.removeFromRight (32));
     r.removeFromRight (6);
-    quantize.setBounds (r.removeFromRight (90));
+    quantize.setBounds (r.removeFromRight (32));
     r.removeFromRight (6);
     grid.setBounds (r.removeFromRight (80));
     r.removeFromRight (6);

@@ -58,7 +58,7 @@ Engine::Engine (Project& p, juce::AudioPluginFormatManager& f, MediaPool& m) : p
     project.listeners.add (this);
     rebuildGraph();
     prepare (sampleRate, blockSize);
-    startTimerHz (2);
+    startTimerHz (10);
 }
 
 Engine::~Engine()
@@ -978,6 +978,12 @@ void Engine::updateMix()
             tn.s->eq[b].gain = used ? t->eq[(size_t) b].gainDb : 0.0f;
         }
         tn.s->audible = audible ? 1.0f : 0.0f;
+        tn.s->fuse = fuseLimit.load();
+        if (tn.fuseReported && ! t->mute)
+        {
+            tn.fuseReported = false;
+            tn.s->blown = false;
+        }
         for (auto& send : t->sends)
             if (auto node = sendNodes.find (send.id.toString()); node != sendNodes.end())
             {
@@ -1152,8 +1158,49 @@ void Engine::settingsChanged()
     rt.monitor = project.monitor;
 }
 
+void Engine::setFuse (bool on, float db)
+{
+    fuseLimit = on ? juce::Decibels::decibelsToGain (db) : 0.0f;
+    if (! on)
+    {
+        resetOutputFuse();
+        for (auto& [key, tn] : trackNodes)
+        {
+            tn.s->blown = false;
+            tn.fuseReported = false;
+        }
+    }
+    updateMix();
+}
+
+void Engine::pollFuses()
+{
+    juce::StringArray muted;
+    for (auto& t : project.tracks)
+    {
+        auto it = trackNodes.find (t->id.toString());
+        if (it == trackNodes.end() || it->second.fuseReported || ! it->second.s->blown.load())
+            continue;
+        t->mute = true;
+        it->second.fuseReported = true;
+        muted.add (t->name);
+    }
+    if (! muted.isEmpty())
+        project.sendMix();
+    if (onFuse)
+        for (auto& name : muted)
+            onFuse (name);
+    if (outputBlown.load() && ! outputReported)
+    {
+        outputReported = true;
+        if (onFuse)
+            onFuse ({});
+    }
+}
+
 void Engine::timerCallback()
 {
+    pollFuses();
 #if JUCE_LINUX
     if (inputWanted() != inputRequested)
         applyInputGate();
@@ -1515,6 +1562,17 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
     rt.input = nullptr;
     rt.numInputs = 0;
 
+    // what a track's own fuse cannot see: many tracks together, the master's plugins, sends straight to the outputs
+    if (const float limit = fuseLimit.load(); limit > 0.0f)
+    {
+        juce::AudioBuffer<float> all (scratch.getArrayOfWritePointers(), numOutputs, 0, done);
+        if (outputBlown.load() || overLimit (all, limit))
+        {
+            outputBlown = true;
+            all.clear();
+        }
+    }
+
     for (int ch = 0; ch < numOut; ++ch)
     {
         if (out[ch] == nullptr)
@@ -1579,6 +1637,8 @@ Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double sta
     prepare (sr, 512);
     rt.input = nullptr;
     rt.numInputs = 0;
+    for (auto& [key, tn] : trackNodes)
+        tn.s->fuse = 0.0f;   // a file may be as loud as it likes; updateMix() puts the fuses back
 
     outFile.deleteFile();
     auto writer = makeWavWriter (outFile, sr, 2, format.bits);
@@ -1639,6 +1699,7 @@ Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double sta
     if (tapStrip != nullptr)
         tapStrip->tap = nullptr;
     rt.pos = oldPos;
+    updateMix();
     if (wasRunning)
         deviceManager.addAudioCallback (this);
     return result;
