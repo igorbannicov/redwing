@@ -1993,6 +1993,47 @@ juce::String AppState::saveTrackTemplate (const std::vector<juce::Uuid>& ids, co
     return file.replaceWithText (juce::JSON::toString (one.toVar())) ? juce::String() : TRANS ("Cannot write ") + file.getFileName();
 }
 
+juce::File AppState::chainsFolder()
+{
+    return templatesFolder().getSiblingFile ("Chains");
+}
+
+juce::String AppState::saveChain (const juce::Uuid& trackId, const juce::String& name)
+{
+    if (name.trim().isEmpty())
+        return TRANS ("Give the chain a name");
+    engine->syncPluginStates();   // the plugin settings as they are now
+    auto* source = project.findTrack (trackId);
+    if (source == nullptr || source->plugins.empty())
+        return TRANS ("There are no plugins to save");
+    Project one;   // a project of one track with these plugins, so that they are written exactly as in a session
+    one.tracks.push_back (std::make_unique<Track>());
+    one.tracks.back()->plugins = source->plugins;
+    const auto folder = chainsFolder();
+    folder.createDirectory();
+    const auto file = folder.getChildFile (juce::File::createLegalFileName (name.trim()) + ".apchain");
+    return file.replaceWithText (juce::JSON::toString (one.toVar())) ? juce::String() : TRANS ("Cannot write ") + file.getFileName();
+}
+
+juce::String AppState::loadChain (const juce::Uuid& trackId, const juce::File& file)
+{
+    Project one;
+    if (! one.fromVar (juce::JSON::parse (file.loadFileAsString())) || one.tracks.empty() || one.tracks[0]->plugins.empty())
+        return TRANS ("Cannot read the chain ") + file.getFileName();
+    auto* target = project.findTrack (trackId);
+    if (target == nullptr || target->frozen)
+        return TRANS ("Unfreeze the track first");
+    engine->syncPluginStates();
+    project.checkpoint (true, false, true);
+    for (auto slot : one.tracks[0]->plugins)
+    {
+        slot.id = juce::Uuid();
+        target->plugins.push_back (std::move (slot));
+    }
+    project.sendStructure();
+    return {};
+}
+
 void AppState::addTrackFromTemplate (const juce::File& file)
 {
     Project one;

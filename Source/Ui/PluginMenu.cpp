@@ -30,6 +30,25 @@ juce::String groupOf (const juce::PluginDescription& d)
             return group;
     return "Other";
 }
+
+void askChainName (AppState& app, const juce::Uuid& trackId)
+{
+    auto* track = app.project.findTrack (trackId);
+    if (track == nullptr)
+        return;
+    auto* w = new juce::AlertWindow (TRANS ("FX chain"), TRANS ("The plugins and their settings are kept for any track"), juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("name", track->name, TRANS ("Name"));
+    w->addButton (TRANS ("Save"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton (TRANS ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([&app, trackId, w] (int r)
+    {
+        if (r != 1)
+            return;
+        const auto error = app.saveChain (trackId, w->getTextEditorContents ("name"));
+        if (app.notify)
+            app.notify (error.isEmpty() ? TRANS ("Chain saved") : error);
+    }), true);
+}
 }
 
 juce::String dragText (const juce::Uuid& trackId, const juce::Uuid& slotId) { return "plugin:" + trackId.toString() + ":" + slotId.toString(); }
@@ -96,14 +115,31 @@ void showAddMenu (AppState& app, const juce::Uuid& trackId, juce::Component* tar
         if (const auto it = byGroup.find (group); it != byGroup.end())
             menu.addSubMenu (TRANS (group), it->second);
     menu.addSeparator();
+    const auto chains = AppState::chainsFolder().findChildFiles (juce::File::findFiles, false, "*.apchain");
+    juce::PopupMenu chainMenu;
+    std::vector<juce::File> chainFiles (chains.begin(), chains.end());
+    std::sort (chainFiles.begin(), chainFiles.end(), [] (auto& a, auto& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
+    int chainId = 100010;
+    for (auto& f : chainFiles)
+        chainMenu.addItem (chainId++, f.getFileNameWithoutExtension());
+    menu.addSubMenu (TRANS ("Load chain"), chainMenu, ! chainFiles.empty() && ! track->frozen);
+    menu.addItem (100001, TRANS ("Save chain as..."), ! track->plugins.empty());
     menu.addItem (100000, TRANS ("Manage plugins..."));
 
-    menu.showMenuAsync (optionsFor (target), [&app, trackId, list] (int result)
+    menu.showMenuAsync (optionsFor (target), [&app, trackId, list, chainFiles] (int result)
     {
         if (result == 100000)
         {
             if (app.showPluginManager)
                 app.showPluginManager();
+        }
+        else if (result == 100001)
+            askChainName (app, trackId);
+        else if (result >= 100010 && result < 100010 + (int) chainFiles.size())
+        {
+            const auto error = app.loadChain (trackId, chainFiles[(size_t) (result - 100010)]);
+            if (error.isNotEmpty() && app.notify)
+                app.notify (error);
         }
         else if (result > 0 && result <= (int) list.size())
             app.engine->addPlugin (trackId, list[(size_t) result - 1]);

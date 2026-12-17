@@ -158,6 +158,10 @@ public:
     static juce::File templatesFolder();
     juce::String saveTrackTemplate (const std::vector<juce::Uuid>& tracks, const juce::String& name);   // an error text, empty when done
     void addTrackFromTemplate (const juce::File& file);
+    // FX chains: only the plugins of a track (or the master), with their settings, kept in a file and added to any chain
+    static juce::File chainsFolder();
+    juce::String saveChain (const juce::Uuid& track, const juce::String& name);   // an error text, empty when done
+    juce::String loadChain (const juce::Uuid& track, const juce::File& file);     // at the end of the chain, one undo step; the same
     static juce::StringArray factoryTemplates();   // the voice chains that come with Redwing
     void addFactoryTemplate (const juce::String& name);
     void smartTempo();              // finds the tempo of the selected audio clip; the project tempo (or its tempo map) can follow it

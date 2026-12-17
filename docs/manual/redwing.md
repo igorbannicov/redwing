@@ -82,6 +82,10 @@ Turn on the **Metronome** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) for a 
 
 Three voice chains come with Redwing at the top of the same menu: **Voiceover**, **Podcast** and **Vocal**. Each adds a track with our plugins already set up (high pass, denoiser, de-esser, EQ, compressor, limiter and more); treat the settings as a starting point and set the gate and the compressor by ear.
 
+## FX chains
+
+A template always makes a new track. To put a set of plugins on a track you already have, or on the master, save it as a chain: open the **+ plugin** menu and choose **Save chain as...**. A chain keeps only the plugins, their order, settings and bypass. **Load chain** in the same menu adds them after the plugins already there; undo takes them off.
+
 ## Importing audio and MIDI
 
 Drag audio files (wav, flac, mp3, ogg, aiff) or MIDI files onto the timeline, or use **File → Import audio or MIDI files**. A MIDI file creates a MIDI track with its notes.
