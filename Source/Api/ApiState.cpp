@@ -533,6 +533,34 @@ void registerStateMethods (Api& api)
         return apijson::trackJson (a.project, *a.project.tracks.back(), (int) a.project.tracks.size() - 1, a.engine.get(), false, false);
     });
 
+    api.add ("chain.list", "The saved FX chains", [] (const juce::var&)
+    {
+        juce::Array<juce::var> list;
+        for (auto& f : AppState::chainsFolder().findChildFiles (juce::File::findFiles, false, "*.apchain"))
+            list.add (juce::var (Obj().set ("name", f.getFileNameWithoutExtension()).set ("file", f.getFullPathName())));
+        return juce::var (list);
+    });
+
+    api.add ("chain.save", "Saves the plugins of a track (or the master) with their states as an FX chain. params: track (or \"master\"), name", [self] (const juce::var& p)
+    {
+        const auto error = self->app.saveChain (self->track (p).id, Api::needStr (p, "name"));
+        if (error.isNotEmpty())
+            throw ApiError (error);
+        return Api::ok();
+    });
+
+    api.add ("chain.load", "Adds the plugins of an FX chain at the end of a track's chain (or the master's). params: track (or \"master\"), name (as chain.list gives it) or file", [self] (const juce::var& p)
+    {
+        auto& t = self->track (p);
+        const auto f = Api::has (p, "file") ? self->file (p) : AppState::chainsFolder().getChildFile (juce::File::createLegalFileName (Api::needStr (p, "name")) + ".apchain");
+        if (! f.existsAsFile())
+            throw ApiError ("No such chain");
+        const auto error = self->app.loadChain (t.id, f);
+        if (error.isNotEmpty())
+            throw ApiError (error);
+        return Api::ok();
+    });
+
     // ---------------------------------------------------------------- render and files
 
     api.add ("render", "Renders the project to a .wav or .mp3. params: file (full path), start, end (seconds; 0 = to the end), region (a marker, instead of start and end), sampleRate (0 = the device's), bits (16, 24, 32), stems (one file per track)",

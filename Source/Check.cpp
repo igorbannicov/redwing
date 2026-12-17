@@ -1984,6 +1984,30 @@ int runChecks (const juce::File& logFile)
                     rep.check (set, "factory template " + name + ": the chain loads with its settings");
                     call ("edit.undo");
                 }
+
+                // an FX chain: the plugins and their settings go to another track and to the master
+                call ("template.add", Obj().set ("name", "Vocal"));
+                auto& from = *state.project.tracks.back();
+                for (int i = 0; i < 500 && ! std::all_of (from.plugins.begin(), from.plugins.end(), [&] (auto& s) { return state.engine->getPluginInstance (s.id) != nullptr; }); ++i)
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+                call ("chain.save", Obj().set ("track", from.name).set ("name", "redwing-check-chain"));
+                call ("track.add", Obj().set ("name", "ChainTo"));
+                auto& to = *state.project.tracks.back();
+                call ("chain.load", Obj().set ("track", "ChainTo").set ("name", "redwing-check-chain"));
+                bool same = ! from.plugins.empty() && to.plugins.size() == from.plugins.size();
+                for (size_t i = 0; same && i < to.plugins.size(); ++i)
+                    same = to.plugins[i].id != from.plugins[i].id && to.plugins[i].desc.name == from.plugins[i].desc.name
+                               && to.plugins[i].state == from.plugins[i].state;
+                rep.check (same, "api: an FX chain brings its plugins and their settings to another track");
+                const auto onMaster = state.project.masterTrack.plugins.size();
+                call ("chain.load", Obj().set ("track", "master").set ("name", "redwing-check-chain"));
+                const bool added = state.project.masterTrack.plugins.size() == onMaster + from.plugins.size();
+                call ("edit.undo");
+                rep.check (added && state.project.masterTrack.plugins.size() == onMaster, "api: an FX chain loads on the master, and undo takes it off");
+                AppState::chainsFolder().getChildFile ("redwing-check-chain.apchain").deleteFile();
+                call ("edit.undo");   // chain.load
+                call ("edit.undo");   // track.add
+                call ("edit.undo");   // template.add
             }
 
             rep.check (fails ("no.such.method", {}), "api: an unknown method is an error");
