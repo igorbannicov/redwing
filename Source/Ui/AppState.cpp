@@ -1,5 +1,5 @@
 #include "AppState.h"
-#include "Core/WhoHums.h"
+#include "Core/TroubleSpot.h"
 
 namespace daw
 {
@@ -1867,7 +1867,7 @@ juce::String AppState::analyzeMix (MixReport& report, bool masterOnly)
     return {};
 }
 
-juce::String AppState::findHums (double from, double to, HumReport& report)
+juce::String AppState::findTroubleSpots (double from, double to, SpotReport& report)
 {
     report = {};
     const double length = project.length();
@@ -1890,15 +1890,15 @@ juce::String AppState::findHums (double from, double to, HumReport& report)
             gains.push_back (juce::Decibels::decibelsToGain (t->volumeDb, -60.0f));
         }
 
-    std::vector<hums::Peak> found;
-    std::vector<hums::Spectrum> spectra;
-    std::vector<HumReport::Audio> pieces;
-    const auto error = renderParts (*this, TRANS ("Looking for the hum..."), renders,
+    std::vector<troubleSpot::Peak> found;
+    std::vector<troubleSpot::Spectrum> spectra;
+    std::vector<SpotReport::Audio> pieces;
+    const auto error = renderParts (*this, TRANS ("Looking for the trouble spots..."), renders,
                                     [&] (size_t i, const juce::AudioBuffer<float>& audio, double rate)
     {
         if (i == 0)
         {
-            found = hums::find (audio, rate, from, to);
+            found = troubleSpot::find (audio, rate, from, to);
             const int start = juce::jlimit (0, audio.getNumSamples(), (int) (from * rate));
             const int num = juce::jlimit (0, audio.getNumSamples() - start, (int) ((to - from) * rate));
             auto piece = std::make_shared<juce::AudioBuffer<float>> (audio.getNumChannels(), num);
@@ -1908,7 +1908,7 @@ juce::String AppState::findHums (double from, double to, HumReport& report)
             report.sampleRate = rate;
             return;
         }
-        auto s = hums::spectrum (audio, rate, 0, audio.getNumSamples());
+        auto s = troubleSpot::spectrum (audio, rate, 0, audio.getNumSamples());
         for (auto& power : s)
             power *= (double) gains[i] * gains[i];
         spectra.push_back (std::move (s));
@@ -1921,15 +1921,15 @@ juce::String AppState::findHums (double from, double to, HumReport& report)
 
     for (auto& peak : found)
     {
-        HumReport::Hum hum { hums::centre (peak.band), peak.excessDb, {} };
-        const auto part = hums::shares (spectra, peak.band);
+        SpotReport::Spot spot { troubleSpot::centre (peak.band), peak.excessDb, {} };
+        const auto part = troubleSpot::shares (spectra, peak.band);
         for (size_t i = 0; i < part.size(); ++i)
         {
             auto* track = project.findTrack (renders[i + 1].track);
-            hum.tracks.push_back ({ renders[i + 1].track, renders[i + 1].name, part[i], pieces[i], track != nullptr ? track->colour : juce::Colours::grey });
+            spot.tracks.push_back ({ renders[i + 1].track, renders[i + 1].name, part[i], pieces[i], track != nullptr ? track->colour : juce::Colours::grey });
         }
-        std::stable_sort (hum.tracks.begin(), hum.tracks.end(), [] (auto& a, auto& b) { return a.share > b.share; });
-        report.hums.push_back (std::move (hum));
+        std::stable_sort (spot.tracks.begin(), spot.tracks.end(), [] (auto& a, auto& b) { return a.share > b.share; });
+        report.spots.push_back (std::move (spot));
     }
     return {};
 }

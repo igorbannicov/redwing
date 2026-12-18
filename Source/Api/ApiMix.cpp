@@ -83,23 +83,23 @@ void registerMixMethods (Api& api)
         return reportJson (report);
     });
 
-    api.add ("mix.whoHums", "Who is humming? Finds what sticks out in a short piece of the mix (up to 3 frequencies, against the neighbouring ones and the rest of the song) and the part each track has in it. Takes a moment. params: start, end (seconds)",
+    api.add ("mix.troubleSpot", "Trouble Spot Finds what sticks out in a short piece of the mix (up to 3 frequencies, against the neighbouring ones and the rest of the song) and the part each track has in it. Takes a moment. params: start, end (seconds)",
              [self] (const juce::var& p)
     {
-        AppState::HumReport report;
+        AppState::SpotReport report;
         self->waitForMedia();
-        const auto error = self->app.findHums (Api::num (p, "start", 0.0), Api::num (p, "end", self->app.project.length()), report);
+        const auto error = self->app.findTroubleSpots (Api::num (p, "start", 0.0), Api::num (p, "end", self->app.project.length()), report);
         if (error.isNotEmpty())
             throw ApiError (error);
         juce::Array<juce::var> found;
-        for (auto& h : report.hums)
+        for (auto& h : report.spots)
         {
             juce::Array<juce::var> tracks;
             for (auto& t : h.tracks)
                 tracks.add (juce::var (Obj().set ("id", t.id.toString()).set ("name", t.name).set ("share", (double) t.share)));
             found.add (juce::var (Obj().set ("hz", (double) h.hz).set ("excessDb", (double) h.excessDb).set ("tracks", tracks)));
         }
-        return juce::var (Obj().set ("hums", found));
+        return juce::var (Obj().set ("spots", found));
     });
 
     api.add ("mix.balance", "Sets every track's fader to a sensible balance of one mix (about -14 LUFS), then keeps the master's peaks under -1 dB. One undo step. Returns the new faders",

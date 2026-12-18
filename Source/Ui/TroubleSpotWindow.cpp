@@ -1,5 +1,5 @@
-#include "WhoHumsWindow.h"
-#include "Core/WhoHums.h"
+#include "TroubleSpotWindow.h"
+#include "Core/TroubleSpot.h"
 #include "Theme.h"
 
 namespace daw
@@ -52,7 +52,7 @@ public:
         r.removeFromTop (12.0f);
         paintTransport (g, r.removeFromTop (38.0f));
         r.removeFromTop (14.0f);
-        if (report.hums.empty())
+        if (report.spots.empty())
         {
             g.setColour (inkDim);
             g.setFont (font (17.0f, true));
@@ -60,7 +60,7 @@ public:
             return;
         }
         const float w = (r.getWidth() - 24.0f) / 3.0f;
-        for (size_t i = 0; i < report.hums.size(); ++i)
+        for (size_t i = 0; i < report.spots.size(); ++i)
             paintCard (g, { r.getX() + (float) i * (w + 12.0f), r.getY(), w, r.getHeight() }, (int) i);
     }
 
@@ -107,10 +107,10 @@ private:
 
     void run()
     {
-        error = app.findHums (from, to, report);
+        error = app.findTroubleSpots (from, to, report);
         levels.clear();
         if (report.mix != nullptr)
-            for (auto power : hums::spectrum (*report.mix, report.sampleRate, 0, report.mix->getNumSamples()))
+            for (auto power : troubleSpot::spectrum (*report.mix, report.sampleRate, 0, report.mix->getNumSamples()))
                 levels.push_back ((float) (10.0 * std::log10 (power + 1.0e-12)));
         repaint();
     }
@@ -120,7 +120,7 @@ private:
     {
         if (playing == key || audio == nullptr)
             return stop();
-        app.engine->audition (hz > 0.0f ? std::make_shared<const juce::AudioBuffer<float>> (hums::bandOnly (*audio, report.sampleRate, hz)) : audio);
+        app.engine->audition (hz > 0.0f ? std::make_shared<const juce::AudioBuffer<float>> (troubleSpot::bandOnly (*audio, report.sampleRate, hz)) : audio);
         playing = key;
         startTimerHz (30);
     }
@@ -180,7 +180,7 @@ private:
     {
         screen (g, r, 12.0f, orange);
         const auto plot = r.reduced (14.0f, 12.0f).withTrimmedTop (22.0f).withTrimmedBottom (14.0f);
-        auto xOf = [&] (float band) { return plot.getX() + plot.getWidth() * (band + 0.5f) / (float) hums::numBands; };
+        auto xOf = [&] (float band) { return plot.getX() + plot.getWidth() * (band + 0.5f) / (float) troubleSpot::numBands; };
         g.setFont (mono (10.5f));
         for (float hz : { 100.0f, 250.0f, 500.0f, 1000.0f, 2500.0f, 5000.0f })
         {
@@ -211,9 +211,9 @@ private:
         g.setGradientFill (juce::ColourGradient::horizontal (orange, plot.getX(), teal, plot.getRight()));
         g.strokePath (line, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-        for (size_t i = 0; i < report.hums.size(); ++i)
+        for (size_t i = 0; i < report.spots.size(); ++i)
         {
-            const float hz = report.hums[i].hz;
+            const float hz = report.spots[i].hz;
             const float band = 6.0f * std::log2 (hz / 60.0f) - 0.5f;
             const auto accent = accents[i];
             const auto key = "band" + juce::String ((int) i);
@@ -256,8 +256,8 @@ private:
 
     void paintCard (juce::Graphics& g, juce::Rectangle<float> r, int index)
     {
-        auto& hum = report.hums[(size_t) index];
-        const float hz = hum.hz;
+        auto& spot = report.spots[(size_t) index];
+        const float hz = spot.hz;
         const auto accent = accents[index];
         const auto key = "band" + juce::String (index);
         raised (g, r, 12.0f);
@@ -276,7 +276,7 @@ private:
         in.removeFromTop (10.0f);
 
         int shown = 0;
-        for (auto& track : hum.tracks)
+        for (auto& track : spot.tracks)
         {
             if (track.share < 0.1f || shown == 3)
                 break;
@@ -312,7 +312,7 @@ private:
     }
 
     AppState& app;
-    AppState::HumReport report;
+    AppState::SpotReport report;
     Audio before;
     juce::String error, playing;
     std::vector<float> levels;
@@ -325,13 +325,13 @@ private:
 juce::Component::SafePointer<juce::DialogWindow> openWindow;
 }
 
-void WhoHumsWindow::show (AppState& app, double from, double to)
+void TroubleSpotWindow::show (AppState& app, double from, double to)
 {
     if (openWindow == nullptr)
     {
         juce::DialogWindow::LaunchOptions o;
         o.content.setOwned (new Content (app));
-        o.dialogTitle = TRANS ("Who is humming?");
+        o.dialogTitle = TRANS ("Trouble Spot");
         o.dialogBackgroundColour = bodyTop;
         o.escapeKeyTriggersCloseButton = true;
         o.useNativeTitleBar = true;
