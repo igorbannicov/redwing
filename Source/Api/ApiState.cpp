@@ -1,5 +1,6 @@
 #include "Api.h"
 #include "Ui/Theme.h"
+#include "Ui/TroubleSpotWindow.h"
 
 namespace daw
 {
@@ -800,11 +801,17 @@ void registerStateMethods (Api& api)
 
     // ---------------------------------------------------------------- the window
 
-    api.add ("ui.screenshot", "A picture of the main window. params: file (full path, default a temp file). Returns the path", [self] (const juce::var& p)
+    api.add ("ui.troubleSpot", "Opens the Trouble Spot window on a piece of the project. params: from, to (seconds)", [self] (const juce::var& p)
+    {
+        TroubleSpotWindow::show (self->app, Api::needNum (p, "from"), Api::needNum (p, "to"));
+        return Api::ok();
+    });
+
+    api.add ("ui.screenshot", "A picture of the main window. params: file (full path, default a temp file), window (\"troubleSpot\" for that window instead). Returns the path", [self] (const juce::var& p)
     {
         if (! self->hooks.screenshot)
             throw ApiError ("No window");
-        auto image = self->hooks.screenshot();
+        auto image = Api::has (p, "window") && Api::str (p, "window") == "troubleSpot" ? TroubleSpotWindow::snapshot() : self->hooks.screenshot();
         if (! image.isValid())
             throw ApiError ("Cannot take a picture of the window");
         const auto f = Api::has (p, "file") ? self->file (p) : juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("redwing-shot-" + juce::String (juce::Time::currentTimeMillis()) + ".png");

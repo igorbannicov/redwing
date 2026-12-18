@@ -240,6 +240,8 @@ Right-click the track → **Show take lanes**. Then:
 
 A **folder** is a track with other tracks inside it. The tracks inside play through the folder: its fader, plugins, mute and solo act on all of them, and you can fold it away. The chevron folds in two steps: first the tracks inside are shown at half height (name, volume, pan, FX), then they are hidden; and back the same way. Drag a track header onto another one to put it inside; drop it between two tracks to move it there.
 
+![A folder: the tracks inside are indented and play through it.](img/folders.png)
+
 **Make a summing stack with this track** creates a folder where the track is and puts the track in it. Drag more tracks onto it. This is the quick way to make a drum bus or a vocal group. **New drum kit** (Edit menu) creates a "Drums" folder with a track for every drum of a multitrack kit.
 
 # Tempo, grid and Smart Tempo
@@ -371,6 +373,8 @@ A progress window appears; you can cancel it.
 # Trouble Spot
 
 Something booms or hurts in the mix? While the project plays, hold **H** as long as you hear it (a short tap means "just now"). Playback stops and a window opens: the spectrum of that piece with up to three spots that stick out, and a card for each with a musician's name for it (Boom, Mud, Boxy, Honk, Harsh, Sizzle), its frequency and the tracks it comes from, with their part. With the project stopped, select a piece of time and choose **File → Trouble Spot (the time selection)**.
+
+![Trouble Spot: the spectrum with three spots, and a card for each.](img/trouble-spot.png)
 
 - The **play** button of a card (or its dot on the spectrum) loops only that band of the mix; the small one under a track, only that track's part of it. The big one above the cards loops the whole piece. Press again to stop.
 - **✂ -4 dB** puts a bell cut at that frequency on the track's EQ. The piece is measured again, and **Before** plays it as it was. **Ctrl+Z** undoes the cut.

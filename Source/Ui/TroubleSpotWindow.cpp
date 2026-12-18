@@ -325,6 +325,14 @@ private:
 juce::Component::SafePointer<juce::DialogWindow> openWindow;
 }
 
+juce::Image TroubleSpotWindow::snapshot()
+{
+    if (openWindow == nullptr)
+        return {};
+    auto* c = openWindow->getContentComponent();
+    return c != nullptr ? c->createComponentSnapshot (c->getLocalBounds(), true, 1.0f) : juce::Image();
+}
+
 void TroubleSpotWindow::show (AppState& app, double from, double to)
 {
     if (openWindow == nullptr)
