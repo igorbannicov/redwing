@@ -86,7 +86,9 @@ Builds/Redwing --check      # verificare offline pe proiecte mici; trebuie să s
 Detalii, structura proiectului și convențiile sunt în [CLAUDE.md](CLAUDE.md) (în engleză); cum trimiteți o modificare, în [CONTRIBUTING.md](CONTRIBUTING.md). `tools/deb.sh` face pachetul pentru Ubuntu.
 
 ## Manual
-[docs/Redwing-Manual.pdf](docs/Redwing-Manual.pdf) (în engleză), și ca [wiki](../../wiki).
+[English](docs/Redwing-Manual.pdf) · [Русский](docs/Redwing-Manual.ru.pdf) · [Română](docs/Redwing-Manual.ro.pdf) · [Deutsch](docs/Redwing-Manual.de.pdf) · [Français](docs/Redwing-Manual.fr.pdf) · [Español](docs/Redwing-Manual.es.pdf)
+
+Și ca [wiki](../../wiki) (în engleză).
 
 [Lista completă de funcții (în engleză)](README.md#all-features)
 

@@ -86,7 +86,9 @@ Builds/Redwing --check      # test hors ligne sur de petits projets ; doit se te
 Les détails, l'organisation du projet et les conventions sont dans [CLAUDE.md](CLAUDE.md) (en anglais) ; comment proposer une modification, dans [CONTRIBUTING.md](CONTRIBUTING.md). `tools/deb.sh` fabrique le paquet Ubuntu.
 
 ## Manuel
-[docs/Redwing-Manual.pdf](docs/Redwing-Manual.pdf) (en anglais), aussi sous forme de [wiki](../../wiki).
+[English](docs/Redwing-Manual.pdf) · [Русский](docs/Redwing-Manual.ru.pdf) · [Română](docs/Redwing-Manual.ro.pdf) · [Deutsch](docs/Redwing-Manual.de.pdf) · [Français](docs/Redwing-Manual.fr.pdf) · [Español](docs/Redwing-Manual.es.pdf)
+
+Aussi sous forme de [wiki](../../wiki) (en anglais).
 
 [Liste complète des fonctions (en anglais)](README.md#all-features)
 

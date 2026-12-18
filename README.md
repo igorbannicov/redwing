@@ -86,7 +86,9 @@ Builds/Redwing --check      # bounces small projects offline; must end with ALL 
 Details, the project layout and conventions are in [CLAUDE.md](CLAUDE.md); [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change. `tools/deb.sh` makes the Ubuntu package.
 
 ## Manual
-[docs/Redwing-Manual.pdf](docs/Redwing-Manual.pdf), also as the [wiki](../../wiki).
+[English](docs/Redwing-Manual.pdf) · [Русский](docs/Redwing-Manual.ru.pdf) · [Română](docs/Redwing-Manual.ro.pdf) · [Deutsch](docs/Redwing-Manual.de.pdf) · [Français](docs/Redwing-Manual.fr.pdf) · [Español](docs/Redwing-Manual.es.pdf)
+
+Also as the [wiki](../../wiki) (English).
 
 <a id="all-features"></a>
 <details>
