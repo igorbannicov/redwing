@@ -226,6 +226,14 @@ void TrackHeader::paint (juce::Graphics& g)
     g.fillRoundedRectangle (r, 7.0f);
     g.setColour (t->colour);
     g.fillRoundedRectangle (r.getX(), r.getY(), 5.0f, r.getHeight(), 2.5f);
+    // the number of the track in the project, from 1: big, a little lighter than the header, part of its look (the controls are over it)
+    for (size_t i = 0; i < app.project.tracks.size(); ++i)
+        if (app.project.tracks[i]->id == trackId)
+        {
+            g.setColour (juce::Colours::white.withAlpha (dark ? 0.07f : 0.55f));
+            g.setFont (mono (r.getHeight() * 0.85f, true));
+            g.drawFittedText (juce::String (i + 1), r.toNearestInt().withTrimmedLeft (10), juce::Justification::centredLeft, 1, 0.4f);
+        }
     if (app.isTrackSelected (trackId))
     {
         g.setColour (t->colour.withAlpha (0.7f));

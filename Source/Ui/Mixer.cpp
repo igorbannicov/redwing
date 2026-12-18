@@ -383,6 +383,14 @@ void ChannelStrip::paint (juce::Graphics& g)
     g.fillRoundedRectangle (r.withTop (r.getBottom() - 90.0f), 7.0f);
     g.setColour (colour);
     g.fillRoundedRectangle (r.getX() + 8.0f, r.getY() + 4.0f, r.getWidth() - 16.0f, 4.0f, 2.0f);
+    // the number of the track in the project, from 1: big, a little lighter than the strip, part of its look (the controls are over it)
+    for (size_t i = 0; ! isMaster() && i < app.project.tracks.size(); ++i)
+        if (app.project.tracks[i]->id == trackId)
+        {
+            g.setColour (juce::Colours::white.withAlpha (dark ? 0.07f : 0.55f));
+            g.setFont (mono (r.getHeight() * 0.3f, true));
+            g.drawFittedText (juce::String (i + 1), r.toNearestInt().withTrimmedTop (10).withTrimmedLeft (6).withHeight (r.getHeight() * 0.3f), juce::Justification::topLeft, 1, 0.4f);
+        }
     if (hover)
     {
         g.setColour (green);
