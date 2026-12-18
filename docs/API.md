@@ -54,7 +54,7 @@ The answer is `{"ok": true, "result": ..., "messages": [...]}` (`messages` are t
 | Plugins | `plugin.list/scan/folders/add/remove/move/bypass/get/params/setParam/setParams/programs/setProgram/preset.save/preset.load/editor` |
 | Automation | `automation.get/set/addPoint/remove` (volume, pan, mute, any plugin parameter) |
 | Mix | `mix.analyze`, `mix.balance`, `mix.reference` (compare, match EQ), `mix.addMarkers`, `mix.whoHums`, `file.analyze` |
-| Session | `session.info/save/saveAs/rename/new/open/package/list/backups`, `template.list/save/add`, `chain.list/save/load`, `render` |
+| Session | `session.info/save/saveAs/rename/new/open/package/list/backups`, `template.list/save/add`, `chain.list/save/load`, `branch.list/create/switch/rename/delete/merge`, `render` |
 | Audio device | `audio.get/devices/set` |
 | Window | `ui.screenshot`, `ui.dock`, `ui.zoom`, `ui.follow`, `ui.masterTrack`, `ui.theme`, `ui.openPianoRoll`, `selection.get/set/clear` |
 

@@ -561,6 +561,84 @@ void registerStateMethods (Api& api)
         return Api::ok();
     });
 
+    // ---------------------------------------------------------------- branches
+
+    auto branchOf = [self] (const juce::var& p, const char* key = "branch") -> const Project::Branch&
+    {
+        const auto want = Api::needStr (p, key);
+        for (auto& b : self->app.project.branches)
+            if (b.name == want || b.id.toString() == want)
+                return b;
+        throw ApiError ("No such branch: branch.list");
+    };
+    auto branchJson = [self] (const Project::Branch& b)
+    {
+        return juce::var (Obj().set ("id", b.id.toString()).set ("name", b.name).set ("current", b.id == self->app.project.currentBranch));
+    };
+
+    api.add ("branch.list", "The branches of the project (empty until the first branch.create); the current one is marked", [self, branchJson] (const juce::var&)
+    {
+        juce::Array<juce::var> list;
+        for (auto& b : self->app.project.branches)
+            list.add (branchJson (b));
+        return juce::var (list);
+    });
+
+    api.add ("branch.create", "Copies the arrangement (tracks with clips, plugins and mix, markers, tempo) into a new branch and goes to it. The first call also makes \"Main\" of what was there. params: name (optional)",
+             [self, branchJson] (const juce::var& p)
+    {
+        const auto id = self->app.createBranch (Api::has (p, "name") ? Api::needStr (p, "name") : juce::String());
+        for (auto& b : self->app.project.branches)
+            if (b.id == id)
+                return branchJson (b);
+        throw ApiError ("Could not make the branch");
+    });
+
+    api.add ("branch.switch", "Goes to another branch; the master ducks for a moment, the undo history is cleared. params: branch (name or id)", [self, branchOf] (const juce::var& p)
+    {
+        self->app.switchBranch (branchOf (p).id);
+        return Api::ok();
+    });
+
+    api.add ("branch.rename", "params: branch (name or id), name", [self, branchOf] (const juce::var& p)
+    {
+        if (! self->app.project.renameBranch (branchOf (p).id, Api::needStr (p, "name")))
+            throw ApiError ("The name is empty");
+        return Api::ok();
+    });
+
+    api.add ("branch.delete", "Deletes a branch other than the current one. params: branch (name or id)", [self, branchOf] (const juce::var& p)
+    {
+        if (! self->app.project.deleteBranch (branchOf (p).id))
+            throw ApiError ("The current branch cannot be deleted");
+        return Api::ok();
+    });
+
+    api.add ("branch.merge", "Takes a track's parts from another branch into this one (a track deleted here comes back). params: branch (name or id), track (name or id as in that branch), parts (a list of \"clips\", \"chain\", \"mix\"; default all). One undo step",
+             [self, branchOf] (const juce::var& p)
+    {
+        const auto& from = branchOf (p);
+        const auto want = Api::needStr (p, "track");
+        juce::Uuid track;
+        if (auto* ts = from.data["tracks"].getArray())
+            for (auto& tv : *ts)
+                if (tv["name"].toString() == want || tv["id"].toString() == want)
+                    track = juce::Uuid (tv["id"].toString());
+        if (track.isNull())
+            throw ApiError ("That branch has no such track");
+        int parts = 0;
+        if (auto* list = p["parts"].getArray())
+            for (auto& v : *list)
+                parts |= v.toString() == "clips" ? Project::mergeClips : v.toString() == "chain" ? Project::mergeChain : v.toString() == "mix" ? Project::mergeMix : 0;
+        else
+            parts = Project::mergeClips | Project::mergeChain | Project::mergeMix;
+        if (parts == 0)
+            throw ApiError ("parts must name clips, chain or mix");
+        if (! self->app.mergeBranch (from.id, track, parts))
+            throw ApiError ("Cannot merge from the current branch");
+        return Api::ok();
+    });
+
     // ---------------------------------------------------------------- render and files
 
     api.add ("render", "Renders the project to a .wav or .mp3. params: file (full path), start, end (seconds; 0 = to the end), region (a marker, instead of start and end), sampleRate (0 = the device's), bits (16, 24, 32), stems (one file per track)",

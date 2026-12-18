@@ -49,6 +49,7 @@ private:
     void timerCallback() override;
     void syncButtons();
     void showTimeSignatureMenu();
+    void showBranchMenu();
     void showMetronomeMenu();
     void lookAndFeelChanged() override { bpm.setColour (juce::Slider::textBoxTextColourId, theme::ink); }   // the palette may have changed   // count-in, sound and volume of the click
     bool bpmHeld = false;   // the tempo field is being dragged: it applies on release
@@ -66,6 +67,7 @@ private:
     juce::TextButton tap { "TAP" };   // click it in time with the music: sets the tempo
     std::vector<double> tapTimes;     // seconds of the recent clicks
     juce::TextButton timeSig { "4/4" };
+    juce::TextButton branch;   // the project branch you are in; click for the list, a new branch, merge
     juce::ComboBox gridSize;   // the timeline grid, next to the snap button
     juce::ComboBox polyGrid;   // the second time signature, item id = beats * 100 + note value, 1 = off
     BpmSlider bpm { juce::Slider::IncDecButtons, juce::Slider::TextBoxLeft };

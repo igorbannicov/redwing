@@ -113,6 +113,9 @@ TransportBar::TransportBar (AppState& a) : app (a)
     timeSig.setTooltip (TRANS ("Time signature: click to change"));
     timeSig.onClick = [this] { showTimeSignatureMenu(); };
     addAndMakeVisible (timeSig);
+    branch.setTooltip (TRANS ("Project branches: other versions of the arrangement in this session"));
+    branch.onClick = [this] { showBranchMenu(); };
+    addAndMakeVisible (branch);
 
     syncButtons();
     startTimerHz (20);
@@ -196,6 +199,101 @@ void TransportBar::showTimeSignatureMenu()
     });
 }
 
+void TransportBar::showBranchMenu()
+{
+    auto& pr = app.project;
+    auto ask = [this] (const juce::String& title, const juce::String& initial, std::function<void (const juce::String&)> done)
+    {
+        auto* w = new juce::AlertWindow (title, {}, juce::MessageBoxIconType::NoIcon);
+        w->addTextEditor ("name", initial, TRANS ("Name"));
+        w->addButton (TRANS ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+        w->addButton (TRANS ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([w, done] (int r)
+        {
+            if (r == 1)
+                done (w->getTextEditorContents ("name"));
+        }), true);
+    };
+    auto safe = juce::Component::SafePointer<TransportBar> (this);
+    auto refresh = [safe] { if (safe != nullptr) safe->syncButtons(); };
+
+    juce::PopupMenu menu;
+    for (auto& b : pr.branches)
+    {
+        const auto id = b.id;
+        menu.addItem (b.name, true, b.id == pr.currentBranch, [this, id, refresh]
+        {
+            app.switchBranch (id);
+            refresh();
+        });
+    }
+    if (! pr.branches.empty())
+        menu.addSeparator();
+    menu.addItem (TRANS ("New branch from here..."), [this, ask, refresh]
+    {
+        ask (TRANS ("New branch"), {}, [this, refresh] (const juce::String& name)
+        {
+            app.createBranch (name);
+            refresh();
+        });
+    });
+
+    if (! pr.branches.empty())
+    {
+        const auto current = pr.currentBranch;
+        juce::String currentName;
+        for (auto& b : pr.branches)
+            if (b.id == current)
+                currentName = b.name;
+        menu.addItem (TRANS ("Rename this branch..."), [this, ask, refresh, current, currentName]
+        {
+            ask (TRANS ("Rename the branch"), currentName, [this, refresh, current] (const juce::String& name)
+            {
+                app.project.renameBranch (current, name);
+                refresh();
+            });
+        });
+
+        juce::PopupMenu merge, remove;
+        for (auto& b : pr.branches)
+        {
+            if (b.id == current)
+                continue;
+            const auto from = b.id;
+            remove.addItem (b.name, [this, from, refresh]
+            {
+                app.project.deleteBranch (from);
+                refresh();
+            });
+            juce::PopupMenu tracks;
+            if (auto* ts = b.data["tracks"].getArray())
+                for (auto& tv : *ts)
+                {
+                    const auto track = juce::Uuid (tv["id"].toString());
+                    juce::PopupMenu parts;
+                    auto take = [this, from, track, refresh] (int bits)
+                    {
+                        app.mergeBranch (from, track, bits);
+                        refresh();
+                    };
+                    parts.addItem (TRANS ("Everything"), [take] { take (Project::mergeClips | Project::mergeChain | Project::mergeMix); });
+                    parts.addSeparator();
+                    parts.addItem (TRANS ("Clips and automation"), [take] { take (Project::mergeClips); });
+                    parts.addItem (TRANS ("Plugin chain"), [take] { take (Project::mergeChain); });
+                    parts.addItem (TRANS ("Fader, pan, EQ, mute, solo"), [take] { take (Project::mergeMix); });
+                    tracks.addSubMenu (tv["name"].toString(), parts);
+                }
+            merge.addSubMenu (b.name, tracks);
+        }
+        if (pr.branches.size() > 1)
+        {
+            menu.addSubMenu (TRANS ("Take a track from..."), merge);
+            menu.addSubMenu (TRANS ("Delete a branch"), remove);
+        }
+    }
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&branch));
+}
+
 void TransportBar::setMessage (const juce::String& m)
 {
     message = m;
@@ -214,6 +312,13 @@ void TransportBar::syncButtons()
     polyGrid.setSelectedId (app.project.polyNum > 0 ? app.project.polyNum * 100 + app.project.polyDen : 1, juce::dontSendNotification);
     monitor.setToggleState (app.project.monitor, juce::dontSendNotification);
     timeSig.setButtonText (juce::String (app.project.timeSigNum) + "/" + juce::String (app.project.timeSigDen));
+    {
+        juce::String name = TRANS ("Branches");
+        for (auto& b : app.project.branches)
+            if (b.id == app.project.currentBranch)
+                name = b.name;
+        branch.setButtonText (name);
+    }
     if (! bpmHeld && std::abs (bpm.getValue() - app.project.bpm) > 1.0e-6)
         bpm.setValue (app.project.bpm, juce::dontSendNotification);
 }
@@ -365,6 +470,8 @@ void TransportBar::resized()
     timeSig.setVisible (shown ("timesig"));
     if (timeSig.isVisible())
         timeSig.setBounds (r.removeFromLeft (36).withSizeKeepingCentre (36, 20));
+    r.removeFromLeft (8);
+    branch.setBounds (r.removeFromLeft (110).withSizeKeepingCentre (110, 20));
     r.removeFromLeft (14);
 
     const std::pair<juce::Button*, const char*> icons[] { { &loop, "loop" }, { &metronome, "metronome" }, { &snap, "snap" }, { &monitor, "monitor" } };
