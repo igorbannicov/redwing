@@ -99,6 +99,8 @@ public:
     juce::StringArray extraOutputs (const juce::Uuid& trackId) const;
     bool pluginFailed (const juce::Uuid& slotId) const { return failedPlugins.count (slotId.toString()) > 0; }
     void syncPluginStates();   // copies the live plugin states into the project (before saving)
+    void applyPluginStates();  // the other way: plugins whose live state differs from the project's get the project's (after a branch switch)
+    void duckMaster (bool on);   // the master goes silent within a block and comes back; around a branch switch
 
     // Renders audio clips (gain, fades, crossfades; no track volume or plugins) from startSec to endSec into a 24-bit stereo WAV.
     // Used to glue clips. Returns false when a file is missing or cannot be written.

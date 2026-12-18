@@ -1445,6 +1445,21 @@ juce::var Project::toVar() const
         ts.add (juce::var (to));
     }
     o->setProperty ("tracks", ts);
+    if (! branches.empty())
+    {
+        juce::Array<juce::var> bs;
+        for (auto& b : branches)
+        {
+            auto* bo = new juce::DynamicObject();
+            bo->setProperty ("id", b.id.toString());
+            bo->setProperty ("name", b.name);
+            if (b.id != currentBranch)
+                bo->setProperty ("data", b.data);
+            bs.add (juce::var (bo));
+        }
+        o->setProperty ("branches", bs);
+        o->setProperty ("currentBranch", currentBranch.toString());
+    }
     return juce::var (o);
 }
 
@@ -1516,6 +1531,20 @@ bool Project::fromVar (const juce::var& v)
     clickDb = v.hasProperty ("clickDb") ? juce::jlimit (-40.0f, 0.0f, (float) (double) v["clickDb"]) : -9.0f;
     clickAccent = ! v.hasProperty ("clickAccent") || (bool) v["clickAccent"];
     monitor = (bool) v["monitor"];
+
+    branches.clear();
+    currentBranch = juce::Uuid::null();
+    if (auto* bs = v["branches"].getArray())
+        for (auto& bv : *bs)
+            if (branches.size() < 64 && bv["id"].toString().isNotEmpty())
+                branches.push_back ({ juce::Uuid (bv["id"].toString()), bv["name"].toString(), bv["data"] });
+    if (! branches.empty())
+    {
+        currentBranch = juce::Uuid (v["currentBranch"].toString());
+        const bool known = std::any_of (branches.begin(), branches.end(), [&] (auto& b) { return b.id == currentBranch; });
+        if (! known)
+            currentBranch = branches.front().id;
+    }
 
     tracks.clear();
     if (auto* ts = v["tracks"].getArray())
@@ -1627,6 +1656,173 @@ bool Project::fromVar (const juce::var& v)
     addWithChildren (juce::Uuid::null());
     tracks = std::move (ordered);
     return true;
+}
+
+juce::var Project::arrangementVar() const
+{
+    auto v = toVar();
+    v.getDynamicObject()->removeProperty ("branches");
+    v.getDynamicObject()->removeProperty ("currentBranch");
+    return v;
+}
+
+void Project::applyArrangement (const juce::var& data)
+{
+    Project one;
+    one.folder = folder;
+    if (! one.fromVar (data))
+        return;
+    for (auto& t : tracks)
+        if (t != nullptr && trackWillBeRemoved)
+            trackWillBeRemoved (t->id);
+    tracks = std::move (one.tracks);
+    markers = std::move (one.markers);
+    tempoMarkers = std::move (one.tempoMarkers);
+    bpm = one.bpm;
+    timeSigNum = one.timeSigNum;
+    timeSigDen = one.timeSigDen;
+    sendStructure();
+    sendClips();
+    sendMix();
+    sendSettings();
+    sendAutomation();
+}
+
+juce::Uuid Project::createBranch (const juce::String& newName)
+{
+    const auto data = arrangementVar();
+    if (branches.empty())
+    {
+        currentBranch = juce::Uuid();
+        branches.push_back ({ currentBranch, TRANS ("Main"), data });
+    }
+    for (auto& b : branches)
+        if (b.id == currentBranch)
+            b.data = data;
+    Branch made { juce::Uuid(), newName.trim().isNotEmpty() ? newName.trim() : TRANS ("Branch") + " " + juce::String ((int) branches.size()), data };
+    currentBranch = made.id;
+    branches.push_back (made);
+    return made.id;
+}
+
+bool Project::switchBranch (const juce::Uuid& id)
+{
+    if (id == currentBranch)
+        return false;
+    auto target = std::find_if (branches.begin(), branches.end(), [&] (auto& b) { return b.id == id; });
+    if (target == branches.end())
+        return false;
+    for (auto& b : branches)
+        if (b.id == currentBranch)
+            b.data = arrangementVar();
+    undoStack.clear();
+    redoStack.clear();
+    applyArrangement (target->data);
+    currentBranch = id;
+    return true;
+}
+
+bool Project::renameBranch (const juce::Uuid& id, const juce::String& newName)
+{
+    for (auto& b : branches)
+        if (b.id == id && newName.trim().isNotEmpty())
+        {
+            b.name = newName.trim();
+            return true;
+        }
+    return false;
+}
+
+bool Project::deleteBranch (const juce::Uuid& id)
+{
+    if (id == currentBranch)
+        return false;
+    auto it = std::find_if (branches.begin(), branches.end(), [&] (auto& b) { return b.id == id; });
+    if (it == branches.end())
+        return false;
+    branches.erase (it);
+    if (branches.size() == 1)
+    {
+        branches.clear();
+        currentBranch = juce::Uuid::null();
+    }
+    return true;
+}
+
+bool Project::mergeFromBranch (const juce::Uuid& branch, const juce::Uuid& trackId, int parts)
+{
+    auto it = std::find_if (branches.begin(), branches.end(), [&] (auto& b) { return b.id == branch; });
+    if (branch == currentBranch || it == branches.end())
+        return false;
+    Project one;
+    one.folder = folder;
+    if (! one.fromVar (it->data))
+        return false;
+    const Track* from = nullptr;
+    for (auto& t : one.tracks)
+        if (t->id == trackId)
+            from = t.get();
+    if (from == nullptr)
+        return false;
+
+    checkpoint (true, true, true);
+    if (auto* mine = findTrack (trackId))
+    {
+        if (parts & mergeClips)
+        {
+            mine->clips = from->clips;
+            mine->envelopes = from->envelopes;
+            mine->autoMode = from->autoMode;
+            mine->takeLanes = from->takeLanes;
+            mine->frozen = from->frozen;
+            mine->frozenFile = from->frozenFile;
+            mine->frozenLength = from->frozenLength;
+        }
+        if (parts & mergeChain)
+            mine->plugins = from->plugins;
+        if (parts & mergeMix)
+        {
+            mine->volumeDb = from->volumeDb;
+            mine->pan = from->pan;
+            mine->eq = from->eq;
+            mine->mute = from->mute;
+            mine->solo = from->solo;
+        }
+    }
+    else
+    {
+        // The track was deleted here: it comes back whole, and what pointed at tracks that are gone points at the master
+        auto back = std::make_unique<Track> (*from);
+        if (findTrack (back->parent) == nullptr)
+            back->parent = juce::Uuid::null();
+        if (back->out.kind == Output::Kind::track && findTrack (back->out.track) == nullptr)
+            back->out = {};
+        back->sends.erase (std::remove_if (back->sends.begin(), back->sends.end(), [&] (auto& s) { return findTrack (s.dest) == nullptr; }), back->sends.end());
+        if (findTrack (back->fedBy) == nullptr)
+        {
+            back->fedBy = juce::Uuid::null();
+            back->fedBus = 0;
+        }
+        tracks.push_back (std::move (back));
+    }
+    sendStructure();
+    sendClips();
+    sendMix();
+    sendAutomation();
+    return true;
+}
+
+std::set<juce::String> Project::branchSlotIds() const
+{
+    std::set<juce::String> ids;
+    for (auto& b : branches)
+        if (b.id != currentBranch)
+            if (auto* ts = b.data["tracks"].getArray())
+                for (auto& tv : *ts)
+                    if (auto* ps = tv["plugins"].getArray())
+                        for (auto& pv : *ps)
+                            ids.insert (pv["id"].toString());
+    return ids;
 }
 
 double Project::backupIntervalSeconds = 60.0;

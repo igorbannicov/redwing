@@ -2034,6 +2034,40 @@ juce::String AppState::loadChain (const juce::Uuid& trackId, const juce::File& f
     return {};
 }
 
+juce::Uuid AppState::createBranch (const juce::String& name)
+{
+    engine->syncPluginStates();
+    return project.createBranch (name);
+}
+
+bool AppState::switchBranch (const juce::Uuid& id)
+{
+    if (id == project.currentBranch)
+        return false;
+    engine->syncPluginStates();
+    engine->duckMaster (true);
+    juce::Thread::sleep (40);   // a few blocks, so the master is silent before the tracks change
+    const bool done = project.switchBranch (id);
+    if (done)
+    {
+        clearSelection();
+        selectedTrack = juce::Uuid::null();
+        selectedTracks.clear();
+        engine->applyPluginStates();
+    }
+    engine->duckMaster (false);
+    return done;
+}
+
+bool AppState::mergeBranch (const juce::Uuid& branch, const juce::Uuid& track, int parts)
+{
+    engine->syncPluginStates();
+    const bool done = project.mergeFromBranch (branch, track, parts);
+    if (done)
+        engine->applyPluginStates();
+    return done;
+}
+
 void AppState::addTrackFromTemplate (const juce::File& file)
 {
     Project one;

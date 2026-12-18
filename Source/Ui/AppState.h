@@ -162,6 +162,10 @@ public:
     static juce::File chainsFolder();
     juce::String saveChain (const juce::Uuid& track, const juce::String& name);   // an error text, empty when done
     juce::String loadChain (const juce::Uuid& track, const juce::File& file);     // at the end of the chain, one undo step; the same
+    // Branches (see Project): another version of the arrangement. Switching is quiet (the master ducks for a moment) and clears the undo history.
+    juce::Uuid createBranch (const juce::String& name);   // a copy of this one, and you are in it
+    bool switchBranch (const juce::Uuid& id);
+    bool mergeBranch (const juce::Uuid& branch, const juce::Uuid& track, int parts);   // Project::MergePart bits; one undo step
     static juce::StringArray factoryTemplates();   // the voice chains that come with Redwing
     void addFactoryTemplate (const juce::String& name);
     void smartTempo();              // finds the tempo of the selected audio clip; the project tempo (or its tempo map) can follow it

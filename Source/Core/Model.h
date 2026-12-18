@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <vector>
 
 namespace daw
@@ -371,6 +372,19 @@ public:
     // (needed when a track is removed; the engine must have synced them into the slots first).
     void checkpoint (bool withPluginStates = false, bool withMix = false, bool withChains = false, bool withRouting = false);
     void discardCheckpoint() { if (! undoStack.empty()) undoStack.pop_back(); }   // the last checkpoint was not needed after all
+    // Branches: other versions of the arrangement (tracks with their clips, plugins and mix, markers, tempo) inside one session; the
+    // media files are shared. Empty until the first one is made; then the list holds the current branch too (its data is stale until
+    // you leave it). The master channel and the loop stay as they are. Switching clears the undo history.
+    struct Branch { juce::Uuid id; juce::String name; juce::var data; };
+    std::vector<Branch> branches;
+    juce::Uuid currentBranch;
+    enum MergePart { mergeClips = 1, mergeChain = 2, mergeMix = 4 };
+    juce::Uuid createBranch (const juce::String& newName);   // a copy of the current one, which you are now in; call syncPluginStates first
+    bool switchBranch (const juce::Uuid& id);                // call syncPluginStates first
+    bool renameBranch (const juce::Uuid& id, const juce::String& newName);
+    bool deleteBranch (const juce::Uuid& id);                // not the current one; the last other one left turns the list off
+    bool mergeFromBranch (const juce::Uuid& branch, const juce::Uuid& track, int parts);   // MergePart bits; one undo step
+    std::set<juce::String> branchSlotIds() const;            // plugin slots of the other branches, so the engine keeps them loaded
     bool undo();
     bool redo();
 
@@ -452,6 +466,8 @@ private:
         std::vector<Send> masterSends;
         int masterOut = 0;
     };
+    juce::var arrangementVar() const;   // toVar() without the branches
+    void applyArrangement (const juce::var&);
     void relocate (const juce::File& newFolder);   // the folder changed: every file inside the old one follows
     Snapshot capture (bool withPluginStates, bool withMix = false, bool withChains = false, bool withRouting = false) const;
     void restore (const Snapshot&);

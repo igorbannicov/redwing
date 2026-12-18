@@ -2010,6 +2010,47 @@ int runChecks (const juce::File& logFile)
                 call ("edit.undo");   // template.add
             }
 
+            // branches: another version of the arrangement in the same session
+            {
+                const auto trackCount = state.project.tracks.size();
+                const auto firstId = state.project.tracks[0]->id;
+                const auto firstClips = state.project.tracks[0]->clips.size();
+                const float firstVolume = state.project.tracks[0]->volumeDb;
+                rep.check (call ("branch.list").getArray()->isEmpty(), "branches: none until the first is made");
+                call ("branch.create", Obj().set ("name", "Alt"));
+                rep.check (call ("branch.list").getArray()->size() == 2 && state.project.branches[1].name == "Alt" && state.project.currentBranch == state.project.branches[1].id,
+                           "branches: the first one made also names the old arrangement Main, and you are in the new one");
+                call ("track.add", Obj().set ("name", "AltOnly"));
+                call ("track.set", Obj().set ("track", state.project.tracks[0]->name).set ("volumeDb", -9.0));
+                state.project.tracks[0]->clips.clear();
+                call ("branch.switch", Obj().set ("branch", "Main"));
+                rep.check (state.project.tracks.size() == trackCount && state.project.findTrack (firstId) != nullptr
+                               && std::abs (state.project.findTrack (firstId)->volumeDb - firstVolume) < 1.0e-4f && state.project.findTrack (firstId)->clips.size() == firstClips,
+                           "branches: going back brings the old tracks, clips and fader");
+                call ("branch.switch", Obj().set ("branch", "Alt"));
+                rep.check (state.project.tracks.size() == trackCount + 1 && state.project.findTrack (firstId)->clips.empty()
+                               && std::abs (state.project.findTrack (firstId)->volumeDb + 9.0f) < 1.0e-4f,
+                           "branches: and the other one still has its own changes");
+                call ("branch.switch", Obj().set ("branch", "Main"));
+                call ("branch.merge", Obj().set ("branch", "Alt").set ("track", "AltOnly"));
+                rep.check (state.project.tracks.size() == trackCount + 1, "branches: a track that only the other branch has can be merged in whole");
+                call ("branch.merge", Obj().set ("branch", "Alt").set ("track", state.project.tracks[0]->name).set ("parts", juce::Array<juce::var> { juce::var ("mix") }));
+                rep.check (std::abs (state.project.findTrack (firstId)->volumeDb + 9.0f) < 1.0e-4f && state.project.findTrack (firstId)->clips.size() == firstClips,
+                           "branches: merging only the mix takes the fader and leaves the clips");
+                call ("edit.undo");
+                call ("edit.undo");
+                rep.check (state.project.tracks.size() == trackCount && std::abs (state.project.findTrack (firstId)->volumeDb - firstVolume) < 1.0e-4f, "branches: a merge is one undo step");
+                // the branches survive a save and a load
+                {
+                    Project reread;
+                    reread.fromVar (state.project.toVar());
+                    rep.check (reread.branches.size() == 2 && reread.currentBranch == state.project.currentBranch && reread.branches[1].data["tracks"].getArray() != nullptr,
+                               "branches: they are saved with the session");
+                }
+                call ("branch.delete", Obj().set ("branch", "Alt"));
+                rep.check (state.project.branches.empty() && state.project.currentBranch.isNull(), "branches: deleting the last other one turns the list off");
+            }
+
             rep.check (fails ("no.such.method", {}), "api: an unknown method is an error");
             rep.check (fails ("track.set", Obj().set ("track", "Nobody").set ("mute", true)), "api: an unknown track is an error");
             rep.check (fails ("midi.notes.add", Obj().set ("clip", midi["id"]).set ("notes", juce::Array<juce::var> { juce::var (Obj().set ("note", "H9")) })), "api: a bad note name is an error");

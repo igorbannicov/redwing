@@ -86,6 +86,14 @@ Three voice chains come with Redwing at the top of the same menu: **Voiceover**,
 
 A template always makes a new track. To put a set of plugins on a track you already have, or on the master, save it as a chain: open the **+ plugin** menu and choose **Save chain as...**. A chain keeps only the plugins, their order, settings and bypass. **Load chain** in the same menu adds them after the plugins already there; undo takes them off.
 
+## Project branches
+
+A branch is another version of the arrangement inside the same session: the tracks with their clips, MIDI, automation, plugins and fader settings, the markers and the tempo. The audio files are shared, so a branch costs almost no disk space. The master channel and the routing of the master stay as they are.
+
+Click the button after the time signature on the transport bar. The first **New branch from here...** turns what you have into **Main** and makes a copy you can try things in. Choosing another branch in the list switches to it, also while the music plays: the master goes silent for a moment and comes back, so there is no click. Plugins that two branches share stay loaded, which keeps the switch quick.
+
+**Take a track from...** copies one track from another branch into this one: everything, or only its clips and automation, its plugin chain, or its fader, pan, EQ, mute and solo. A track that you deleted here comes back whole. Taking a track is one undo step. Switching branches clears the undo history, as opening another session would, so finish what you are doing first. **Rename this branch...** and **Delete a branch** are in the same menu; the branch you are in cannot be deleted. The remote control has `branch.*` methods.
+
 ## Importing audio and MIDI
 
 Drag audio files (wav, flac, mp3, ogg, aiff) or MIDI files onto the timeline, or use **File → Import audio or MIDI files**. A MIDI file creates a MIDI track with its notes.

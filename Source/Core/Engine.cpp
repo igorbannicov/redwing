@@ -522,6 +522,8 @@ void Engine::rebuildGraph()
 
     for (auto& s : project.masterTrack.plugins)
         liveSlots.insert (s.id.toString());
+    for (auto& id : project.branchSlotIds())   // plugins of the other branches stay loaded, so switching to them is quick
+        liveSlots.insert (id);
     for (auto& send : project.masterSends)
     {
         const auto sk = send.id.toString();
@@ -1348,6 +1350,32 @@ void Engine::syncPluginStates()
                 s.state.reset();
                 p->getStateInformation (s.state);
             }
+}
+
+void Engine::applyPluginStates()
+{
+    auto apply = [this] (const PluginSlot& s)
+    {
+        if (s.state.getSize() == 0)
+            return;
+        if (auto* p = getPluginInstance (s.id))
+        {
+            juce::MemoryBlock live;
+            p->getStateInformation (live);
+            if (live != s.state)
+                p->setStateInformation (s.state.getData(), (int) s.state.getSize());
+        }
+    };
+    for (auto& s : project.masterTrack.plugins)
+        apply (s);
+    for (auto& t : project.tracks)
+        for (auto& s : t->plugins)
+            apply (s);
+}
+
+void Engine::duckMaster (bool on)
+{
+    master->audible = on ? 0.0f : 1.0f;
 }
 
 void Engine::sendLiveMidi (const juce::Uuid& trackId, juce::MidiMessage message)
