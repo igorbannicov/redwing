@@ -90,6 +90,8 @@ A template always makes a new track. To put a set of plugins on a track you alre
 
 A branch is another version of the arrangement inside the same session: the tracks with their clips, MIDI, automation, plugins and fader settings, the markers and the tempo. The audio files are shared, so a branch costs almost no disk space. The master channel and the routing of the master stay as they are.
 
+![The branch button after the time signature shows the branch you are in.](img/transport.png)
+
 Click the button after the time signature on the transport bar. The first **New branch from here...** turns what you have into **Main** and makes a copy you can try things in. Choosing another branch in the list switches to it, also while the music plays: the master goes silent for a moment and comes back, so there is no click. Plugins that two branches share stay loaded, which keeps the switch quick.
 
 **Take a track from...** copies one track from another branch into this one: everything, or only its clips and automation, its plugin chain, or its fader, pan, EQ, mute and solo. A track that you deleted here comes back whole. Taking a track is one undo step. Switching branches clears the undo history, as opening another session would, so finish what you are doing first. **Rename this branch...** and **Delete a branch** are in the same menu; the branch you are in cannot be deleted. The remote control has `branch.*` methods.
@@ -105,6 +107,8 @@ From top to bottom the window has the menu, the **transport bar**, the **timelin
 ## Transport bar
 
 Left to right: **New track**, go to start, stop, play, record, the position display (bars and beats, and minutes and seconds), the **tempo** and **time signature**, and toggle buttons for **loop**, **metronome**, **snap to grid** (with the **grid** list next to it) and **input monitoring**. At the right it shows the sample rate, the buffer size, CPU use and the device delay.
+
+![The transport bar: play controls, the clock, tempo, time signature, the branch button and the grid.](img/transport.png)
 
 **Play, pause and stop.** The **Play** button starts playback from the cursor and does nothing else. <kbd>Space</kbd> is pause: it stops where you pressed it, and pressing it again continues from there. <kbd>Enter</kbd> is stop: it stops and puts the cursor back where playback began, however you started it. <kbd>Ctrl</kbd>+<kbd>R</kbd> starts and stops recording. These keys work in plugin windows too, once you have clicked into a plugin of ours; in a text field they type as usual.
 
@@ -290,11 +294,15 @@ For an instrument with several outputs (such as Drums), right-click its track �
 
 A track's output goes to the master by default; choose another track to make a **bus** or a **group**, or **None** to let the track play only through its sends. A **send** copies the sound of a track to another place with its own level and pan: another track, the **sidechain** input of another track (the plugins there that have one hear it), the master, or device outputs, as a stereo pair or one channel. A send can start before or after the fader, or at an extra output of an instrument plugin (**Aux**). The master can play on more than one pair of outputs. It can also play on a track, for example to reach the headphone outputs through plugins of their own: that track is taken off the master (a loop cannot be made), and it still records only its own inputs. Changes to outputs, sends and cables go into Undo and Redo. In the **Routing** panel drag the end of a cable to another socket to move it. A second cable from **In** to a track that already records from the sound card adds one more input: the inputs of a track are mixed together into its take (a mono input plays on both sides of a stereo take). Up to 8 inputs per track.
 
+![The Routing panel: tracks, the master and the outputs, joined by cables.](img/routing.png)
+
 The **Routing** panel is a rack. Every track, the master, the sound card's **Inputs** and **Outputs** and the **MIDI** input are modules with sockets; a cable joins an output socket (right side) to an input one (left side). An output has a big socket for the stereo pair and two small ones for its left and right channels: from the pair you draw a stereo cable, from a channel a mono one. Drag from an output socket to an input socket (or to the body of a track or the master) to patch. A track's first cable from **Out** is its main output, the next ones are sends. Cables from **Inputs** or **MIDI** to a track's **In** set what the track records and arm it; removing the cable disarms it. Double click a send's cable (or right click, *Level, pan, mute...*) to set its level, pan, mute and pre fader; the wheel over a cable changes its level. Click a cable to select it (Delete removes it), right-click it for its menu, or cut several cables with a right-button drag across them. Drag the modules to arrange them, pan with the middle button and zoom with the wheel.
 
 # Automation
 
 Click **Env** on a track to open envelope lanes for its **volume**, **pan**, **mute** or **any parameter of any VST3 plugin on the track**. Click a lane to add points, drag them to shape the curve, and choose the shape of each segment (straight, square or smooth) from the right-click menu. Drag the bottom edge of a lane to change its height.
+
+![An automation lane under a track: the volume of the Guitar track.](img/automation.png)
 
 Each track has an automation **mode**:
 
@@ -311,6 +319,8 @@ Moves of the fader, the pan knob and the plugin controls are recorded in Touch, 
 # MIDI and the piano roll
 
 A MIDI track holds MIDI clips and an instrument plugin. Arm it and record from a connected keyboard, or double-click an empty place on a MIDI track to create a clip. **Double-click a MIDI clip** to open it in the piano roll.
+
+![The piano roll in the bottom panel: notes on top, velocities below.](img/piano-roll.png)
 
 In the piano roll:
 
@@ -413,9 +423,13 @@ Redwing's effects are ordinary VST3 plugins: add them to a track like any other 
 
 A tuner with two modes, chosen with **MODE**: **Chromatic** shows the nearest note, **Guitar** shows the nearest string of the tuning picked with **TUNING** (Standard, Drop D, Drop C, Half Step Down, Open G, Open D, Open E, Open A, DADGAD). The guitar passes through, or is muted with **MUTE**.
 
+![Tuner.](img/fx-tuner.png)
+
 ## Noise Gate
 
 Silences the guitar between notes. The threshold is drawn on the signal graph so you can set it by eye.
+
+![Noise Gate.](img/fx-noisegate.png)
 
 | Control | Range | Default |
 |---|---|---|
@@ -426,6 +440,8 @@ Silences the guitar between notes. The threshold is drawn on the signal graph so
 ## Denoiser
 
 Removes background noise from a voice: hiss, fans, computer hum and room tone.
+
+![Denoiser.](img/fx-denoiser.png)
 
 | Control | Range | Default |
 |---|---|---|
@@ -441,6 +457,8 @@ Removes background noise from a voice: hiss, fans, computer hum and room tone.
 
 A Dyna Comp style compressor. **Sustain** lowers the threshold and raises the ratio together, with automatic makeup gain. **Blend** mixes in the dry sound for parallel compression.
 
+![Compressor.](img/fx-compressor.png)
+
 | Control | Range | Default |
 |---|---|---|
 | **Sustain** | 0 to 10 | 5 |
@@ -451,6 +469,8 @@ A Dyna Comp style compressor. **Sustain** lowers the threshold and raises the ra
 ## De-Esser
 
 Tames harsh *s* and *sh* sounds by lowering a band around the chosen frequency, only while it is loud.
+
+![De-Esser.](img/fx-deesser.png)
 
 | Control | Range | Default |
 |---|---|---|
@@ -464,6 +484,8 @@ Set **Freq** lower for male voices and higher for female ones.
 
 Slowly raises quiet passages and lowers loud ones towards a target loudness, the way you would ride the fader by hand. It stands still in the pauses, and it does not change the character of single words the way a compressor does.
 
+![Leveler.](img/fx-leveler.png)
+
 | Control | Range | Default |
 |---|---|---|
 | **Amount** | 0 to 100 % (up to ±12 dB) | 50 % |
@@ -474,6 +496,8 @@ Slowly raises quiet passages and lowers loud ones towards a target loudness, the
 ## Overdrive
 
 A TS808 style overdrive, with the clipping in the feedback loop.
+
+![Overdrive.](img/fx-overdrive.png)
 
 | Control | Range | Default |
 |---|---|---|
@@ -498,6 +522,8 @@ Runs Neural Amp Modeler (NAM) captures of real amplifiers. **AMP MODEL** chooses
 ## Tube Amp
 
 A guitar amplifier built from its circuit, not from a recording: 12AX7 gain stages (one of them cold-biased, so it clips on one side first), the gain control with its bright capacitor, a treble/middle/bass tone stack, the master volume, and a push-pull power stage with an output transformer, a speaker load and negative feedback that sags under load. Every part is calculated sample by sample at four times the sample rate. It has no speaker, so put **Cab Sim** after it.
+
+![Tube Amp.](img/fx-tubeamp.png)
 
 **Model** switches between four amps, each with the part values of a classic high-gain head (taken from published schematics; a few values that could not be read are the usual ones for that stage):
 
@@ -526,6 +552,8 @@ A guitar amplifier built from its circuit, not from a recording: 12AX7 gain stag
 
 Plays up to two cabinet impulse responses at once, each with its own level. **CABINET IR** and **CABINET IR 2** choose the impulses; every WAV, AIFF or FLAC file in `~/Documents/Redwing/CabSim` is listed (subfolders as submenus), and **Choose file…** takes any other. Use two different cabinets or microphones and blend them with the levels.
 
+![Cab Sim.](img/fx-cabsim.png)
+
 | Control | Range | Default |
 |---|---|---|
 | **Level A** | -24 to 12 dB | 0 dB |
@@ -535,6 +563,8 @@ Plays up to two cabinet impulse responses at once, each with its own level. **CA
 
 A GE-7 style graphic EQ with seven octave bands from 100 Hz to 6.4 kHz and a **Level** control, with a live spectrum. Every band goes ±15 dB, and every band and the level are 0 dB by default.
 
+![Graphic EQ.](img/fx-graphiceq.png)
+
 | Band | Range |
 |---|---|
 | **100 Hz**, **200 Hz**, **400 Hz**, **800 Hz**, **1.6 kHz**, **3.2 kHz**, **6.4 kHz** | −15 to +15 dB |
@@ -543,6 +573,10 @@ A GE-7 style graphic EQ with seven octave bands from 100 Hz to 6.4 kHz and a **L
 ## High Pass, Low Pass and Band Pass
 
 Three filters with a drawn response curve.
+
+![High Pass.](img/fx-highpass.png)
+
+![Band Pass.](img/fx-bandpass.png)
 
 | Filter | Frequency range | Default |
 |---|---|---|
@@ -556,6 +590,8 @@ Three filters with a drawn response curve.
 
 A lo-fi effect that reduces the bit depth and the sample rate.
 
+![Bit Crusher.](img/fx-bitcrusher.png)
+
 | Control | Range | Default |
 |---|---|---|
 | **Drive** | 0 to 24 dB | 0 dB |
@@ -568,6 +604,8 @@ A lo-fi effect that reduces the bit depth and the sample rate.
 
 A Big Muff style fuzz with two clipping stages (oversampled four times).
 
+![Fuzz.](img/fx-fuzz.png)
+
 | Control | Range | Default |
 |---|---|---|
 | **Fuzz** | 0 to 10 | 7 |
@@ -579,6 +617,8 @@ A Big Muff style fuzz with two clipping stages (oversampled four times).
 
 A parallel soft clipper that adds warmth and a little harmonic density, for voices or anything else.
 
+![Saturator.](img/fx-saturator.png)
+
 | Control | Range | Default |
 |---|---|---|
 | **Drive** | 0 to 100 % | 25 % |
@@ -587,6 +627,8 @@ A parallel soft clipper that adds warmth and a little harmonic density, for voic
 ## Parametric EQ
 
 Four bands: a low shelf, two peaking bands and a high shelf, with a response curve.
+
+![Parametric EQ.](img/fx-parametriceq.png)
 
 | Band | Frequency range | Default | Q default |
 |---|---|---|---|
@@ -600,6 +642,8 @@ Each band has **Gain** (−15 to +15 dB), **Freq** and **Q** (0.2 to 8). **Level
 ## Spectra EQ
 
 A 24-band dynamic EQ on an interactive curve, with a spectrum behind it. Add bands on the curve, drag them, and choose their type.
+
+![Spectra EQ.](img/fx-spectraeq.png)
 
 | Control (per band) | Range | What it does |
 |---|---|---|
@@ -622,6 +666,10 @@ A 24-band dynamic EQ on an interactive curve, with a spectrum behind it. Add ban
 
 A swaying delay line with a stereo wet signal. The Flanger has a short delay and feedback; the Chorus a longer delay and none by default.
 
+![Chorus.](img/fx-chorus.png)
+
+![Flanger.](img/fx-flanger.png)
+
 | Control | Chorus | Flanger |
 |---|---|---|
 | **Rate** | 0.05 to 10 Hz (0.8 Hz) | 0.05 to 10 Hz (0.25 Hz) |
@@ -633,6 +681,8 @@ A swaying delay line with a stereo wet signal. The Flanger has a short delay and
 ## Phaser
 
 Four to twelve all-pass stages.
+
+![Phaser.](img/fx-phaser.png)
 
 | Control | Range | Default |
 |---|---|---|
@@ -646,6 +696,8 @@ Four to twelve all-pass stages.
 
 Volume modulation with a sine, triangle or square wave.
 
+![Tremolo.](img/fx-tremolo.png)
+
 | Control | Range | Default |
 |---|---|---|
 | **Rate** | 0.5 to 30 Hz | 5 Hz |
@@ -655,6 +707,8 @@ Volume modulation with a sine, triangle or square wave.
 ## Ring Mod
 
 Multiplies the guitar with a carrier for metallic, bell-like sounds.
+
+![Ring Mod.](img/fx-ringmod.png)
 
 | Control | Range | Default |
 |---|---|---|
@@ -667,6 +721,8 @@ Multiplies the guitar with a carrier for metallic, bell-like sounds.
 
 A brick-wall limiter with a 1 ms lookahead.
 
+![Limiter.](img/fx-limiter.png)
+
 | Control | Range | Default |
 |---|---|---|
 | **Input** | 0 to 24 dB | 0 dB |
@@ -676,6 +732,8 @@ A brick-wall limiter with a 1 ms lookahead.
 ## Multiband Comp
 
 Three bands, split with Linkwitz-Riley crossovers. Each band has its own **Threshold** (−60 to 0 dB, default −24), **Ratio** (1 to 20, default 4:1) and **Gain** (−12 to +12 dB).
+
+![Multiband Comp.](img/fx-multiband.png)
 
 | Control | Range | Default |
 |---|---|---|
@@ -689,6 +747,8 @@ Three bands, split with Linkwitz-Riley crossovers. Each band has its own **Thres
 
 Adds a copy of the guitar shifted in pitch (with a phase vocoder) and mixes it with the dry guitar.
 
+![Harmonizer.](img/fx-harmonizer.png)
+
 | Control | Range | Default |
 |---|---|---|
 | **Shift** | −12 to +12 semitones | +12 |
@@ -698,6 +758,8 @@ Adds a copy of the guitar shifted in pitch (with a phase vocoder) and mixes it w
 ## Delay
 
 An analog-style delay: the **Tone** control darkens the repeats in the feedback loop. Changing **Time** while playing bends the pitch, like tape.
+
+![Delay.](img/fx-delay.png)
 
 | Control | Range | Default |
 |---|---|---|
@@ -715,6 +777,8 @@ With **Sync** on, the time follows the tempo (the project tempo in Redwing) in t
 
 A stereo reverb.
 
+![Reverb.](img/fx-reverb.png)
+
 | Control | Range | Default |
 |---|---|---|
 | **Decay** | 0 to 10 | 5 |
@@ -724,6 +788,8 @@ A stereo reverb.
 ## Shimmer
 
 A reverb whose tail is shifted up an octave and fed back in, for glassy, rising pads.
+
+![Shimmer.](img/fx-shimmer.png)
 
 | Control | Range | Default |
 |---|---|---|
@@ -735,6 +801,8 @@ A reverb whose tail is shifted up an octave and fed back in, for glassy, rising 
 ## Pitch Correction
 
 Pulls a sung note to the nearest note of the key. For **one voice at a time**: chords and several singers on one track are not corrected.
+
+![Pitch Correction.](img/fx-pitchcorrection.png)
 
 | Control | Range | Default |
 |---|---|---|
@@ -766,6 +834,8 @@ It hears pitches up to 1000 Hz. Consonants, breaths and silence pass as they are
 
 The small jobs on any track or bus.
 
+![Utility.](img/fx-utility.png)
+
 | Control | Range | Default |
 |---|---|---|
 | **Gain** | -24 to +24 dB | 0 dB |
@@ -779,6 +849,8 @@ The phase is inverted before the width and mono, so you can mend an out-of-phase
 ## Meter
 
 Shows how loud a track, a bus or the master is, without changing the sound.
+
+![Meter.](img/fx-meter.png)
 
 - **Momentary** (the last 400 ms), **Short term** (the last 3 s) and **Integrated** (everything since the last reset, pauses left out) loudness in LUFS, as in ITU-R BS.1770.
 - **True peak** in dBTP: the highest peak since the last reset, including peaks between samples.
