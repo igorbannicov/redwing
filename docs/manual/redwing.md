@@ -406,7 +406,7 @@ Scripts and AI assistants can drive Redwing through a local API. Switch it on in
 
 Redwing's effects are ordinary VST3 plugins: add them to a track like any other plugin. Each has a **POWER** switch. Together they make a guitar rig: put a gate, a drive, **Amp Sim**, **Cab Sim** and the time effects on one track.
 
-![Amp Sim in the FX window.](img/amp-sim.png)
+![Amp Sim.](img/amp-sim.png)
 
 
 ## Tuner
@@ -1127,7 +1127,7 @@ When you use several Drums plugins in one project, they share one copy of the ki
 
 **Bass**, **Guitar** and **Piano** are sample players. Their samples are free (CC0 and similar) and are not part of Redwing: add the plugin to a MIDI track and press **GET SAMPLES**, choose a library and wait for the download. **FOLDER** points the plugin at samples you already have. On Linux the download needs `curl`, and the piano libraries packed as 7z need `7zip`; both are Ubuntu packages.
 
-![Guitar before its samples are downloaded.](img/guitar.png)
+![Guitar with a sample library loaded.](img/guitar.png)
 
 ## Bass
 
