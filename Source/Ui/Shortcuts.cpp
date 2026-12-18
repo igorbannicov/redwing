@@ -25,7 +25,7 @@ Shortcuts::Shortcuts()
     add (miInsertRegion, "Transport", "Insert a region from the time selection", K { key ('R', shift) });
     add (miMarkerList, "Transport", "Markers and regions list", K {});
     add (miMixDoctor, "File", "Mix doctor", K {});
-    add (miWhoHums, "File", "Who is humming? (hold while playing)", K { key ('H') });
+    add (miTroubleSpot, "File", "Trouble Spot (hold while playing)", K { key ('H') });
     add (miCompareReference, "File", "Compare the mix with a reference song", K {});
     add (miNextMarker, "Transport", "Go to the next marker", K { key (juce::KeyPress::rightKey, ctrl) });
     add (miPrevMarker, "Transport", "Go to the previous marker", K { key (juce::KeyPress::leftKey, ctrl) });

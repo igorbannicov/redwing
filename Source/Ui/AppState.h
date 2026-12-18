@@ -129,18 +129,18 @@ public:
         double startSec = 0.0;   // where the analysed part starts in the project
     };
     juce::String analyzeMix (MixReport& report, bool masterOnly = false);   // masterOnly: just the master (the tracks are left out)
-    // "Who is humming?": what sticks out between from and to (seconds), and the part each track has in it. Renders, so it takes
+    // "Trouble Spot": what sticks out between from and to (seconds), and the part each track has in it. Renders, so it takes
     // a moment. Returns an error text, empty when done.
-    struct HumReport
+    struct SpotReport
     {
         using Audio = std::shared_ptr<const juce::AudioBuffer<float>>;
         struct Track { juce::Uuid id; juce::String name; float share = 0.0f; Audio audio; juce::Colour colour; };   // audio: the piece, at the fader's level
-        struct Hum { float hz = 0.0f, excessDb = 0.0f; std::vector<Track> tracks; };   // the biggest part first
-        std::vector<Hum> hums;   // the worst first
+        struct Spot { float hz = 0.0f, excessDb = 0.0f; std::vector<Track> tracks; };   // the biggest part first
+        std::vector<Spot> spots;   // the worst first
         Audio mix;               // the piece of the master
         double sampleRate = 48000.0;
     };
-    juce::String findHums (double from, double to, HumReport& report);
+    juce::String findTroubleSpots (double from, double to, SpotReport& report);
     void changeMasterGain (float deltaDb, bool newUndoStep = true);   // undoable
     void balanceMix (const MixReport&);   // faders of the tracks to a sensible balance (autoBalance), master fader to 0; one undo step
     void addMarkers (const juce::String& name, const std::vector<float>& times, double offset);   // on the ruler, one undo step

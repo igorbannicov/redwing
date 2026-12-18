@@ -3,7 +3,7 @@
 #include "Api/Api.h"
 #include "MarkerList.h"
 #include "MixDoctor.h"
-#include "WhoHumsWindow.h"
+#include "TroubleSpotWindow.h"
 #include "OptionsWindow.h"
 #include "DockableWindow.h"
 
@@ -455,14 +455,14 @@ bool MainComponent::keyPressed (const juce::KeyPress& k)
     // The same path as the menus: the key map says which command a key runs (see Shortcuts.cpp for the defaults)
     if (auto command = app.shortcuts.find (k))
     {
-        if (*command == miWhoHums && app.engine->isPlaying() && ! app.engine->isRecording())
+        if (*command == miTroubleSpot && app.engine->isPlaying() && ! app.engine->isRecording())
         {
-            if (! humWatch.isTimerRunning())   // the key repeats while it is held
+            if (! spotWatch.isTimerRunning())   // the key repeats while it is held
             {
                 humKey = k.getKeyCode();
                 humFrom = app.engine->getPositionSeconds();
-                humWatch.tick = [this] { whoHumsReleased(); };
-                humWatch.startTimer (30);
+                spotWatch.tick = [this] { troubleSpotReleased(); };
+                spotWatch.startTimer (30);
             }
             return true;
         }
@@ -472,26 +472,26 @@ bool MainComponent::keyPressed (const juce::KeyPress& k)
     return false;
 }
 
-void MainComponent::whoHums()
+void MainComponent::showTroubleSpot()
 {
     if (app.hasTimeSelection())
-        WhoHumsWindow::show (app, app.selStart, app.selEnd);
+        TroubleSpotWindow::show (app, app.selStart, app.selEnd);
     else if (app.notify)
         app.notify (TRANS ("Hold the key while the project plays, or select a piece of time first"));
 }
 
-void MainComponent::whoHumsReleased()
+void MainComponent::troubleSpotReleased()
 {
     if (juce::KeyPress::isKeyCurrentlyDown (humKey))
         return;
-    humWatch.stopTimer();
+    spotWatch.stopTimer();
     auto& engine = *app.engine;
     const double to = engine.getPositionSeconds();
     // one reacts a little late, and a short tap means "that just now": half a second earlier, at least a second and a half
     const double from = juce::jmax (0.0, juce::jmin (humFrom - 0.5, to - 1.5));
     engine.stop();
     engine.setPosition (engine.playStart);
-    WhoHumsWindow::show (app, from, to);
+    TroubleSpotWindow::show (app, from, to);
 }
 
 void MainComponent::togglePlayStop()
@@ -592,7 +592,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             addMenuItem (m, miImport, TRANS ("Import audio or MIDI files..."), sc (miImport));
             addMenuItem (m, miRender, TRANS ("Render mix to WAV or MP3..."), sc (miRender));
             addMenuItem (m, miMixDoctor, TRANS ("Mix doctor (analyse the mix)..."), sc (miMixDoctor));
-            addMenuItem (m, miWhoHums, TRANS ("Who is humming? (the time selection)"), sc (miWhoHums));
+            addMenuItem (m, miTroubleSpot, TRANS ("Trouble Spot (the time selection)"), sc (miTroubleSpot));
             addMenuItem (m, miCompareReference, TRANS ("Compare the mix with a reference song..."), sc (miCompareReference));
             m.addSeparator();
             addMenuItem (m, miOptions, TRANS ("Options..."), sc (miOptions));
@@ -790,7 +790,7 @@ void MainComponent::menuItemSelected (int id, int)
         case miMarkerList: MarkerList::show (app); break;
         case miMixDoctor: MixDoctor::show (app); break;
         case miCompareReference: MixDoctor::show (app, true); break;
-        case miWhoHums: whoHums(); break;
+        case miTroubleSpot: showTroubleSpot(); break;
         case miNextMarker: app.goToMarker (true); break;
         case miPrevMarker: app.goToMarker (false); break;
         case miDarkTheme: setThemeMode (theme::dark ? theme::Mode::light : theme::Mode::dark); break;

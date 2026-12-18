@@ -5,8 +5,8 @@
 
 namespace daw
 {
-// "Who is humming?": what sticks out in one short piece of the mix, and which tracks it comes from
-namespace hums
+// "Trouble Spot": what sticks out in one short piece of the mix, and which tracks it comes from
+namespace troubleSpot
 {
 constexpr int numBands = 44;   // sixth-octave bands from 60 Hz to about 10 kHz
 float centre (int band);       // Hz

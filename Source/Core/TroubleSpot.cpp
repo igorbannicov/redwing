@@ -1,9 +1,9 @@
-#include "WhoHums.h"
+#include "TroubleSpot.h"
 #include <juce_dsp/juce_dsp.h>
 #include <algorithm>
 #include <cmath>
 
-namespace daw::hums
+namespace daw::troubleSpot
 {
 namespace
 {

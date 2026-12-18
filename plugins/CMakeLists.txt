@@ -127,6 +127,13 @@ function(daw_fx target name code width height)
     set_source_files_properties("${DAW_PLUGINS}/Shared/FxPlugin.cpp" Ui.cpp TARGET_DIRECTORY ${target} PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/W4;/wd4100>")
 
     daw_bundle(${target} "${name}")
+    block()   # <target>Shot: the editor drawn into a PNG (the manual's pictures); built on request only
+        add_executable(${target}Shot EXCLUDE_FROM_ALL "${DAW_PLUGINS}/Shared/FxShot.cpp" "${DAW_PLUGINS}/Shared/FxPlugin.cpp" ${FX_SOURCES})
+        target_compile_definitions(${target}Shot PRIVATE ${DAW_FX_JUCE_DEFINITIONS} JucePlugin_Name="${name}" FX_WIDTH=${width} FX_HEIGHT=${height} ${FX_DEFINES})
+        target_compile_features(${target}Shot PRIVATE cxx_std_20)
+        target_link_libraries(${target}Shot PRIVATE FxCore ${FX_LINK} ${DAW_FX_JUCE_LIBRARIES})
+        daw_check(${target}Shot)
+    endblock()
 endfunction()
 
 foreach(_dir NoiseGate Compressor Overdrive AmpSim TubeAmp CabSim Filter GraphicEQ Harmonizer Delay Reverb Shimmer Tuner
@@ -166,6 +173,12 @@ function(daw_simple folder name code synth)
     add_executable(${folder}Check ${folder}/Check.cpp)
     target_link_libraries(${folder}Check PRIVATE ${folder}Core)
     daw_check(${folder}Check)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${folder}/Source/Processor.h")   # the editor drawn into a PNG (the manual's pictures): <Folder>Shot <out.png>
+        add_executable(${folder}Shot Shared/Simple/Shot.cpp)
+        target_compile_definitions(${folder}Shot PRIVATE SHOT_PROCESSOR=${folder}Processor)
+        target_link_libraries(${folder}Shot PRIVATE ${folder}Core)
+        daw_check(${folder}Shot)
+    endif()
 endfunction()
 
 daw_simple(Bass "Bass" Bas1 TRUE Instrument Sampler)
