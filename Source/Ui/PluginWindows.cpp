@@ -66,7 +66,6 @@ public:
         : DockableWindow (instance.getName(), bodyTop, juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton),
           trackId (track), slotId (slot), owner (o), editor (makeEditor (instance))
     {
-        onHeaderDrag = [this] (juce::Point<int> screen, bool released) { owner.headerDragged (screen, released, trackId, slotId); };
         setContentNonOwned (editor.get(), true);
         setResizable (editor->isResizable(), false);
         centreWithSize (getWidth(), getHeight());
@@ -131,8 +130,6 @@ public:
 
     std::function<void (int w, int h)> onWantsSize;
 
-    std::function<void (int w, int h)> onWantsRoom;   // docked: the size at which the editor fits
-
     void yield (const juce::Uuid& slot)   // its editor goes elsewhere
     {
         if (slot != picked)
@@ -185,8 +182,6 @@ public:
     {
         if (editor != nullptr && onWantsSize)
             onWantsSize (listW + editor->getWidth(), juce::jmax (minEditorH, editor->getHeight()));
-        if (editor != nullptr && onWantsRoom)
-            onWantsRoom (listW + editor->getWidth(), juce::jmax (minEditorH, editor->getHeight()));
     }
 
     void resized() override
@@ -220,15 +215,9 @@ public:
             const auto text = t == nullptr || t->plugins.empty() ? TRANS ("No plugins yet: click Add")
                               : picked.isNull()                  ? TRANS ("Pick a plugin")
                               : app.engine->pluginFailed (picked) ? TRANS ("This plugin is missing")
-                              : owner.heldElsewhere (picked) ? TRANS ("Open in another window or panel")
+                              : owner.heldElsewhere (picked) ? TRANS ("Open in another window")
                                                                   : TRANS ("Loading...");
             g.drawText (text, editorArea(), juce::Justification::centred);
-        }
-        else if (! editor->isVisible())
-        {
-            g.setColour (inkDim);
-            g.setFont (font (14.0f));
-            g.drawFittedText (TRANS ("Make the panel bigger to see the plugin"), editorArea().reduced (8), juce::Justification::centred, 3);
         }
     }
 
@@ -372,8 +361,6 @@ private:
         follower = std::make_unique<NativeFollow> (*editor);
         if (onWantsSize)
             onWantsSize (listW + editor->getWidth(), juce::jmax (minEditorH, editor->getHeight()));
-        if (onWantsRoom)
-            onWantsRoom (listW + editor->getWidth(), juce::jmax (minEditorH, editor->getHeight()));
         layoutEditor();
         repaint();
     }
@@ -393,8 +380,6 @@ private:
             editor->setBounds (area);
         else
             editor->setTopLeftPosition (area.getX(), area.getY());
-        // a plugin draws over whatever is around it: in a docked panel it is shown only when it fits
-        editor->setVisible (! onWantsRoom || (editor->getWidth() <= area.getWidth() && editor->getHeight() <= area.getHeight()));
         repaint();
     }
 
@@ -447,7 +432,6 @@ public:
         : DockableWindow ({}, bodyTop, juce::DocumentWindow::closeButton | juce::DocumentWindow::minimiseButton),
           trackId (track), owner (o)
     {
-        onHeaderDrag = [this] (juce::Point<int> screen, bool released) { owner.headerDragged (screen, released, trackId, {}); };
         auto* p = new Panel (o, track);
         panel = p;
         // Sized from the editor before any layout: a resizable editor would otherwise be squashed to a default size
@@ -482,172 +466,6 @@ private:
     std::unique_ptr<juce::TooltipWindow> tips;   // the main window's does not reach here
 };
 
-// The chain of the selected track, in a panel. It exists only while the panel shows it
-class PluginWindows::ChainView : public juce::Component,
-                                 private juce::Timer
-{
-public:
-    explicit ChainView (PluginWindows& o) : owner (o) {}
-
-    std::unique_ptr<Panel> panel;
-    juce::Uuid trackId;
-
-    void show (const juce::Uuid& track)
-    {
-        trackId = track;
-        seen = owner.app.selectedTrack;
-        rebuild();
-    }
-
-    void drop() { panel.reset(); trackId = {}; }
-
-    void paint (juce::Graphics& g) override
-    {
-        g.fillAll (bodyTop);
-        if (panel == nullptr)
-        {
-            g.setColour (inkDim);
-            g.setFont (font (14.0f));
-            g.drawFittedText (TRANS ("Select a track to see its plugins"), getLocalBounds().reduced (8), juce::Justification::centred, 3);
-        }
-    }
-
-    void resized() override
-    {
-        if (panel != nullptr)
-            panel->setBounds (getLocalBounds());
-    }
-
-    void visibilityChanged() override
-    {
-        if (isVisible())
-        {
-            if (owner.app.selectedTrack != seen)
-            {
-                seen = owner.app.selectedTrack;
-                trackId = seen;
-            }
-            rebuild();
-            startTimerHz (5);
-        }
-        else
-        {
-            panel.reset();
-            stopTimer();
-        }
-    }
-
-private:
-    void timerCallback() override
-    {
-        if (owner.app.selectedTrack != seen)   // the view follows the selection
-            show (owner.app.selectedTrack);
-    }
-
-    void rebuild()
-    {
-        panel.reset();
-        if (owner.app.project.findTrack (trackId) == nullptr)
-            trackId = owner.app.selectedTrack;
-        if (! isVisible() || owner.app.project.findTrack (trackId) == nullptr)
-            return repaint();
-        std::erase_if (owner.windows, [this] (auto& w) { return w->trackId == trackId; });   // one place for one chain
-        if (owner.wantsSize)
-            owner.wantsSize (false, 0, 0);   // the chain shown before may have needed more
-        panel = std::make_unique<Panel> (owner, trackId);
-        panel->onWantsRoom = [this] (int w, int h) { if (owner.wantsSize) owner.wantsSize (false, w, h); };   // list and editor side by side
-        addAndMakeVisible (*panel);
-        resized();
-        panel->reportSize();
-    }
-
-    PluginWindows& owner;
-    juce::Uuid seen;
-};
-
-// One plugin kept in a panel
-class PluginWindows::PluginView : public juce::Component,
-                                  private juce::Timer
-{
-public:
-    explicit PluginView (PluginWindows& o) : owner (o) { startTimer (300); }
-
-    juce::Uuid trackId, slotId;
-
-    void show (const juce::Uuid& track, const juce::Uuid& slot)
-    {
-        drop();
-        trackId = track;
-        slotId = slot;
-        make();
-    }
-
-    void drop()
-    {
-        editor.reset();
-        trackId = slotId = juce::Uuid::null();
-        repaint();
-    }
-
-    void release() { editor.reset(); }
-    bool shows (const juce::Uuid& slot) const { return editor != nullptr && slot == slotId; }
-
-    void paint (juce::Graphics& g) override
-    {
-        g.fillAll (bodyTop);
-        if (editor == nullptr || ! editor->isVisible())
-        {
-            g.setColour (inkDim);
-            g.setFont (font (14.0f));
-            g.drawFittedText (slotId.isNull() ? TRANS ("Drag a plugin window here by its header")
-                                              : TRANS ("Make the panel bigger to see the plugin"),
-                              getLocalBounds().reduced (8), juce::Justification::centred, 3);
-        }
-    }
-
-    void resized() override
-    {
-        if (editor == nullptr)
-            return;
-        if (editor->isResizable() && ! getLocalBounds().isEmpty())
-            editor->setBounds (getLocalBounds());
-        else
-            editor->setTopLeftPosition (0, 0);
-        editor->setVisible (editor->getWidth() <= getWidth() && editor->getHeight() <= getHeight());
-        repaint();
-    }
-
-    void visibilityChanged() override
-    {
-        if (isVisible())
-            make();
-        else
-            editor.reset();
-    }
-
-private:
-    void timerCallback() override { make(); }   // the plugin may still be loading
-
-    void make()
-    {
-        if (editor != nullptr || slotId.isNull() || ! isVisible())
-            return;
-        auto* instance = owner.app.engine->getPluginInstance (slotId);
-        if (instance == nullptr)
-            return;
-        editor.reset (makeEditor (*instance));
-        addAndMakeVisible (*editor);
-        follower = std::make_unique<NativeFollow> (*editor);
-        if (owner.wantsSize)
-            owner.wantsSize (true, editor->getWidth(), editor->getHeight());
-        resized();
-    }
-
-    PluginWindows& owner;
-    std::unique_ptr<juce::AudioProcessorEditor> editor;
-    std::unique_ptr<NativeFollow> follower;   // after the editor: it goes first
-};
-
 namespace
 {
 AppState* keyApp = nullptr;
@@ -668,8 +486,6 @@ extern "C" REDWING_EXPORT bool redwing_transport_key (int keyCode, int modifiers
 PluginWindows::PluginWindows (AppState& a) : app (a)
 {
     keyApp = &a;
-    chain = std::make_unique<ChainView> (*this);
-    pinned = std::make_unique<PluginView> (*this);
 }
 
 PluginWindows::~PluginWindows() { closeAll(); keyApp = nullptr; }
@@ -678,48 +494,11 @@ void PluginWindows::closeAll()
 {
     floats.clear();
     windows.clear();
-    chain->drop();
-    pinned->drop();
-}
-
-juce::Component& PluginWindows::chainView() { return *chain; }
-juce::Component& PluginWindows::pluginView() { return *pinned; }
-bool PluginWindows::hasDockedPlugin() const { return ! pinned->slotId.isNull(); }
-void PluginWindows::dockChain (const juce::Uuid& trackId) { chain->show (trackId); }
-
-void PluginWindows::dockPlugin (const juce::Uuid& trackId, const juce::Uuid& slotId)
-{
-    std::erase_if (floats, [&] (auto& f) { return f->slotId == slotId; });
-    for (auto& w : windows)
-        w->panel->yield (slotId);
-    if (chain->panel != nullptr)
-        chain->panel->yield (slotId);
-    pinned->show (trackId, slotId);
 }
 
 bool PluginWindows::heldElsewhere (const juce::Uuid& slotId) const
 {
-    return findFloat (slotId) != nullptr || pinned->shows (slotId);
-}
-
-void PluginWindows::headerDragged (juce::Point<int> screen, bool released, const juce::Uuid& trackId, const juce::Uuid& slotId)
-{
-    const int panel = dragOver ? dragOver (screen, released) : -1;
-    if (! released || panel < 0)
-        return;
-    // later: the dragged window goes, and it is still handling the mouse
-    juce::MessageManager::callAsync ([this, weak = std::weak_ptr<bool> (alive), panel, trackId, slotId]
-    {
-        if (weak.expired())
-            return;
-        const bool single = ! slotId.isNull();
-        if (single)
-            dockPlugin (trackId, slotId);
-        else
-            dockChain (trackId);
-        if (docked)
-            docked (panel, single);
-    });
+    return findFloat (slotId) != nullptr;
 }
 
 void PluginWindows::themeChanged()
@@ -746,8 +525,6 @@ PluginWindows::Float* PluginWindows::findFloat (const juce::Uuid& slotId) const
 
 void PluginWindows::openFloat (const juce::Uuid& trackId, const juce::Uuid& slotId)
 {
-    if (pinned->shows (slotId))
-        return;   // already in sight, in its panel
     if (auto* f = findFloat (slotId))
         f->toFront (true);
     else if (auto* instance = app.engine->getPluginInstance (slotId))
@@ -758,12 +535,6 @@ void PluginWindows::show (const juce::Uuid& trackId, const juce::Uuid& slotId)
 {
     if (app.project.findTrack (trackId) == nullptr)
         return;
-    if (chain->panel != nullptr && chain->trackId == trackId && chain->isShowing())
-    {
-        if (! slotId.isNull())
-            chain->panel->pick (slotId);
-        return;
-    }
     for (auto& w : windows)
         if (w->trackId == trackId)
         {
@@ -783,10 +554,6 @@ void PluginWindows::release (const juce::Uuid& slotId)
     std::erase_if (floats, [&] (auto& f) { return f->slotId == slotId; });
     for (auto& w : windows)
         w->panel->release (slotId);
-    if (chain->panel != nullptr)
-        chain->panel->release (slotId);
-    if (pinned->slotId == slotId)
-        pinned->drop();
 }
 
 void PluginWindows::closeFor (const juce::Uuid& trackId)
@@ -798,9 +565,5 @@ void PluginWindows::closeFor (const juce::Uuid& trackId)
     }
     std::erase_if (floats, [&] (auto& f) { return f->trackId == trackId; });
     std::erase_if (windows, [&] (auto& w) { return w->trackId == trackId; });
-    if (chain->trackId == trackId)
-        chain->drop();
-    if (pinned->trackId == trackId)
-        pinned->drop();
 }
 }

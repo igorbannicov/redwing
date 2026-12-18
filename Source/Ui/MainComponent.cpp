@@ -63,26 +63,13 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
     addChildComponent (routing);
     addChildComponent (keyboard);
     addAndMakeVisible (divider);
-    addChildComponent (plugins.chainView());
-    addChildComponent (plugins.pluginView());
     for (auto* b : { &bottomIcon, &detachIcon })
         addAndMakeVisible (*b);   // after the menu bar: they sit on its right end
     bottomIcon.setTooltip (TRANS ("Bottom panel"));
-    plugins.dragOver = [this] (juce::Point<int> screen, bool released) { return panelUnder (screen, released); };
-    plugins.docked = [this] (int, bool single) { putIn (single ? Dock::plugin : Dock::chain); };
-    plugins.wantsSize = [this] (bool single, int, int h)
-    {
-        juce::MessageManager::callAsync ([safe = SafePointer<MainComponent> (this), single, h]
-        {
-            if (safe != nullptr)
-                safe->fitPlugin (single ? Dock::plugin : Dock::chain, h);
-        });
-    };
     bottomIcon.onClick = [this] { setDock (dock == Dock::hidden ? firstDocked() : Dock::hidden); };
     detachIcon.setTooltip (TRANS ("Open the shown panel in a window of its own; close the window to dock it back"));
     detachIcon.onClick = [this] { detach (dock); };
-    constexpr PictureButton::Icon viewIcons[] { PictureButton::mixer, PictureButton::pianoRoll, PictureButton::routing, PictureButton::keyboard,
-                                             PictureButton::chain, PictureButton::pin };   // as the Dock values
+    constexpr PictureButton::Icon viewIcons[] { PictureButton::mixer, PictureButton::pianoRoll, PictureButton::routing, PictureButton::keyboard };   // as the Dock values
     for (int v = 0; v < viewCount; ++v)
     {
         tabs[v] = std::make_unique<PictureButton> (viewIcons[v], viewName ((Dock) v));
@@ -207,12 +194,11 @@ void MainComponent::startApi (int port)
 {
     Api::Hooks hooks;
     hooks.menuCommand = [this] (int command) { menuItemSelected (command, 0); };
-    static const juce::StringArray viewIds { "mixer", "roll", "routing", "keyboard", "chain", "plugin", "hidden" };   // as the Dock values
+    static const juce::StringArray viewIds { "mixer", "roll", "routing", "keyboard", "hidden" };   // as the Dock values
     hooks.setDock = [this] (const juce::String& d)
     {
         setDock ((Dock) viewIds.indexOf (d));
     };
-    hooks.pinPlugin = [this] (const juce::Uuid& track, const juce::Uuid& slot) { plugins.dockPlugin (track, slot); };
     hooks.dock = [this]
     {
         return viewIds[(int) dock];
@@ -300,13 +286,13 @@ void MainComponent::paint (juce::Graphics& g)
 
 juce::Component& MainComponent::panelOf (Dock d)
 {
-    juce::Component* views[] { &mixer, &roll, &routing, &keyboard, &plugins.chainView(), &plugins.pluginView() };   // as the Dock values
+    juce::Component* views[] { &mixer, &roll, &routing, &keyboard };   // as the Dock values
     return *views[(int) d];
 }
 
 juce::String MainComponent::viewName (Dock d) const
 {
-    const juce::String names[] { TRANS ("Mixer"), TRANS ("Piano roll"), TRANS ("Routing"), TRANS ("Keyboard"), TRANS ("Track plugins"), TRANS ("Pinned plugin") };
+    const juce::String names[] { TRANS ("Mixer"), TRANS ("Piano roll"), TRANS ("Routing"), TRANS ("Keyboard") };
     return names[(int) d];
 }
 
@@ -369,10 +355,7 @@ void MainComponent::applyPanels()
     bottomIcon.setToggleState (dock != Dock::hidden, juce::dontSendNotification);
     detachIcon.setEnabled (dock != Dock::hidden);
     for (int v = 0; v < viewCount; ++v)
-    {
         tabs[v]->setToggleState (dock == (Dock) v, juce::dontSendNotification);
-        tabs[v]->setEnabled ((Dock) v != Dock::plugin || plugins.hasDockedPlugin());
-    }
     app.props.getUserSettings()->setValue ("panels", juce::String ((int) dock) + " " + juce::String (dockHeight));
     resized();
 }
@@ -383,22 +366,9 @@ void MainComponent::restorePanels()
     if (saved.size() == 2)
     {
         dock = (Dock) juce::jlimit (0, viewCount, saved[0].getIntValue());
-        if (dock == Dock::plugin)   // a pinned plugin belongs to its session: that view comes back closed
-            dock = Dock::hidden;
         dockHeight = juce::jlimit (160, 2000, saved[1].getIntValue());
     }
     applyPanels();
-}
-
-void MainComponent::fitPlugin (Dock d, int height)
-{
-    wanted[(int) d - (int) Dock::chain] = height;
-    applyPanels();
-}
-
-int MainComponent::shownDockHeight() const
-{
-    return juce::jmax (dockHeight, juce::jmin (roomFor (dock), juce::jmax (160, getHeight() - 250)));
 }
 
 void MainComponent::putIn (Dock d)
@@ -432,7 +402,6 @@ void MainComponent::paintOverChildren (juce::Graphics& g)
 
 void MainComponent::setDockHeight (int h)
 {
-    userSized (dock);
     dockHeight = juce::jlimit (160, juce::jmax (160, getHeight() - 360), h);
     if (dock == Dock::hidden)
         dock = firstDocked();
@@ -453,14 +422,14 @@ void MainComponent::resized()
     transport.setBounds (r.removeFromTop (28));
 
     auto bar = r.removeFromBottom (30).reduced (8, 3);
-    for (auto d : { Dock::roll, Dock::mixer, Dock::routing, Dock::keyboard, Dock::chain, Dock::plugin })
+    for (auto d : { Dock::roll, Dock::mixer, Dock::routing, Dock::keyboard })
     {
         tabs[(int) d]->setBounds (bar.removeFromLeft (32));
         bar.removeFromLeft (4);
     }
 
     // where a window dragged by its header lands: the bottom panel, or a strip along the edge where a closed one would open
-    const int dockRoom = shownDockHeight();
+    const int dockRoom = dockHeight;
     bottomDrop = r.withTrimmedTop (r.getHeight() - (dock != Dock::hidden ? dockRoom : 60)).withBottom (getHeight());
     if (dock != Dock::hidden)
     {

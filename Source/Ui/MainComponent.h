@@ -40,7 +40,7 @@ public:
     void startApi (int port);
 
 private:
-    enum class Dock { mixer, roll, routing, keyboard, chain, plugin, hidden };   // the views a panel can hold
+    enum class Dock { mixer, roll, routing, keyboard, hidden };   // the views a panel can hold
     static constexpr int viewCount = (int) Dock::hidden;
 
     // The edge a panel is sized by
@@ -90,17 +90,9 @@ private:
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override {}
     void setDock (Dock);             // the bottom panel
-    static bool single (Dock d) { return d == Dock::chain || d == Dock::plugin; }   // a plugin has one editor only
     void applyPanels();
     int panelUnder (juce::Point<int> screen, bool released);   // 2: the bottom panel, -1: none
     void putIn (Dock);                                         // a window dropped on the bottom panel
-    void fitPlugin (Dock, int height);                         // the height a plugin view needs
-    // What a plugin view asked for. The panel is shown at least that high until the user drags the edge; the height the
-    // user gave the panel stays as it was for the other views
-    int wanted[2] {};                                          // of the chain and the pinned plugin
-    int roomFor (Dock d) const { return single (d) ? wanted[(int) d - (int) Dock::chain] : 0; }
-    void userSized (Dock d) { if (single (d)) wanted[(int) d - (int) Dock::chain] = 0; }
-    int shownDockHeight() const;
     void restorePanels();
     juce::String viewName (Dock) const;
     juce::Component& panelOf (Dock);

@@ -134,7 +134,7 @@ Four views share the bottom panel; switch with the buttons below it or the **Vie
 
 The other two icons there close the bottom panel and move its view into a window of its own (the panel hides); a drag on the top edge of the bottom panel changes its size. <kbd>Alt</kbd>+<kbd>M</kbd> shows or hides the mixer.
 
-**Drag a window into the bottom panel** by its header: a detached view, a track's plugin window, or one plugin's own window. Drop it on the open panel, or at the bottom edge of the main window where a closed one would open (the place lights up). **Track plugins** then follows the selected track; **Pinned plugin** keeps the one plugin until the session is closed. The panel grows to the plugin's height; if the window has no room, it says so. Redwing remembers the layout.
+**Drag a window into the bottom panel** by its header: a detached view. Drop it on the open panel, or at the bottom edge of the main window where a closed one would open (the place lights up). Redwing remembers the layout.
 
 When the mixer is too low for everything, its strips give up controls, the least used first: the plugin list folds into one **FX** button with their number (it opens the plugin chain), then output and sends go, then the dB value (it shows while you drag the fader), the pan knob and the plugin button. The name, the fader, the meter and **R**, **M**, **S** always stay.
 
