@@ -86,7 +86,9 @@ Builds/Redwing --check      # # офлайн-проверка на неболь�
 Подробности, устройство проекта и соглашения — в [CLAUDE.md](CLAUDE.md) (на английском); как предложить изменение — в [CONTRIBUTING.md](CONTRIBUTING.md). `tools/deb.sh` собирает пакет для Ubuntu.
 
 ## Руководство
-[docs/Redwing-Manual.pdf](docs/Redwing-Manual.pdf) (на английском), также в виде [wiki](../../wiki).
+[English](docs/Redwing-Manual.pdf) · [Русский](docs/Redwing-Manual.ru.pdf) · [Română](docs/Redwing-Manual.ro.pdf) · [Deutsch](docs/Redwing-Manual.de.pdf) · [Français](docs/Redwing-Manual.fr.pdf) · [Español](docs/Redwing-Manual.es.pdf)
+
+Также в виде [wiki](../../wiki) (на английском).
 
 [Полный список возможностей (на английском)](README.md#all-features)
 
