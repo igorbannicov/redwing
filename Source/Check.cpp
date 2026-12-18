@@ -2049,6 +2049,16 @@ int runChecks (const juce::File& logFile)
                 }
                 call ("branch.delete", Obj().set ("branch", "Alt"));
                 rep.check (state.project.branches.empty() && state.project.currentBranch.isNull(), "branches: deleting the last other one turns the list off");
+                call ("branch.create", Obj().set ("name", "Gone"));
+                {
+                    Project fresh;
+                    fresh.branches = state.project.branches;
+                    fresh.currentBranch = state.project.currentBranch;
+                    fresh.reset (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("redwing-check-branch-reset"));
+                    rep.check (fresh.branches.empty() && ! fresh.toVar().hasProperty ("branches"), "branches: a new session does not inherit them");
+                }
+                call ("branch.switch", Obj().set ("branch", "Main"));
+                call ("branch.delete", Obj().set ("branch", "Gone"));
             }
 
             rep.check (fails ("no.such.method", {}), "api: an unknown method is an error");

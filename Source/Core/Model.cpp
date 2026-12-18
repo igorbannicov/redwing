@@ -1154,6 +1154,8 @@ juce::File Project::newSessionFolder()
 void Project::reset (const juce::File& newFolder)
 {
     tracks.clear();
+    branches.clear();
+    currentBranch = juce::Uuid::null();
     undoStack.clear();
     redoStack.clear();
     folder = newFolder;
@@ -1779,7 +1781,11 @@ bool Project::mergeFromBranch (const juce::Uuid& branch, const juce::Uuid& track
             mine->frozenLength = from->frozenLength;
         }
         if (parts & mergeChain)
+        {
+            if (trackWillBeRemoved)
+                trackWillBeRemoved (trackId);   // closes the plugin windows: the plugins they show are about to be replaced
             mine->plugins = from->plugins;
+        }
         if (parts & mergeMix)
         {
             mine->volumeDb = from->volumeDb;
