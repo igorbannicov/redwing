@@ -395,15 +395,15 @@ void SoftLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, 
         g.fillRoundedRectangle (cx - 5.0f, pos, 10.0f, juce::jmax (0.0f, bottom - pos), 5.0f);
         g.setColour (blue);
         g.fillRoundedRectangle (cx - 3.0f, pos, 6.0f, juce::jmax (0.0f, bottom - pos), 3.0f);
-        const juce::Rectangle<float> cap (cx - 15.0f, pos - 16.0f, 30.0f, 32.0f);
-        shadow (g, cap, 9.0f, 9.0f, 0.5f, 5.0f);
+        const juce::Rectangle<float> cap (cx - 8.0f, pos - 7.5f, 16.0f, 15.0f);
+        shadow (g, cap, 5.0f, 5.0f, 0.5f, 3.0f);
         g.setGradientFill (juce::ColourGradient (rgb (0xff4a4c52), cap.getCentreX(), cap.getY(), rgb (0xff101114), cap.getCentreX(), cap.getBottom() - 6.0f, true));
-        g.fillRoundedRectangle (cap, 9.0f);
+        g.fillRoundedRectangle (cap, 5.0f);
         g.setColour (juce::Colours::white.withAlpha (0.16f));
-        g.drawLine (cap.getX() + 8.0f, cap.getY() + 0.5f, cap.getRight() - 8.0f, cap.getY() + 0.5f, 1.0f);
-        const auto pill = cap.reduced (5.0f, 9.0f);
+        g.drawLine (cap.getX() + 4.0f, cap.getY() + 0.5f, cap.getRight() - 4.0f, cap.getY() + 0.5f, 1.0f);
+        const auto pill = cap.reduced (3.5f, 4.5f);
         g.setGradientFill (juce::ColourGradient (rgb (0xff9ad8fa), 0.0f, pill.getY(), rgb (0xff4fb0ee), 0.0f, pill.getBottom(), false));
-        g.fillRoundedRectangle (pill, 6.0f);
+        g.fillRoundedRectangle (pill, 3.0f);
         return;
     }
 
@@ -451,13 +451,13 @@ void SoftLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, 
         g.fillRoundedRectangle (left, cy - 3.0f, right - left, 6.0f, 3.0f);
         g.setColour (lumenBlue.withAlpha (enabled ? 1.0f : 0.4f));
         g.fillRoundedRectangle (left, cy - 3.0f, juce::jmax (0.0f, pos - left), 6.0f, 3.0f);
-        const juce::Rectangle<float> cap (pos - 9.0f, cy - 11.0f, 18.0f, 22.0f);
-        shadow (g, cap, 7.0f, 6.0f, 0.5f, 3.0f);
+        const juce::Rectangle<float> cap (pos - 5.5f, cy - 7.0f, 11.0f, 14.0f);
+        shadow (g, cap, 4.0f, 4.0f, 0.5f, 2.0f);
         g.setGradientFill (juce::ColourGradient (rgb (0xff4a4c52), cap.getCentreX(), cap.getY(), rgb (0xff101114), cap.getCentreX(), cap.getBottom(), true));
-        g.fillRoundedRectangle (cap, 7.0f);
-        const auto pill = cap.reduced (4.0f, 6.0f);
+        g.fillRoundedRectangle (cap, 4.0f);
+        const auto pill = cap.reduced (2.5f, 4.0f);
         g.setGradientFill (juce::ColourGradient (rgb (0xff9ad8fa), 0.0f, pill.getY(), rgb (0xff4fb0ee), 0.0f, pill.getBottom(), false));
-        g.fillRoundedRectangle (pill, 4.0f);
+        g.fillRoundedRectangle (pill, 2.0f);
         return;
     }
 
