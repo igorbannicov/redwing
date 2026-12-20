@@ -376,10 +376,15 @@ void ChannelStrip::paint (juce::Graphics& g)
     auto r = getLocalBounds().toFloat().reduced (3.0f, 2.0f);
     const auto* t = track();
     const auto colour = t != nullptr ? t->colour : orange;
-    if (hardware())   // no card: the panel itself, a thin line between strips, a small mark in the track's colour
+    if (hardware())   // no card: the panel itself, a thin line between strips, a small mark in the track's colour (Linen: a soft white card)
     {
-        g.setColour (juce::Colours::black.withAlpha (0.12f));
-        g.fillRect (0.0f, 8.0f, 1.0f, (float) getHeight() - 16.0f);
+        if (linen())
+            raised (g, r, 9.0f);
+        else
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.12f));
+            g.fillRect (0.0f, 8.0f, 1.0f, (float) getHeight() - 16.0f);
+        }
         g.setColour (colour);
         g.fillRoundedRectangle (r.getX() + 8.0f, r.getY() + 4.0f, r.getWidth() - 16.0f, 3.0f, 1.5f);
         g.setColour (inkDim);

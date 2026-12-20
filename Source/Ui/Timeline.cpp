@@ -47,7 +47,7 @@ void MasterHeader::refresh()
 void MasterHeader::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat().reduced (3.0f, 2.0f);
-    if (! hardware())
+    if (! hardware() || linen())
         raised (g, r, 8.0f);
     g.setColour (orange);
     g.fillRect (r.getX(), r.getY(), 3.0f, r.getHeight());

@@ -38,7 +38,16 @@ void setDark (bool on)
 #else
     setenv ("DAW_DARK", on ? "1" : "0", 1);
 #endif
-    if (lumen())
+    if (linen())
+    {
+        frameTop = rgb (0xffe9e5dd); frameBottom = rgb (0xffdfdad0);
+        bodyTop = rgb (0xffe6e1d8); bodyBottom = rgb (0xffdcd7cd);
+        cardTop = rgb (0xfff3f1ee); cardBottom = rgb (0xffe9e6e1);
+        ink = rgb (0xff4a4846); inkDim = rgb (0xff9a9690); groove = rgb (0xffd3cec5);
+        screenTop = rgb (0xffdcd7cd); screenBottom = rgb (0xffeeebe6);
+        shade = rgb (0xff504632);
+    }
+    else if (lumen())
     {
         frameTop = rgb (0xfff6f6f7); frameBottom = rgb (0xffe9eaec);
         bodyTop = rgb (0xfff1f1f2); bodyBottom = rgb (0xffe5e6e9);
@@ -119,11 +128,11 @@ void raised (juce::Graphics& g, juce::Rectangle<float> r, float radius, float op
 void inset (juce::Graphics& g, juce::Rectangle<float> r, float radius)
 {
     radius = soften (radius);
-    g.setColour (lumen() ? rgb (0xffd3d5da) : vatra() ? rgb (0xff8d8d8b) : dark ? rgb (0xff1f1f1f) : rgb (0xffd2d9e6));
+    g.setColour (linen() ? rgb (0xffd9d4ca) : lumen() ? rgb (0xffd3d5da) : vatra() ? rgb (0xff8d8d8b) : dark ? rgb (0xff1f1f1f) : rgb (0xffd2d9e6));
     g.fillRoundedRectangle (r, radius);
-    g.setColour (lumen() ? rgb (0xffbfc1c7) : vatra() ? rgb (0xff7a7a78) : dark ? rgb (0xff4a4a4a) : rgb (0xffbcc4d4));
+    g.setColour (linen() ? rgb (0xffc9c4ba) : lumen() ? rgb (0xffbfc1c7) : vatra() ? rgb (0xff7a7a78) : dark ? rgb (0xff4a4a4a) : rgb (0xffbcc4d4));
     g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
-    g.setColour (lumen() ? rgb (0xffffffff) : vatra() ? rgb (0xffc4c4c2) : dark ? rgb (0xff3c3c3c) : rgb (0xfff6f8fc));
+    g.setColour (linen() || lumen() ? rgb (0xffffffff) : vatra() ? rgb (0xffc4c4c2) : dark ? rgb (0xff3c3c3c) : rgb (0xfff6f8fc));
     g.drawLine (r.getX() + radius, r.getBottom() + 0.5f, r.getRight() - radius, r.getBottom() + 0.5f, 1.0f);
 }
 
@@ -223,6 +232,16 @@ void SoftLookAndFeel::applyColours()
     setColour (juce::Slider::rotarySliderFillColourId, orange);
     setColour (juce::Slider::trackColourId, orange);
     setColour (juce::TextButton::buttonOnColourId, orange);
+    if (linen())
+    {
+        setColour (juce::TextButton::buttonOnColourId, linenAmber);
+        setColour (juce::ToggleButton::tickColourId, linenAmber);
+        setColour (juce::PopupMenu::highlightedBackgroundColourId, linenAmber);
+        setColour (juce::TextEditor::focusedOutlineColourId, linenAmber);
+        setColour (juce::TextEditor::highlightColourId, linenAmber.withAlpha (0.35f));
+        setColour (juce::Slider::rotarySliderFillColourId, linenAmber);
+        setColour (juce::Slider::trackColourId, linenAmber);
+    }
     if (lumen())
     {
         setColour (juce::TextButton::buttonOnColourId, lumenGreen);
@@ -269,7 +288,7 @@ void SoftLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b, 
 {
     using namespace theme;
     auto r = b.getLocalBounds().toFloat().reduced (1.0f);
-    const float radius = 6.0f;
+    float radius = 6.0f;
     const bool on = b.getToggleState();
     const auto accent = b.findColour (juce::TextButton::buttonOnColourId);
 
@@ -289,13 +308,18 @@ void SoftLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b, 
         }
         return;
     }
-    if (lumen())   // pale keys with a soft shadow; a lit one glows
+    if (lumen() || linen())   // pale keys with a soft shadow (Linen: round); a lit one glows (Lumen) or is just coloured
     {
+        if (linen())
+            radius = r.getHeight() * 0.5f;
         shadow (g, r, radius, 4.0f, 0.3f, 2.0f);
         if (on)
         {
+            if (lumen())
+            {
             g.setColour (accent.withAlpha (0.35f));
             g.fillRoundedRectangle (r.expanded (2.0f), radius + 2.0f);
+            }
             fillGradient (g, r, radius, accent.brighter (0.35f), accent);
         }
         else
@@ -381,6 +405,19 @@ void SoftLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, 
     const auto accent = s.findColour (juce::Slider::trackColourId);
     const bool enabled = s.isEnabled();
 
+    if (style == juce::Slider::LinearVertical && linen())   // a thin dark line with a flat grey cap
+    {
+        const float cx = (float) x + (float) w * 0.5f;
+        g.setColour (rgb (0xff6e6c6a).withAlpha (enabled ? 1.0f : 0.4f));
+        g.fillRoundedRectangle (cx - 1.5f, (float) y + 6.0f, 3.0f, (float) h - 12.0f, 1.5f);
+        const juce::Rectangle<float> cap (cx - 14.0f, pos - 4.5f, 28.0f, 9.0f);
+        shadow (g, cap, 2.0f, 4.0f, 0.4f, 2.0f);
+        fillGradient (g, cap, 2.0f, rgb (0xff8a8885), rgb (0xff5e5c5a));
+        g.setColour (juce::Colours::white.withAlpha (0.25f));
+        g.drawLine (cx - 6.0f, pos, cx + 6.0f, pos, 1.0f);
+        return;
+    }
+
     if (style == juce::Slider::LinearVertical && lumen())
     {
         const float cx = (float) x + (float) w * 0.5f;
@@ -444,6 +481,17 @@ void SoftLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, 
         return;
     }
 
+    if (linen())
+    {
+        const float cy = (float) y + (float) h * 0.5f, left = (float) x + 6.0f, right = (float) (x + w) - 6.0f;
+        g.setColour (rgb (0xff6e6c6a).withAlpha (enabled ? 1.0f : 0.4f));
+        g.fillRoundedRectangle (left, cy - 1.5f, right - left, 3.0f, 1.5f);
+        const juce::Rectangle<float> cap (pos - 4.5f, cy - 9.0f, 9.0f, 18.0f);
+        shadow (g, cap, 2.0f, 4.0f, 0.4f, 2.0f);
+        fillGradient (g, cap, 2.0f, rgb (0xff8a8885), rgb (0xff5e5c5a));
+        return;
+    }
+
     if (lumen())
     {
         const float cy = (float) y + (float) h * 0.5f, left = (float) x + 8.0f, right = (float) (x + w) - 8.0f;
@@ -496,6 +544,33 @@ void SoftLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, 
     const juce::Point<float> c ((float) x + (float) w * 0.5f, (float) y + (float) h * 0.5f);
     const float outer = size * 0.5f - 2.0f, arcRadius = outer - 3.5f, knob = arcRadius - 3.5f;
     const bool bipolar = s.getProperties().getWithDefault ("bipolar", false);
+
+    if (linen())   // a light matte knob, a thin coloured arc from the middle (or the start), a dark line pointer
+    {
+        const float r = size * 0.5f - 2.0f, k = r - 7.0f * juce::jmax (0.7f, size / 58.0f);
+        const float a = start + (end - start) * pos;
+        const float from = bipolar ? start + (end - start) * 0.5f : start;
+        if (std::abs (a - from) > 0.01f)
+        {
+            juce::Path arc;
+            arc.addCentredArc (c.x, c.y, r, r, 0.0f, juce::jmin (from, a), juce::jmax (from, a), true);
+            g.setColour (accent);
+            g.strokePath (arc, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        const juce::Rectangle<float> kr (c.x - k, c.y - k, k * 2.0f, k * 2.0f);
+        shadow (g, kr.expanded (3.0f), k + 3.0f, 6.0f, 0.5f, 4.0f);
+        g.setColour (rgb (0xffe2dfda));
+        g.fillEllipse (kr.expanded (3.0f));
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white, c.x - k * 0.3f, c.y - k * 0.45f, rgb (0xffdedbd6), c.x + k, c.y + k, true));
+        g.fillEllipse (kr);
+        g.setColour (juce::Colours::black.withAlpha (0.08f));
+        g.drawEllipse (kr, 1.0f);
+        juce::Path p;
+        p.addRoundedRectangle (-1.2f, -k + 4.0f, 2.4f, k * 0.5f, 1.2f);
+        g.setColour (rgb (0xff3b3a38));
+        g.fillPath (p, juce::AffineTransform::rotation (a).translated (c.x, c.y));
+        return;
+    }
 
     if (lumen())   // a glossy black bezel with a big pastel cap and a notch pointer: blue for big knobs, green for small
     {
@@ -652,7 +727,7 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     using namespace theme;
     auto r = getLocalBounds().toFloat().reduced (1.0f);
     const bool on = getToggleState();
-    const auto accent = vatra() ? vatraAccent : lumen() ? lumenBlueDeep : this->accent;   // one accent, one grey glyph
+    const auto accent = vatra() ? vatraAccent : lumen() ? lumenBlueDeep : linen() ? linenAmber : this->accent;   // one accent, one grey glyph
 
     if (on)   // as in Reaper: just the icon, lit with a colour when it is on
     {

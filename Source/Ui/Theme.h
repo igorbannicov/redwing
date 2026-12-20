@@ -21,14 +21,16 @@ inline juce::Colour cardTop = rgb (0xfffcfdff), cardBottom = rgb (0xffe7ebf3);
 inline juce::Colour ink = rgb (0xff2a3140), inkDim = rgb (0xff687287), groove = rgb (0xffbcc4d3);
 inline juce::Colour screenTop = rgb (0xffdfe5ef), screenBottom = rgb (0xfff2f5fa);
 inline juce::Colour shade = rgb (0xff1b2438);
-enum class Skin { soft, vatra, lumen };   // the whole look: the soft light/dark one, Vatra (grey panel, dark knobs, orange LEDs) or Lumen (pale panel, glossy black knobs with pastel caps)
+enum class Skin { soft, vatra, lumen, linen };   // the whole look: the soft light/dark one, Vatra (grey panel, dark knobs, orange LEDs) Lumen (pale panel, glossy black knobs with pastel caps) or Linen (warm paper, white cards, light knobs with a coloured arc)
 inline Skin skin = Skin::soft;
 inline bool vatra() { return skin == Skin::vatra; }
 inline bool lumen() { return skin == Skin::lumen; }
+inline bool linen() { return skin == Skin::linen; }
 inline bool hardware() { return skin != Skin::soft; }   // the skins that look like a device: flat strips, scales, light look
 void setDark (bool on);   // the colours of the light or the dark look (Vatra has one palette); the look and feel must apply them again
 void setSkin (Skin s);    // changes the skin and its palette; the look and feel must apply them again
 const juce::Colour vatraAccent = rgb (0xffc27040), vatraHot = rgb (0xffb8432b);
+const juce::Colour linenAmber = rgb (0xffd4973a), linenGreen = rgb (0xff55a97c);
 const juce::Colour lumenBlue = rgb (0xff5fbdf5), lumenBlueDeep = rgb (0xff2f97e6), lumenGreen = rgb (0xff4fcf8c);
 
 const juce::Colour orange = rgb (0xffff7a2e), amber = rgb (0xffffb020), green = rgb (0xff5fcf6a), blue = rgb (0xff3d9bff);

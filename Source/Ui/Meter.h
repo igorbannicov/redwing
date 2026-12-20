@@ -28,6 +28,11 @@ public:
     {
         using namespace theme;
         auto area = getLocalBounds().toFloat();
+        if (linen())
+        {
+            lines (g, area);
+            return;
+        }
         if (hardware())
         {
             leds (g, area);
@@ -50,7 +55,37 @@ public:
     }
 
 private:
-    // Vatra: rows of small LEDs, accent when lit, hot near the top, the held peak as one lit row
+    // Linen: a thin groove per channel with a coloured fill, green with an amber tip
+    void lines (juce::Graphics& g, juce::Rectangle<float> area) const
+    {
+        const auto one = [&] (juce::Rectangle<float> r, float level, bool clipped)
+        {
+            const float len = isVertical ? r.getHeight() : r.getWidth();
+            auto groove = isVertical ? juce::Rectangle<float> (3.0f, len).withCentre (r.getCentre()) : juce::Rectangle<float> (len, 3.0f).withCentre (r.getCentre());
+            g.setColour (theme::rgb (0xffcdc8be));
+            g.fillRoundedRectangle (groove, 1.5f);
+            const auto fill = isVertical ? groove.withTop (groove.getBottom() - len * level) : groove.withWidth (len * level);
+            g.setGradientFill (juce::ColourGradient (clipped ? theme::red : theme::rgb (0xffe4a14b), groove.getX(), groove.getY(),
+                                                     theme::rgb (0xff6fbf8f), groove.getX(), groove.getY() + len * 0.4f, false));
+            if (! isVertical)
+                g.setGradientFill (juce::ColourGradient (theme::rgb (0xff6fbf8f), groove.getX(), 0.0f, clipped ? theme::red : theme::rgb (0xffe4a14b), groove.getRight(), 0.0f, false));
+            g.fillRoundedRectangle (fill, 1.5f);
+        };
+        if (isVertical)
+        {
+            const float half = area.getWidth() * 0.5f;
+            one (area.removeFromLeft (half), shownL, clipL);
+            one (area, shownR, clipR);
+        }
+        else
+        {
+            const float half = area.getHeight() * 0.5f;
+            one (area.removeFromTop (half), shownL, clipL);
+            one (area, shownR, clipR);
+        }
+    }
+
+    // Vatra and Lumen: rows of small LEDs, accent when lit, hot near the top, the held peak as one lit row
     void leds (juce::Graphics& g, juce::Rectangle<float> area) const
     {
         using namespace theme;

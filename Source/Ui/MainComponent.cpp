@@ -46,7 +46,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
                     : saved == "dark" || (saved.isEmpty() && settings->getBoolValue ("darkTheme", false)) ? theme::Mode::dark
                     : theme::Mode::light;
         const auto skin = settings->getValue ("themeSkin");
-        theme::skin = skin == "vatra" ? theme::Skin::vatra : skin == "lumen" ? theme::Skin::lumen : theme::Skin::soft;
+        theme::skin = skin == "vatra" ? theme::Skin::vatra : skin == "lumen" ? theme::Skin::lumen : skin == "linen" ? theme::Skin::linen : theme::Skin::soft;
         theme::setDark (theme::mode == theme::Mode::system ? theme::systemPrefersDark() : theme::mode == theme::Mode::dark);
         if (theme::mode == theme::Mode::system)
             startTimer (3000);
@@ -173,7 +173,7 @@ void MainComponent::setThemeMode (theme::Mode mode)
 void MainComponent::setSkin (theme::Skin s)
 {
     theme::skin = s;
-    app.props.getUserSettings()->setValue ("themeSkin", s == theme::Skin::vatra ? "vatra" : s == theme::Skin::lumen ? "lumen" : "soft");
+    app.props.getUserSettings()->setValue ("themeSkin", s == theme::Skin::vatra ? "vatra" : s == theme::Skin::lumen ? "lumen" : s == theme::Skin::linen ? "linen" : "soft");
     app.props.saveIfNeeded();
     applyDark (theme::dark, true);
 }
@@ -683,6 +683,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                 themes.addItem (miThemeSystem, TRANS ("Follow the system theme"), true, ! theme::hardware() && theme::mode == theme::Mode::system);
                 themes.addItem (miThemeVatra, "Vatra", true, theme::vatra());
                 themes.addItem (miThemeLumen, "Lumen", true, theme::lumen());
+                themes.addItem (miThemeLinen, "Linen", true, theme::linen());
                 m.addSubMenu (TRANS ("Theme"), themes);
             }
             addMenuItem (m, miLoop, TRANS ("Repeat (loop)"), sc (miLoop), true, p.loopOn);
@@ -819,6 +820,7 @@ void MainComponent::menuItemSelected (int id, int)
         case miThemeSystem: setThemeMode (theme::Mode::system); break;
         case miThemeVatra: setSkin (theme::Skin::vatra); break;
         case miThemeLumen: setSkin (theme::Skin::lumen); break;
+        case miThemeLinen: setSkin (theme::Skin::linen); break;
         case miMasterTrack: p.showMasterTrack = ! p.showMasterTrack; p.sendSettings(); break;
         case miMetronome: p.metronome = ! p.metronome; p.sendSettings(); break;
         case miLoop: p.loopOn = ! p.loopOn; p.sendSettings(); break;
