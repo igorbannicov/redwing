@@ -21,7 +21,12 @@ inline juce::Colour cardTop = rgb (0xfffcfdff), cardBottom = rgb (0xffe7ebf3);
 inline juce::Colour ink = rgb (0xff2a3140), inkDim = rgb (0xff687287), groove = rgb (0xffbcc4d3);
 inline juce::Colour screenTop = rgb (0xffdfe5ef), screenBottom = rgb (0xfff2f5fa);
 inline juce::Colour shade = rgb (0xff1b2438);
-void setDark (bool on);   // the colours of the light or the dark look; the look and feel must apply them again
+enum class Skin { soft, vatra };   // the whole look: the soft light/dark one, or Vatra (grey panel, black knobs, orange LEDs)
+inline Skin skin = Skin::soft;
+inline bool vatra() { return skin == Skin::vatra; }
+void setDark (bool on);   // the colours of the light or the dark look (Vatra has one palette); the look and feel must apply them again
+void setSkin (Skin s);    // changes the skin and its palette; the look and feel must apply them again
+const juce::Colour vatraAccent = rgb (0xffc27040), vatraHot = rgb (0xffb8432b);
 
 const juce::Colour orange = rgb (0xffff7a2e), amber = rgb (0xffffb020), green = rgb (0xff5fcf6a), blue = rgb (0xff3d9bff);
 const juce::Colour violet = rgb (0xffa35cff), teal = rgb (0xff19c6b7), pink = rgb (0xffff5c8a), red = rgb (0xffe5484d);

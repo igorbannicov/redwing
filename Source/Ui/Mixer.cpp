@@ -373,9 +373,29 @@ void ChannelStrip::rebuildSlots (const std::vector<PluginSlot>& plugins, juce::C
 void ChannelStrip::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat().reduced (3.0f, 2.0f);
-    raised (g, r, 8.0f);
     const auto* t = track();
     const auto colour = t != nullptr ? t->colour : orange;
+    if (vatra())   // no card: the panel itself, a thin line between strips, a small mark in the track's colour
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.12f));
+        g.fillRect (0.0f, 8.0f, 1.0f, (float) getHeight() - 16.0f);
+        g.setColour (colour);
+        g.fillRoundedRectangle (r.getX() + 8.0f, r.getY() + 4.0f, r.getWidth() - 16.0f, 3.0f, 1.5f);
+        for (size_t i = 0; ! isMaster() && i < app.project.tracks.size(); ++i)
+            if (app.project.tracks[i]->id == trackId)
+            {
+                g.setColour (juce::Colours::black.withAlpha (0.07f));
+                g.setFont (mono (r.getHeight() * 0.3f, true));
+                g.drawFittedText (juce::String (i + 1), r.toNearestInt().withTrimmedTop (10).withTrimmedLeft (6).withHeight (r.getHeight() * 0.3f), juce::Justification::topLeft, 1, 0.4f);
+            }
+        if (hover)
+        {
+            g.setColour (green);
+            g.drawRoundedRectangle (r, 8.0f, 3.0f);
+        }
+        return;
+    }
+    raised (g, r, 8.0f);
     // the strip's colour glows down from its top, and faintly back up from its foot
     g.setGradientFill (juce::ColourGradient (colour.withAlpha (0.42f), 0.0f, r.getY(), colour.withAlpha (0.0f), 0.0f, r.getY() + 70.0f, false));
     g.fillRoundedRectangle (r.withHeight (70.0f), 7.0f);

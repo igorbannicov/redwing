@@ -37,7 +37,16 @@ void setDark (bool on)
 #else
     setenv ("DAW_DARK", on ? "1" : "0", 1);
 #endif
-    if (on)
+    if (vatra())
+    {
+        frameTop = rgb (0xffa6a6a4); frameBottom = rgb (0xff949492);
+        bodyTop = rgb (0xffb8b8b6); bodyBottom = rgb (0xffa0a09e);
+        cardTop = rgb (0xffcbcbc9); cardBottom = rgb (0xffb6b6b4);
+        ink = rgb (0xff1a1a1a); inkDim = rgb (0xff4a4a48); groove = rgb (0xff7e7e7c);
+        screenTop = rgb (0xff8f8f8d); screenBottom = rgb (0xffa8a8a6);
+        shade = rgb (0xff000000);
+    }
+    else if (on)
     {
         frameTop = rgb (0xff3a3a3a); frameBottom = rgb (0xff323232);
         bodyTop = rgb (0xff2d2d2d); bodyBottom = rgb (0xff272727);
@@ -55,6 +64,12 @@ void setDark (bool on)
         screenTop = rgb (0xffdfe5ef); screenBottom = rgb (0xfff2f5fa);
         shade = rgb (0xff1b2438);
     }
+}
+
+void setSkin (Skin s)
+{
+    skin = s;
+    setDark (dark);
 }
 
 // Corners are softened, not round: cards and displays ask for more than they get
@@ -94,11 +109,11 @@ void raised (juce::Graphics& g, juce::Rectangle<float> r, float radius, float op
 void inset (juce::Graphics& g, juce::Rectangle<float> r, float radius)
 {
     radius = soften (radius);
-    g.setColour (dark ? rgb (0xff1f1f1f) : rgb (0xffd2d9e6));
+    g.setColour (vatra() ? rgb (0xff8d8d8b) : dark ? rgb (0xff1f1f1f) : rgb (0xffd2d9e6));
     g.fillRoundedRectangle (r, radius);
-    g.setColour (dark ? rgb (0xff4a4a4a) : rgb (0xffbcc4d4));
+    g.setColour (vatra() ? rgb (0xff7a7a78) : dark ? rgb (0xff4a4a4a) : rgb (0xffbcc4d4));
     g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
-    g.setColour (dark ? rgb (0xff3c3c3c) : rgb (0xfff6f8fc));
+    g.setColour (vatra() ? rgb (0xffc4c4c2) : dark ? rgb (0xff3c3c3c) : rgb (0xfff6f8fc));
     g.drawLine (r.getX() + radius, r.getBottom() + 0.5f, r.getRight() - radius, r.getBottom() + 0.5f, 1.0f);
 }
 
@@ -198,6 +213,16 @@ void SoftLookAndFeel::applyColours()
     setColour (juce::Slider::rotarySliderFillColourId, orange);
     setColour (juce::Slider::trackColourId, orange);
     setColour (juce::TextButton::buttonOnColourId, orange);
+    if (vatra())
+    {
+        setColour (juce::TextButton::buttonOnColourId, vatraAccent);
+        setColour (juce::ToggleButton::tickColourId, vatraAccent);
+        setColour (juce::PopupMenu::highlightedBackgroundColourId, vatraAccent);
+        setColour (juce::TextEditor::focusedOutlineColourId, vatraAccent);
+        setColour (juce::TextEditor::highlightColourId, vatraAccent.withAlpha (0.35f));
+        setColour (juce::Slider::rotarySliderFillColourId, vatraAccent);
+        setColour (juce::Slider::trackColourId, vatraAccent);
+    }
 }
 
 juce::Font SoftLookAndFeel::getTextButtonFont (juce::TextButton&, int buttonHeight)
@@ -213,6 +238,22 @@ void SoftLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b, 
     const bool on = b.getToggleState();
     const auto accent = b.findColour (juce::TextButton::buttonOnColourId);
 
+    if (vatra())   // black keys, lit with their own colour
+    {
+        shadow (g, r, radius, 4.0f, 0.35f, 2.0f);
+        if (on)
+            fillGradient (g, r, radius, accent.brighter (0.15f), accent.darker (0.2f));
+        else
+            fillGradient (g, r, radius, rgb (0xff3c3c3c), rgb (0xff171717));
+        g.setColour (juce::Colours::white.withAlpha (on ? 0.0f : highlighted ? 0.22f : 0.12f));
+        g.drawLine (r.getX() + radius, r.getY() + 0.5f, r.getRight() - radius, r.getY() + 0.5f, 1.0f);
+        if (down)
+        {
+            g.setColour (shade.withAlpha (0.25f));
+            g.fillRoundedRectangle (r, radius);
+        }
+        return;
+    }
     if (on)
         fillGradient (g, r, radius, accent.brighter (0.15f), accent.darker (0.08f));
     else
@@ -234,7 +275,7 @@ void SoftLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b, 
 void SoftLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b, bool, bool)
 {
     g.setFont (getTextButtonFont (b, b.getHeight()));
-    g.setColour (b.findColour (b.getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId));
+    g.setColour (theme::vatra() && ! b.getToggleState() ? theme::rgb (0xffd8d8d8) : b.findColour (b.getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId));
     g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (4, 1), juce::Justification::centred, 1);
 }
 
@@ -282,6 +323,25 @@ void SoftLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, 
     const auto accent = s.findColour (juce::Slider::trackColourId);
     const bool enabled = s.isEnabled();
 
+    if (style == juce::Slider::LinearVertical && vatra())
+    {
+        const float cx = (float) x + (float) w * 0.5f;
+        const float top = (float) y + 6.0f, bottom = (float) (y + h) - 6.0f;
+        g.setColour (juce::Colour (0xff0b0b0b).withAlpha (0.9f));
+        g.fillRoundedRectangle (cx - 2.0f, top, 4.0f, bottom - top, 2.0f);
+        g.setColour (vatraAccent.withAlpha (enabled ? 1.0f : 0.4f));
+        g.fillRoundedRectangle (cx - 2.0f, pos, 4.0f, juce::jmax (0.0f, bottom - pos), 2.0f);
+        const juce::Rectangle<float> cap (cx - 15.0f, pos - 6.5f, 30.0f, 13.0f);
+        shadow (g, cap, 6.5f, 8.0f, 0.5f, 5.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a3a3a), 0.0f, cap.getY(), juce::Colour (0xff161616), 0.0f, cap.getBottom(), false));
+        g.fillRoundedRectangle (cap, 6.5f);
+        g.setColour (juce::Colours::white.withAlpha (0.12f));
+        g.drawLine (cap.getX() + 6.0f, cap.getY() + 0.5f, cap.getRight() - 6.0f, cap.getY() + 0.5f, 1.0f);
+        g.setColour (vatraAccent.withAlpha (enabled ? 1.0f : 0.4f));
+        g.drawRoundedRectangle (cap.reduced (1.5f), 5.0f, 1.0f);
+        return;
+    }
+
     if (style == juce::Slider::LinearVertical)
     {
         const float cx = (float) x + (float) w * 0.5f;
@@ -319,6 +379,39 @@ void SoftLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, 
     const juce::Point<float> c ((float) x + (float) w * 0.5f, (float) y + (float) h * 0.5f);
     const float outer = size * 0.5f - 2.0f, arcRadius = outer - 3.5f, knob = arcRadius - 3.5f;
     const bool bipolar = s.getProperties().getWithDefault ("bipolar", false);
+
+    if (vatra())   // a matte black knob with an accent pointer and arc
+    {
+        const float r = size * 0.5f - 1.5f, k = r * 0.67f, arcR = r * 0.83f;
+        const float a = start + (end - start) * pos;
+        for (int i = 0; i <= 20; ++i)
+        {
+            const float ta = start + (end - start) * (float) i / 20.0f, l = r * (i % 5 == 0 ? 0.24f : 0.14f);
+            g.setColour (juce::Colour (0xff444444));
+            g.drawLine (c.x + std::sin (ta) * (r - l), c.y - std::cos (ta) * (r - l), c.x + std::sin (ta) * r, c.y - std::cos (ta) * r, 1.2f);
+        }
+        const float from = bipolar ? start + (end - start) * 0.5f : start;
+        if (std::abs (a - from) > 0.01f)
+        {
+            juce::Path arc;
+            arc.addCentredArc (c.x, c.y, arcR, arcR, 0.0f, juce::jmin (from, a), juce::jmax (from, a), true);
+            g.setColour (vatraAccent);
+            g.strokePath (arc, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        const juce::Rectangle<float> kr (c.x - k, c.y - k, k * 2.0f, k * 2.0f);
+        shadow (g, kr, k, 5.0f, 0.5f, 3.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3b3b3b), c.x - k * 0.3f, c.y - k * 0.44f, juce::Colour (0xff0e0e0e), c.x + k, c.y + k, true));
+        g.fillEllipse (kr);
+        g.setColour (juce::Colours::black);
+        g.drawEllipse (kr.reduced (0.5f), 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.07f));
+        g.drawEllipse (kr.reduced (3.0f), 1.0f);
+        juce::Path p;
+        p.addRoundedRectangle (-1.3f, -k + 3.0f, 2.6f, k * 0.42f, 1.3f);
+        g.setColour (vatraAccent);
+        g.fillPath (p, juce::AffineTransform::rotation (a).translated (c.x, c.y));
+        return;
+    }
 
     for (int i = 0; i <= 20; ++i)
     {

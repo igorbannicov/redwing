@@ -28,6 +28,11 @@ public:
     {
         using namespace theme;
         auto area = getLocalBounds().toFloat();
+        if (vatra())
+        {
+            leds (g, area);
+            return;
+        }
         inset (g, area, 2.0f);
         auto bars = area.reduced (1.5f);
         if (isVertical)
@@ -45,6 +50,39 @@ public:
     }
 
 private:
+    // Vatra: rows of small LEDs, accent when lit, hot near the top, the held peak as one lit row
+    void leds (juce::Graphics& g, juce::Rectangle<float> area) const
+    {
+        using namespace theme;
+        const auto lit = [&] (juce::Rectangle<float> r, float level, float held, bool clipped)
+        {
+            constexpr float gap = 2.0f;
+            const int n = juce::jmax (1, (int) ((isVertical ? r.getHeight() : r.getWidth()) / 6.0f));
+            const float pitch = ((isVertical ? r.getHeight() : r.getWidth()) + gap) / (float) n;
+            for (int i = 0; i < n; ++i)
+            {
+                const float u = (float) (i + 1) / (float) n;
+                const bool on = u <= level + 0.5f / (float) n || (held > 0.02f && u > held - 0.5f / (float) n && u <= held + 0.5f / (float) n);
+                const auto seg = isVertical ? juce::Rectangle<float> (r.getX(), r.getBottom() - pitch * (float) (i + 1) + gap, r.getWidth(), pitch - gap)
+                                            : juce::Rectangle<float> (r.getX() + pitch * (float) i, r.getY(), pitch - gap, r.getHeight());
+                g.setColour (! on ? rgb (0xff2a2a29) : clipped && i == n - 1 ? red : u > 0.85f ? vatraHot : vatraAccent);
+                g.fillRoundedRectangle (seg, 1.0f);
+            }
+        };
+        if (isVertical)
+        {
+            const float half = area.getWidth() * 0.5f;
+            lit (area.removeFromLeft (half).reduced (0.5f, 0.0f), shownL, heldL, clipL);
+            lit (area.reduced (0.5f, 0.0f), shownR, heldR, clipR);
+        }
+        else
+        {
+            const float half = area.getHeight() * 0.5f;
+            lit (area.removeFromTop (half).reduced (0.0f, 0.5f), shownL, heldL, clipL);
+            lit (area.reduced (0.0f, 0.5f), shownR, heldR, clipR);
+        }
+    }
+
     static float toUnit (float gain)
     {
         return juce::jlimit (0.0f, 1.0f, juce::jmap (juce::Decibels::gainToDecibels (gain, -60.0f), -60.0f, 3.0f, 0.0f, 1.0f));
