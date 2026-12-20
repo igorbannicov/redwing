@@ -13,9 +13,11 @@ constexpr float fontScale = 0.86f;   // a text size is an em; JUCE sizes the lin
 struct Color
 {
     int A = 255, R = 0, G = 0, B = 0;
+    bool fixed = false;   // drawn as it is, whatever the host's theme (a skin's own colours)
 
     Color() = default;
-    Color (int a, int r, int g, int b) : A (a), R (r), G (g), B (b) {}
+    Color (int a, int r, int g, int b, bool isFixed = false) : A (a), R (r), G (g), B (b), fixed (isFixed) {}
+    static Color Fixed (juce::uint32 argb) { return { (int) (argb >> 24), (int) ((argb >> 16) & 0xff), (int) ((argb >> 8) & 0xff), (int) (argb & 0xff), true }; }
 
     static Color FromHSLA (float h, float sat, float l, float a = 1.0f)
     {
@@ -23,7 +25,11 @@ struct Color
         return { c.getAlpha(), c.getRed(), c.getGreen(), c.getBlue() };
     }
     bool operator== (const Color& o) const { return A == o.A && R == o.R && G == o.G && B == o.B; }
-    juce::Colour juce() const { return DarkMode::apply (juce::Colour ((juce::uint8) R, (juce::uint8) G, (juce::uint8) B, (juce::uint8) A)); }
+    juce::Colour juce() const
+    {
+        const juce::Colour c ((juce::uint8) R, (juce::uint8) G, (juce::uint8) B, (juce::uint8) A);
+        return fixed ? c : DarkMode::apply (c);
+    }
 };
 
 struct Rect

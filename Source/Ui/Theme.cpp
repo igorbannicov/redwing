@@ -33,10 +33,13 @@ void setDark (bool on)
     on = on && ! hardware();   // the device skins are light panels: logos, plugins and the piano roll take the light look
     dark = on;
     // Our plugins loaded in this process follow the theme through this variable
+    const char* skinName = vatra() ? "vatra" : lumen() ? "lumen" : linen() ? "linen" : "soft";   // the look of faders and knobs too
 #if JUCE_WINDOWS
     SetEnvironmentVariableW (L"DAW_DARK", on ? L"1" : L"0");
+    SetEnvironmentVariableW (L"DAW_SKIN", juce::String (skinName).toWideCharPointer());
 #else
     setenv ("DAW_DARK", on ? "1" : "0", 1);
+    setenv ("DAW_SKIN", skinName, 1);
 #endif
     if (linen())
     {
@@ -106,6 +109,19 @@ void shadow (juce::Graphics& g, juce::Rectangle<float> r, float radius, float si
         const float pad = size * (float) i / (float) layers;
         g.setColour (shade.withAlpha (strength / (float) layers));
         g.fillRoundedRectangle (r.expanded (pad).translated (0.0f, dy), radius + pad);
+    }
+}
+
+void shadowEllipse (juce::Graphics& g, juce::Rectangle<float> r, float size, float strength, float dy)
+{
+    size *= 0.3f;
+    strength *= 0.6f;
+    dy *= 0.5f;
+    constexpr int layers = 3;
+    for (int i = layers; i >= 1; --i)
+    {
+        g.setColour (shade.withAlpha (strength / (float) layers));
+        g.fillEllipse (r.expanded (size * (float) i / (float) layers).translated (0.0f, dy));
     }
 }
 
@@ -310,8 +326,26 @@ void SoftLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b, 
     }
     if (lumen() || linen())   // pale keys with a soft shadow (Linen: round); a lit one glows (Lumen) or is just coloured
     {
-        if (linen())
+        if (linen())   // a true pill: the shared helpers soften big radii, so it is drawn here
+        {
             radius = r.getHeight() * 0.5f;
+            for (int i = 2; i >= 1; --i)
+            {
+                g.setColour (shade.withAlpha (0.1f));
+                g.fillRoundedRectangle (r.expanded ((float) i * 0.8f).translated (0.0f, 1.0f), radius + (float) i * 0.8f);
+            }
+            const auto top = on ? accent.brighter (0.35f) : cardTop, bottom = on ? accent : cardBottom;
+            g.setGradientFill (juce::ColourGradient (top, r.getX(), r.getY(), bottom, r.getX(), r.getBottom(), false));
+            g.fillRoundedRectangle (r, radius);
+            g.setColour (on ? accent.darker (0.2f) : groove);
+            g.drawRoundedRectangle (r, radius, 1.0f);
+            if (down)
+            {
+                g.setColour (shade.withAlpha (0.12f));
+                g.fillRoundedRectangle (r, radius);
+            }
+            return;
+        }
         shadow (g, r, radius, 4.0f, 0.3f, 2.0f);
         if (on)
         {
@@ -558,7 +592,7 @@ void SoftLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, 
             g.strokePath (arc, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
         const juce::Rectangle<float> kr (c.x - k, c.y - k, k * 2.0f, k * 2.0f);
-        shadow (g, kr.expanded (3.0f), k + 3.0f, 6.0f, 0.5f, 4.0f);
+        shadowEllipse (g, kr.expanded (3.0f), 6.0f, 0.5f, 4.0f);
         g.setColour (rgb (0xffe2dfda));
         g.fillEllipse (kr.expanded (3.0f));
         g.setGradientFill (juce::ColourGradient (juce::Colours::white, c.x - k * 0.3f, c.y - k * 0.45f, rgb (0xffdedbd6), c.x + k, c.y + k, true));
@@ -588,7 +622,7 @@ void SoftLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, 
         }
         const float ring = r - 2.0f;
         const juce::Rectangle<float> bez (c.x - ring, c.y - ring, ring * 2.0f, ring * 2.0f);
-        shadow (g, bez, ring, 6.0f, 0.5f, 4.0f);
+        shadowEllipse (g, bez, 6.0f, 0.5f, 4.0f);
         g.setGradientFill (juce::ColourGradient (rgb (0xff55575d), c.x - ring * 0.2f, c.y - ring * 0.5f, rgb (0xff08080a), c.x + ring, c.y + ring, true));
         g.fillEllipse (bez);
         g.setColour (juce::Colours::white.withAlpha (0.14f));
@@ -629,7 +663,7 @@ void SoftLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, 
             g.strokePath (arc, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
         const juce::Rectangle<float> kr (c.x - k, c.y - k, k * 2.0f, k * 2.0f);
-        shadow (g, kr, k, 5.0f, 0.5f, 3.0f);
+        shadowEllipse (g, kr, 5.0f, 0.5f, 3.0f);
         g.setGradientFill (juce::ColourGradient (juce::Colour (0xff5e5e5d), c.x - k * 0.3f, c.y - k * 0.44f, juce::Colour (0xff2e2e2d), c.x + k, c.y + k, true));
         g.fillEllipse (kr);
         g.setColour (juce::Colour (0xff222221));

@@ -38,6 +38,8 @@ const juce::Colour violet = rgb (0xffa35cff), teal = rgb (0xff19c6b7), pink = rg
 
 // A soft shadow: stacked translucent rounded rectangles, each a bit larger than the last
 void shadow (juce::Graphics& g, juce::Rectangle<float> r, float radius, float size, float strength, float dy);
+// The same for a round thing: stacked translucent ellipses
+void shadowEllipse (juce::Graphics& g, juce::Rectangle<float> r, float size, float strength, float dy);
 void fillGradient (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour top, juce::Colour bottom);
 // A card standing on the body
 void raised (juce::Graphics& g, juce::Rectangle<float> r, float radius = 8.0f, float opacity = 1.0f);

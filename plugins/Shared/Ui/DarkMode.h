@@ -15,6 +15,7 @@ namespace DarkMode
     {
         std::atomic<bool> on { false };
         std::atomic<int> generation { 0 };   // counts switches
+        std::atomic<int> skin { 0 };         // 0 soft, 1 vatra, 2 lumen, 3 linen: the host's DAW_SKIN
         std::atomic<juce::uint32> checked { 0 };
     };
 
@@ -29,12 +30,18 @@ namespace DarkMode
             return;
         s.checked = now;
         const bool v = juce::SystemStats::getEnvironmentVariable ("DAW_DARK", {}) == "1";
-        if (v != s.on.load())
+        const auto name = juce::SystemStats::getEnvironmentVariable ("DAW_SKIN", {});
+        const int k = name == "vatra" ? 1 : name == "lumen" ? 2 : name == "linen" ? 3 : 0;
+        if (v != s.on.load() || k != s.skin.load())
         {
             s.on = v;
+            s.skin = k;
             ++s.generation;
         }
     }
+
+    // 0 soft (light or dark), 1 vatra, 2 lumen, 3 linen
+    inline int skin() { refresh(); return state().skin.load(); }
 
     inline bool active() { refresh(); return state().on.load(); }
 
@@ -51,8 +58,41 @@ namespace DarkMode
         return true;
     }
 
+    // A skin has its own neutrals. The soft light palette is mapped onto them by lightness: text, grooves, body, cards.
+    // Saturated accents stay (Vatra has one accent of its own).
+    inline juce::Colour applySkin (juce::Colour c, int k)
+    {
+        struct Ramp { juce::uint32 ink, inkDim, groove, bodyBottom, bodyTop, card, shade, accent; };
+        static const Ramp ramps[] {
+            {},
+            { 0xff1a1a1a, 0xff4a4a48, 0xff7e7e7c, 0xffa0a09e, 0xffb8b8b6, 0xffcbcbc9, 0xff000000, 0xffc27040 },   // Vatra
+            { 0xff2b2d31, 0xff85878d, 0xffc5c7cc, 0xffe5e6e9, 0xfff1f1f2, 0xfffbfbfc, 0xff202428, 0 },             // Lumen
+            { 0xff4a4846, 0xff9a9690, 0xffd3cec5, 0xffdcd7cd, 0xffe6e1d8, 0xfff3f1ee, 0xff504632, 0 } };           // Linen
+        const auto& r = ramps[k];
+        if (c.getRed() == 0x1b && c.getGreen() == 0x24 && c.getBlue() == 0x38)   // the shadow colour
+            return juce::Colour (r.shade).withAlpha (c.getAlpha());
+
+        const auto hi = std::max ({ c.getFloatRed(), c.getFloatGreen(), c.getFloatBlue() }), lo = std::min ({ c.getFloatRed(), c.getFloatGreen(), c.getFloatBlue() });
+        const auto l = (hi + lo) * 0.5f, chroma = hi - lo;
+        if (chroma > 0.3f && r.accent != 0)   // an accent of the soft look: Vatra's one colour, lightness kept roughly
+            return juce::Colour (r.accent).withAlpha (c.getAlpha());
+        if (chroma > 0.18f)
+            return c;
+
+        const float at[] { 0.0f, 0.2f, 0.47f, 0.78f, 0.88f, 0.93f, 0.98f, 1.0f };
+        const juce::uint32 to[] { r.ink, r.ink, r.inkDim, r.groove, r.bodyBottom, r.bodyTop, r.card, r.card };
+        size_t i = 0;
+        while (i + 2 < std::size (at) && l > at[i + 1])
+            ++i;
+        const auto t = juce::jlimit (0.0f, 1.0f, (l - at[i]) / (at[i + 1] - at[i]));
+        return juce::Colour (to[i]).interpolatedWith (juce::Colour (to[i + 1]), t).withAlpha (c.getAlpha());
+    }
+
     inline juce::Colour apply (juce::Colour c)
     {
+        refresh();
+        if (const auto k = state().skin.load(); k != 0)
+            return applySkin (c, k);
         if (! active())
             return c;
 
