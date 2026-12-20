@@ -12,7 +12,7 @@ Audio- und MIDI-Spuren, Mixer, Piano Roll, VST3-Hosting und eine Reihe mitgelief
 
 <p align="center">
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
-  <img alt="Version 0.10.0-beta" src="https://img.shields.io/badge/version-0.10.0--beta-blue">
+  <img alt="Version 0.10.1-beta" src="https://img.shields.io/badge/version-0.10.1--beta-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -62,7 +62,7 @@ Die Samples für Guitar, Bass und Piano sowie die Amp- und Boxenmodelle sind nic
 Laden Sie die `.deb` von der Seite [Releases](../../releases) herunter (gebaut und getestet unter Ubuntu 26.04; der Ton läuft über JACK, unter PipeWire über `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.10.0.beta_amd64.deb
+sudo apt install ./redwing_0.10.1.beta_amd64.deb
 redwing
 ```
 
