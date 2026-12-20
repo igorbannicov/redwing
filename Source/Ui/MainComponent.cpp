@@ -45,7 +45,8 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
         theme::mode = saved == "system" ? theme::Mode::system
                     : saved == "dark" || (saved.isEmpty() && settings->getBoolValue ("darkTheme", false)) ? theme::Mode::dark
                     : theme::Mode::light;
-        theme::skin = settings->getValue ("themeSkin") == "vatra" ? theme::Skin::vatra : theme::Skin::soft;
+        const auto skin = settings->getValue ("themeSkin");
+        theme::skin = skin == "vatra" ? theme::Skin::vatra : skin == "lumen" ? theme::Skin::lumen : theme::Skin::soft;
         theme::setDark (theme::mode == theme::Mode::system ? theme::systemPrefersDark() : theme::mode == theme::Mode::dark);
         if (theme::mode == theme::Mode::system)
             startTimer (3000);
@@ -159,7 +160,7 @@ void MainComponent::setThemeMode (theme::Mode mode)
         startTimer (3000);
     else
         stopTimer();
-    const bool leavingVatra = theme::vatra();   // a choice of light or dark brings the soft look back
+    const bool leavingVatra = theme::hardware();   // a choice of light or dark brings the soft look back
     if (leavingVatra)
     {
         theme::skin = theme::Skin::soft;
@@ -169,17 +170,17 @@ void MainComponent::setThemeMode (theme::Mode mode)
     applyDark (mode == theme::Mode::system ? theme::systemPrefersDark() : mode == theme::Mode::dark, leavingVatra);
 }
 
-void MainComponent::setVatra()
+void MainComponent::setSkin (theme::Skin s)
 {
-    theme::skin = theme::Skin::vatra;
-    app.props.getUserSettings()->setValue ("themeSkin", "vatra");
+    theme::skin = s;
+    app.props.getUserSettings()->setValue ("themeSkin", s == theme::Skin::vatra ? "vatra" : s == theme::Skin::lumen ? "lumen" : "soft");
     app.props.saveIfNeeded();
     applyDark (theme::dark, true);
 }
 
 void MainComponent::applyDark (bool on, bool force)
 {
-    on = on && ! theme::vatra();
+    on = on && ! theme::hardware();
     if (on == theme::dark && ! force)
         return;
     theme::setDark (on);
@@ -677,10 +678,11 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addSeparator();
             {
                 juce::PopupMenu themes;
-                themes.addItem (miThemeLight, TRANS ("Light"), true, ! theme::vatra() && theme::mode == theme::Mode::light);
-                themes.addItem (miThemeDark, TRANS ("Dark"), true, ! theme::vatra() && theme::mode == theme::Mode::dark);
-                themes.addItem (miThemeSystem, TRANS ("Follow the system theme"), true, ! theme::vatra() && theme::mode == theme::Mode::system);
+                themes.addItem (miThemeLight, TRANS ("Light"), true, ! theme::hardware() && theme::mode == theme::Mode::light);
+                themes.addItem (miThemeDark, TRANS ("Dark"), true, ! theme::hardware() && theme::mode == theme::Mode::dark);
+                themes.addItem (miThemeSystem, TRANS ("Follow the system theme"), true, ! theme::hardware() && theme::mode == theme::Mode::system);
                 themes.addItem (miThemeVatra, "Vatra", true, theme::vatra());
+                themes.addItem (miThemeLumen, "Lumen", true, theme::lumen());
                 m.addSubMenu (TRANS ("Theme"), themes);
             }
             addMenuItem (m, miLoop, TRANS ("Repeat (loop)"), sc (miLoop), true, p.loopOn);
@@ -815,7 +817,8 @@ void MainComponent::menuItemSelected (int id, int)
         case miThemeLight: setThemeMode (theme::Mode::light); break;
         case miThemeDark: setThemeMode (theme::Mode::dark); break;
         case miThemeSystem: setThemeMode (theme::Mode::system); break;
-        case miThemeVatra: setVatra(); break;
+        case miThemeVatra: setSkin (theme::Skin::vatra); break;
+        case miThemeLumen: setSkin (theme::Skin::lumen); break;
         case miMasterTrack: p.showMasterTrack = ! p.showMasterTrack; p.sendSettings(); break;
         case miMetronome: p.metronome = ! p.metronome; p.sendSettings(); break;
         case miLoop: p.loopOn = ! p.loopOn; p.sendSettings(); break;

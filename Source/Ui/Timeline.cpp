@@ -47,7 +47,7 @@ void MasterHeader::refresh()
 void MasterHeader::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat().reduced (3.0f, 2.0f);
-    if (! vatra())
+    if (! hardware())
         raised (g, r, 8.0f);
     g.setColour (orange);
     g.fillRect (r.getX(), r.getY(), 3.0f, r.getHeight());
@@ -215,7 +215,7 @@ void TrackHeader::paint (juce::Graphics& g)
     if (t == nullptr)
         return;
     auto r = getLocalBounds().toFloat().reduced (3.0f, 2.0f);
-    if (vatra())   // no card: the panel, a line below, the track's colour at the left
+    if (hardware())   // no card: the panel, a line below, the track's colour at the left
     {
         const bool sel = app.isTrackSelected (trackId);
         if (sel)

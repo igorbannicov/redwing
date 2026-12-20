@@ -376,7 +376,7 @@ void ChannelStrip::paint (juce::Graphics& g)
     auto r = getLocalBounds().toFloat().reduced (3.0f, 2.0f);
     const auto* t = track();
     const auto colour = t != nullptr ? t->colour : orange;
-    if (vatra())   // no card: the panel itself, a thin line between strips, a small mark in the track's colour
+    if (hardware())   // no card: the panel itself, a thin line between strips, a small mark in the track's colour
     {
         g.setColour (juce::Colours::black.withAlpha (0.12f));
         g.fillRect (0.0f, 8.0f, 1.0f, (float) getHeight() - 16.0f);
@@ -463,7 +463,7 @@ void ChannelStrip::resized()
         return enough;
     };
     const bool showFx = fits (18);
-    const bool showPan = ! isMaster() && fits (vatra() ? 44 : 33);
+    const bool showPan = ! isMaster() && fits (hardware() ? 44 : 33);
     const bool showDb = fits (18);
     const bool showRouting = fits (21);
     const bool showList = fits (18 * (int) slots.size());
@@ -490,7 +490,7 @@ void ChannelStrip::resized()
     {
         r.removeFromTop (1);
         pan.setBounds (r.removeFromTop (32).withSizeKeepingCentre (32, 32));
-        if (vatra())
+        if (hardware())
             r.removeFromTop (11);   // the word PAN under the knob
     }
     if (showRouting)
