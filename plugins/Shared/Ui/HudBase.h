@@ -7,9 +7,9 @@ namespace Hud
 {
     inline Color rgb (uint32_t argb) { return Color ((int) (argb >> 24), (int) ((argb >> 16) & 0xff), (int) ((argb >> 8) & 0xff), (int) (argb & 0xff)); }
 
-    inline Color alpha (const Color& c, float a) { return Color (cx::clamp (0, 255, (int) std::lround (a * 255.0f)), c.R, c.G, c.B); }
+    inline Color alpha (const Color& c, float a) { return Color (cx::clamp (0, 255, (int) std::lround (a * 255.0f)), c.R, c.G, c.B, c.fixed); }
 
-    inline Color mulAlpha (const Color& c, float a) { return Color (cx::clamp (0, 255, (int) std::lround (c.A * a)), c.R, c.G, c.B); }
+    inline Color mulAlpha (const Color& c, float a) { return Color (cx::clamp (0, 255, (int) std::lround (c.A * a)), c.R, c.G, c.B, c.fixed); }
 
     // Lighter / darker by an amount like JUCE's brighter() / darker()
     inline Color brighter (const Color& c, float amount)

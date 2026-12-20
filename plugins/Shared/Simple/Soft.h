@@ -55,7 +55,44 @@ inline bool dark()
     return on.load();
 }
 
-inline const Palette& pal() { return dark() ? darkPalette : lightPalette; }
+// The host's skin (DAW_SKIN): 0 soft, 1 vatra, 2 lumen, 3 linen; looked at a few times a second
+inline int skin()
+{
+    static std::atomic<int> k { 0 };
+    static std::atomic<juce::uint32> checked { 0 };
+    const auto now = juce::Time::getMillisecondCounter();
+    if (checked.load() == 0 || now - checked.load() > 250)
+    {
+        checked = now;
+        const auto name = juce::SystemStats::getEnvironmentVariable ("DAW_SKIN", {});
+        k = name == "vatra" ? 1 : name == "lumen" ? 2 : name == "linen" ? 3 : 0;
+    }
+    return k.load();
+}
+
+inline const Palette vatraPalette { juce::Colour (0xffa6a6a4), juce::Colour (0xff949492), juce::Colour (0xffb8b8b6), juce::Colour (0xffa0a09e),
+                                    juce::Colour (0xffcbcbc9), juce::Colour (0xffb6b6b4), juce::Colour (0xff1a1a1a), juce::Colour (0xff4a4a48),
+                                    juce::Colour (0xff7e7e7c), juce::Colour (0xff8f8f8d), juce::Colour (0xffa8a8a6), juce::Colour (0xff000000),
+                                    juce::Colour (0xffc4c4c2), juce::Colour (0xff8d8d8b) };
+inline const Palette lumenPalette { juce::Colour (0xfff6f6f7), juce::Colour (0xffe9eaec), juce::Colour (0xfff1f1f2), juce::Colour (0xffe5e6e9),
+                                    juce::Colour (0xfffbfbfc), juce::Colour (0xffdcdde1), juce::Colour (0xff2b2d31), juce::Colour (0xff85878d),
+                                    juce::Colour (0xffc5c7cc), juce::Colour (0xffdfe0e4), juce::Colour (0xfff1f1f2), juce::Colour (0xff202428),
+                                    juce::Colour (0xffffffff), juce::Colour (0xffd3d5da) };
+inline const Palette linenPalette { juce::Colour (0xffe9e5dd), juce::Colour (0xffdfdad0), juce::Colour (0xffe6e1d8), juce::Colour (0xffdcd7cd),
+                                    juce::Colour (0xfff3f1ee), juce::Colour (0xffe9e6e1), juce::Colour (0xff4a4846), juce::Colour (0xff9a9690),
+                                    juce::Colour (0xffd3cec5), juce::Colour (0xffdcd7cd), juce::Colour (0xffeeebe6), juce::Colour (0xff504632),
+                                    juce::Colour (0xffffffff), juce::Colour (0xffd9d4ca) };
+
+inline const Palette& pal()
+{
+    switch (skin())
+    {
+        case 1: return vatraPalette;
+        case 2: return lumenPalette;
+        case 3: return linenPalette;
+        default: return dark() ? darkPalette : lightPalette;
+    }
+}
 
 // The Redwing mark shown in front of the plugin name: a ring that reads on the light look, a plate on the dark one
 inline const juce::Image& mark()
@@ -285,6 +322,61 @@ public:
         const juce::Point<float> c ((float) x + (float) w * 0.5f, (float) y + (float) h * 0.5f);
         const float outer = size * 0.5f - 3.0f, face = outer * 0.74f;
         const float a = start + (end - start) * pos;
+
+        if (const auto sk = skin(); sk != 0)   // the host's skin: Vatra dark grey, Lumen black bezel with a pastel cap, Linen light matte
+        {
+            const float r = size * 0.5f - 2.0f;
+            if (sk == 3 || sk == 1)
+            {
+                const float rr = r, kk = r * (sk == 1 ? 0.67f : 0.74f);
+                juce::Path arc;
+                arc.addCentredArc (c.x, c.y, rr, rr, 0.0f, start, a, true);
+                g.setColour (sk == 1 ? juce::Colour (0xffc27040) : accent);
+                g.strokePath (arc, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                const juce::Rectangle<float> kr (c.x - kk, c.y - kk, kk * 2.0f, kk * 2.0f);
+                for (int i = 3; i >= 1; --i)
+                {
+                    g.setColour (p.shade.withAlpha (0.08f));
+                    g.fillEllipse (kr.expanded ((float) i * 1.6f).translated (0.0f, 0.6f));
+                }
+                if (sk == 1)
+                    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff5e5e5d), c.x - kk * 0.3f, c.y - kk * 0.44f, juce::Colour (0xff2e2e2d), c.x + kk, c.y + kk, true));
+                else
+                {
+                    g.setColour (juce::Colour (0xffe2dfda));
+                    g.fillEllipse (kr.expanded (3.0f));
+                    g.setColour (juce::Colour (0xffc4bfb5));   // an even edge all round: the knob reads as a disc centred on its scale
+                    g.drawEllipse (kr.expanded (3.0f), 1.0f);
+                    g.setGradientFill (juce::ColourGradient (juce::Colours::white, c.x - kk * 0.3f, c.y - kk * 0.45f, juce::Colour (0xffdedbd6), c.x + kk, c.y + kk, true));
+                }
+                g.fillEllipse (kr);
+                g.setColour (juce::Colours::black.withAlpha (sk == 1 ? 0.5f : 0.08f));
+                g.drawEllipse (kr, 1.0f);
+                juce::Path tick;
+                tick.addRoundedRectangle (-1.3f, -kk + 3.0f, 2.6f, kk * 0.45f, 1.3f);
+                g.setColour (sk == 1 ? juce::Colour (0xffc27040) : juce::Colour (0xff3b3a38));
+                g.fillPath (tick, juce::AffineTransform::rotation (a).translated (c.x, c.y));
+            }
+            else
+            {
+                const float cap = r * 0.6f, ring = r - 2.0f;
+                const juce::Rectangle<float> bez (c.x - ring, c.y - ring, ring * 2.0f, ring * 2.0f);
+                for (int i = 3; i >= 1; --i)
+                {
+                    g.setColour (p.shade.withAlpha (0.1f));
+                    g.fillEllipse (bez.expanded ((float) i * 1.6f).translated (0.0f, 0.8f));
+                }
+                g.setGradientFill (juce::ColourGradient (juce::Colour (0xff55575d), c.x - ring * 0.2f, c.y - ring * 0.5f, juce::Colour (0xff08080a), c.x + ring, c.y + ring, true));
+                g.fillEllipse (bez);
+                g.setGradientFill (juce::ColourGradient (juce::Colour (0xffb4f0cf), c.x - cap * 0.3f, c.y - cap * 0.4f, juce::Colour (0xff4fcf8c), c.x + cap, c.y + cap, true));
+                g.fillEllipse (c.x - cap, c.y - cap, cap * 2.0f, cap * 2.0f);
+                juce::Path notch;
+                notch.addTriangle (-3.4f, -cap + 1.0f, 0.0f, -ring + 1.0f, 3.4f, -cap + 1.0f);
+                g.setColour (juce::Colour (0xff58d395));
+                g.fillPath (notch, juce::AffineTransform::rotation (a).translated (c.x, c.y));
+            }
+            return;
+        }
 
         // the dotted scale, with the lit part in the accent as an arc
         for (int i = 0; i <= 20; ++i)

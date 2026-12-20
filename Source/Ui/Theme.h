@@ -21,13 +21,25 @@ inline juce::Colour cardTop = rgb (0xfffcfdff), cardBottom = rgb (0xffe7ebf3);
 inline juce::Colour ink = rgb (0xff2a3140), inkDim = rgb (0xff687287), groove = rgb (0xffbcc4d3);
 inline juce::Colour screenTop = rgb (0xffdfe5ef), screenBottom = rgb (0xfff2f5fa);
 inline juce::Colour shade = rgb (0xff1b2438);
-void setDark (bool on);   // the colours of the light or the dark look; the look and feel must apply them again
+enum class Skin { soft, vatra, lumen, linen };   // the whole look: the soft light/dark one, Vatra (grey panel, dark knobs, orange LEDs) Lumen (pale panel, glossy black knobs with pastel caps) or Linen (warm paper, white cards, light knobs with a coloured arc)
+inline Skin skin = Skin::soft;
+inline bool vatra() { return skin == Skin::vatra; }
+inline bool lumen() { return skin == Skin::lumen; }
+inline bool linen() { return skin == Skin::linen; }
+inline bool hardware() { return skin != Skin::soft; }   // the skins that look like a device: flat strips, scales, light look
+void setDark (bool on);   // the colours of the light or the dark look (Vatra has one palette); the look and feel must apply them again
+void setSkin (Skin s);    // changes the skin and its palette; the look and feel must apply them again
+const juce::Colour vatraAccent = rgb (0xffc27040), vatraHot = rgb (0xffb8432b);
+const juce::Colour linenAmber = rgb (0xffd4973a), linenGreen = rgb (0xff55a97c);
+const juce::Colour lumenBlue = rgb (0xff5fbdf5), lumenBlueDeep = rgb (0xff2f97e6), lumenGreen = rgb (0xff4fcf8c);
 
 const juce::Colour orange = rgb (0xffff7a2e), amber = rgb (0xffffb020), green = rgb (0xff5fcf6a), blue = rgb (0xff3d9bff);
 const juce::Colour violet = rgb (0xffa35cff), teal = rgb (0xff19c6b7), pink = rgb (0xffff5c8a), red = rgb (0xffe5484d);
 
 // A soft shadow: stacked translucent rounded rectangles, each a bit larger than the last
 void shadow (juce::Graphics& g, juce::Rectangle<float> r, float radius, float size, float strength, float dy);
+// The same for a round thing: stacked translucent ellipses
+void shadowEllipse (juce::Graphics& g, juce::Rectangle<float> r, float size, float strength, float dy);
 void fillGradient (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour top, juce::Colour bottom);
 // A card standing on the body
 void raised (juce::Graphics& g, juce::Rectangle<float> r, float radius = 8.0f, float opacity = 1.0f);
@@ -57,11 +69,23 @@ public:
                            juce::Slider::SliderStyle, juce::Slider&) override;
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos, float start, float end, juce::Slider&) override;
     void drawPopupMenuBackground (juce::Graphics&, int w, int h) override;
+    juce::Button* createDocumentWindowButton (int buttonType) override;   // flat buttons in the skin's ink, no dark plate
+    void positionDocumentWindowButtons (juce::DocumentWindow&, int titleBarX, int titleBarY, int titleBarW, int titleBarH,
+                                        juce::Button* minimise, juce::Button* maximise, juce::Button* close, bool onLeft) override;
+    juce::AlertWindow* createAlertWindow (const juce::String& title, const juce::String& message, const juce::String& button1,
+                                          const juce::String& button2, const juce::String& button3, juce::MessageBoxIconType,
+                                          int numButtons, juce::Component* associatedComponent) override
+    {
+        // no big round icon behind the text
+        return juce::LookAndFeel_V4::createAlertWindow (title, message, button1, button2, button3, juce::MessageBoxIconType::NoIcon, numButtons, associatedComponent);
+    }
+    void drawDocumentWindowTitleBar (juce::DocumentWindow&, juce::Graphics&, int w, int h, int titleSpaceX, int titleSpaceW, const juce::Image*, bool onLeft) override;
     void drawScrollbar (juce::Graphics&, juce::ScrollBar&, int x, int y, int w, int h, bool vertical, int thumbStart, int thumbSize,
                         bool over, bool down) override;
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
     juce::Font getPopupMenuFont() override { return theme::font (14.5f); }
     juce::Font getLabelFont (juce::Label&) override { return theme::font (13.0f); }
+    void drawLabel (juce::Graphics&, juce::Label&) override;   // in Vatra a label with the property "caps" is drawn in spaced capitals
 
     // A slim menu bar in the colours of the transport bar
     juce::Font getMenuBarFont (juce::MenuBarComponent&, int, const juce::String&) override { return theme::font (13.0f); }
@@ -176,7 +200,7 @@ private:
     {
         const auto r = getLocalBounds().toFloat().withSizeKeepingCentre (11.0f, 11.0f);
         const bool on = getToggleState();
-        auto c = on ? juce::Colour (0xffdc143c) : juce::Colour (0xff4a0d16);
+        auto c = on ? juce::Colour (0xffdc143c) : theme::hardware() ? juce::Colour (0xff454544) : juce::Colour (0xff4a0d16);
         if (highlighted || down)
             c = c.brighter (0.15f);
         if (on)

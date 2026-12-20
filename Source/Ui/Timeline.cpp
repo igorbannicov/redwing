@@ -47,7 +47,8 @@ void MasterHeader::refresh()
 void MasterHeader::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat().reduced (3.0f, 2.0f);
-    raised (g, r, 8.0f);
+    if (! hardware() || linen())
+        raised (g, r, 8.0f);
     g.setColour (orange);
     g.fillRect (r.getX(), r.getY(), 3.0f, r.getHeight());
 }
@@ -214,6 +215,40 @@ void TrackHeader::paint (juce::Graphics& g)
     if (t == nullptr)
         return;
     auto r = getLocalBounds().toFloat().reduced (3.0f, 2.0f);
+    if (hardware())   // no card: the panel, a line below, the track's colour at the left
+    {
+        const bool sel = app.isTrackSelected (trackId);
+        if (sel)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.1f));
+            g.fillRect (getLocalBounds().toFloat().withTrimmedBottom (1.0f));
+        }
+        if (t->frozen)
+        {
+            g.setColour (juce::Colour (0xff4a90c8).withAlpha (0.18f));
+            g.fillRect (getLocalBounds().toFloat().withTrimmedBottom (1.0f));
+        }
+        g.setColour (juce::Colours::black.withAlpha (0.15f));
+        g.fillRect (0.0f, (float) getHeight() - 1.0f, (float) getWidth(), 1.0f);
+        g.setColour (t->colour);
+        g.fillRect (0.0f, 0.0f, 4.0f, (float) getHeight() - 1.0f);
+        for (size_t i = 0; i < app.project.tracks.size(); ++i)
+            if (app.project.tracks[i]->id == trackId)
+            {
+                g.setColour (juce::Colours::black.withAlpha (0.07f));
+                g.setFont (mono (r.getHeight() * 0.85f, true));
+                g.drawFittedText (juce::String (i + 1), r.toNearestInt().withTrimmedLeft (10), juce::Justification::centredLeft, 1, 0.4f);
+            }
+        g.setColour (orange);
+        if (dropZone == 1)
+            g.fillRoundedRectangle (r.getX(), 0.0f, r.getWidth(), 4.0f, 2.0f);
+        else if (dropZone == 3)
+            g.fillRoundedRectangle (r.getX(), (float) getHeight() - 4.0f, r.getWidth(), 4.0f, 2.0f);
+        else if (dropZone == 2)
+            g.drawRoundedRectangle (r.reduced (1.0f), 8.0f, 3.0f);
+    }
+    else
+    {
     raised (g, r, 8.0f);
     if (t->frozen)
     {
@@ -246,6 +281,7 @@ void TrackHeader::paint (juce::Graphics& g)
         g.fillRoundedRectangle (r.getX(), (float) getHeight() - 4.0f, r.getWidth(), 4.0f, 2.0f);
     else if (dropZone == 2)
         g.drawRoundedRectangle (r.reduced (1.0f), 8.0f, 3.0f);
+    }
 
     g.setColour (inkDim);
     g.setFont (mono (juce::jlimit (10.0f, 18.0f, 10.0f * (float) getHeight() / 60.0f), true));

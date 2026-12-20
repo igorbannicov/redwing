@@ -124,7 +124,8 @@ private:
     AppState app;
     SoftLookAndFeel laf;
     void setThemeMode (theme::Mode);   // saved; with Mode::system the look follows the desktop while Redwing runs
-    void applyDark (bool on);
+    void setSkin (theme::Skin);   // saved
+    void applyDark (bool on, bool force = false);
     void timerCallback() override;     // follows the desktop's theme
     // "Trouble Spot": the piece is what played while the key was held
     void showTroubleSpot();
