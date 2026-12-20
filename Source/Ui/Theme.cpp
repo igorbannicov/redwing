@@ -218,6 +218,8 @@ void SoftLookAndFeel::applyColours()
         setColour (juce::TextButton::buttonOnColourId, vatraAccent);
         setColour (juce::ToggleButton::tickColourId, vatraAccent);
         setColour (juce::TextButton::textColourOffId, rgb (0xffd8d8d8));   // the keys are dark
+        setColour (juce::ComboBox::textColourId, rgb (0xffd8d8d8));
+        setColour (juce::ComboBox::arrowColourId, rgb (0xffd8d8d8));
         setColour (juce::PopupMenu::highlightedBackgroundColourId, vatraAccent);
         setColour (juce::TextEditor::focusedOutlineColourId, vatraAccent);
         setColour (juce::TextEditor::highlightColourId, vatraAccent.withAlpha (0.35f));
@@ -305,7 +307,10 @@ void SoftLookAndFeel::drawComboBox (juce::Graphics& g, int w, int h, bool down, 
 {
     using namespace theme;
     const auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) w, (float) h).reduced (0.5f);
-    fillGradient (g, r, 6.0f, cardTop, cardBottom);
+    if (vatra())
+        fillGradient (g, r, 6.0f, rgb (0xff5c5c5b), rgb (0xff3a3a39));
+    else
+        fillGradient (g, r, 6.0f, cardTop, cardBottom);
     g.setColour (box.hasKeyboardFocus (true) || down ? orange : groove);
     g.drawRoundedRectangle (r, 6.0f, 1.0f);
     juce::Path arrow;
@@ -514,6 +519,7 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     using namespace theme;
     auto r = getLocalBounds().toFloat().reduced (1.0f);
     const bool on = getToggleState();
+    const auto accent = vatra() ? vatraAccent : this->accent;   // one accent, one grey glyph
 
     if (on)   // as in Reaper: just the icon, lit with a colour when it is on
     {
@@ -528,7 +534,7 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 
     const auto c = r.getCentre();
     const float s = juce::jmin (r.getWidth(), r.getHeight()) * 0.3f;
-    const auto glyph = on ? juce::Colours::white : (icon == Icon::record ? red : icon == Icon::play ? green.darker (0.2f) : vatra() ? rgb (0xff454544) : ink);
+    const auto glyph = on ? juce::Colours::white : (vatra() ? rgb (0xff454544) : icon == Icon::record ? red : icon == Icon::play ? green.darker (0.2f) : ink);
     g.setColour (glyph);
 
     juce::Path p;

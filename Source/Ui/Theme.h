@@ -181,7 +181,7 @@ private:
     {
         const auto r = getLocalBounds().toFloat().withSizeKeepingCentre (11.0f, 11.0f);
         const bool on = getToggleState();
-        auto c = on ? juce::Colour (0xffdc143c) : juce::Colour (0xff4a0d16);
+        auto c = on ? juce::Colour (0xffdc143c) : theme::vatra() ? juce::Colour (0xff454544) : juce::Colour (0xff4a0d16);
         if (highlighted || down)
             c = c.brighter (0.15f);
         if (on)
