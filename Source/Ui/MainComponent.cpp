@@ -445,7 +445,7 @@ void MainComponent::resized()
     }
 
     // where a window dragged by its header lands: the bottom panel, or a strip along the edge where a closed one would open
-    const int dockRoom = dockHeight;
+    const int dockRoom = dock == Dock::keyboard && floating[(int) Dock::keyboard] == nullptr ? KeyboardPanel::heightFor (getWidth()) : dockHeight;   // the keyboard sets its own height
     bottomDrop = r.withTrimmedTop (r.getHeight() - (dock != Dock::hidden ? dockRoom : 60)).withBottom (getHeight());
     if (dock != Dock::hidden)
     {

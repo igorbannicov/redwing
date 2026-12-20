@@ -16,7 +16,7 @@ public:
     {
         keys.clearKeyMappings();   // the computer keys stay with the shortcuts
         keys.setWantsKeyboardFocus (false);
-        keys.setLowestVisibleKey (48);
+        keys.setLowestVisibleKey (0);
         state.addListener (this);
         target.setFont (theme::font (12.0f));
         addAndMakeVisible (target);
@@ -28,11 +28,17 @@ public:
 
     void paint (juce::Graphics& g) override { theme::body (g, getLocalBounds()); }
 
+    // All 128 notes (75 white keys) always fill the width; the keys grow with it, and the panel is as tall as they are
+    static constexpr int whiteKeys = 75, margin = 4, titleHeight = 18;
+    static int keyHeightFor (int panelWidth) { return juce::jlimit (60, 220, (int) ((float) (panelWidth - 2 * margin) / (float) whiteKeys * 6.5f)); }
+    static int heightFor (int panelWidth) { return 2 * margin + titleHeight + keyHeightFor (panelWidth); }
+
     void resized() override
     {
-        auto r = getLocalBounds().reduced (4);
-        target.setBounds (r.removeFromTop (18));
-        keys.setBounds (r.withHeight (juce::jmin (r.getHeight(), 160)));
+        auto r = getLocalBounds().reduced (margin);
+        target.setBounds (r.removeFromTop (titleHeight));
+        keys.setKeyWidth ((float) r.getWidth() / (float) whiteKeys);
+        keys.setBounds (r.withHeight (juce::jmin (r.getHeight(), keyHeightFor (getWidth()))));
     }
 
     void visibilityChanged() override
