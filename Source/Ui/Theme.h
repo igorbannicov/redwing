@@ -72,6 +72,13 @@ public:
     juce::Button* createDocumentWindowButton (int buttonType) override;   // flat buttons in the skin's ink, no dark plate
     void positionDocumentWindowButtons (juce::DocumentWindow&, int titleBarX, int titleBarY, int titleBarW, int titleBarH,
                                         juce::Button* minimise, juce::Button* maximise, juce::Button* close, bool onLeft) override;
+    juce::AlertWindow* createAlertWindow (const juce::String& title, const juce::String& message, const juce::String& button1,
+                                          const juce::String& button2, const juce::String& button3, juce::MessageBoxIconType,
+                                          int numButtons, juce::Component* associatedComponent) override
+    {
+        // no big round icon behind the text
+        return juce::LookAndFeel_V4::createAlertWindow (title, message, button1, button2, button3, juce::MessageBoxIconType::NoIcon, numButtons, associatedComponent);
+    }
     void drawDocumentWindowTitleBar (juce::DocumentWindow&, juce::Graphics&, int w, int h, int titleSpaceX, int titleSpaceW, const juce::Image*, bool onLeft) override;
     void drawScrollbar (juce::Graphics&, juce::ScrollBar&, int x, int y, int w, int h, bool vertical, int thumbStart, int thumbSize,
                         bool over, bool down) override;
