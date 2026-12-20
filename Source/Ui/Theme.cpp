@@ -360,6 +360,22 @@ void SoftLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, 
         return;
     }
 
+    if (vatra())
+    {
+        const float cy = (float) y + (float) h * 0.5f, left = (float) x + 6.0f, right = (float) (x + w) - 6.0f;
+        g.setColour (juce::Colour (0xff0b0b0b).withAlpha (0.9f));
+        g.fillRoundedRectangle (left, cy - 2.0f, right - left, 4.0f, 2.0f);
+        g.setColour (vatraAccent.withAlpha (enabled ? 1.0f : 0.4f));
+        g.fillRoundedRectangle (left, cy - 2.0f, juce::jmax (0.0f, pos - left), 4.0f, 2.0f);
+        const juce::Rectangle<float> cap (pos - 6.5f, cy - 10.0f, 13.0f, 20.0f);
+        shadow (g, cap, 6.5f, 6.0f, 0.5f, 3.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a3a3a), cap.getX(), 0.0f, juce::Colour (0xff161616), cap.getRight(), 0.0f, false));
+        g.fillRoundedRectangle (cap, 6.5f);
+        g.setColour (vatraAccent.withAlpha (enabled ? 1.0f : 0.4f));
+        g.drawRoundedRectangle (cap.reduced (1.5f), 5.0f, 1.0f);
+        return;
+    }
+
     const float cy = (float) y + (float) h * 0.5f;
     const juce::Rectangle<float> groove ((float) x + 2.0f, cy - 2.0f, (float) w - 4.0f, 4.0f);
     inset (g, groove, 2.0f);
