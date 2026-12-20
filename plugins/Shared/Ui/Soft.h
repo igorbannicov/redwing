@@ -157,8 +157,8 @@ namespace Soft
             g.PathLineTo (cxp + dx * r * to, cyp + dy * r * to);
             g.PathStroke (Paint (c), width, round);
         };
-        for (int i = 3; i >= 1; --i)
-            g.FillCircle (fa (skin == 3 ? 0xff504632 : 0xff000000, 0.08f), cxp, cyp + r * 0.1f, r + (float) i * r * 0.05f);
+        for (int i = 3; i >= 1; --i)   // the shadow hugs the knob: a big offset made the face look lower than its scale
+            g.FillCircle (fa (skin == 3 ? 0xff504632 : 0xff000000, 0.05f), cxp, cyp + r * 0.03f, r + (float) i * r * 0.03f);
         if (skin == 1)   // Vatra: a dark grey knob, an orange mark
         {
             g.PathCircle (cxp, cyp, r * 0.88f);
