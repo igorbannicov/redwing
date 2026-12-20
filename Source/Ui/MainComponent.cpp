@@ -179,6 +179,7 @@ void MainComponent::setVatra()
 
 void MainComponent::applyDark (bool on, bool force)
 {
+    on = on && ! theme::vatra();
     if (on == theme::dark && ! force)
         return;
     theme::setDark (on);

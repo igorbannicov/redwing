@@ -30,6 +30,7 @@ bool systemPrefersDark()
 
 void setDark (bool on)
 {
+    on = on && ! vatra();   // Vatra is a light panel: logos, plugins and the piano roll take the light look
     dark = on;
     // Our plugins loaded in this process follow the theme through this variable
 #if JUCE_WINDOWS
