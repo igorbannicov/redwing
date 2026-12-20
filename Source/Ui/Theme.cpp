@@ -737,6 +737,18 @@ void SoftLookAndFeel::drawMenuBarItem (juce::Graphics& g, int w, int h, int, con
     g.drawFittedText (text, 0, 0, w, h, juce::Justification::centred, 1);
 }
 
+void SoftLookAndFeel::drawDocumentWindowTitleBar (juce::DocumentWindow& window, juce::Graphics& g, int w, int h, int titleSpaceX, int titleSpaceW,
+                                                  const juce::Image*, bool onLeft)
+{
+    using namespace theme;
+    fillGradient (g, { 0.0f, 0.0f, (float) w, (float) h }, 0.0f, frameTop, frameBottom);
+    g.setColour (groove);
+    g.fillRect (0, h - 1, w, 1);
+    g.setColour (ink);
+    g.setFont (font (13.0f, true));
+    g.drawText (window.getName(), titleSpaceX, 0, titleSpaceW, h, onLeft ? juce::Justification::centredLeft : juce::Justification::centred, true);
+}
+
 void SoftLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int w, int h)
 {
     using namespace theme;
