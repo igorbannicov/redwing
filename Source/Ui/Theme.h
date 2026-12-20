@@ -67,6 +67,7 @@ public:
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
     juce::Font getPopupMenuFont() override { return theme::font (14.5f); }
     juce::Font getLabelFont (juce::Label&) override { return theme::font (13.0f); }
+    void drawLabel (juce::Graphics&, juce::Label&) override;   // in Vatra a label with the property "caps" is drawn in spaced capitals
 
     // A slim menu bar in the colours of the transport bar
     juce::Font getMenuBarFont (juce::MenuBarComponent&, int, const juce::String&) override { return theme::font (13.0f); }

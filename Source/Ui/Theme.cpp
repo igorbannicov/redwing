@@ -228,6 +228,18 @@ void SoftLookAndFeel::applyColours()
     }
 }
 
+void SoftLookAndFeel::drawLabel (juce::Graphics& g, juce::Label& l)
+{
+    if (! theme::vatra() || ! (bool) l.getProperties().getWithDefault ("caps", false) || l.isBeingEdited())
+    {
+        juce::LookAndFeel_V4::drawLabel (g, l);
+        return;
+    }
+    g.setColour (l.findColour (juce::Label::textColourId));
+    g.setFont (theme::font (12.0f).withExtraKerningFactor (0.14f));
+    g.drawFittedText (l.getText().toUpperCase(), l.getLocalBounds().reduced (2, 0), l.getJustificationType(), 1, 0.7f);
+}
+
 juce::Font SoftLookAndFeel::getTextButtonFont (juce::TextButton&, int buttonHeight)
 {
     return theme::font (juce::jmin (11.5f, (float) buttonHeight * 0.56f));

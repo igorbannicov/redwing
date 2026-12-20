@@ -189,6 +189,7 @@ ChannelStrip::ChannelStrip (AppState& a, const juce::Uuid& id) : trackId (id), a
     nameLabel.setFont (font (13.5f, true));
     nameLabel.setJustificationType (juce::Justification::centred);
     nameLabel.setEditable (false, ! isMaster());
+    nameLabel.getProperties().set ("caps", true);
     nameLabel.onTextChange = [this]
     {
         if (auto* t = track())
@@ -381,6 +382,30 @@ void ChannelStrip::paint (juce::Graphics& g)
         g.fillRect (0.0f, 8.0f, 1.0f, (float) getHeight() - 16.0f);
         g.setColour (colour);
         g.fillRoundedRectangle (r.getX() + 8.0f, r.getY() + 4.0f, r.getWidth() - 16.0f, 3.0f, 1.5f);
+        g.setColour (inkDim);
+        if (pan.isVisible())
+        {
+            g.setFont (font (9.5f).withExtraKerningFactor (0.14f));
+            g.drawText ("PAN", pan.getBounds().withY (pan.getBottom()).withHeight (11), juce::Justification::centred, false);
+        }
+        if (fader.isVisible())   // the dB scale beside the fader
+        {
+            const float cx = (float) fader.getBounds().getCentreX();
+            g.setFont (font (9.0f));
+            float lastY = -100.0f;
+            for (float db : { 0.0f, 6.0f, -6.0f, -12.0f, -24.0f, -48.0f })
+            {
+                const float y = (float) fader.getY() + (float) fader.getPositionOfValue (db);
+                if (std::abs (y - lastY) < 11.0f)   // a short fader keeps only the marks that fit
+                    continue;
+                lastY = y;
+                g.setColour (juce::Colours::black.withAlpha (0.35f));
+                g.fillRect (cx - 12.0f, y, 24.0f, 1.0f);
+                g.setColour (inkDim);
+                g.drawText (db > 0 ? "+" + juce::String ((int) db) : juce::String ((int) db),
+                            juce::Rectangle<float> ((float) fader.getX(), y - 6.0f, cx - 15.0f - (float) fader.getX(), 12.0f), juce::Justification::centredRight, false);
+            }
+        }
         for (size_t i = 0; ! isMaster() && i < app.project.tracks.size(); ++i)
             if (app.project.tracks[i]->id == trackId)
             {
@@ -438,7 +463,7 @@ void ChannelStrip::resized()
         return enough;
     };
     const bool showFx = fits (18);
-    const bool showPan = ! isMaster() && fits (33);
+    const bool showPan = ! isMaster() && fits (vatra() ? 44 : 33);
     const bool showDb = fits (18);
     const bool showRouting = fits (21);
     const bool showList = fits (18 * (int) slots.size());
@@ -465,6 +490,8 @@ void ChannelStrip::resized()
     {
         r.removeFromTop (1);
         pan.setBounds (r.removeFromTop (32).withSizeKeepingCentre (32, 32));
+        if (vatra())
+            r.removeFromTop (11);   // the word PAN under the knob
     }
     if (showRouting)
     {
