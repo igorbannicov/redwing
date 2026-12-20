@@ -244,7 +244,7 @@ void SoftLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b, 
         if (on)
             fillGradient (g, r, radius, accent.brighter (0.15f), accent.darker (0.2f));
         else
-            fillGradient (g, r, radius, rgb (0xff3c3c3c), rgb (0xff171717));
+            fillGradient (g, r, radius, rgb (0xff5c5c5b), rgb (0xff3a3a39));
         g.setColour (juce::Colours::white.withAlpha (on ? 0.0f : highlighted ? 0.22f : 0.12f));
         g.drawLine (r.getX() + radius, r.getY() + 0.5f, r.getRight() - radius, r.getY() + 0.5f, 1.0f);
         if (down)
@@ -327,13 +327,13 @@ void SoftLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, 
     {
         const float cx = (float) x + (float) w * 0.5f;
         const float top = (float) y + 6.0f, bottom = (float) (y + h) - 6.0f;
-        g.setColour (juce::Colour (0xff0b0b0b).withAlpha (0.9f));
+        g.setColour (juce::Colour (0xff3a3a39).withAlpha (0.9f));
         g.fillRoundedRectangle (cx - 2.0f, top, 4.0f, bottom - top, 2.0f);
         g.setColour (vatraAccent.withAlpha (enabled ? 1.0f : 0.4f));
         g.fillRoundedRectangle (cx - 2.0f, pos, 4.0f, juce::jmax (0.0f, bottom - pos), 2.0f);
         const juce::Rectangle<float> cap (cx - 15.0f, pos - 6.5f, 30.0f, 13.0f);
         shadow (g, cap, 6.5f, 8.0f, 0.5f, 5.0f);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a3a3a), 0.0f, cap.getY(), juce::Colour (0xff161616), 0.0f, cap.getBottom(), false));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff5c5c5b), 0.0f, cap.getY(), juce::Colour (0xff383837), 0.0f, cap.getBottom(), false));
         g.fillRoundedRectangle (cap, 6.5f);
         g.setColour (juce::Colours::white.withAlpha (0.12f));
         g.drawLine (cap.getX() + 6.0f, cap.getY() + 0.5f, cap.getRight() - 6.0f, cap.getY() + 0.5f, 1.0f);
@@ -363,13 +363,13 @@ void SoftLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int w, 
     if (vatra())
     {
         const float cy = (float) y + (float) h * 0.5f, left = (float) x + 6.0f, right = (float) (x + w) - 6.0f;
-        g.setColour (juce::Colour (0xff0b0b0b).withAlpha (0.9f));
+        g.setColour (juce::Colour (0xff3a3a39).withAlpha (0.9f));
         g.fillRoundedRectangle (left, cy - 2.0f, right - left, 4.0f, 2.0f);
         g.setColour (vatraAccent.withAlpha (enabled ? 1.0f : 0.4f));
         g.fillRoundedRectangle (left, cy - 2.0f, juce::jmax (0.0f, pos - left), 4.0f, 2.0f);
         const juce::Rectangle<float> cap (pos - 6.5f, cy - 10.0f, 13.0f, 20.0f);
         shadow (g, cap, 6.5f, 6.0f, 0.5f, 3.0f);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a3a3a), cap.getX(), 0.0f, juce::Colour (0xff161616), cap.getRight(), 0.0f, false));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff5c5c5b), cap.getX(), 0.0f, juce::Colour (0xff383837), cap.getRight(), 0.0f, false));
         g.fillRoundedRectangle (cap, 6.5f);
         g.setColour (vatraAccent.withAlpha (enabled ? 1.0f : 0.4f));
         g.drawRoundedRectangle (cap.reduced (1.5f), 5.0f, 1.0f);
@@ -416,9 +416,9 @@ void SoftLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, 
         }
         const juce::Rectangle<float> kr (c.x - k, c.y - k, k * 2.0f, k * 2.0f);
         shadow (g, kr, k, 5.0f, 0.5f, 3.0f);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3b3b3b), c.x - k * 0.3f, c.y - k * 0.44f, juce::Colour (0xff0e0e0e), c.x + k, c.y + k, true));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff5e5e5d), c.x - k * 0.3f, c.y - k * 0.44f, juce::Colour (0xff2e2e2d), c.x + k, c.y + k, true));
         g.fillEllipse (kr);
-        g.setColour (juce::Colours::black);
+        g.setColour (juce::Colour (0xff222221));
         g.drawEllipse (kr.reduced (0.5f), 1.0f);
         g.setColour (juce::Colours::white.withAlpha (0.07f));
         g.drawEllipse (kr.reduced (3.0f), 1.0f);

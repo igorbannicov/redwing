@@ -65,7 +65,7 @@ private:
                 const bool on = u <= level + 0.5f / (float) n || (held > 0.02f && u > held - 0.5f / (float) n && u <= held + 0.5f / (float) n);
                 const auto seg = isVertical ? juce::Rectangle<float> (r.getX(), r.getBottom() - pitch * (float) (i + 1) + gap, r.getWidth(), pitch - gap)
                                             : juce::Rectangle<float> (r.getX() + pitch * (float) i, r.getY(), pitch - gap, r.getHeight());
-                g.setColour (! on ? rgb (0xff2a2a29) : clipped && i == n - 1 ? red : u > 0.85f ? vatraHot : vatraAccent);
+                g.setColour (! on ? rgb (0xff5a5a58) : clipped && i == n - 1 ? red : u > 0.85f ? vatraHot : vatraAccent);
                 g.fillRoundedRectangle (seg, 1.0f);
             }
         };
