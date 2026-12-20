@@ -739,6 +739,62 @@ void SoftLookAndFeel::drawMenuBarItem (juce::Graphics& g, int w, int h, int, con
     g.drawFittedText (text, 0, 0, w, h, juce::Justification::centred, 1);
 }
 
+namespace
+{
+// A title-bar button without the dark plate of the stock look: just the glyph, a tint under the pointer
+class WindowButton : public juce::Button
+{
+public:
+    explicit WindowButton (int kind) : juce::Button ({}), type (kind) {}
+
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        using namespace theme;
+        auto r = getLocalBounds().toFloat();
+        if (over || down)
+        {
+            g.setColour ((type == juce::DocumentWindow::closeButton ? red : ink).withAlpha (down ? 0.22f : 0.12f));
+            g.fillRect (r);
+        }
+        g.setColour (type == juce::DocumentWindow::closeButton && over ? red : ink);
+        const auto c = r.getCentre();
+        constexpr float s = 5.0f;
+        if (type == juce::DocumentWindow::closeButton)
+        {
+            g.drawLine (c.x - s, c.y - s, c.x + s, c.y + s, 1.5f);
+            g.drawLine (c.x - s, c.y + s, c.x + s, c.y - s, 1.5f);
+        }
+        else if (type == juce::DocumentWindow::minimiseButton)
+            g.drawLine (c.x - s, c.y, c.x + s, c.y, 1.5f);
+        else
+            g.drawRect (c.x - s, c.y - s, s * 2.0f, s * 2.0f, 1.5f);
+    }
+
+private:
+    int type;
+};
+}
+
+juce::Button* SoftLookAndFeel::createDocumentWindowButton (int buttonType)
+{
+    return new WindowButton (buttonType);
+}
+
+void SoftLookAndFeel::positionDocumentWindowButtons (juce::DocumentWindow&, int x, int y, int w, int h,
+                                                     juce::Button* minimise, juce::Button* maximise, juce::Button* close, bool onLeft)
+{
+    const int bw = h + 8;
+    auto area = juce::Rectangle<int> (x, y, w, h);
+    const auto place = [&] (juce::Button* b)
+    {
+        if (b != nullptr)
+            b->setBounds (onLeft ? area.removeFromLeft (bw) : area.removeFromRight (bw));
+    };
+    place (close);
+    place (maximise);
+    place (minimise);
+}
+
 void SoftLookAndFeel::drawDocumentWindowTitleBar (juce::DocumentWindow& window, juce::Graphics& g, int w, int h, int titleSpaceX, int titleSpaceW,
                                                   const juce::Image*, bool onLeft)
 {

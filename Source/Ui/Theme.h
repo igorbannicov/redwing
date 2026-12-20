@@ -69,6 +69,9 @@ public:
                            juce::Slider::SliderStyle, juce::Slider&) override;
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos, float start, float end, juce::Slider&) override;
     void drawPopupMenuBackground (juce::Graphics&, int w, int h) override;
+    juce::Button* createDocumentWindowButton (int buttonType) override;   // flat buttons in the skin's ink, no dark plate
+    void positionDocumentWindowButtons (juce::DocumentWindow&, int titleBarX, int titleBarY, int titleBarW, int titleBarH,
+                                        juce::Button* minimise, juce::Button* maximise, juce::Button* close, bool onLeft) override;
     void drawDocumentWindowTitleBar (juce::DocumentWindow&, juce::Graphics&, int w, int h, int titleSpaceX, int titleSpaceW, const juce::Image*, bool onLeft) override;
     void drawScrollbar (juce::Graphics&, juce::ScrollBar&, int x, int y, int w, int h, bool vertical, int thumbStart, int thumbSize,
                         bool over, bool down) override;
