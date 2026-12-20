@@ -595,6 +595,8 @@ void SoftLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, 
         shadowEllipse (g, kr.expanded (3.0f), 6.0f, 0.5f, 4.0f);
         g.setColour (rgb (0xffe2dfda));
         g.fillEllipse (kr.expanded (3.0f));
+        g.setColour (rgb (0xffc4bfb5));
+        g.drawEllipse (kr.expanded (3.0f), 1.0f);
         g.setGradientFill (juce::ColourGradient (juce::Colours::white, c.x - k * 0.3f, c.y - k * 0.45f, rgb (0xffdedbd6), c.x + k, c.y + k, true));
         g.fillEllipse (kr);
         g.setColour (juce::Colours::black.withAlpha (0.08f));

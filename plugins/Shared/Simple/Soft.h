@@ -337,7 +337,7 @@ public:
                 for (int i = 3; i >= 1; --i)
                 {
                     g.setColour (p.shade.withAlpha (0.08f));
-                    g.fillEllipse (kr.expanded ((float) i * 1.6f).translated (0.0f, 2.0f));
+                    g.fillEllipse (kr.expanded ((float) i * 1.6f).translated (0.0f, 0.6f));
                 }
                 if (sk == 1)
                     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff5e5e5d), c.x - kk * 0.3f, c.y - kk * 0.44f, juce::Colour (0xff2e2e2d), c.x + kk, c.y + kk, true));
@@ -345,6 +345,8 @@ public:
                 {
                     g.setColour (juce::Colour (0xffe2dfda));
                     g.fillEllipse (kr.expanded (3.0f));
+                    g.setColour (juce::Colour (0xffc4bfb5));   // an even edge all round: the knob reads as a disc centred on its scale
+                    g.drawEllipse (kr.expanded (3.0f), 1.0f);
                     g.setGradientFill (juce::ColourGradient (juce::Colours::white, c.x - kk * 0.3f, c.y - kk * 0.45f, juce::Colour (0xffdedbd6), c.x + kk, c.y + kk, true));
                 }
                 g.fillEllipse (kr);
@@ -362,7 +364,7 @@ public:
                 for (int i = 3; i >= 1; --i)
                 {
                     g.setColour (p.shade.withAlpha (0.1f));
-                    g.fillEllipse (bez.expanded ((float) i * 1.6f).translated (0.0f, 2.5f));
+                    g.fillEllipse (bez.expanded ((float) i * 1.6f).translated (0.0f, 0.8f));
                 }
                 g.setGradientFill (juce::ColourGradient (juce::Colour (0xff55575d), c.x - ring * 0.2f, c.y - ring * 0.5f, juce::Colour (0xff08080a), c.x + ring, c.y + ring, true));
                 g.fillEllipse (bez);

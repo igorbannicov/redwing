@@ -158,7 +158,7 @@ namespace Soft
             g.PathStroke (Paint (c), width, round);
         };
         for (int i = 3; i >= 1; --i)   // the shadow hugs the knob: a big offset made the face look lower than its scale
-            g.FillCircle (fa (skin == 3 ? 0xff504632 : 0xff000000, 0.05f), cxp, cyp + r * 0.03f, r + (float) i * r * 0.03f);
+            g.FillCircle (fa (skin == 3 ? 0xff504632 : 0xff000000, 0.05f), cxp, cyp + r * 0.01f, r + (float) i * r * 0.03f);
         if (skin == 1)   // Vatra: a dark grey knob, an orange mark
         {
             g.PathCircle (cxp, cyp, r * 0.88f);
@@ -180,6 +180,7 @@ namespace Soft
         else   // Linen: a light matte knob, a dark line
         {
             g.FillCircle (F (0xffe2dfda), cxp, cyp, r);
+            g.DrawCircle (F (0xffc4bfb5), cxp, cyp, r - 0.5f, nullptr, 1.0f);
             g.PathCircle (cxp, cyp, r * 0.86f);
             g.PathFill (Paint::CreateRadialGradient (cxp - r * 0.3f, cyp - r * 0.4f, r * 1.7f, { { F (0xffffffff), 0.0f }, { F (0xffdedbd6), 1.0f } }));
             g.DrawCircle (fa (0xff000000, 0.08f), cxp, cyp, r * 0.86f, nullptr, 1.0f);
