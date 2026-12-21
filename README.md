@@ -145,3 +145,4 @@ Redwing is free software under the [GNU Affero General Public License v3.0](LICE
 AGPLv3 as well). Third-party components and their licenses are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 The stem separation models (Demucs) are not shipped with Redwing: the app downloads them on first use (builds from source can also get them with `tools/fetch-onnxruntime.sh`). The license of their weights is unclear: Demucs says the 6-stem model likely falls under CC BY-NC. Treat stem separation as non-commercial use only (details in [THIRD-PARTY.md](THIRD-PARTY.md)).
+
