@@ -40,6 +40,17 @@ Pistes audio et MIDI, console de mixage, piano roll, hébergement VST3 et un ens
   <img src="docs/manual/img/chords.png" alt="Détection d'accords" width="445">
 </p>
 
+## Apparence
+Cinq apparences, au choix dans **View → Theme**. **Light** (par défaut) et **Dark** forment l'apparence douce. Les trois skins changent les commandes elles-mêmes, pas seulement les couleurs : **Vatra** (panneau gris façon matériel, accent orange, vumètres à LED), **Lumen** (panneau clair, boutons noirs brillants, touches qui s'allument) et **Linen** (papier crème, cartes blanches, faders très fins). Les plugins de Redwing suivent l'apparence.
+
+<p align="center">
+  <img src="docs/manual/img/skin-light.png" alt="Light" width="296">
+  <img src="docs/manual/img/skin-dark.png" alt="Dark" width="296">
+  <img src="docs/manual/img/skin-vatra.png" alt="Vatra" width="296">
+  <img src="docs/manual/img/skin-lumen.png" alt="Lumen" width="296">
+  <img src="docs/manual/img/skin-linen.png" alt="Linen" width="296">
+</p>
+
 ## Plugins
 Construits avec Redwing et installés avec lui, comme des VST3 ordinaires (tout autre hôte les charge aussi).
 

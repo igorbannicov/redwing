@@ -40,6 +40,17 @@
   <img src="docs/manual/img/chords.png" alt="Распознавание аккордов" width="445">
 </p>
 
+## Вид
+Пять видов, выбираются в **View → Theme**. **Light** (по умолчанию) и **Dark** — мягкий вид. Три скина меняют сами элементы управления, а не только цвета: **Vatra** (серая «железная» панель, оранжевый акцент, светодиодные индикаторы), **Lumen** (светлая панель, глянцевые чёрные ручки, светящиеся клавиши) и **Linen** (кремовая бумага, белые карточки, тонкие фейдеры). Собственные плагины Redwing следуют выбранному виду.
+
+<p align="center">
+  <img src="docs/manual/img/skin-light.png" alt="Light" width="296">
+  <img src="docs/manual/img/skin-dark.png" alt="Dark" width="296">
+  <img src="docs/manual/img/skin-vatra.png" alt="Vatra" width="296">
+  <img src="docs/manual/img/skin-lumen.png" alt="Lumen" width="296">
+  <img src="docs/manual/img/skin-linen.png" alt="Linen" width="296">
+</p>
+
 ## Плагины
 Собираются вместе с Redwing и устанавливаются с ним как обычные VST3 (любой другой хост их тоже загрузит).
 
