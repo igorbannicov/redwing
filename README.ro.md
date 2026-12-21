@@ -36,8 +36,8 @@ Piste audio și MIDI, mixer, piano roll, găzduire VST3 și un set de plugin-uri
 - **Teme deschisă și închisă**, scurtăturile implicite din Reaper (toate redefinibile), sesiuni care sunt simple foldere.
 
 <p align="center">
-  <img src="docs/manual/img/takes.png" alt="Take-uri" width="445">
-  <img src="docs/manual/img/chords.png" alt="Detectarea acordurilor" width="445">
+  <img src="docs/manual/img/takes.png" alt="Take-uri, Light" width="445">
+  <img src="docs/manual/img/takes-dark.png" alt="Take-uri, Dark" width="445">
 </p>
 
 ## Aspect

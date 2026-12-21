@@ -36,8 +36,8 @@ Audio- und MIDI-Spuren, Mixer, Piano Roll, VST3-Hosting und eine Reihe mitgelief
 - **Helles und dunkles Design**, die Standard-Tastenkürzel von Reaper (alle belegbar), Sessions sind einfache Ordner.
 
 <p align="center">
-  <img src="docs/manual/img/takes.png" alt="Takes" width="445">
-  <img src="docs/manual/img/chords.png" alt="Akkorderkennung" width="445">
+  <img src="docs/manual/img/takes.png" alt="Takes, Light" width="445">
+  <img src="docs/manual/img/takes-dark.png" alt="Takes, Dark" width="445">
 </p>
 
 ## Aussehen

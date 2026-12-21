@@ -36,8 +36,8 @@ Pistas de audio y MIDI, mezclador, piano roll, alojamiento de VST3 y un conjunto
 - **Temas claro y oscuro**, los atajos por defecto de Reaper (todos reasignables), sesiones que son simples carpetas.
 
 <p align="center">
-  <img src="docs/manual/img/takes.png" alt="Tomas (takes)" width="445">
-  <img src="docs/manual/img/chords.png" alt="Detección de acordes" width="445">
+  <img src="docs/manual/img/takes.png" alt="Tomas (takes), Light" width="445">
+  <img src="docs/manual/img/takes-dark.png" alt="Tomas (takes), Dark" width="445">
 </p>
 
 ## Aspecto
