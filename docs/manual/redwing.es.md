@@ -418,7 +418,10 @@ Scripts y asistentes de IA pueden manejar Redwing mediante una API local. Actív
 # Aspecto y opciones
 
 - **Theme** está en el menú View y en Options → General: **Light** (el predeterminado, un tema suave), **Dark**, o **Follow the system theme**, que cambia con el ajuste claro/oscuro del escritorio mientras Redwing está en marcha (en GNOME y Ubuntu: Configuración → Apariencia → Estilo).
-- Los **skins** cambian los propios controles, no solo los colores: **View → Theme → Vatra** (panel gris de hardware, mandos y teclas gris oscuro, un acento naranja, medidores LED), **Lumen** (panel claro, mandos negros brillantes con tapa pastel, tapa de fader negra pequeña, teclas que se iluminan) y **Linen** (papel crema, tarjetas blancas, mandos claros con un arco ámbar fino, faders de línea fina, teclas en forma de píldora, medidores de línea fina). Los skins tienen su propio aspecto claro, así que Dark no se aplica; elegir Light, Dark o el tema del sistema devuelve el aspecto suave. En un skin el mezclador muestra una escala de dB junto al fader, la etiqueta **PAN** y los nombres de pista en mayúsculas, y el teclado MIDI virtual ocupa todo el ancho de la ventana. Los plugins propios de Redwing también siguen el skin. La elección se recuerda entre sesiones.
+- Los **skins** cambian los propios controles, no solo los colores: **View → Theme → Vatra** (panel gris de hardware, mandos y teclas gris oscuro, un acento naranja, medidores LED), **Lumen** (panel claro, mandos negros brillantes con tapa pastel, tapa de fader negra pequeña, teclas que se iluminan), **Linen** (papel crema, tarjetas blancas, mandos claros con un arco ámbar fino, faders de línea fina, teclas en forma de píldora, medidores de línea fina), **Ember** (casi negro con líneas finas naranjas, mandos oscuros mates con un fino arco de acento) y **Porcelain** (blanco y tranquilo, mandos blancos con un fino anillo de puntos, líneas finas oscuras). Los skins tienen su propio aspecto (Ember es oscuro, los demás claros), así que Dark no se aplica; elegir Light, Dark o el tema del sistema devuelve el aspecto suave. En un skin el mezclador muestra una escala de dB junto al fader, la etiqueta **PAN** y los nombres de pista en mayúsculas, y el teclado MIDI virtual ocupa todo el ancho de la ventana. Los plugins propios de Redwing también siguen el skin. La elección se recuerda entre sesiones.
+
+![Los siete aspectos: Light, Dark, Vatra, Lumen, Linen, Ember y Porcelain.](img/skins.png)
+
 - La **barra de herramientas** se puede recortar: elija qué botones se muestran.
 - **Snap to grid** está en el menú View; mantenga <kbd>Alt</kbd> al arrastrar para saltárselo en un movimiento. La lista **grid** de la barra de transporte fija el paso de la línea de tiempo: **1/2**, **1/4**, **1/8**, **1/16**, **1/32** o **1/64** de redonda, o **Auto**, que sigue el zoom. Sus líneas finas aparecen cuando acerca lo suficiente. El piano roll tiene su propia lista **grid** con los mismos pasos.
 - **Shortcuts**: los valores por defecto de Reaper, todos reasignables en **Options → Shortcuts**. Puede fijar una tecla, añadir una segunda, quitar una, volver al valor por defecto de un comando o restablecerlos todos.
@@ -1097,7 +1100,7 @@ También puede desempaquetar allí una batería a mano: cada batería va en su p
 
 ## La ventana de Drums
 
-Drums tiene cuatro páginas, que se eligen con los botones de arriba: **KIT**, **MIXER**, **GROOVES** y **MAP**, más **ABOUT** para los créditos de la batería. La cabecera también contiene:
+Drums tiene cuatro páginas, que se eligen con los botones de arriba: **KIT**, **MIXER**, **GROOVES** y **MAP**. La cabecera también contiene:
 
 - **MENU**: *Settings…*, *Download kits…*, *Export .drumpack pack…*, *Open kits folder…* y *Window size…*.
 - La **lista de baterías**: cada batería encontrada en su carpeta de baterías. La línea junto a ella muestra qué está cargado (por ejemplo «CrocellKit, 27 instruments, 6.18 GB»).
