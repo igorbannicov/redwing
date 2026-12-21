@@ -47,7 +47,7 @@ void MasterHeader::refresh()
 void MasterHeader::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat().reduced (3.0f, 2.0f);
-    if (! hardware() || linen())
+    if (! hardware() || linen() || ember() || porcelain())
         raised (g, r, 8.0f);
     g.setColour (orange);
     g.fillRect (r.getX(), r.getY(), 3.0f, r.getHeight());
@@ -220,7 +220,7 @@ void TrackHeader::paint (juce::Graphics& g)
         const bool sel = app.isTrackSelected (trackId);
         if (sel)
         {
-            g.setColour (juce::Colours::black.withAlpha (0.1f));
+            g.setColour ((ember() ? juce::Colours::white : juce::Colours::black).withAlpha (ember() ? 0.05f : 0.1f));
             g.fillRect (getLocalBounds().toFloat().withTrimmedBottom (1.0f));
         }
         if (t->frozen)

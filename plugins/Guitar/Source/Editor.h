@@ -24,7 +24,7 @@ private:
     juce::ToggleButton legatoButton { "Legato hammer-on" }, cabButton { "Cabinet" };
     juce::TextButton getButton { "Get samples" }, folderButton { "Folder" };
     juce::Label statusLabel;
-    soft::Knob noise { "String noise", soft::blue }, crunch { "Crunch", soft::orange }, tone { "Tone", soft::orange }, level { "Level", soft::teal };
+    soft::Knob noise { "String noise", soft::green }, crunch { "Crunch", soft::green }, tone { "Tone", soft::green }, level { "Level", soft::green };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> guitarAttach, artAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> legatoAttach, cabAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> noiseAttach, crunchAttach, toneAttach, levelAttach;

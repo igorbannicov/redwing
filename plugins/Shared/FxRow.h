@@ -21,6 +21,7 @@ inline void duckKnobs (FxUi& ui, Box row, float size = 60.0f)
 inline void knobRow (FxUi& ui, Box row, std::initializer_list<std::pair<int, const char*>> knobs, float size = 108.0f)
 {
     const auto w = row.w / (float) knobs.size();
+    const auto y = row.y + 14.0f + std::max (0.0f, (row.h - size - 40.0f) / 2.0f);   // the dial, its scale numbers above and its name below sit in the middle of the row
     for (auto& [param, name] : knobs)
-        ui.knob (param, name, row.removeFromLeft (w).withSizeKeepingCentre (size, size).withY (row.y), ui.fx.params[(size_t) param].def);
+        ui.knob (param, name, row.removeFromLeft (w).withSizeKeepingCentre (size, size).withY (y), ui.fx.params[(size_t) param].def);
 }

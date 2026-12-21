@@ -1,5 +1,5 @@
 #include "NoiseGate.h"
-#include "../Shared/FxUi.h"
+#include "../Shared/FxRow.h"
 
 std::unique_ptr<Effect> createEffect() { return std::make_unique<NoiseGateFx>(); }
 
@@ -11,13 +11,9 @@ void buildUi (FxUi& ui)
     area.removeFromTop (14);
 
     // THRESHOLD large on top, ATTACK and RELEASE under it
-    auto top = area.removeFromTop (130);
-    ui.knob (NoiseGateFx::threshold, "THRESHOLD", top.withSizeKeepingCentre (130, 130), -60.0);
-    area.removeFromTop (8);
-    auto row = area.removeFromTop (110);
-    ui.knob (NoiseGateFx::attack, "ATTACK", row.removeFromLeft (row.w / 2).withSizeKeepingCentre (110, 110), 1.0);
-    ui.knob (NoiseGateFx::release, "RELEASE", row.withSizeKeepingCentre (110, 110), 100.0);
-    area.removeFromTop (24);
+    knobRow (ui, area.removeFromTop (122), { { NoiseGateFx::threshold, "THRESHOLD" } }, 88.0f);
+    knobRow (ui, area.removeFromTop (122), { { NoiseGateFx::attack, "ATTACK" }, { NoiseGateFx::release, "RELEASE" } }, 88.0f);
+    area.removeFromTop (12);
 
     // The signal graph with the threshold, the gate lamp, the power switch at the bottom
     ui.power (NoiseGateFx::power, area.removeFromBottom (78).withSizeKeepingCentre (72, 78));

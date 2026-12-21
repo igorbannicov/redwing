@@ -46,7 +46,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
                     : saved == "dark" || (saved.isEmpty() && settings->getBoolValue ("darkTheme", false)) ? theme::Mode::dark
                     : theme::Mode::light;
         const auto skin = settings->getValue ("themeSkin");
-        theme::skin = skin == "vatra" ? theme::Skin::vatra : skin == "lumen" ? theme::Skin::lumen : skin == "linen" ? theme::Skin::linen : theme::Skin::soft;
+        theme::skin = skin == "vatra" ? theme::Skin::vatra : skin == "lumen" ? theme::Skin::lumen : skin == "linen" ? theme::Skin::linen : skin == "ember" ? theme::Skin::ember : skin == "porcelain" ? theme::Skin::porcelain : theme::Skin::soft;
         theme::setDark (theme::mode == theme::Mode::system ? theme::systemPrefersDark() : theme::mode == theme::Mode::dark);
         if (theme::mode == theme::Mode::system)
             startTimer (3000);
@@ -173,14 +173,14 @@ void MainComponent::setThemeMode (theme::Mode mode)
 void MainComponent::setSkin (theme::Skin s)
 {
     theme::skin = s;
-    app.props.getUserSettings()->setValue ("themeSkin", s == theme::Skin::vatra ? "vatra" : s == theme::Skin::lumen ? "lumen" : s == theme::Skin::linen ? "linen" : "soft");
+    app.props.getUserSettings()->setValue ("themeSkin", s == theme::Skin::vatra ? "vatra" : s == theme::Skin::lumen ? "lumen" : s == theme::Skin::linen ? "linen" : s == theme::Skin::ember ? "ember" : s == theme::Skin::porcelain ? "porcelain" : "soft");
     app.props.saveIfNeeded();
     applyDark (theme::dark, true);
 }
 
 void MainComponent::applyDark (bool on, bool force)
 {
-    on = on && ! theme::hardware();
+    on = theme::ember() || (on && ! theme::hardware());
     if (on == theme::dark && ! force)
         return;
     theme::setDark (on);
@@ -684,6 +684,8 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                 themes.addItem (miThemeVatra, "Vatra", true, theme::vatra());
                 themes.addItem (miThemeLumen, "Lumen", true, theme::lumen());
                 themes.addItem (miThemeLinen, "Linen", true, theme::linen());
+                themes.addItem (miThemeEmber, "Ember", true, theme::ember());
+                themes.addItem (miThemePorcelain, "Porcelain", true, theme::porcelain());
                 m.addSubMenu (TRANS ("Theme"), themes);
             }
             addMenuItem (m, miLoop, TRANS ("Repeat (loop)"), sc (miLoop), true, p.loopOn);
@@ -821,6 +823,8 @@ void MainComponent::menuItemSelected (int id, int)
         case miThemeVatra: setSkin (theme::Skin::vatra); break;
         case miThemeLumen: setSkin (theme::Skin::lumen); break;
         case miThemeLinen: setSkin (theme::Skin::linen); break;
+        case miThemeEmber: setSkin (theme::Skin::ember); break;
+        case miThemePorcelain: setSkin (theme::Skin::porcelain); break;
         case miMasterTrack: p.showMasterTrack = ! p.showMasterTrack; p.sendSettings(); break;
         case miMetronome: p.metronome = ! p.metronome; p.sendSettings(); break;
         case miLoop: p.loopOn = ! p.loopOn; p.sendSettings(); break;

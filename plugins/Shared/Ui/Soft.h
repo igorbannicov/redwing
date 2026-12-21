@@ -98,6 +98,12 @@ namespace Soft
     // A rounded button on the body; active = the accent
     inline void pill (Canvas& g, const Rect& r, int look, bool hover, bool down, bool active, const Color& accent = rgb (0xffff7a2e), float opacity = 1.0f)
     {
+        if (const auto sk = look::skin(); sk != look::Skin::soft)   // the device skins: the library's button
+        {
+            const auto p = look::palette (sk, DarkMode::active());
+            look::pill (g.graphics(), p, sk, r.juce().reduced (1.0f), p.cardTop, accent.juce(), active, hover, down);
+            return;
+        }
         const auto radius = std::min (9.0f, r.H() * 0.32f);
         const auto b = r.GetPadded (-0.5f);
         const auto face = down ? b.GetTranslated (0.0f, 1.0f) : b;
@@ -115,77 +121,14 @@ namespace Soft
     // A switch: a rounded track and a round thumb. The thumb is light in the dark theme too
     inline void toggle (Canvas& g, const Rect& area, bool on, const Color& accent)
     {
-        const Rect track (area.MW() - 18.0f, area.MH() - 9.0f, area.MW() + 18.0f, area.MH() + 9.0f);
-        if (on)
-        {
-            g.PathClear();
-            g.PathRoundedRect (track, 9.0f);
-            g.PathFill (Paint::CreateLinearGradient (track.MW(), track.T, track.MW(), track.B, { { Hud::brighter (accent, 0.1f), 0.0f }, { Hud::darker (accent, 0.1f), 1.0f } }));
-            g.PathClear();
-            g.PathRoundedRect (track.GetPadded (1.0f), 10.0f);
-            g.PathStroke (Paint (alpha (accent, 0.35f)), 1.5f);
-        }
-        else
-        {
-            g.PathClear();
-            g.PathRoundedRect (track, 9.0f);
-            g.PathFill (Paint (rgb (0xffd2d9e6)));
-            g.PathClear();
-            g.PathRoundedRect (track.GetPadded (-0.5f), 9.0f);
-            g.PathStroke (Paint (rgb (0xffbcc4d4)), 1.0f);
-        }
-        const auto x = on ? track.R - 9.0f : track.L + 9.0f;
-        auto& j = g.graphics();   // not through the dark theme: the thumb stays light
-        j.setColour (juce::Colours::black.withAlpha (0.22f));
-        j.fillEllipse (x - 8.0f, area.MH() - 6.5f, 16.0f, 16.0f);
-        j.setColour (juce::Colour (0xfff6f8fc));
-        j.fillEllipse (x - 7.0f, area.MH() - 7.0f, 14.0f, 14.0f);
+        look::toggle (g.graphics(), look::palette (look::skin(), DarkMode::active()),
+                      juce::Rectangle<float> (area.MW() - 18.0f, area.MH() - 9.0f, 36.0f, 18.0f), on, accent.juce());
     }
 
-    // The faces of the host's skins (Vatra, Lumen, Linen), in their own colours whatever the theme
+    // The faces of the host's skins, in their own colours whatever the theme
     inline void skinDial (Canvas& g, float cxp, float cyp, float r, float angle, int skin)
     {
-        const auto F = [] (juce::uint32 c) { return Color::Fixed (c); };
-        const auto fa = [] (juce::uint32 c, float a) { return alpha (Color::Fixed (c), a); };
-        const auto dx = std::sin (angle), dy = -std::cos (angle);
-        StrokeOptions round;
-        round.mCapOption = Cap::Round;
-        const auto line = [&] (const Color& c, float from, float to, float width)
-        {
-            g.PathClear();
-            g.PathMoveTo (cxp + dx * r * from, cyp + dy * r * from);
-            g.PathLineTo (cxp + dx * r * to, cyp + dy * r * to);
-            g.PathStroke (Paint (c), width, round);
-        };
-        for (int i = 3; i >= 1; --i)   // the shadow hugs the knob: a big offset made the face look lower than its scale
-            g.FillCircle (fa (skin == 3 ? 0xff504632 : 0xff000000, 0.05f), cxp, cyp + r * 0.01f, r + (float) i * r * 0.03f);
-        if (skin == 1)   // Vatra: a dark grey knob, an orange mark
-        {
-            g.PathCircle (cxp, cyp, r * 0.88f);
-            g.PathFill (Paint::CreateRadialGradient (cxp - r * 0.25f, cyp - r * 0.4f, r * 1.5f, { { F (0xff5e5e5d), 0.0f }, { F (0xff2e2e2d), 1.0f } }));
-            g.DrawCircle (F (0xff222221), cxp, cyp, r * 0.88f, nullptr, 1.0f);
-            g.DrawCircle (fa (0xffffffff, 0.07f), cxp, cyp, r * 0.6f, nullptr, 1.0f);
-            line (F (0xffc27040), 0.45f, 0.82f, std::max (2.2f, r * 0.12f));
-        }
-        else if (skin == 2)   // Lumen: a black bezel, a pastel cap, a notch
-        {
-            g.PathCircle (cxp, cyp, r);
-            g.PathFill (Paint::CreateRadialGradient (cxp - r * 0.25f, cyp - r * 0.5f, r * 1.6f, { { F (0xff55575d), 0.0f }, { F (0xff08080a), 1.0f } }));
-            g.DrawCircle (fa (0xffffffff, 0.14f), cxp, cyp, r - 0.5f, nullptr, 1.0f);
-            g.PathCircle (cxp, cyp, r * 0.6f);
-            g.PathFill (Paint::CreateRadialGradient (cxp - r * 0.2f, cyp - r * 0.25f, r * 0.9f, { { F (0xffb4f0cf), 0.0f }, { F (0xff4fcf8c), 1.0f } }));
-            g.DrawCircle (fa (0xffffffff, 0.35f), cxp, cyp, r * 0.57f, nullptr, 1.0f);
-            line (F (0xff58d395), 0.62f, 0.98f, std::max (2.6f, r * 0.2f));
-        }
-        else   // Linen: a light matte knob, a dark line
-        {
-            g.FillCircle (F (0xffe2dfda), cxp, cyp, r);
-            g.DrawCircle (F (0xffc4bfb5), cxp, cyp, r - 0.5f, nullptr, 1.0f);
-            g.PathCircle (cxp, cyp, r * 0.86f);
-            g.PathFill (Paint::CreateRadialGradient (cxp - r * 0.3f, cyp - r * 0.4f, r * 1.7f, { { F (0xffffffff), 0.0f }, { F (0xffdedbd6), 1.0f } }));
-            g.DrawCircle (fa (0xff000000, 0.08f), cxp, cyp, r * 0.86f, nullptr, 1.0f);
-            line (F (0xff3b3a38), 0.3f, 0.7f, std::max (2.2f, r * 0.1f));
-        }
+        look::face (g.graphics(), { cxp, cyp }, r, angle, (look::Skin) skin);
     }
 
     // The face of a knob (radius r) turned to `angle` (clockwise from 12 o'clock): a raised disc with a dished top

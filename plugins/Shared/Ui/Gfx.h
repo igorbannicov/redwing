@@ -292,3 +292,45 @@ private:
     juce::Path path;
     bool clipped = false;
 };
+
+// The device skins' painters from the look library, for Canvas-based controls
+namespace SkinUi
+{
+    inline look::Palette palette() { return look::palette (look::skin(), DarkMode::active()); }
+
+    // A whole rotary knob (scale, arc, face) of the current look around the centre; scaleText gives the numbers
+    // around the dial of the soft look (step 0..10; "" = none)
+    inline bool rotary (Canvas& g, float cxp, float cyp, float radius, float start, float end, float norm, bool bipolar, const Color& accent,
+                        const std::function<juce::String (int)>& scaleText = {})
+    {
+        const auto sk = look::skin();
+        const auto side = 2.0f * (radius + 2.0f);
+        look::rotary (g.graphics(), palette(), sk, (int) (cxp - side * 0.5f), (int) (cyp - side * 0.5f), (int) side, (int) side, norm, start, end, bipolar, accent.juce(), scaleText);
+        return true;
+    }
+
+    // A button plate of a device skin (the plugins' own plates call it); false in the soft look
+    inline bool plate (Canvas& g, const Rect& r, bool highlighted, bool down, bool lit)
+    {
+        const auto sk = look::skin();
+        if (sk == look::Skin::soft)
+            return false;
+        const auto p = palette();
+        look::pill (g.graphics(), p, sk, r.juce().reduced (0.5f), p.cardTop, look::accent (sk), lit, highlighted, down);
+        return true;
+    }
+
+    // The dim text of a segment that is not picked: Vatra's plates are dark, so the dim ink of its light cards would vanish on them
+    inline Color plateDim (const Color& dim) { return look::skin() == look::Skin::vatra ? Color (255, 0x9a, 0x9a, 0x98, true) : dim; }
+
+    // A fader of a device skin in the rectangle s (the thumb travels between T + 8 and B - 8); false in the soft look
+    inline bool fader (Canvas& g, const Rect& s, float pos, bool vertical)
+    {
+        const auto sk = look::skin();
+        if (sk == look::Skin::soft)
+            return false;
+        const auto a = vertical ? Rect (s.L, s.T + 2.0f, s.R, s.B - 2.0f) : Rect (s.L + 2.0f, s.T, s.R - 2.0f, s.B);
+        look::linearSlider (g.graphics(), palette(), sk, (int) a.L, (int) a.T, (int) a.W(), (int) a.H(), pos, vertical, juce::Colour (0xffff7a2e), true);
+        return true;
+    }
+}

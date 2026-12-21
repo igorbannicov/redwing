@@ -23,10 +23,10 @@ GuitarEditor::GuitarEditor (GuitarProcessor& p) : AudioProcessorEditor (&p), pro
     toneAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "tone", tone.slider);
     levelAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "level", level.slider);
     level.slider.setTextValueSuffix (" dB");
-    legatoButton.setColour (juce::ToggleButton::tickColourId, soft::blue);
-    cabButton.setColour (juce::ToggleButton::tickColourId, soft::orange);
-    getButton.setColour (juce::TextButton::buttonOnColourId, soft::orange);
-    folderButton.setColour (juce::TextButton::buttonOnColourId, soft::orange);
+    legatoButton.setColour (juce::ToggleButton::tickColourId, soft::green);
+    cabButton.setColour (juce::ToggleButton::tickColourId, soft::green);
+    getButton.setColour (juce::TextButton::buttonOnColourId, soft::green);
+    folderButton.setColour (juce::TextButton::buttonOnColourId, soft::green);
 
     for (auto* c : std::initializer_list<juce::Component*> { &guitarBox, &artBox, &getButton, &folderButton, &legatoButton, &cabButton, &statusLabel, &noise, &crunch, &tone, &level })
         addAndMakeVisible (c);
@@ -57,10 +57,10 @@ GuitarEditor::~GuitarEditor() { setLookAndFeel (nullptr); }
 void GuitarEditor::paint (juce::Graphics& g)
 {
     soft::paintWindow (g, getWidth(), getHeight(), "GUITAR", "GT-01", soft::green);
-    soft::screen (g, screenArea, soft::orange);
-    soft::card (g, playingCard, "PLAYING", soft::blue);
-    soft::card (g, ampCard, "AMP", soft::orange);
-    soft::card (g, outputCard, "OUTPUT", soft::teal);
+    soft::screen (g, screenArea, soft::green);
+    soft::card (g, playingCard, "PLAYING", soft::green);
+    soft::card (g, ampCard, "AMP", soft::green);
+    soft::card (g, outputCard, "OUTPUT", soft::green);
     soft::drawSpaced (g, "SAMPLES: KARORYFER LECOLDS, BLACK AND GREEN GUITARS (CC0)", { 22.0f, (float) getHeight() - 30.0f, (float) getWidth() - 44.0f, 20.0f },
                       soft::font (10.5f), soft::pal().inkDim, 1.6f, juce::Justification::centredRight);
 }

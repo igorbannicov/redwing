@@ -30,7 +30,7 @@ LoFiEditor::LoFiEditor (LoFiProcessor& p) : AudioProcessorEditor (&p), proc (p)
         buttonAttach.push_back (std::make_unique<BA> (proc.apvts, typeIds[k], typeButtons[k]));
     }
     syncButton.setClickingTogglesState (true);
-    syncButton.setColour (juce::TextButton::buttonOnColourId, soft::teal);
+    syncButton.setColour (juce::TextButton::buttonOnColourId, soft::pink);
     addAndMakeVisible (syncButton);
     buttonAttach.push_back (std::make_unique<BA> (proc.apvts, "sync", syncButton));
 
@@ -43,7 +43,7 @@ LoFiEditor::LoFiEditor (LoFiProcessor& p) : AudioProcessorEditor (&p), proc (p)
     };
 
     setWantsKeyboardFocus (true);   // keys reach a plugin window only through the component that has the focus
-    setSize (900, 470);
+    setSize (1200, 470);
     startTimerHz (15);
     timerCallback();
 }
@@ -54,9 +54,9 @@ void LoFiEditor::paint (juce::Graphics& g)
 {
     soft::paintWindow (g, getWidth(), getHeight(), "LO-FI", "LF-01", soft::pink);
     soft::screen (g, screenArea, soft::pink);
-    soft::card (g, vinylCard, "WORN RECORD", soft::amber);
+    soft::card (g, vinylCard, "WORN RECORD", soft::pink);
     soft::card (g, glitchCard, "GLITCH", soft::pink);
-    soft::card (g, outputCard, "OUTPUT", soft::teal);
+    soft::card (g, outputCard, "OUTPUT", soft::pink);
 
     const auto& pal = soft::pal();
     const auto inner = screenArea.reduced (18.0f, 0.0f);
@@ -81,11 +81,11 @@ void LoFiEditor::resized()
     rerollButton.setBounds (getWidth() - 22 - 126, 156, 126, 40);
 
     const float top = 214.0f, h = 212.0f, gap = 14.0f;
-    vinylCard = { 22.0f, top, 440.0f, h };
-    glitchCard = { vinylCard.getRight() + gap, top, 270.0f, h };
+    vinylCard = { 22.0f, top, 600.0f, h };
+    glitchCard = { vinylCard.getRight() + gap, top, 370.0f, h };
     outputCard = { glitchCard.getRight() + gap, top, (float) getWidth() - 22.0f - (glitchCard.getRight() + gap), h };
 
-    const int knobTop = (int) top + 56, knobH = 150, kw = 76;
+    const int knobTop = (int) top + 56, knobH = 150, kw = 110;
     auto place = [&] (soft::Knob& k, const juce::Rectangle<float>& card, int index, int count)
     {
         const float slot = (card.getWidth() - 24.0f) / (float) count;

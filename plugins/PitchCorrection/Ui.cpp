@@ -70,7 +70,7 @@ void buildUi (FxUi& ui)
     ui.add (new Picker (*plug, PitchCorrectionFx::voice), pickers.withSizeKeepingCentre (116, 30));
     area.removeFromTop (20);
 
-    knobRow (ui, area.removeFromTop (150), { { PitchCorrectionFx::speed, "SPEED" }, { PitchCorrectionFx::amount, "AMOUNT" } }, 130.0f);
+    knobRow (ui, area.removeFromTop (128), { { PitchCorrectionFx::speed, "SPEED" }, { PitchCorrectionFx::amount, "AMOUNT" } }, 88.0f);
     area.removeFromTop (12);
     ui.power (PitchCorrectionFx::power, area.removeFromBottom (78).withSizeKeepingCentre (72, 78));
     area.removeFromBottom (10);

@@ -1,5 +1,5 @@
 #include "Overdrive.h"
-#include "../Shared/FxUi.h"
+#include "../Shared/FxRow.h"
 
 std::unique_ptr<Effect> createEffect() { return std::make_unique<OverdriveFx>(); }
 
@@ -9,11 +9,7 @@ void buildUi (FxUi& ui)
     ui.header (area.removeFromTop (34), "OVERDRIVE", "OD-808");
     area.removeFromTop (16);
 
-    // DRIVE and LEVEL large at the sides, TONE smaller and lower in the middle
-    auto top = area.removeFromTop (164);
-    ui.knob (OverdriveFx::drive, "DRIVE", top.removeFromLeft (130).withSizeKeepingCentre (130, 130).withY (top.y), 5.0);
-    ui.knob (OverdriveFx::level, "LEVEL", top.removeFromRight (130).withSizeKeepingCentre (130, 130).withY (top.y), 5.0);
-    ui.knob (OverdriveFx::tone, "TONE", top.withSizeKeepingCentre (110, 110).withY (top.y + 40), 5.0);
+    knobRow (ui, area.removeFromTop (130), { { OverdriveFx::drive, "DRIVE" }, { OverdriveFx::tone, "TONE" }, { OverdriveFx::level, "LEVEL" } }, 88.0f);
     area.removeFromTop (12);
 
     ui.power (OverdriveFx::power, area.removeFromBottom (78).withSizeKeepingCentre (72, 78));

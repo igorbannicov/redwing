@@ -18,7 +18,7 @@ namespace Hud
 {
     inline void drawText (Canvas& g, const TextStyle& t, const char* str, const Rect& r)
     {
-        g.DrawText (t, tr (str), r);
+        g.DrawText (t, t.mFont == hudFontBold ? look::captionText (tr (str)).c_str() : tr (str), r);
     }
 
     // Five-pointed star (favourites)
@@ -39,6 +39,8 @@ namespace Hud
     // Button plate (flat, so its edge stays inside the control): lit = the accent tint
     inline void drawPlate (Canvas& g, const Rect& r, bool highlighted, bool down, bool lit = false, float opacity = 1.0f)
     {
+        if (SkinUi::plate (g, r, highlighted, down, lit))
+            return;
         if (lit)
         {
             fillGradient (g, r, 0.0f, mulAlpha (rgb (0xfff1d8fb), opacity), mulAlpha (rgb (0xffe6bdf8), opacity));
