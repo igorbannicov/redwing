@@ -40,6 +40,17 @@ Piste audio și MIDI, mixer, piano roll, găzduire VST3 și un set de plugin-uri
   <img src="docs/manual/img/chords.png" alt="Detectarea acordurilor" width="445">
 </p>
 
+## Aspect
+Cinci aspecte, alese din **View → Theme**. **Light** (implicit) și **Dark** sunt aspectul blând. Cele trei skin-uri schimbă înseși controalele, nu doar culorile: **Vatra** (panou gri de hardware, accent portocaliu, indicatoare LED), **Lumen** (panou deschis, butoane negre lucioase, clape care se aprind) și **Linen** (hârtie crem, carduri albe, faderi foarte subțiri). Plugin-urile proprii Redwing urmează aspectul.
+
+<p align="center">
+  <img src="docs/manual/img/skin-light.png" alt="Light" width="296">
+  <img src="docs/manual/img/skin-dark.png" alt="Dark" width="296">
+  <img src="docs/manual/img/skin-vatra.png" alt="Vatra" width="296">
+  <img src="docs/manual/img/skin-lumen.png" alt="Lumen" width="296">
+  <img src="docs/manual/img/skin-linen.png" alt="Linen" width="296">
+</p>
+
 ## Plugin-uri
 Construite împreună cu Redwing și instalate odată cu el, ca VST3 obișnuite (le încarcă orice altă gazdă).
 
