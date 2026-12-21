@@ -15,9 +15,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A doc-* branch skips the analysis (below). SonarCloud then posts no "SonarCloud Code Analysis" status, which the ruleset requires,
+  # so it is set here, only for doc-* branches; every other pull request gets it from SonarCloud itself.
+  doc-skip:
+    if: startsWith(github.head_ref, 'doc-') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}" \
+            -f state=success -f context="SonarCloud Code Analysis" -f description="Skipped: a doc-* branch changes only documentation"
+
   scan:
     # A pull request from a fork gets no SONAR_TOKEN
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    # A doc-* branch changes only documentation: nothing to analyse (see ci.yml)
+    if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'doc-'))
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:

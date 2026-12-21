@@ -1,5 +1,7 @@
 # Checks on every pull request and push to main: the manuals and translations (fast), and a Linux build with the program's
 # own self-check (Builds/Redwing --check must end with ALL OK), and a Windows build. Free for a public repository.
+# A pull request from a branch named doc-* runs only `docs` and `secrets`: `linux` and `windows` are skipped (a skipped job
+# counts as passed for a required check), and `docs` fails the pull request if it touches anything but documentation.
 name: ci
 
 on:
@@ -20,7 +22,16 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the doc-* guard below compares with the base branch
       - run: python3 tools/ci/check-docs.py
+      - name: doc-* branch changes only documentation
+        if: startsWith(github.head_ref, 'doc-')
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          bad=$(git diff --name-only "origin/$BASE...HEAD" | grep -Ev '\.md$|^docs/|^Resources/logo/' || true)
+          if [ -n "$bad" ]; then echo "A doc-* branch may change only *.md, docs/ and Resources/logo/. Not allowed:"; echo "$bad"; exit 1; fi
 
   secrets:
     runs-on: ubuntu-24.04
@@ -37,6 +48,7 @@ jobs:
           /tmp/gitleaks git . --redact --verbose --no-banner
 
   linux:
+    if: ${{ !startsWith(github.head_ref, 'doc-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -69,6 +81,7 @@ jobs:
         run: cat check.log || true
 
   windows:
+    if: ${{ !startsWith(github.head_ref, 'doc-') }}
     runs-on: windows-2022
     timeout-minutes: 180
     steps:
