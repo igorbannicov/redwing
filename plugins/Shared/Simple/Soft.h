@@ -5,6 +5,7 @@
 #include <cmath>
 #include "../Catalogue.h"
 #include "../Embedded.h"
+#include "../Look/Look.h"
 
 // The soft look of our plugins for plain JUCE components: a light body, a header with a spaced name,
 // raised cards with soft shadows and an accent under the title, round knobs with a dotted scale, switches, pills.
@@ -55,20 +56,8 @@ inline bool dark()
     return on.load();
 }
 
-// The host's skin (DAW_SKIN): 0 soft, 1 vatra, 2 lumen, 3 linen; looked at a few times a second
-inline int skin()
-{
-    static std::atomic<int> k { 0 };
-    static std::atomic<juce::uint32> checked { 0 };
-    const auto now = juce::Time::getMillisecondCounter();
-    if (checked.load() == 0 || now - checked.load() > 250)
-    {
-        checked = now;
-        const auto name = juce::SystemStats::getEnvironmentVariable ("DAW_SKIN", {});
-        k = name == "vatra" ? 1 : name == "lumen" ? 2 : name == "linen" ? 3 : 0;
-    }
-    return k.load();
-}
+// The host's skin (DAW_SKIN): 0 soft, 1 vatra, 2 lumen, 3 linen, 4 ember, 5 porcelain
+inline int skin() { return (int) look::skin(); }
 
 inline const Palette vatraPalette { juce::Colour (0xffa6a6a4), juce::Colour (0xff949492), juce::Colour (0xffb8b8b6), juce::Colour (0xffa0a09e),
                                     juce::Colour (0xffcbcbc9), juce::Colour (0xffb6b6b4), juce::Colour (0xff1a1a1a), juce::Colour (0xff4a4a48),
@@ -83,6 +72,15 @@ inline const Palette linenPalette { juce::Colour (0xffe9e5dd), juce::Colour (0xf
                                     juce::Colour (0xffd3cec5), juce::Colour (0xffdcd7cd), juce::Colour (0xffeeebe6), juce::Colour (0xff504632),
                                     juce::Colour (0xffffffff), juce::Colour (0xffd9d4ca) };
 
+inline const Palette emberPalette { juce::Colour (0xff1e1e1e), juce::Colour (0xff191919), juce::Colour (0xff171717), juce::Colour (0xff141414),
+                                    juce::Colour (0xff1e1e1e), juce::Colour (0xff191919), juce::Colour (0xffb9b9b9), juce::Colour (0xff6c6c6c),
+                                    juce::Colour (0xff2c2c2c), juce::Colour (0xff101010), juce::Colour (0xff1a1a1a), juce::Colour (0xff000000),
+                                    juce::Colour (0xff2a2a2a), juce::Colour (0xff0e0e0e) };
+inline const Palette porcelainPalette { juce::Colour (0xffe9eaed), juce::Colour (0xffe1e3e7), juce::Colour (0xffe4e6ea), juce::Colour (0xffdfe1e5),
+                                        juce::Colour (0xfff6f6f7), juce::Colour (0xffececee), juce::Colour (0xff3a3b3e), juce::Colour (0xff9a9ca1),
+                                        juce::Colour (0xffd3d5da), juce::Colour (0xffdcdee2), juce::Colour (0xfff0f1f3), juce::Colour (0xff505a6e),
+                                        juce::Colour (0xffffffff), juce::Colour (0xffd3d5da) };
+
 inline const Palette& pal()
 {
     switch (skin())
@@ -90,6 +88,8 @@ inline const Palette& pal()
         case 1: return vatraPalette;
         case 2: return lumenPalette;
         case 3: return linenPalette;
+        case 4: return emberPalette;
+        case 5: return porcelainPalette;
         default: return dark() ? darkPalette : lightPalette;
     }
 }
@@ -106,7 +106,11 @@ inline const juce::Image& mark()
     return dark() ? plate : light;
 }
 
+// One accent for every plugin: the other names are kept so that the editors do not have to change
 const juce::Colour orange { 0xffff7a2e }, amber { 0xffffb020 }, green { 0xff5fcf6a }, blue { 0xff3d9bff }, violet { 0xffa35cff }, teal { 0xff19c6b7 }, pink { 0xffff5c8a };
+
+// The accent that is drawn: the plugin's own in the soft look, the skin's one in a skin (the editors name colours, the skin picks)
+inline juce::Colour tone (juce::Colour c) { return look::skin() == look::Skin::soft ? c : look::accent (look::skin()); }
 
 #if JUCE_WINDOWS
 constexpr const char* uiFont = "Segoe UI";
@@ -193,17 +197,14 @@ inline void screen (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour ac
     g.setColour (p.groove);
     g.fillRoundedRectangle (r.expanded (1.0f), radius + 1.0f);
     gradient (g, r, radius, p.screenTop, p.screenBottom);
-    g.setGradientFill (juce::ColourGradient (accent.withAlpha (0.2f), r.getCentreX(), r.getBottom(), accent.withAlpha (0.0f), r.getCentreX() - r.getWidth() * 0.55f, r.getBottom(), true));
+    g.setGradientFill (juce::ColourGradient (tone (accent).withAlpha (0.2f), r.getCentreX(), r.getBottom(), tone (accent).withAlpha (0.0f), r.getCentreX() - r.getWidth() * 0.55f, r.getBottom(), true));
     g.fillRoundedRectangle (r, radius);
 }
 
-// A card with its title and the accent underneath
-inline void card (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title, juce::Colour accent)
+// The title of a group of controls (no plate and no coloured line: the other plugins have none); the accent is kept for the callers
+inline void card (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& title, juce::Colour)
 {
-    raised (g, r);
     drawSpaced (g, title, { r.getX() + 22.0f, r.getY() + 12.0f, r.getWidth() - 44.0f, 22.0f }, font (14.0f, true), pal().ink, 2.4f);
-    g.setColour (accent);
-    g.fillRoundedRectangle (r.getX() + 22.0f, r.getY() + 36.0f, 22.0f, 3.0f, 1.5f);
 }
 
 // The window: body, then the header band with the spaced name, a code on the right and a coloured line under it
@@ -214,7 +215,7 @@ inline void paintWindow (juce::Graphics& g, int width, int height, const juce::S
     g.fillAll();
     g.setGradientFill (juce::ColourGradient (p.frameTop, 0.0f, 0.0f, p.frameBottom, 0.0f, (float) headerHeight, false));
     g.fillRect (0, 0, width, headerHeight);
-    g.setColour (line);
+    g.setColour (tone (line));
     g.fillRect (0, headerHeight - 2, width, 2);
     const float markSize = 54.0f;
     g.drawImage (mark(), juce::Rectangle<float> (22.0f, ((float) headerHeight - 2.0f - markSize) / 2.0f, markSize, markSize), juce::RectanglePlacement::stretchToFit);
@@ -237,7 +238,7 @@ public:
         setColour (juce::ResizableWindow::backgroundColourId, p.bodyTop);
         setColour (juce::Label::textColourId, p.ink);
         setColour (juce::ComboBox::textColourId, p.ink);
-        setColour (juce::ComboBox::arrowColourId, orange);
+        setColour (juce::ComboBox::arrowColourId, tone (orange));
         setColour (juce::PopupMenu::backgroundColourId, p.cardTop);
         setColour (juce::PopupMenu::textColourId, p.ink);
         setColour (juce::PopupMenu::headerTextColourId, p.inkDim);
@@ -296,123 +297,44 @@ public:
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bool highlighted, bool) override
     {
         const auto r = b.getLocalBounds().toFloat();
-        const auto accent = b.findColour (juce::ToggleButton::tickColourId);
+        const auto accent = tone (b.findColour (juce::ToggleButton::tickColourId));
         const juce::Rectangle<float> track (r.getX() + 2.0f, r.getCentreY() - 9.0f, 36.0f, 18.0f);
-        if (b.getToggleState())
-        {
-            gradient (g, track, 9.0f, accent.brighter (0.1f), accent.darker (0.1f));
-            g.setColour (accent.withAlpha (0.35f));
-            g.drawRoundedRectangle (track.expanded (1.5f), 10.0f, 1.5f);
-        }
-        else
-            inset (g, track, 9.0f);
-        const float x = b.getToggleState() ? track.getRight() - 9.0f : track.getX() + 9.0f;
-        g.setColour (pal().shade.withAlpha (0.25f));
-        g.fillEllipse (x - 8.0f, r.getCentreY() - 6.5f, 16.0f, 16.0f);
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white, x, r.getCentreY() - 7.0f, juce::Colour (0xffdfe5ee), x, r.getCentreY() + 7.0f, false));
-        g.fillEllipse (x - 7.0f, r.getCentreY() - 7.0f, 14.0f, 14.0f);
+        look::toggle (g, look::palette (look::skin(), dark()), track, b.getToggleState(), accent, 1.0f, highlighted);
         drawSpaced (g, b.getButtonText().toUpperCase(), r.withTrimmedLeft (48.0f), font (12.5f, true), highlighted ? pal().ink : pal().inkDim, 2.0f);
     }
 
     void drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float start, float end, juce::Slider& s) override
     {
-        const auto& p = pal();
-        const auto accent = s.findColour (juce::Slider::rotarySliderFillColourId);
-        const float size = (float) juce::jmin (w, h);
-        const juce::Point<float> c ((float) x + (float) w * 0.5f, (float) y + (float) h * 0.5f);
-        const float outer = size * 0.5f - 3.0f, face = outer * 0.74f;
-        const float a = start + (end - start) * pos;
-
-        if (const auto sk = skin(); sk != 0)   // the host's skin: Vatra dark grey, Lumen black bezel with a pastel cap, Linen light matte
-        {
-            const float r = size * 0.5f - 2.0f;
-            if (sk == 3 || sk == 1)
-            {
-                const float rr = r, kk = r * (sk == 1 ? 0.67f : 0.74f);
-                juce::Path arc;
-                arc.addCentredArc (c.x, c.y, rr, rr, 0.0f, start, a, true);
-                g.setColour (sk == 1 ? juce::Colour (0xffc27040) : accent);
-                g.strokePath (arc, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-                const juce::Rectangle<float> kr (c.x - kk, c.y - kk, kk * 2.0f, kk * 2.0f);
-                for (int i = 3; i >= 1; --i)
-                {
-                    g.setColour (p.shade.withAlpha (0.08f));
-                    g.fillEllipse (kr.expanded ((float) i * 1.6f).translated (0.0f, 0.6f));
-                }
-                if (sk == 1)
-                    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff5e5e5d), c.x - kk * 0.3f, c.y - kk * 0.44f, juce::Colour (0xff2e2e2d), c.x + kk, c.y + kk, true));
-                else
-                {
-                    g.setColour (juce::Colour (0xffe2dfda));
-                    g.fillEllipse (kr.expanded (3.0f));
-                    g.setColour (juce::Colour (0xffc4bfb5));   // an even edge all round: the knob reads as a disc centred on its scale
-                    g.drawEllipse (kr.expanded (3.0f), 1.0f);
-                    g.setGradientFill (juce::ColourGradient (juce::Colours::white, c.x - kk * 0.3f, c.y - kk * 0.45f, juce::Colour (0xffdedbd6), c.x + kk, c.y + kk, true));
-                }
-                g.fillEllipse (kr);
-                g.setColour (juce::Colours::black.withAlpha (sk == 1 ? 0.5f : 0.08f));
-                g.drawEllipse (kr, 1.0f);
-                juce::Path tick;
-                tick.addRoundedRectangle (-1.3f, -kk + 3.0f, 2.6f, kk * 0.45f, 1.3f);
-                g.setColour (sk == 1 ? juce::Colour (0xffc27040) : juce::Colour (0xff3b3a38));
-                g.fillPath (tick, juce::AffineTransform::rotation (a).translated (c.x, c.y));
-            }
-            else
-            {
-                const float cap = r * 0.6f, ring = r - 2.0f;
-                const juce::Rectangle<float> bez (c.x - ring, c.y - ring, ring * 2.0f, ring * 2.0f);
-                for (int i = 3; i >= 1; --i)
-                {
-                    g.setColour (p.shade.withAlpha (0.1f));
-                    g.fillEllipse (bez.expanded ((float) i * 1.6f).translated (0.0f, 0.8f));
-                }
-                g.setGradientFill (juce::ColourGradient (juce::Colour (0xff55575d), c.x - ring * 0.2f, c.y - ring * 0.5f, juce::Colour (0xff08080a), c.x + ring, c.y + ring, true));
-                g.fillEllipse (bez);
-                g.setGradientFill (juce::ColourGradient (juce::Colour (0xffb4f0cf), c.x - cap * 0.3f, c.y - cap * 0.4f, juce::Colour (0xff4fcf8c), c.x + cap, c.y + cap, true));
-                g.fillEllipse (c.x - cap, c.y - cap, cap * 2.0f, cap * 2.0f);
-                juce::Path notch;
-                notch.addTriangle (-3.4f, -cap + 1.0f, 0.0f, -ring + 1.0f, 3.4f, -cap + 1.0f);
-                g.setColour (juce::Colour (0xff58d395));
-                g.fillPath (notch, juce::AffineTransform::rotation (a).translated (c.x, c.y));
-            }
-            return;
-        }
-
-        // the dotted scale, with the lit part in the accent as an arc
-        for (int i = 0; i <= 20; ++i)
-        {
-            const float t = start + (end - start) * (float) i / 20.0f;
-            g.setColour (p.groove);
-            g.fillEllipse (c.x + std::sin (t) * outer - 1.2f, c.y - std::cos (t) * outer - 1.2f, 2.4f, 2.4f);
-        }
-        juce::Path arc;
-        arc.addCentredArc (c.x, c.y, outer * 0.9f, outer * 0.9f, 0.0f, start, a, true);
-        g.setColour (accent.withAlpha (0.25f));
-        g.strokePath (arc, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour (accent);
-        g.strokePath (arc, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-
-        // the raised disc with a dished top and a dark mark
-        const juce::Rectangle<float> k (c.x - face, c.y - face, face * 2.0f, face * 2.0f);
-        shadow (g, k, face, 4.0f, 0.2f, 2.5f);
-        g.setGradientFill (juce::ColourGradient (p.highlight, c.x - face * 0.3f, c.y - face * 0.4f, p.cardBottom.darker (0.1f), c.x + face, c.y + face, true));
-        g.fillEllipse (k);
-        g.setColour (p.highlight.withAlpha (0.95f));
-        g.drawEllipse (k.reduced (0.5f), 1.0f);
-        const auto dish = k.reduced (face * 0.26f);
-        g.setGradientFill (juce::ColourGradient (p.cardBottom, dish.getX(), dish.getY(), p.cardTop, dish.getX(), dish.getBottom(), false));
-        g.fillEllipse (dish);
-        g.setColour (p.inkDim.withAlpha (0.35f));
-        g.drawEllipse (dish, 1.0f);
-        juce::Path tick;
-        tick.addRoundedRectangle (-1.4f, -face * 0.64f, 2.8f, face * 0.36f, 1.4f);
-        g.setColour (p.ink);
-        g.fillPath (tick, juce::AffineTransform::rotation (a).translated (c.x, c.y));
+        const auto accent = tone (s.findColour (juce::Slider::rotarySliderFillColourId));
+        const auto sk = look::skin();
+        const int pad = (int) kScalePad;   // room around the dial for the scale numbers
+        look::rotary (g, look::palette (sk, dark()), sk, x + pad, y + pad, w - 2 * pad, h - 2 * pad, pos, start, end, s.getMinimum() < 0 && s.getMaximum() > 0, accent,
+                     [&s] (int step) { return scaleText (s, step); });
     }
 
-    // A rounded button on the body; lit = the accent
-    static void pill (juce::Graphics& g, juce::Rectangle<float> r, bool hover, bool down, bool lit, juce::Colour accent)
+    static constexpr float kScalePad = 14.0f;   // room around the dial for the scale numbers
+    // The numbers around the dial: 0 to 10 for a 0-1 knob, otherwise the value at the 0, 5 and 10 marks
+    static juce::String scaleText (juce::Slider& s, int step)
     {
+        if (unitScale (s))
+            return juce::String (step);
+        if (step % 5 != 0)
+            return {};
+        const double v = s.proportionOfLengthToValue (step / 10.0);
+        return juce::String (v, std::abs (v) < 10.0 && std::abs (v - std::round (v)) > 1.0e-6 ? 1 : 0);
+    }
+    static bool unitScale (juce::Slider& s) { return s.getMinimum() == 0.0 && s.getMaximum() == 1.0; }   // 0-1: numbers 0 to 10
+
+    // A rounded button on the body; lit = the accent
+    static void pill (juce::Graphics& g, juce::Rectangle<float> r, bool hover, bool down, bool lit, juce::Colour accentIn)
+    {
+        const auto accent = tone (accentIn);
+        if (const auto sk = look::skin(); sk != look::Skin::soft)   // the device skins: the library's button
+        {
+            const auto lp = look::palette (sk, dark());
+            look::pill (g, lp, sk, r.reduced (1.0f), lp.cardTop, accent, lit, hover, down);
+            return;
+        }
         const auto& p = pal();
         const float radius = juce::jmin (9.0f, r.getHeight() * 0.32f);
         const auto face = down ? r.translated (0.0f, 1.0f) : r;
@@ -442,6 +364,8 @@ public:
         slider.addListener (this);
         slider.addMouseListener (this, false);
         addAndMakeVisible (slider);
+        setPaintingIsUnclipped (true);
+        slider.setPaintingIsUnclipped (true);
     }
 
     void mouseDown (const juce::MouseEvent&) override { ++clickId; }   // cancels a field that was about to open
@@ -460,16 +384,20 @@ public:
 
     juce::Slider slider;
 
+    void setAccent (juce::Colour c) { accent = c; slider.setColour (juce::Slider::rotarySliderFillColourId, c); }
+
     void resized() override
     {
-        const int d = juce::jmin (getWidth(), getHeight() - 44);
-        slider.setBounds ((getWidth() - d) / 2, 0, d, d);
+        const int pad = (int) LookAndFeel::kScalePad;
+        const int d = 86;   // the effects' dial size, whatever the cell: the scale numbers may reach out of it
+        const int side = d + 2 * pad;
+        slider.setBounds ((getWidth() - side) / 2, (getHeight() - 44 - side) / 2, side, side);
     }
 
     void paint (juce::Graphics& g) override
     {
         const auto& p = pal();
-        const float top = (float) slider.getBottom();
+        const float top = (float) slider.getBottom() - LookAndFeel::kScalePad + 6.0f;
         drawSpaced (g, caption.toUpperCase(), { 0.0f, top + 2.0f, (float) getWidth(), 20.0f }, font (12.5f, true), p.inkDim, 2.6f, juce::Justification::centred);
         g.setColour (p.inkDim);
         g.setFont (font (13.0f));
@@ -484,9 +412,9 @@ private:
         entry = std::make_unique<juce::TextEditor>();
         entry->setFont (font (13.0f));
         entry->setJustification (juce::Justification::centred);
-        entry->setColour (juce::TextEditor::outlineColourId, accent);
+        entry->setColour (juce::TextEditor::outlineColourId, soft::tone (accent));
         entry->setText (slider.getTextFromValue (slider.getValue()), false);
-        entry->setBounds (0, slider.getBottom() + 18, getWidth(), 24);
+        entry->setBounds (0, slider.getBottom() - (int) LookAndFeel::kScalePad + 24, getWidth(), 24);
         entry->onReturnKey = [this] { endEntry (true); };
         entry->onEscapeKey = [this] { endEntry (false); };
         entry->onFocusLost = [this] { endEntry (true); };

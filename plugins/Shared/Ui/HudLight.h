@@ -55,6 +55,11 @@ namespace Hud
     // and a dark mark
     inline void dial (Canvas& g, float cxp, float cyp, float r, float angle)
     {
+        if (const auto sk = look::skin(); sk != look::Skin::soft)
+        {
+            look::face (g.graphics(), { cxp, cyp }, r, angle, sk);
+            return;
+        }
         for (int i = 3; i >= 1; --i)
             g.FillCircle (alpha (shade, 0.05f), cxp, cyp + r * 0.1f, r + (float) i * r * 0.04f);
         g.PathCircle (cxp, cyp, r);
@@ -112,7 +117,7 @@ namespace Hud
         if (! label.empty())
         {
             const Rect caption (r.L + 16.0f, r.T + 5.0f, r.R - 16.0f, r.T + 19.0f);
-            drawText (g, font (12.0f, true, dim, Align::Near), label.c_str(), caption);
+            drawText (g, font (12.0f, true, dim, Align::Near), look::captionText (label).c_str(), caption);
         }
     }
 }

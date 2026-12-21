@@ -89,10 +89,10 @@ namespace Hud
     inline void drawKnobLabel (Canvas& g, const Rect& knob, const std::string& name, const Color& ink = text)
     {
         // A translation is often longer than the English name: set it tighter so neighbours do not run into each other
-        const auto shown = tr (name);
+        const auto shown = look::captionText (tr (name));
         const auto f = font (12.0f, true, ink);
         Rect m;
-        const auto tight = shown != name && g.MeasureText (f, shown.c_str(), m) > knob.W();
+        const auto tight = shown != name && ! look::capsSkin (look::skin()) && g.MeasureText (f, shown.c_str(), m) > knob.W();
         spacedRaw (g, f, shown, Rect (knob.L - 20.0f, knob.B + 2.0f, knob.R + 20.0f, knob.B + 18.0f), tight ? 0.0f : 0.25f);
     }
 

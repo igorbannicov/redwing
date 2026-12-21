@@ -66,7 +66,7 @@ void TransientShaperEditor::paint (juce::Graphics& g)
     }
     g.setColour (pal.groove);
     g.drawHorizontalLine ((int) r.getCentreY(), r.getX(), r.getRight());
-    g.setColour (soft::orange);
+    g.setColour (soft::tone (soft::orange));
     g.strokePath (curve, juce::PathStrokeType (2.0f));
     soft::drawSpaced (g, "GAIN", r.withHeight (16.0f), soft::font (12.0f, true), pal.inkDim, 2.4f);
 }

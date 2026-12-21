@@ -12,7 +12,7 @@ Pistas de audio y MIDI, mezclador, piano roll, alojamiento de VST3 y un conjunto
 
 <p align="center">
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
-  <img alt="Version 0.10.1-beta" src="https://img.shields.io/badge/version-0.10.1--beta-blue">
+  <img alt="Version 0.11.0-beta" src="https://img.shields.io/badge/version-0.11.0--beta-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -41,7 +41,7 @@ Pistas de audio y MIDI, mezclador, piano roll, alojamiento de VST3 y un conjunto
 </p>
 
 ## Aspecto
-Cinco aspectos, a elegir en **View → Theme**. **Light** (el predeterminado) y **Dark** son el aspecto suave. Los tres skins cambian los propios controles, no solo los colores: **Vatra** (panel gris de hardware, acento naranja, medidores LED), **Lumen** (panel claro, mandos negros brillantes, teclas que se iluminan) y **Linen** (papel crema, tarjetas blancas, faders de línea fina). Los plugins propios de Redwing siguen el aspecto.
+Siete aspectos, a elegir en **View → Theme**. **Light** (el predeterminado) y **Dark** son el aspecto suave. Los cinco skins cambian los propios controles, no solo los colores: **Vatra** (panel gris de hardware, acento naranja, medidores LED), **Lumen** (panel claro, mandos negros brillantes, teclas que se iluminan), **Linen** (papel crema, tarjetas blancas, faders de línea fina), **Ember** (casi negro con líneas finas naranjas) y **Porcelain** (blanco y tranquilo, con líneas finas oscuras). Los plugins propios de Redwing siguen el aspecto.
 
 <p align="center">
   <img src="docs/manual/img/skin-light.png" alt="Light" width="296">
@@ -49,6 +49,8 @@ Cinco aspectos, a elegir en **View → Theme**. **Light** (el predeterminado) y 
   <img src="docs/manual/img/skin-vatra.png" alt="Vatra" width="296">
   <img src="docs/manual/img/skin-lumen.png" alt="Lumen" width="296">
   <img src="docs/manual/img/skin-linen.png" alt="Linen" width="296">
+  <img src="docs/manual/img/skin-ember.png" alt="Ember" width="296">
+  <img src="docs/manual/img/skin-porcelain.png" alt="Porcelain" width="296">
 </p>
 
 ## Plugins
@@ -73,7 +75,7 @@ Las muestras de Guitar, Bass y Piano y los modelos de amplificador y pantalla no
 Descargue el `.deb` de la página [Releases](../../releases) (compilado y probado en Ubuntu 26.04; el audio pasa por JACK, en PipeWire mediante `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.10.1.beta_amd64.deb
+sudo apt install ./redwing_0.11.0.beta_amd64.deb
 redwing
 ```
 

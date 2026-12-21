@@ -22,8 +22,8 @@ private:
 
     LoFiProcessor& proc;
     soft::LookAndFeel look;
-    soft::Knob vinyl { "Vinyl", soft::amber }, crackle { "Crackle", soft::amber }, wow { "Wow", soft::amber }, warp { "Warp", soft::amber }, tone { "Tone", soft::amber },
-        glitch { "Glitch", soft::pink }, chaos { "Chaos", soft::pink }, mix { "Mix", soft::pink }, level { "Level", soft::teal };
+    soft::Knob vinyl { "Vinyl", soft::pink }, crackle { "Crackle", soft::pink }, wow { "Wow", soft::pink }, warp { "Warp", soft::pink }, tone { "Tone", soft::pink },
+        glitch { "Glitch", soft::pink }, chaos { "Chaos", soft::pink }, mix { "Mix", soft::pink }, level { "Level", soft::pink };
     juce::TextButton typeButtons[decay::numTypes], syncButton { "Sync" }, rerollButton { "Reroll" };
     std::vector<std::unique_ptr<SA>> sliderAttach;
     std::vector<std::unique_ptr<BA>> buttonAttach;

@@ -169,6 +169,9 @@ function(daw_simple folder name code synth)
         VERSION ${PROJECT_VERSION})
     target_sources(${folder} PRIVATE ${folder}/Source/Plugin.cpp)
     target_link_libraries(${folder} PRIVATE ${folder}Core)
+    # Bass, Guitar and Piano share class and function names (db::catalog, db::SamplerEditor...): hidden, so a plugin loaded
+    # into the host after another one does not get the other one's catalog or vtables
+    set_target_properties(${folder} ${folder}Core PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
     daw_bundle(${folder} "${name}")
     add_executable(${folder}Check ${folder}/Check.cpp)
     target_link_libraries(${folder}Check PRIVATE ${folder}Core)

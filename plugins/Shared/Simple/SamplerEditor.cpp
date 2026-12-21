@@ -23,8 +23,10 @@ SamplerEditor::SamplerEditor (SamplerProcessor& p) : AudioProcessorEditor (&p), 
     toneAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "tone", tone.slider);
     levelAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, "level", level.slider);
     level.slider.setTextValueSuffix (" dB");
-    getButton.setColour (juce::TextButton::buttonOnColourId, soft::orange);
-    folderButton.setColour (juce::TextButton::buttonOnColourId, soft::orange);
+    for (auto* k : { &drive, &tone, &level })
+        k->setAccent (spec::accent);
+    getButton.setColour (juce::TextButton::buttonOnColourId, spec::accent);
+    folderButton.setColour (juce::TextButton::buttonOnColourId, spec::accent);
 
     statusLabel.setColour (juce::Label::textColourId, soft::pal().ink);
     statusLabel.setJustificationType (juce::Justification::centredLeft);
@@ -65,10 +67,10 @@ SamplerEditor::~SamplerEditor() { setLookAndFeel (nullptr); }
 void SamplerEditor::paint (juce::Graphics& g)
 {
     soft::paintWindow (g, getWidth(), getHeight(), spec::title, spec::code, spec::accent);
-    soft::screen (g, screenArea, soft::teal);
-    soft::card (g, toneCard, "TONE", soft::orange);
-    soft::card (g, outputCard, "OUTPUT", soft::teal);
-    soft::card (g, infoCard, "LIBRARY", soft::blue);
+    soft::screen (g, screenArea, spec::accent);
+    soft::card (g, toneCard, "TONE", spec::accent);
+    soft::card (g, outputCard, "OUTPUT", spec::accent);
+    soft::card (g, infoCard, "LIBRARY", spec::accent);
 
     // what is loaded
     const auto& pal = soft::pal();

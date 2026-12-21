@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "../../plugins/Shared/Look/Look.h"
 
 namespace daw
 {
@@ -21,15 +22,19 @@ inline juce::Colour cardTop = rgb (0xfffcfdff), cardBottom = rgb (0xffe7ebf3);
 inline juce::Colour ink = rgb (0xff2a3140), inkDim = rgb (0xff687287), groove = rgb (0xffbcc4d3);
 inline juce::Colour screenTop = rgb (0xffdfe5ef), screenBottom = rgb (0xfff2f5fa);
 inline juce::Colour shade = rgb (0xff1b2438);
-enum class Skin { soft, vatra, lumen, linen };   // the whole look: the soft light/dark one, Vatra (grey panel, dark knobs, orange LEDs) Lumen (pale panel, glossy black knobs with pastel caps) or Linen (warm paper, white cards, light knobs with a coloured arc)
+enum class Skin { soft, vatra, lumen, linen, ember, porcelain };   // the whole look: the soft light/dark one, Vatra (grey panel, dark knobs, orange LEDs) Lumen (pale panel, glossy black knobs with pastel caps) Linen (warm paper, white cards, light knobs with a coloured arc) Ember (near-black, matte knobs, thin orange lines) or Porcelain (white and very calm, white knobs, thin dark lines)
 inline Skin skin = Skin::soft;
 inline bool vatra() { return skin == Skin::vatra; }
 inline bool lumen() { return skin == Skin::lumen; }
 inline bool linen() { return skin == Skin::linen; }
+inline bool ember() { return skin == Skin::ember; }
+inline bool porcelain() { return skin == Skin::porcelain; }
+inline bool capsSkin() { return ember() || porcelain(); }   // every caption in spaced capitals
 inline bool hardware() { return skin != Skin::soft; }   // the skins that look like a device: flat strips, scales, light look
-void setDark (bool on);   // the colours of the light or the dark look (Vatra has one palette); the look and feel must apply them again
+void setDark (bool on);   // the colours of the light or the dark look (the device skins have one palette each; Ember is dark); the look and feel must apply them again
 void setSkin (Skin s);    // changes the skin and its palette; the look and feel must apply them again
 const juce::Colour vatraAccent = rgb (0xffc27040), vatraHot = rgb (0xffb8432b);
+const juce::Colour emberAccent = look::emberAccent, porcelainInk = look::porcelainInk;
 const juce::Colour linenAmber = rgb (0xffd4973a), linenGreen = rgb (0xff55a97c);
 const juce::Colour lumenBlue = rgb (0xff5fbdf5), lumenBlueDeep = rgb (0xff2f97e6), lumenGreen = rgb (0xff4fcf8c);
 
@@ -49,6 +54,7 @@ void inset (juce::Graphics& g, juce::Rectangle<float> r, float radius = 6.0f);
 void screen (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour accent);
 void body (juce::Graphics& g, juce::Rectangle<int> r);
 
+juce::String caps (const juce::String&);   // capitals, Cyrillic too (JUCE leaves it to the C locale, which does not know it)
 juce::Font font (float height, bool bold = false);
 juce::Font mono (float height, bool bold = false);
 }

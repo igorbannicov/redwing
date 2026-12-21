@@ -342,7 +342,7 @@ public:
             if (i == selected)
                 Hud::drawPlate (g, cell.GetPadded (-3.0f), false, false, true);
 
-            const auto colour = i == selected ? Hud::text : Hud::dim;
+            const auto colour = i == selected ? Hud::text : SkinUi::plateDim (Hud::dim);
             if (Hud::isWave (labels[(size_t) i]))
                 Hud::drawWave (g, cell.GetPadded (-cellW * 0.25f, -cellH * 0.28f, -cellW * 0.25f, -cellH * 0.28f), labels[(size_t) i], colour);
             else
@@ -905,7 +905,8 @@ private:
         if (ed.dropTarget == this)
             g.FillCircle (Hud::alpha (Hud::accent, 0.25f), cxp, cyp, radius + 3.0f);
 
-        for (int i = 0; i <= 20; ++i)
+        const auto skinned = SkinUi::rotary (g, cxp, cyp, radius, startAngle, endAngle, norm, bipolar, Hud::accent);
+        for (int i = 0; i <= 20 && ! skinned; ++i)
         {
             const auto a = startAngle + (float) i / 20.0f * (endAngle - startAngle);
             const auto major = i % 5 == 0;
@@ -914,11 +915,14 @@ private:
         }
 
         const auto arcRadius = radius - 5.0f;
+        if (! skinned)
+        {
         arc (g, cxp, cyp, arcRadius, startAngle, endAngle);
         g.PathStroke (Paint (Hud::alpha (Hud::dim, 0.14f)), 2.5f);
+        }
 
         const auto from = bipolar ? startAngle + zero * (endAngle - startAngle) : startAngle;
-        if (std::abs (angle - from) > 0.001f)
+        if (! skinned && std::abs (angle - from) > 0.001f)
         {
             arc (g, cxp, cyp, arcRadius, from, angle);
             g.PathStroke (Paint (Hud::alpha (Hud::accent, 0.18f)), 7.0f);
@@ -926,7 +930,8 @@ private:
             g.PathStroke (Paint (Hud::accent), 2.5f);
         }
 
-        Hud::dial (g, cxp, cyp, arcRadius - 5.0f, angle);
+        if (! skinned)
+            Hud::dial (g, cxp, cyp, arcRadius - 5.0f, angle);
 
         // Mod rings and their dots
         auto ringRadius = radius + 3.5f;
@@ -974,6 +979,8 @@ private:
         auto at = [&] (float n) { return from0 + (to0 - from0) * n; };
         const auto pos = at (norm);
 
+        if (SkinUi::fader (g, s, pos, vertical))
+            return;
         Hud::inset (g, vertical ? Rect (s.MW() - 3.0f, s.T, s.MW() + 3.0f, s.B) : Rect (s.L, s.MH() - 3.0f, s.R, s.MH() + 3.0f), 3.0f);
         for (int i = 0; i <= 8; ++i)
         {

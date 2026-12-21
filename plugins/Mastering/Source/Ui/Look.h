@@ -95,6 +95,11 @@ inline void drawBar(juce::Graphics& g, juce::Rectangle<float> r, float fraction,
     Canvas canvas(g);
     Soft::inset(canvas, toRect(r), 3.f);
     fraction = juce::jlimit(0.f, 1.f, fraction);
+    if (const auto sk = look::skin(); sk != look::Skin::soft && sk != look::Skin::linen)   // rows of LEDs
+    {
+        look::ledRow(g, sk, r.reduced(1.f), fraction, 0.f, false, vertical);
+        return;
+    }
     const auto fill = vertical ? r.withTrimmedTop(r.getHeight() * (1.f - fraction)) : r.withWidth(r.getWidth() * fraction);
     if (fraction > 0.f)
         canvas.FillRect(c.c, toRect(fill.reduced(1.f)));
@@ -156,36 +161,19 @@ struct Look : juce::LookAndFeel_V4
 
     void drawToggleButton(juce::Graphics& g, juce::ToggleButton& b, bool, bool) override
     {
-        // a rounded track and a round light thumb (light in the dark theme too)
         const auto area = b.getLocalBounds().toFloat();
         const auto track = juce::Rectangle<float>(34.f, 18.f).withCentre(area.getCentre());
-        const bool on = b.getToggleState();
-        const float opacity = b.isEnabled() ? 1.f : 0.45f;
-        const juce::Colour lit = b.findColour(juce::ToggleButton::tickColourId);
-        if (on)
-        {
-            g.setGradientFill(juce::ColourGradient(lit.brighter(0.1f), track.getX(), track.getY(), lit.darker(0.1f), track.getX(), track.getBottom(), false));
-            g.fillRoundedRectangle(track, 9.f);
-            g.setColour(lit.withAlpha(0.35f));
-            g.drawRoundedRectangle(track.expanded(1.f), 10.f, 1.5f);
-        }
-        else
-        {
-            g.setColour(juce::Colour(DarkMode::apply(juce::Colour(0xffd2d9e6))));
-            g.fillRoundedRectangle(track, 9.f);
-            g.setColour(juce::Colour(DarkMode::apply(juce::Colour(0xffbcc4d4))));
-            g.drawRoundedRectangle(track.reduced(0.5f), 9.f, 1.f);
-        }
-        const float x = on ? track.getRight() - 9.f : track.getX() + 9.f;
-        g.setColour(juce::Colours::black.withAlpha(0.22f * opacity));
-        g.fillEllipse(x - 8.f, track.getCentreY() - 6.5f, 16.f, 16.f);
-        g.setColour(juce::Colour(0xfff6f8fc).withAlpha(opacity));
-        g.fillEllipse(x - 7.f, track.getCentreY() - 7.f, 14.f, 14.f);
+        look::toggle(g, SkinUi::palette(), track, b.getToggleState(), b.findColour(juce::ToggleButton::tickColourId), b.isEnabled() ? 1.f : 0.45f);
     }
 
     // a dial: dotted scale, the arc of the value in the colour of the module, a round light knob with a mark
     void drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider& s) override
     {
+        {
+            const auto sk = look::skin();
+            look::rotary(g, SkinUi::palette(), sk, x, y, w, h, pos, a0, a1, s.getMinimum() < 0 && s.getMaximum() > 0, s.findColour(juce::Slider::rotarySliderFillColourId));
+            return;
+        }
         Canvas c(g);
         const float cx = (float) x + (float) w * 0.5f, cy = (float) y + (float) h * 0.5f;
         const float radius = juce::jmin((float) w, (float) h) * 0.5f - 3.f;
@@ -225,6 +213,11 @@ struct Look : juce::LookAndFeel_V4
         if (style != juce::Slider::LinearHorizontal)
         {
             juce::LookAndFeel_V4::drawLinearSlider(g, x, y, w, h, pos, 0.f, 0.f, style, s);
+            return;
+        }
+        if (const auto sk = look::skin(); sk != look::Skin::soft)
+        {
+            look::linearSlider(g, SkinUi::palette(), sk, x, y, w, h, pos, false, s.findColour(juce::Slider::trackColourId), s.isEnabled());
             return;
         }
         Canvas c(g);

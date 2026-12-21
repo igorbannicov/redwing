@@ -458,7 +458,8 @@ private:
         const auto radius = std::min (s.W(), s.H()) / 2.0f - 2.0f;
         const auto angle = startAngle + norm * (endAngle - startAngle);
 
-        for (int i = 0; i <= 20; ++i)
+        const auto skinned = SkinUi::rotary (g, cxp, cyp, radius, startAngle, endAngle, norm, def.min < 0.0f && def.max > 0.0f, Hud::accent);
+        for (int i = 0; i <= 20 && ! skinned; ++i)
         {
             const auto a = startAngle + (float) i / 20.0f * (endAngle - startAngle);
             const auto major = i % 5 == 0;
@@ -467,12 +468,15 @@ private:
         }
 
         const auto arcRadius = radius - 5.0f;
+        if (! skinned)
+        {
         arc (g, cxp, cyp, arcRadius, startAngle, endAngle);
         g.PathStroke (Paint (Hud::alpha (Hud::dim, 0.14f)), 2.5f);
+        }
 
         const auto bipolar = def.min < 0.0f && def.max > 0.0f;
         const auto from = bipolar ? startAngle + def.toNormalised (0.0f) * (endAngle - startAngle) : startAngle;
-        if (std::abs (angle - from) > 0.001f)
+        if (! skinned && std::abs (angle - from) > 0.001f)
         {
             arc (g, cxp, cyp, arcRadius, from, angle);
             g.PathStroke (Paint (Hud::alpha (Hud::accent, 0.18f)), 7.0f);
@@ -480,7 +484,8 @@ private:
             g.PathStroke (Paint (Hud::accent), 2.5f);
         }
 
-        Hud::dial (g, cxp, cyp, arcRadius - 5.0f, angle);
+        if (! skinned)
+            Hud::dial (g, cxp, cyp, arcRadius - 5.0f, angle);
     }
 
     // Fader: thin cyan guide with ticks, neon bar from the bottom, a unity (0 dB) mark on volume faders, chamfered thumb
@@ -492,6 +497,8 @@ private:
         auto at = [&] (float n) { return from0 + (to0 - from0) * n; };
         const auto pos = at (norm);
 
+        if (SkinUi::fader (g, s, pos, true))
+            return;
         Hud::inset (g, Rect (centre - 3.0f, s.T, centre + 3.0f, s.B), 3.0f);
         for (int i = 0; i <= 8; ++i)
         {

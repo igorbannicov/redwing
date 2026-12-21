@@ -223,9 +223,6 @@ void Editor::layout()
         tab.onClick = [this, i] (const MouseMod&) { showPage (i); };
         at (tab, tabs[i].second, 18, tabWidths[i], 32);
     }
-    auto& aboutButton = make<TextButton> (-1, *this, tr ("ABOUT"));
-    aboutButton.onClick = [this] (const MouseMod&) { showAbout(); };
-    at (aboutButton, 1134, 18, 86, 32);
 
     // KIT: the kit, the selected piece, feel
     kitView = &make<KitView> (0, *this);

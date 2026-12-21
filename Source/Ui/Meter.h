@@ -85,25 +85,13 @@ private:
         }
     }
 
-    // Vatra and Lumen: rows of small LEDs, accent when lit, hot near the top, the held peak as one lit row
+    // Vatra, Lumen and Ember: rows of small LEDs, accent when lit, hot near the top, the held peak as one lit row
     void leds (juce::Graphics& g, juce::Rectangle<float> area) const
     {
         using namespace theme;
         const auto lit = [&] (juce::Rectangle<float> r, float level, float held, bool clipped)
         {
-            constexpr float gap = 2.0f;
-            const int n = juce::jmax (1, (int) ((isVertical ? r.getHeight() : r.getWidth()) / 6.0f));
-            const float pitch = ((isVertical ? r.getHeight() : r.getWidth()) + gap) / (float) n;
-            for (int i = 0; i < n; ++i)
-            {
-                const float u = (float) (i + 1) / (float) n;
-                const bool on = u <= level + 0.5f / (float) n || (held > 0.02f && u > held - 0.5f / (float) n && u <= held + 0.5f / (float) n);
-                const auto seg = isVertical ? juce::Rectangle<float> (r.getX(), r.getBottom() - pitch * (float) (i + 1) + gap, r.getWidth(), pitch - gap)
-                                            : juce::Rectangle<float> (r.getX() + pitch * (float) i, r.getY(), pitch - gap, r.getHeight());
-                g.setColour (! on ? (lumen() ? rgb (0xffc9cacf) : rgb (0xff5a5a58)) : clipped && i == n - 1 ? red
-                             : lumen() ? (u > 0.8f ? amber : rgb (0xff3fb56f)) : u > 0.85f ? vatraHot : vatraAccent);
-                g.fillRoundedRectangle (seg, 1.0f);
-            }
+            look::ledRow (g, (look::Skin) (int) skin, r, level, held, clipped, isVertical);
         };
         if (isVertical)
         {

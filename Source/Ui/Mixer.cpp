@@ -378,7 +378,7 @@ void ChannelStrip::paint (juce::Graphics& g)
     const auto colour = t != nullptr ? t->colour : orange;
     if (hardware())   // no card: the panel itself, a thin line between strips, a small mark in the track's colour (Linen: a soft white card)
     {
-        if (linen())
+        if (linen() || ember() || porcelain())
             raised (g, r, 9.0f);
         else
         {
@@ -404,7 +404,7 @@ void ChannelStrip::paint (juce::Graphics& g)
                 if (std::abs (y - lastY) < 11.0f)   // a short fader keeps only the marks that fit
                     continue;
                 lastY = y;
-                g.setColour (juce::Colours::black.withAlpha (0.35f));
+                g.setColour ((ember() ? juce::Colours::white : juce::Colours::black).withAlpha (ember() ? 0.12f : porcelain() ? 0.2f : 0.35f));
                 g.fillRect (cx - 12.0f, y, 24.0f, 1.0f);
                 g.setColour (inkDim);
                 g.drawText (db > 0 ? "+" + juce::String ((int) db) : juce::String ((int) db),

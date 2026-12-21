@@ -17,12 +17,14 @@ namespace Hud
 {
     inline void drawText (Canvas& g, const TextStyle& t, const char* str, const Rect& r)
     {
-        g.DrawText (t, str, r);
+        g.DrawText (t, t.mFont == hudFontBold ? look::captionText (str).c_str() : str, r);
     }
 
     // Button plate (flat, so its edge stays inside the control): lit = the accent tint
     inline void drawPlate (Canvas& g, const Rect& r, bool highlighted, bool down, bool lit = false, float opacity = 1.0f)
     {
+        if (SkinUi::plate (g, r, highlighted, down, lit))
+            return;
         const auto radius = std::min (9.0f, r.H() * 0.3f);
         if (lit)
         {

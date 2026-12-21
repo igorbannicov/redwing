@@ -241,6 +241,8 @@ class Knob : public CControl
 public:
     explicit Knob (ParamHooks h) : hooks (std::move (h)) {}
 
+    static constexpr float maxDiameter = 88.0f;
+
     Color colour = Hud::orange;
     Color tick = Hud::cyan, ink = Hud::text, valueInk = Hud::cyan;   // scale, texts, the value line (dark ones for a light panel)
     bool soft = true;                                  // dotted scale, round light knob (false: tick marks)
@@ -253,54 +255,56 @@ public:
 
     void Draw (Canvas& g) override
     {
-        const auto b = mTargetRECT;
+        // One knob size in every plugin: a bigger cell only gives it room, the dial stays at most maxDiameter
+        const auto cell = mTargetRECT;
+        const auto side = std::min ({ cell.W(), cell.H(), maxDiameter });
+        const Rect b (cell.MW() - side / 2.0f, cell.MH() - side / 2.0f, cell.MW() + side / 2.0f, cell.MH() + side / 2.0f);
         const auto cxp = b.MW(), cyp = b.MH();
-        const auto compact = std::min (b.W(), b.H()) < 90.0f || ! hooks.valueAt;
-        const auto radius = std::min (b.W(), b.H()) / 2.0f - (compact ? 3.0f : 14.0f);
+        const auto radius = side / 2.0f - 3.0f;
         const auto norm = (float) hooks.norm();
         const auto angle = startAngle + norm * (endAngle - startAngle);
 
-        for (int i = 0; i <= 40; ++i)
+        std::function<juce::String (int)> scaleText;   // the numbers of the soft look
+        if (hooks.valueAt)
+            scaleText = [this] (int step) -> juce::String
+            {
+                if (! hooks.zeroToTen && step % 5 != 0)
+                    return {};
+                const auto v = hooks.zeroToTen ? (double) step : hooks.valueAt (step / 10.0);
+                const auto whole = v == std::round (v);
+                const auto tenths = std::llround (v / 100.0);   // from 1000 on the scale says 1k, 2.5k, 10k
+                return std::abs (v) >= 1000.0 ? cx::fixed (tenths / 10.0, tenths % 10 != 0 ? 1 : 0) + "k"
+                                              : cx::fixed (v, std::abs (v) < 10.0 && ! whole ? 1 : 0);
+            };
+        const auto skinned = soft && SkinUi::rotary (g, cxp, cyp, radius, startAngle, endAngle, norm, hooks.zeroNorm >= 0.0, colour, scaleText);
+        if (! skinned)
         {
-            const auto a = startAngle + (float) i / 40.0f * (endAngle - startAngle);
-            const auto dx = std::sin (a), dy = -std::cos (a);
-            const auto major = i % 4 == 0;
-            const auto r0 = radius - (major ? 3.0f : 1.5f), r1 = radius + 1.0f;
-            if (soft)
-                g.FillCircle (Hud::alpha (tick, major ? 0.55f : 0.28f), cxp + dx * (radius - 0.5f), cyp + dy * (radius - 0.5f), major ? 1.5f : 1.0f);
-            else
+            for (int i = 0; i <= 40; ++i)
+            {
+                const auto a = startAngle + (float) i / 40.0f * (endAngle - startAngle);
+                const auto dx = std::sin (a), dy = -std::cos (a);
+                const auto major = i % 4 == 0;
+                const auto r0 = radius - (major ? 3.0f : 1.5f), r1 = radius + 1.0f;
                 g.DrawLine (Hud::alpha (tick, major ? 0.5f : 0.18f), cxp + dx * r0, cyp + dy * r0, cxp + dx * r1, cyp + dy * r1, nullptr, major ? 1.3f : 1.0f);
-
-            const auto step = i / 4;
-            if (compact || ! major || (! hooks.zeroToTen && step % 5 != 0))
-                continue;
-            const auto v = hooks.zeroToTen ? (double) step : hooks.valueAt (step / 10.0);
-            const auto whole = v == std::round (v);
-            const auto tenths = std::llround (v / 100.0);   // from 1000 on the scale says 1k, 2.5k, 10k
-            const auto text = std::abs (v) >= 1000.0 ? cx::fixed (tenths / 10.0, tenths % 10 != 0 ? 1 : 0) + "k"
-                                                     : cx::fixed (v, std::abs (v) < 10.0 && ! whole ? 1 : 0);
-            const auto lx = cxp + dx * (radius + 10.0f), ly = cyp + dy * (radius + 10.0f);
-            Hud::drawText (g, Hud::font (10.0f, false, Hud::alpha (ink, 0.85f)), text.c_str(), Rect (lx - 14.0f, ly - 5.5f, lx + 14.0f, ly + 5.5f));
+            }
+            const auto arcRadius = radius - 6.0f;
+            arc (g, cxp, cyp, arcRadius, startAngle, endAngle);
+            g.PathStroke (Paint (Hud::alpha (tick, 0.25f)), 1.5f);
+            const auto from = hooks.zeroNorm >= 0.0 ? startAngle + (float) hooks.zeroNorm * (endAngle - startAngle) : startAngle;
+            if (std::abs (angle - from) > 0.001f)
+            {
+                arc (g, cxp, cyp, arcRadius, from, angle);
+                g.PathStroke (Paint (Hud::alpha (colour, 0.18f)), 9.0f);
+                arc (g, cxp, cyp, arcRadius, from, angle);
+                g.PathStroke (Paint (colour), 3.0f);
+            }
         }
 
-        const auto arcRadius = radius - 6.0f;
-        arc (g, cxp, cyp, arcRadius, startAngle, endAngle);
-        g.PathStroke (Paint (Hud::alpha (tick, soft ? 0.12f : 0.25f)), soft ? 2.5f : 1.5f);
-        const auto from = hooks.zeroNorm >= 0.0 ? startAngle + (float) hooks.zeroNorm * (endAngle - startAngle) : startAngle;
-        if (std::abs (angle - from) > 0.001f)
-        {
-            arc (g, cxp, cyp, arcRadius, from, angle);
-            g.PathStroke (Paint (Hud::alpha (colour, soft ? 0.2f : 0.18f)), soft ? 7.0f : 9.0f);
-            arc (g, cxp, cyp, arcRadius, from, angle);
-            g.PathStroke (Paint (colour), soft ? 2.5f : 3.0f);
-        }
-        if (soft)
-            Soft::dial (g, cxp, cyp, arcRadius - 5.0f, angle);
-
+        const auto named = skinned || ! hooks.valueAt ? b : Rect (b.L, b.T + 6.0f, b.R, b.B + 6.0f);   // under the scale numbers
         if (caption)
-            Hud::drawKnobLabel (g, b, caption(), ink);
+            Hud::drawKnobLabel (g, named, caption(), ink);
         else if (! label.empty())
-            Hud::drawKnobLabel (g, b, label, ink);
+            Hud::drawKnobLabel (g, named, label, ink);
         if (valueLine)
             Hud::drawText (g, Hud::font (12.0f, true, valueInk), valueLine().c_str(), Rect (b.L - 12.0f, b.B + 18.0f, b.R + 12.0f, b.B + 34.0f));
         if (dragging)
@@ -391,6 +395,12 @@ public:
         const auto top = b.T + 8.0f, bottom = b.B - 8.0f;   // the thumb's travel
         auto yFor = [&] (double n) { return bottom - (bottom - top) * (float) n; };
 
+        if (SkinUi::fader (g, b, yFor (hooks.norm()), true))
+        {
+            if (dragging)
+                FxDraw::drawBubble (g, hooks.text (hooks.norm()), cxp, yFor (hooks.norm()) - 10.0f);
+            return;
+        }
         Soft::inset (g, Rect (cxp - 3.0f, b.T, cxp + 3.0f, b.B), 3.0f);
         for (int i = 0; i <= 6; ++i)
         {

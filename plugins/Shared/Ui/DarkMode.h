@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cmath>
 #include <map>
+#include "../Look/Look.h"
 
 // The dark look inside the host. The host sets the environment variable DAW_DARK to 1 in its own process while its dark
 // theme is on; plug-ins loaded there see it (the same process, so the same environment), anywhere else it is not set
@@ -15,7 +16,7 @@ namespace DarkMode
     {
         std::atomic<bool> on { false };
         std::atomic<int> generation { 0 };   // counts switches
-        std::atomic<int> skin { 0 };         // 0 soft, 1 vatra, 2 lumen, 3 linen: the host's DAW_SKIN
+        std::atomic<int> skin { 0 };         // look::Skin as a number: the host's DAW_SKIN
         std::atomic<juce::uint32> checked { 0 };
     };
 
@@ -30,8 +31,7 @@ namespace DarkMode
             return;
         s.checked = now;
         const bool v = juce::SystemStats::getEnvironmentVariable ("DAW_DARK", {}) == "1";
-        const auto name = juce::SystemStats::getEnvironmentVariable ("DAW_SKIN", {});
-        const int k = name == "vatra" ? 1 : name == "lumen" ? 2 : name == "linen" ? 3 : 0;
+        const int k = (int) look::fromName (juce::SystemStats::getEnvironmentVariable ("DAW_SKIN", {}));
         if (v != s.on.load() || k != s.skin.load())
         {
             s.on = v;
@@ -66,8 +66,10 @@ namespace DarkMode
         static const Ramp ramps[] {
             {},
             { 0xff1a1a1a, 0xff4a4a48, 0xff7e7e7c, 0xffa0a09e, 0xffb8b8b6, 0xffcbcbc9, 0xff000000, 0xffc27040 },   // Vatra
-            { 0xff2b2d31, 0xff85878d, 0xffc5c7cc, 0xffe5e6e9, 0xfff1f1f2, 0xfffbfbfc, 0xff202428, 0 },             // Lumen
-            { 0xff4a4846, 0xff9a9690, 0xffd3cec5, 0xffdcd7cd, 0xffe6e1d8, 0xfff3f1ee, 0xff504632, 0 } };           // Linen
+            { 0xff2b2d31, 0xff85878d, 0xffc5c7cc, 0xffe5e6e9, 0xfff1f1f2, 0xfffbfbfc, 0xff202428, 0xff2f97e6 },             // Lumen
+            { 0xff4a4846, 0xff9a9690, 0xffd3cec5, 0xffdcd7cd, 0xffe6e1d8, 0xfff3f1ee, 0xff504632, 0xffd4973a },             // Linen
+            { 0xffb9b9b9, 0xff6c6c6c, 0xff2c2c2c, 0xff141414, 0xff171717, 0xff1e1e1e, 0xff000000, 0xffe2601f },   // Ember
+            { 0xff3a3b3e, 0xff9a9ca1, 0xffd3d5da, 0xffdfe1e5, 0xffe4e6ea, 0xfff6f6f7, 0xff505a6e, 0xff3a3b3e } };          // Porcelain
         const auto& r = ramps[k];
         if (c.getRed() == 0x1b && c.getGreen() == 0x24 && c.getBlue() == 0x38)   // the shadow colour
             return juce::Colour (r.shade).withAlpha (c.getAlpha());

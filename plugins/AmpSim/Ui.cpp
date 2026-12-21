@@ -42,5 +42,5 @@ void buildUi (FxUi& ui)
                                                  { AmpSimFx::highMid, "HIGH MID" }, { AmpSimFx::treble, "HIGH" },
                                                  { AmpSimFx::presence, "PRESENCE" }, { AmpSimFx::output, "OUTPUT" } };
     for (auto& [param, name] : knobs)
-        ui.knob (param, name, area.removeFromLeft (width).withSizeKeepingCentre (130, 130), 0.0);
+        ui.knob (param, name, area.removeFromLeft (width).withSizeKeepingCentre (88, 88), 0.0);
 }

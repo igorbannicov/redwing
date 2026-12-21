@@ -12,7 +12,7 @@ Piste audio și MIDI, mixer, piano roll, găzduire VST3 și un set de plugin-uri
 
 <p align="center">
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
-  <img alt="Version 0.10.1-beta" src="https://img.shields.io/badge/version-0.10.1--beta-blue">
+  <img alt="Version 0.11.0-beta" src="https://img.shields.io/badge/version-0.11.0--beta-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -41,7 +41,7 @@ Piste audio și MIDI, mixer, piano roll, găzduire VST3 și un set de plugin-uri
 </p>
 
 ## Aspect
-Cinci aspecte, alese din **View → Theme**. **Light** (implicit) și **Dark** sunt aspectul blând. Cele trei skin-uri schimbă înseși controalele, nu doar culorile: **Vatra** (panou gri de hardware, accent portocaliu, indicatoare LED), **Lumen** (panou deschis, butoane negre lucioase, clape care se aprind) și **Linen** (hârtie crem, carduri albe, faderi foarte subțiri). Plugin-urile proprii Redwing urmează aspectul.
+Șapte aspecte, alese din **View → Theme**. **Light** (implicit) și **Dark** sunt aspectul blând. Cele cinci skin-uri schimbă înseși controalele, nu doar culorile: **Vatra** (panou gri de hardware, accent portocaliu, indicatoare LED), **Lumen** (panou deschis, butoane negre lucioase, clape care se aprind), **Linen** (hârtie crem, carduri albe, faderi foarte subțiri), **Ember** (aproape negru, linii subțiri portocalii) și **Porcelain** (alb și calm, linii subțiri închise). Plugin-urile proprii Redwing urmează aspectul.
 
 <p align="center">
   <img src="docs/manual/img/skin-light.png" alt="Light" width="296">
@@ -49,6 +49,8 @@ Cinci aspecte, alese din **View → Theme**. **Light** (implicit) și **Dark** s
   <img src="docs/manual/img/skin-vatra.png" alt="Vatra" width="296">
   <img src="docs/manual/img/skin-lumen.png" alt="Lumen" width="296">
   <img src="docs/manual/img/skin-linen.png" alt="Linen" width="296">
+  <img src="docs/manual/img/skin-ember.png" alt="Ember" width="296">
+  <img src="docs/manual/img/skin-porcelain.png" alt="Porcelain" width="296">
 </p>
 
 ## Plugin-uri
@@ -73,7 +75,7 @@ Sample-urile Guitar, Bass și Piano și modelele de amplificator și boxă nu su
 Descărcați `.deb` de pe pagina [Releases](../../releases) (construit și testat pe Ubuntu 26.04; sunetul trece prin JACK, pe PipeWire prin `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.10.1.beta_amd64.deb
+sudo apt install ./redwing_0.11.0.beta_amd64.deb
 redwing
 ```
 
