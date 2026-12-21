@@ -36,8 +36,8 @@
 - **Светлая и тёмная темы**, стандартные сочетания клавиш Reaper (все переназначаются), сессии — обычные папки.
 
 <p align="center">
-  <img src="docs/manual/img/takes.png" alt="Дубли (takes)" width="445">
-  <img src="docs/manual/img/chords.png" alt="Распознавание аккордов" width="445">
+  <img src="docs/manual/img/takes.png" alt="Дубли (takes), Light" width="445">
+  <img src="docs/manual/img/takes-dark.png" alt="Дубли (takes), Dark" width="445">
 </p>
 
 ## Вид

@@ -36,8 +36,8 @@ Pistes audio et MIDI, console de mixage, piano roll, hébergement VST3 et un ens
 - **Thèmes clair et sombre**, les raccourcis par défaut de Reaper (tous reconfigurables), des sessions qui sont de simples dossiers.
 
 <p align="center">
-  <img src="docs/manual/img/takes.png" alt="Prises (takes)" width="445">
-  <img src="docs/manual/img/chords.png" alt="Détection d'accords" width="445">
+  <img src="docs/manual/img/takes.png" alt="Prises (takes), Light" width="445">
+  <img src="docs/manual/img/takes-dark.png" alt="Prises (takes), Dark" width="445">
 </p>
 
 ## Apparence

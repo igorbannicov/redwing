@@ -36,8 +36,8 @@ Audio and MIDI tracks, a mixer, a piano roll, VST3 hosting, and a set of plugins
 - **Light and dark themes**, Reaper's default shortcuts (all rebindable), sessions that are plain folders.
 
 <p align="center">
-  <img src="docs/manual/img/takes.png" alt="Take lanes" width="445">
-  <img src="docs/manual/img/chords.png" alt="Chord detection" width="445">
+  <img src="docs/manual/img/takes.png" alt="Take lanes, Light" width="445">
+  <img src="docs/manual/img/takes-dark.png" alt="Take lanes, Dark" width="445">
 </p>
 
 ## Look
