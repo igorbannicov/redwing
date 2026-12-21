@@ -41,7 +41,7 @@ Piste audio și MIDI, mixer, piano roll, găzduire VST3 și un set de plugin-uri
 </p>
 
 ## Aspect
-Cinci aspecte, alese din **View → Theme**. **Light** (implicit) și **Dark** sunt aspectul blând. Cele trei skin-uri schimbă înseși controalele, nu doar culorile: **Vatra** (panou gri de hardware, accent portocaliu, indicatoare LED), **Lumen** (panou deschis, butoane negre lucioase, clape care se aprind) și **Linen** (hârtie crem, carduri albe, faderi foarte subțiri). Plugin-urile proprii Redwing urmează aspectul.
+Șapte aspecte, alese din **View → Theme**. **Light** (implicit) și **Dark** sunt aspectul blând. Cele cinci skin-uri schimbă înseși controalele, nu doar culorile: **Vatra** (panou gri de hardware, accent portocaliu, indicatoare LED), **Lumen** (panou deschis, butoane negre lucioase, clape care se aprind), **Linen** (hârtie crem, carduri albe, faderi foarte subțiri), **Ember** (aproape negru, linii subțiri portocalii) și **Porcelain** (alb și calm, linii subțiri închise). Plugin-urile proprii Redwing urmează aspectul.
 
 <p align="center">
   <img src="docs/manual/img/skin-light.png" alt="Light" width="296">
@@ -49,6 +49,8 @@ Cinci aspecte, alese din **View → Theme**. **Light** (implicit) și **Dark** s
   <img src="docs/manual/img/skin-vatra.png" alt="Vatra" width="296">
   <img src="docs/manual/img/skin-lumen.png" alt="Lumen" width="296">
   <img src="docs/manual/img/skin-linen.png" alt="Linen" width="296">
+  <img src="docs/manual/img/skin-ember.png" alt="Ember" width="296">
+  <img src="docs/manual/img/skin-porcelain.png" alt="Porcelain" width="296">
 </p>
 
 ## Plugin-uri

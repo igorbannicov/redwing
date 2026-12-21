@@ -41,7 +41,7 @@ Audio and MIDI tracks, a mixer, a piano roll, VST3 hosting, and a set of plugins
 </p>
 
 ## Look
-Five looks, chosen in **View → Theme**. **Light** (the default) and **Dark** are the soft look. The three skins change the controls themselves, not only the colours: **Vatra** (grey hardware panel, orange accent, LED meters), **Lumen** (pale panel, glossy black knobs, glowing keys) and **Linen** (cream paper, white cards, hairline faders). Redwing's own plugins follow the look.
+Seven looks, chosen in **View → Theme**. **Light** (the default) and **Dark** are the soft look. The five skins change the controls themselves, not only the colours: **Vatra** (grey hardware panel, orange accent, LED meters), **Lumen** (pale panel, glossy black knobs, glowing keys), **Linen** (cream paper, white cards, hairline faders), **Ember** (near-black with thin orange lines) and **Porcelain** (white and calm with thin dark lines). Redwing's own plugins follow the look.
 
 <p align="center">
   <img src="docs/manual/img/skin-light.png" alt="Light" width="296">
@@ -49,6 +49,8 @@ Five looks, chosen in **View → Theme**. **Light** (the default) and **Dark** a
   <img src="docs/manual/img/skin-vatra.png" alt="Vatra" width="296">
   <img src="docs/manual/img/skin-lumen.png" alt="Lumen" width="296">
   <img src="docs/manual/img/skin-linen.png" alt="Linen" width="296">
+  <img src="docs/manual/img/skin-ember.png" alt="Ember" width="296">
+  <img src="docs/manual/img/skin-porcelain.png" alt="Porcelain" width="296">
 </p>
 
 ## Plugins
