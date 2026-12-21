@@ -1,7 +1,7 @@
 ---
 title: Redwing
 subtitle: Ein Mehrspur-Aufnahmestudio mit eigenen Effekten und Instrumenten: Audio, MIDI und VST3-Plugins in einem ruhigen, aufgeräumten Fenster.
-version: 0.10.0-beta
+version: 0.10.1-beta
 accent: #9a1713
 cover: img/main.png
 kind: Benutzerhandbuch
@@ -418,6 +418,7 @@ Skripte und KI-Assistenten können Redwing über eine lokale API steuern. Schalt
 # Aussehen und Optionen
 
 - **Theme** steht im Menü View und unter Options → General: **Light** (der Standard, ein sanftes Thema), **Dark** oder **Follow the system theme**, das mit der Hell/Dunkel-Einstellung des Desktops umschaltet, solange Redwing läuft (unter GNOME und Ubuntu: Einstellungen → Erscheinungsbild → Stil).
+- **Skins** ändern nicht nur die Farben, sondern die Bedienelemente selbst: **View → Theme → Vatra** (graues Hardware-Panel, dunkelgraue Regler und Tasten, ein orangefarbener Akzent, LED-Pegelanzeigen), **Lumen** (helles Panel, glänzende schwarze Regler mit Pastellkappe, kleine schwarze Fader-Kappe, leuchtende Tasten) und **Linen** (cremefarbenes Papier, weiße Karten, helle Regler mit dünnem bernsteinfarbenem Bogen, haarfeine Fader, pillenförmige Tasten, dünne Linien-Pegelanzeigen). Skins haben ihr eigenes helles Aussehen, Dark gilt für sie nicht; Light, Dark oder das Systemthema bringen das sanfte Aussehen zurück. In einem Skin zeigt der Mixer eine dB-Skala neben dem Fader, die Beschriftung **PAN** und Spurnamen in Großbuchstaben, und die virtuelle MIDI-Tastatur füllt die ganze Fensterbreite. Auch die eigenen Plugins von Redwing folgen dem Skin. Die Wahl bleibt zwischen den Starts erhalten.
 - Die **Werkzeugleiste** lässt sich kürzen: Sie wählen, welche Schaltflächen erscheinen.
 - **Snap to grid** steht im Menü View; halten Sie <kbd>Alt</kbd> beim Ziehen, um es für eine Bewegung zu umgehen. Die Liste **grid** in der Transportleiste legt die Schrittweite der Zeitleiste fest: **1/2**, **1/4**, **1/8**, **1/16**, **1/32** oder **1/64** einer ganzen Note, oder **Auto**, das dem Zoom folgt. Die feinen Linien erscheinen, wenn Sie weit genug hineinzoomen. Die Piano Roll hat eine eigene Liste **grid** mit denselben Schritten.
 - **Shortcuts**: die Reaper-Standardwerte, alle frei belegbar unter **Options → Shortcuts**. Sie können eine Taste setzen, eine zweite hinzufügen, eine entfernen, bei einem Befehl zum Standard zurückkehren oder alle zurücksetzen.
