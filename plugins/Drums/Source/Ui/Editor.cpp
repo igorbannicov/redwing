@@ -160,14 +160,14 @@ Editor::Editor (DrumsPlugin& p) : juce::AudioProcessorEditor (p), plug (p), core
     addAndMakeVisible (content);
     content.setSize (baseWidth, baseHeight);
     content.setWantsKeyboardFocus (true);   // keys reach a plugin window only through the component that has the focus
-    setSize (baseWidth, baseHeight + (int) Hud::headerBand);
+    setSize (baseWidth, Hud::windowHeight (baseHeight));
     layout();
 
     // The window takes any size at the base proportions; the contents scale to it
-    setSize (baseWidth, baseHeight + (int) Hud::headerBand);
+    setSize (baseWidth, Hud::windowHeight (baseHeight));
     setResizable (true, false);
     setResizeLimits (744, 502, 3720, 2508);
-    getConstrainer()->setFixedAspectRatio ((double) baseWidth / (double) (baseHeight + Hud::headerBand));
+    getConstrainer()->setFixedAspectRatio ((double) baseWidth / (double) Hud::windowHeight (baseHeight));
     startTimerHz (30);
 }
 
@@ -178,15 +178,12 @@ Editor::~Editor()
 
 void Editor::resized()
 {
-    const auto s = (float) getWidth() / (float) baseWidth;
-    content.setTransform (juce::AffineTransform::scale (s).translated (0.0f, Hud::headerBand * s));
+    Hud::scaleContent (content, getWidth(), baseWidth);
 }
 
 void Editor::paint (juce::Graphics& g)
 {
-    const auto s = (float) getWidth() / (float) baseWidth;
-    g.addTransform (juce::AffineTransform::scale (s));
-    Hud::paintHeaderBand (g, (float) baseWidth, "DRUMS");
+    Hud::paintScaledBand (g, getWidth(), baseWidth, "DRUMS");
 }
 
 void Editor::timerCallback()
@@ -208,7 +205,7 @@ void Editor::showWindowSizeMenu (float x, float y)
                         [safe = juce::Component::SafePointer<juce::Component> (this), this] (int result)
                         {
                             if (safe != nullptr && result > 0)
-                                setSize ((int) std::lround (baseWidth * result / 100.0f), (int) std::lround ((baseHeight + Hud::headerBand) * result / 100.0f));
+                                setSize ((int) std::lround (baseWidth * result / 100.0f), (int) std::lround (Hud::windowHeight (baseHeight) * result / 100.0f));
                         });
 }
 

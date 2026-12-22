@@ -25,10 +25,10 @@ Editor::Editor (SynthPlugin& p)
     layout();
 
     // The window takes any size at the base proportions (70-300 %); the contents scale to it
-    setSize (baseWidth, baseHeight + (int) Hud::headerBand);
+    setSize (baseWidth, Hud::windowHeight (baseHeight));
     setResizable (true, true);
     setResizeLimits (868, 642, 3720, 2748);
-    getConstrainer()->setFixedAspectRatio ((double) baseWidth / (double) (baseHeight + Hud::headerBand));
+    getConstrainer()->setFixedAspectRatio ((double) baseWidth / (double) Hud::windowHeight (baseHeight));
     startTimerHz (30);
 }
 
@@ -40,15 +40,12 @@ Editor::~Editor()
 
 void Editor::resized()
 {
-    const auto s = (float) getWidth() / (float) baseWidth;
-    content.setTransform (juce::AffineTransform::scale (s).translated (0.0f, Hud::headerBand * s));
+    Hud::scaleContent (content, getWidth(), baseWidth);
 }
 
 void Editor::paint (juce::Graphics& g)
 {
-    const auto s = (float) getWidth() / (float) baseWidth;
-    g.addTransform (juce::AffineTransform::scale (s));
-    Hud::paintHeaderBand (g, (float) baseWidth, "SYNTH");
+    Hud::paintScaledBand (g, getWidth(), baseWidth, "SYNTH");
 }
 
 bool Editor::browserOpen() const { return browser != nullptr && ! browser->IsHidden(); }

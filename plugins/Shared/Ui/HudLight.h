@@ -78,6 +78,19 @@ namespace Hud
         look::header (g, p, { 22.0f, 0.0f, width - 44.0f, headerBand }, mark().image, title, {});
     }
 
+    // A window of a base size with the band on top (Synth, Drums): its height, the contents scaled to the width and moved below the band
+    inline int windowHeight (int baseHeight) { return baseHeight + (int) headerBand; }
+    inline void scaleContent (juce::Component& content, int width, int baseWidth)
+    {
+        const auto s = (float) width / (float) baseWidth;
+        content.setTransform (juce::AffineTransform::scale (s).translated (0.0f, headerBand * s));
+    }
+    inline void paintScaledBand (juce::Graphics& g, int width, int baseWidth, const char* title)
+    {
+        g.addTransform (juce::AffineTransform::scale ((float) width / (float) baseWidth));
+        paintHeaderBand (g, (float) baseWidth, title);
+    }
+
     // Section card: raised, with a small caption at the top
     inline void drawFrame (Canvas& g, const Rect& r, const Color&, const std::string& label = {})
     {
