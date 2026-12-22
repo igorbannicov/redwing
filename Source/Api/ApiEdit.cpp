@@ -991,6 +991,16 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
+    api.add ("clip.splitTransients", "Cuts audio clips where sounds begin (drum hits, plucks). params: clips (default the selection), threshold (0..1: how strong a beginning must be, relative to the strongest one; default 0.25). The time selection, if any, limits the cuts.",
+             [self] (const juce::var& p)
+    {
+        if (self->useClips (p).empty())
+            throw ApiError ("No clips given or selected");
+        self->waitForMedia();
+        self->app.splitAtTransients (juce::jlimit (0.0, 1.0, Api::num (p, "threshold", 0.25)));
+        return Api::ok();
+    });
+
     api.add ("clip.detectTempo", "Finds the tempo of an audio clip (apply it with project.set bpm). params: clip. Returns bpm, confidence and the first beats (timeline seconds)",
              [self] (const juce::var& p)
     {

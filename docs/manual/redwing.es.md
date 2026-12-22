@@ -182,6 +182,8 @@ Soltar un clip debajo de la última pista lo pone en una pista nueva.
 | Deshacer / rehacer | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> |
 | Normalizar | <kbd>Shift</kbd>+<kbd>N</kbd> |
 
+**Split at transients** (clic derecho en un clip de audio) corta los clips de audio elegidos justo antes de cada inicio de sonido: golpes de batería, notas punteadas. Solo cuentan los inicios claros (una cuarta parte del más fuerte) y ninguno a menos de 50 ms del anterior. Con una selección de tiempo solo se corta esa parte. Un solo paso de deshacer. Útil para mover un golpe suelto o para separar un loop de batería en golpes individuales.
+
 ## Selección de tiempo y repetición
 
 Arrastre sobre la regla para hacer una **selección de tiempo**; un clic en la regla la borra. Dividir, auto stretch y los cambios de tempo actúan entonces solo sobre esa parte. El botón **Repeat** (<kbd>R</kbd>) activa y desactiva la repetición: reproduce la selección de tiempo una y otra vez, sigue la selección cuando la cambia o la borra, y sin selección repite todo el proyecto.

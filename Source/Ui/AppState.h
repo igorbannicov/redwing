@@ -80,6 +80,7 @@ public:
     Clip* importAudio (const juce::File& file, Track& track, double atTime);
     Track* importMidiFile (const juce::File& file, double atTime);
     void splitAt (double time);
+    void splitAtTransients (double threshold = 0.25);   // cuts the selected audio clips (or the part under a time selection) where sounds begin; one undo step
     void deleteSelected();
     void duplicateSelected();
     void copySelected();
@@ -202,6 +203,7 @@ public:
     void saveSessionsRoot();
 
 private:
+    bool splitOne (const juce::Uuid& clip, double time, juce::Uuid& created);   // cuts one clip in two; the new right half is returned
     void timerCallback() override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void structureChanged() override { dirty = true; }

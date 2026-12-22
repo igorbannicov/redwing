@@ -925,3 +925,7 @@ countries: de at ch
 "Strength" = "Stärke"
 "Swing" = "Swing"
 "Where the second note of each pair of grid steps sits: 50 % straight, 67 % a triplet feel" = "Wo die zweite Note jedes Rasterschritt-Paares liegt: 50 % gerade, 67 % Triolengefühl"
+"Split at transients" = "An Transienten schneiden"
+"No clear beginnings of sounds found" = "Keine deutlichen Klangeinsätze gefunden"
+"Split at transients: " = "An Transienten geschnitten: "
+" cuts (Ctrl+Z undoes it)" = " Schnitte (Strg+Z macht es rückgängig)"

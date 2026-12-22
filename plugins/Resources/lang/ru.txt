@@ -995,3 +995,7 @@ countries: ru md
 "Strength" = "Сила"
 "Swing" = "Свинг"
 "Where the second note of each pair of grid steps sits: 50 % straight, 67 % a triplet feel" = "Где стоит вторая нота каждой пары шагов сетки: 50 % ровно, 67 % ощущение триоли"
+"Split at transients" = "Разрезать по ударам"
+"No clear beginnings of sounds found" = "Чётких начал звука не найдено"
+"Split at transients: " = "Разрез по ударам: "
+" cuts (Ctrl+Z undoes it)" = " разрезов (Ctrl+Z отменяет)"

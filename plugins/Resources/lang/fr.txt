@@ -925,3 +925,7 @@ countries: fr be ch ca
 "Strength" = "Force"
 "Swing" = "Swing"
 "Where the second note of each pair of grid steps sits: 50 % straight, 67 % a triplet feel" = "Où se place la seconde note de chaque paire de pas : 50 % droit, 67 % feeling de triolet"
+"Split at transients" = "Couper aux transitoires"
+"No clear beginnings of sounds found" = "Aucun début de son net trouvé"
+"Split at transients: " = "Coupe aux transitoires : "
+" cuts (Ctrl+Z undoes it)" = " coupes (Ctrl+Z annule)"

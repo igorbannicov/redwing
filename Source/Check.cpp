@@ -1940,6 +1940,39 @@ int runChecks (const juce::File& logFile)
             call ("midi.transpose", Obj().set ("clip", midi["id"]).set ("semitones", 12));
             rep.check ((int) call ("midi.notes.get", Obj().set ("clip", midi["id"]))[0]["note"] == 72, "api: midi.transpose");
 
+            // cutting at transients: four drum hits, half a second apart
+            {
+                const auto hitsFile = dir.getChildFile ("hits.wav");
+                hitsFile.deleteFile();
+                auto writer = makeWavWriter (hitsFile, 44100.0, 1);
+                juce::AudioBuffer<float> hb (1, 44100 * 3);
+                hb.clear();
+                juce::Random noise (3);
+                for (int k = 1; k <= 4; ++k)
+                    for (int i = 0; i < 1300; ++i)
+                        hb.setSample (0, (int) (0.5 * k * 44100.0) + i, 0.8f * (noise.nextFloat() * 2.0f - 1.0f) * std::exp (-(float) i / 260.0f));
+                writer->writeFromAudioSampleBuffer (hb, 0, hb.getNumSamples());
+                writer.reset();
+                call ("track.add", Obj().set ("name", "Hits"));
+                const auto hitsClip = call ("clip.importAudio", Obj().set ("file", hitsFile.getFullPathName()).set ("track", "Hits"));
+                call ("clip.splitTransients", Obj().set ("clips", juce::Array<juce::var> { hitsClip["id"] }));
+                const Track* hitsTrack = nullptr;
+                for (auto& t : state.project.tracks)
+                    if (t->name == "Hits")
+                        hitsTrack = t.get();
+                std::vector<double> starts;
+                if (hitsTrack != nullptr)
+                    for (auto& c : hitsTrack->clips)
+                        starts.push_back (c.start);
+                std::sort (starts.begin(), starts.end());
+                bool atHits = starts.size() == 5;
+                for (int k = 1; atHits && k <= 4; ++k)
+                    atHits = std::abs (starts[(size_t) k] - 0.5 * k) < 0.02;
+                rep.check (atHits, "api: clip.splitTransients cuts a clip before each drum hit (" + juce::String ((int) starts.size()) + " pieces)");
+                call ("edit.undo");
+                rep.check (hitsTrack != nullptr && hitsTrack->clips.size() == 1, "api: undo joins the pieces again");
+            }
+
             const double qs = 0.5 * state.project.secondsPerBeat();   // the grid: an eighth of a beat pair, 0.5 beat
             const auto qTrack = call ("track.add", Obj().set ("name", "Quant").set ("type", "midi"))["id"];
             auto quantised = [&] (double strength, double swing)

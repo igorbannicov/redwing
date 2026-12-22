@@ -2372,6 +2372,7 @@ void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipI
     menu.addItem (45, TRANS ("Add a chord here..."));
     menu.addSeparator();
     menu.addItem (1, TRANS ("Split at playhead"));
+    menu.addItem (46, TRANS ("Split at transients"));
     menu.addItem (30, TRANS ("Glue clips"));
     menu.addItem (31, TRANS ("Heal splits"));
     menu.addItem (2, TRANS ("Duplicate"));
@@ -2423,6 +2424,7 @@ void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipI
                 }
                 break;
             case 37: app.autoStretchSelected(); break;
+            case 46: app.splitAtTransients(); break;
             case 34: app.addStretchMarker (snapped (time, false)); break;
             case 35:
                 if (auto* c = app.project.findClip (clipId); c != nullptr && marker >= 0 && marker < (int) c->stretch.size())

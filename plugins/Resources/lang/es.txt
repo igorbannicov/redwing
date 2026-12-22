@@ -925,3 +925,7 @@ countries: es mx ar
 "Strength" = "Fuerza"
 "Swing" = "Swing"
 "Where the second note of each pair of grid steps sits: 50 % straight, 67 % a triplet feel" = "Dónde queda la segunda nota de cada par de pasos: 50 % recto, 67 % sensación de tresillo"
+"Split at transients" = "Cortar en los transitorios"
+"No clear beginnings of sounds found" = "No se encontraron inicios de sonido claros"
+"Split at transients: " = "Corte en transitorios: "
+" cuts (Ctrl+Z undoes it)" = " cortes (Ctrl+Z lo deshace)"

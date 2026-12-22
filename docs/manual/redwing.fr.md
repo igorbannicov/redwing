@@ -182,6 +182,8 @@ Déposer un clip sous la dernière piste le met sur une nouvelle piste.
 | Annuler / rétablir | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> |
 | Normaliser | <kbd>Shift</kbd>+<kbd>N</kbd> |
 
+**Split at transients** (clic droit sur un clip audio) coupe les clips audio choisis juste avant chaque début de son : coups de batterie, notes pincées. Seuls les débuts nets comptent (un quart du plus fort), et aucun à moins de 50 ms d'un autre. Avec une sélection de temps, seule cette partie est coupée. Une seule étape d'annulation. Pratique pour déplacer un coup isolé ou pour transformer une boucle de batterie en coups séparés.
+
 ## Sélection de temps et répétition
 
 Faites glisser sur la règle pour créer une **sélection de temps** ; un clic sur la règle l'efface. Le découpage, l'auto stretch et les changements de tempo ne s'appliquent alors qu'à cette partie. Le bouton **Repeat** (<kbd>R</kbd>) active et désactive la répétition : elle joue la sélection de temps en boucle, suit la sélection quand vous la changez ou l'effacez, et sans sélection répète tout le projet.

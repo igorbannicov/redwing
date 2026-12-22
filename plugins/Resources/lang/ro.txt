@@ -977,3 +977,7 @@ countries: ro md
 "Strength" = "Forță"
 "Swing" = "Swing"
 "Where the second note of each pair of grid steps sits: 50 % straight, 67 % a triplet feel" = "Unde stă a doua notă din fiecare pereche de pași: 50 % drept, 67 % aer de triolet"
+"Split at transients" = "Taie la tranzienți"
+"No clear beginnings of sounds found" = "Nu s-au găsit începuturi clare de sunet"
+"Split at transients: " = "Tăiere la tranzienți: "
+" cuts (Ctrl+Z undoes it)" = " tăieturi (Ctrl+Z anulează)"

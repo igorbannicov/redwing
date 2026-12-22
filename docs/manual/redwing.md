@@ -176,6 +176,8 @@ Dropping a clip below the last track puts it on a new track.
 | Undo / redo | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> |
 | Normalize | <kbd>Shift</kbd>+<kbd>N</kbd> |
 
+**Split at transients** (right-click an audio clip) cuts the selected audio clips just before each beginning of a sound: drum hits, plucked notes. Only clear beginnings count (a quarter of the strongest one), and none closer than 50 ms. With a time selection, only that part is cut. One undo step. Handy for moving a single hit, or for turning a drum loop into separate hits.
+
 ## Time selection and repeat
 
 Drag on the ruler to make a **time selection**; a click on the ruler clears it. Split, auto stretch and tempo changes then work on that part only. The **Repeat** button (<kbd>R</kbd>) turns repeat on and off: it plays the time selection over and over, follows the selection when you change or clear it, and with no selection repeats the whole project.

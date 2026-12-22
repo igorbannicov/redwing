@@ -182,6 +182,8 @@ Dacă lăsați un clip sub ultima pistă, ajunge pe o pistă nouă.
 | Anulare / refacere | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> |
 | Normalizare | <kbd>Shift</kbd>+<kbd>N</kbd> |
 
+**Split at transients** (clic dreapta pe un clip audio) taie clipurile audio alese chiar înaintea fiecărui început de sunet: lovituri de tobe, note ciupite. Contează doar începuturile clare (un sfert din cel mai puternic) și niciunul la mai puțin de 50 ms de altul. Cu o selecție de timp se taie doar acea parte. Un singur pas de anulare. Util pentru a muta o lovitură sau pentru a desface un loop de tobe în lovituri separate.
+
 ## Selecția de timp și repetarea
 
 Trageți pe riglă pentru a face o **selecție de timp**; un clic pe riglă o șterge. Tăierea, auto stretch și schimbările de tempo acționează atunci doar asupra acelei părți. Butonul **Repeat** (<kbd>R</kbd>) pornește și oprește repetarea: redă selecția de timp iar și iar, urmărește selecția când o schimbați sau o ștergeți, iar fără selecție repetă tot proiectul.

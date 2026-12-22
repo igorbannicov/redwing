@@ -567,6 +567,70 @@ Track* AppState::importMidiFile (const juce::File& file, double atTime)
 
 // ---------------------------------------------------------------- editing
 
+bool AppState::splitOne (const juce::Uuid& id, double time, juce::Uuid& created)
+{
+    Track* owner = nullptr;
+    auto* c = project.findClip (id, &owner);
+    if (c == nullptr || time <= c->start + 0.01 || time >= c->end() - 0.01)
+        return false;
+
+    if (c->type == Clip::Type::midi)
+        c->bakeLoop();   // the repeats become notes, so that both halves keep what they play
+    Clip right = *c;
+    right.id = juce::Uuid();
+    const double d = time - c->start;
+    right.start = time;
+    right.length = c->length - d;
+    right.fadeIn = 0.003;
+    if (c->type == Clip::Type::audio)
+    {
+        Clip rest = *c;
+        rest.trimStart (d);   // what is left of the clip after the cut: its own offset and markers
+        right.offset = rest.offset;
+        right.stretch = std::move (rest.stretch);
+        for (auto& tk : right.takes)   // the other takes are cut at the same place
+            if (tk.stretch.empty())
+                tk.offset += d;
+        std::erase_if (c->stretch, [d] (auto& m) { return m.pos >= d; });
+    }
+    else
+    {
+        right.notes.clear();
+        right.cc.clear();
+        right.offset += d;   // for the chords
+        std::vector<CcEvent> leftCc;
+        for (auto e : c->cc)
+            if (e.time >= d)
+            {
+                e.time -= d;
+                right.cc.push_back (e);
+            }
+            else
+                leftCc.push_back (e);
+        c->cc = std::move (leftCc);
+        std::vector<Note> left;
+        for (auto n : c->notes)
+        {
+            if (n.start >= d)
+            {
+                n.start -= d;
+                right.notes.push_back (n);
+            }
+            else
+            {
+                n.length = juce::jmin (n.length, d - n.start);
+                left.push_back (n);
+            }
+        }
+        c->notes = std::move (left);
+    }
+    c->length = d;
+    c->fadeOut = 0.003;
+    created = right.id;
+    owner->clips.push_back (std::move (right));
+    return true;
+}
+
 void AppState::splitAt (double time)
 {
     std::vector<juce::Uuid> ids = selectedClips;
@@ -580,66 +644,12 @@ void AppState::splitAt (double time)
     std::vector<juce::Uuid> created;
     for (auto& id : ids)
     {
-        Track* owner = nullptr;
-        auto* c = project.findClip (id, &owner);
-        if (c == nullptr || time <= c->start + 0.01 || time >= c->end() - 0.01)
-            continue;
-
-        if (c->type == Clip::Type::midi)
-            c->bakeLoop();   // the repeats become notes, so that both halves keep what they play
-        Clip right = *c;
-        right.id = juce::Uuid();
-        const double d = time - c->start;
-        right.start = time;
-        right.length = c->length - d;
-        right.fadeIn = 0.003;
-        if (c->type == Clip::Type::audio)
+        juce::Uuid right;
+        if (splitOne (id, time, right))
         {
-            Clip rest = *c;
-            rest.trimStart (d);   // what is left of the clip after the cut: its own offset and markers
-            right.offset = rest.offset;
-            right.stretch = std::move (rest.stretch);
-            for (auto& tk : right.takes)   // the other takes are cut at the same place
-                if (tk.stretch.empty())
-                    tk.offset += d;
-            std::erase_if (c->stretch, [d] (auto& m) { return m.pos >= d; });
+            created.push_back (right);
+            any = true;
         }
-        else
-        {
-            right.notes.clear();
-            right.cc.clear();
-            right.offset += d;   // for the chords
-            std::vector<CcEvent> leftCc;
-            for (auto e : c->cc)
-                if (e.time >= d)
-                {
-                    e.time -= d;
-                    right.cc.push_back (e);
-                }
-                else
-                    leftCc.push_back (e);
-            c->cc = std::move (leftCc);
-            std::vector<Note> left;
-            for (auto n : c->notes)
-            {
-                if (n.start >= d)
-                {
-                    n.start -= d;
-                    right.notes.push_back (n);
-                }
-                else
-                {
-                    n.length = juce::jmin (n.length, d - n.start);
-                    left.push_back (n);
-                }
-            }
-            c->notes = std::move (left);
-        }
-        c->length = d;
-        c->fadeOut = 0.003;
-        created.push_back (right.id);
-        owner->clips.push_back (std::move (right));
-        any = true;
     }
     if (any)
     {
@@ -2385,6 +2395,72 @@ void AppState::smartTempo()
         if (notify)
             notify (r == 1 ? TRANS ("Project tempo set") : TRANS ("Tempo map made from the clip"));
     }), true);
+}
+
+void AppState::splitAtTransients (double threshold)
+{
+    struct Cut { juce::Uuid id; std::vector<double> times; };
+    std::vector<Cut> cuts;
+    const bool partial = hasTimeSelection();   // only the selected part of the clips
+    bool anyAudio = false, loading = false;
+    for (auto& id : selectedClips)
+        if (auto* c = project.findClip (id); c != nullptr && c->type == Clip::Type::audio)
+        {
+            anyAudio = true;
+            auto m = media.get (c->file);
+            if (! m->ready)
+            {
+                loading = true;
+                continue;
+            }
+            const double from = partial ? juce::jmax (0.0, selStart - c->start) : 0.0, to = partial ? juce::jmin (c->length, selEnd - c->start) : c->length;
+            if (to - from < 0.1)
+                continue;
+            Cut cut { id, {} };
+            double last = -1.0;
+            for (auto& o : detectOnsets (m->data, m->rate, c->sourceAt (from), c->sourceAt (to)))   // the clip as it plays now: its markers count
+            {
+                const double pos = c->posAt (o.time) - 0.003;   // a hair before the attack, so that the click of the sound stays whole
+                if (o.strength >= (float) threshold && pos > from + 0.02 && pos < to - 0.02 && pos - last >= 0.05)
+                {
+                    cut.times.push_back (c->start + pos);
+                    last = pos;
+                }
+            }
+            if (! cut.times.empty())
+                cuts.push_back (std::move (cut));
+        }
+    if (! anyAudio || loading)
+    {
+        if (notify)
+            notify (loading ? TRANS ("The audio is still loading") : TRANS ("Select an audio clip first"));
+        return;
+    }
+    if (cuts.empty())
+    {
+        if (notify)
+            notify (TRANS ("No clear beginnings of sounds found"));
+        return;
+    }
+
+    project.checkpoint();
+    int pieces = 0;
+    std::vector<juce::Uuid> made;
+    for (auto& cut : cuts)
+        for (auto it = cut.times.rbegin(); it != cut.times.rend(); ++it)   // from the end: the clip we cut keeps its id
+        {
+            juce::Uuid right;
+            if (splitOne (cut.id, *it, right))
+            {
+                made.push_back (right);
+                ++pieces;
+            }
+        }
+    selectedClips.insert (selectedClips.end(), made.begin(), made.end());
+    project.sendClips();
+    selectionChanged.sendChangeMessage();
+    if (notify)
+        notify (TRANS ("Split at transients: ") + juce::String (pieces) + TRANS (" cuts (Ctrl+Z undoes it)"));
 }
 
 void AppState::autoStretchSelected()

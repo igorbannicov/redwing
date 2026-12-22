@@ -182,6 +182,8 @@ Wenn Sie einen Clip unter der letzten Spur ablegen, landet er auf einer neuen Sp
 | Rückgängig / wiederholen | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> |
 | Normalisieren | <kbd>Shift</kbd>+<kbd>N</kbd> |
 
+**Split at transients** (Rechtsklick auf einen Audioclip) schneidet die gewählten Audioclips kurz vor jedem Klangbeginn: Schlagzeugschläge, gezupfte Noten. Es zählen nur deutliche Einsätze (ein Viertel des stärksten) und keine näher als 50 ms beieinander. Mit einer Zeitauswahl wird nur dieser Teil geschnitten. Ein Schritt zum Rückgängigmachen. Praktisch, um einen einzelnen Schlag zu verschieben oder einen Drumloop in einzelne Schläge zu zerlegen.
+
 ## Zeitauswahl und Wiederholen
 
 Ziehen Sie auf dem Lineal, um eine **Zeitauswahl** zu erzeugen; ein Klick auf das Lineal hebt sie auf. Teilen, Auto stretch und Tempoänderungen wirken dann nur auf diesen Teil. Die Schaltfläche **Repeat** (<kbd>R</kbd>) schaltet die Wiederholung ein und aus: Sie spielt die Zeitauswahl immer wieder, folgt der Auswahl, wenn Sie sie ändern oder aufheben, und wiederholt ohne Auswahl das ganze Projekt.
