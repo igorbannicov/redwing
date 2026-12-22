@@ -90,11 +90,45 @@ namespace DarkMode
         return juce::Colour (to[i]).interpolatedWith (juce::Colour (to[i + 1]), t).withAlpha (c.getAlpha());
     }
 
+    inline juce::Colour apply0 (juce::Colour c);
+    inline juce::Colour grey (juce::Colour c, bool dark);
+
     inline juce::Colour apply (juce::Colour c)
     {
         refresh();
-        if (const auto k = state().skin.load(); k != 0)
+        const auto k = state().skin.load();
+        if (k != 0 && k != (int) look::Skin::classic)
             return applySkin (c, k);
+        static const auto soft = look::palette (look::Skin::soft, false);
+        static const look::Palette targets[] { look::palette (look::Skin::soft, true), look::palette (look::Skin::classic, false), look::palette (look::Skin::classic, true) };
+        // A colour the soft light palette holds goes to the same field of the palette in use (the dark soft one, or the classic one),
+        // so every plugin shows one look
+        const auto& to = k != 0 ? targets[active() ? 2 : 1] : targets[0];
+        if (k != 0 || active())
+        {
+            const auto same = [&] (juce::Colour a) { return a.getARGB() == (c.withAlpha (a.getAlpha())).getARGB(); };
+            const std::pair<juce::Colour, juce::Colour> fields[] {
+                { soft.frameTop, to.frameTop }, { soft.frameBottom, to.frameBottom }, { soft.bodyTop, to.bodyTop }, { soft.bodyBottom, to.bodyBottom },
+                { soft.cardTop, to.cardTop }, { soft.cardBottom, to.cardBottom }, { soft.ink, to.ink }, { soft.inkDim, to.inkDim }, { soft.groove, to.groove },
+                { soft.screenTop, to.screenTop }, { soft.screenBottom, to.screenBottom }, { soft.screenEdge, to.screenEdge } };
+            for (const auto& [from, target] : fields)
+                if (same (from))
+                    return target.withAlpha (c.getAlpha());
+        }
+        return k != 0 ? apply0 (c) : grey (apply0 (c), active());
+    }
+
+    // The soft look is grey only: a saturated colour becomes the one ink grey, a neutral stays as the palette has it
+    inline juce::Colour grey (juce::Colour c, bool dark)
+    {
+        const auto hi = std::max ({ c.getFloatRed(), c.getFloatGreen(), c.getFloatBlue() }), lo = std::min ({ c.getFloatRed(), c.getFloatGreen(), c.getFloatBlue() });
+        if (hi - lo > 0.12f)
+            return look::monoInk (dark).withAlpha (c.getAlpha());
+        return c;
+    }
+
+    inline juce::Colour apply0 (juce::Colour c)
+    {
         if (! active())
             return c;
 

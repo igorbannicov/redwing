@@ -7,13 +7,15 @@
 // Before including it: Hud::accent and the plugin's Embedded namespace (for the Redwing mark).
 namespace Hud
 {
-    const Color frameTop   = rgb (0xffe4e9f2), frameBottom = rgb (0xffcdd5e3);
+    // The colours come from the one palette (look::palette); the dark look maps them in DarkMode
+    inline const auto lightPal = look::palette (look::Skin::soft, false);
+    const Color frameTop   = rgb (lightPal.frameTop.getARGB()), frameBottom = rgb (lightPal.frameBottom.getARGB());
 
-    const Color cardTop    = rgb (0xfffcfdff), cardBottom  = rgb (0xffe7ebf3);
+    const Color cardTop    = rgb (lightPal.cardTop.getARGB()), cardBottom  = rgb (lightPal.cardBottom.getARGB());
 
-    const Color screenTop  = rgb (0xffdfe5ef), screenBottom = rgb (0xfff2f5fa);
+    const Color screenTop  = rgb (lightPal.screenTop.getARGB()), screenBottom = rgb (lightPal.screenBottom.getARGB());
 
-    const Color groove     = rgb (0xffbcc4d3), edge = rgb (0xffc2cadb), shade = rgb (0xff1b2438);
+    const Color groove     = rgb (lightPal.groove.getARGB()), edge = rgb (lightPal.screenEdge.getARGB()), shade = rgb (0xff1b2438);
 
     inline void fillGradient (Canvas& g, const Rect& r, float, const Color& top, const Color& bottom)
     {
@@ -34,51 +36,17 @@ namespace Hud
     }
 
     // A card standing on the body
-    inline void raised (Canvas& g, const Rect& r, float, float opacity = 1.0f)
+    inline void raised (Canvas& g, const Rect& r, float radius, float opacity = 1.0f)
     {
-        shadow (g, r, 0.0f, 7.0f, 0.18f * opacity, 3.0f);
-        g.FillRect (mulAlpha (white, 0.9f * opacity), r.GetTranslated (-1.5f, -1.5f));
-        fillGradient (g, r, 0.0f, mulAlpha (cardTop, opacity), mulAlpha (cardBottom, opacity));
-        g.DrawRect (mulAlpha (white, 0.9f * opacity), r.GetPadded (-0.5f), nullptr, 1.0f);
+        look::raised (g.graphics(), look::palette (look::skin(), DarkMode::active()), r.juce(), radius, opacity);
     }
 
     // A light recess: the displays draw into it
-    inline void inset (Canvas& g, const Rect& r, float, bool lit = false, float opacity = 1.0f)
+    inline void inset (Canvas& g, const Rect& r, float radius, bool lit = false, float opacity = 1.0f)
     {
-        g.FillRect (mulAlpha (edge, opacity), r);
-        fillGradient (g, r.GetPadded (-1.0f), 0.0f, mulAlpha (screenTop, opacity), mulAlpha (screenBottom, opacity));
+        look::inset (g.graphics(), look::palette (look::skin(), DarkMode::active()), r.juce(), radius);
         if (lit)
             g.DrawRect (mulAlpha (accent, opacity), r.GetPadded (-0.5f), nullptr, 1.0f);
-    }
-
-    // The face of a knob (radius r) turned to `angle` (clockwise from 12 o'clock): a raised disc with a dished top
-    // and a dark mark
-    inline void dial (Canvas& g, float cxp, float cyp, float r, float angle)
-    {
-        if (const auto sk = look::skin(); sk != look::Skin::soft)
-        {
-            look::face (g.graphics(), { cxp, cyp }, r, angle, sk);
-            return;
-        }
-        for (int i = 3; i >= 1; --i)
-            g.FillCircle (alpha (shade, 0.05f), cxp, cyp + r * 0.1f, r + (float) i * r * 0.04f);
-        g.PathCircle (cxp, cyp, r);
-        g.PathFill (Paint::CreateRadialGradient (cxp - r * 0.3f, cyp - r * 0.4f, r * 1.7f, { { white, 0.0f }, { rgb (0xffd5dce8), 1.0f } }));
-        g.DrawCircle (alpha (white, 0.95f), cxp, cyp, r - 0.5f, nullptr, 1.0f);
-        const auto big = r >= 18.0f;
-        if (big)
-        {
-            g.PathCircle (cxp, cyp, r * 0.74f);
-            g.PathFill (Paint::CreateLinearGradient (cxp, cyp - r * 0.74f, cxp, cyp + r * 0.74f, { { rgb (0xffdce2ed), 0.0f }, { rgb (0xfff8fafd), 1.0f } }));
-            g.DrawCircle (alpha (rgb (0xff9aa4b8), 0.35f), cxp, cyp, r * 0.74f, nullptr, 1.0f);
-        }
-        const auto dx = std::sin (angle), dy = -std::cos (angle);
-        StrokeOptions round;
-        round.mCapOption = Cap::Round;
-        g.PathClear();
-        g.PathMoveTo (cxp + dx * r * (big ? 0.3f : 0.4f), cyp + dy * r * (big ? 0.3f : 0.4f));
-        g.PathLineTo (cxp + dx * r * (big ? 0.62f : 0.78f), cyp + dy * r * (big ? 0.62f : 0.78f));
-        g.PathStroke (Paint (text), std::max (2.2f, r * 0.09f), round);
     }
 
     // The window: a light body, no grid
@@ -88,7 +56,6 @@ namespace Hud
         g.PathFill (Paint::CreateLinearGradient (b.MW(), b.T, b.MW(), b.B, { { frameTop, 0.0f }, { frameBottom, 1.0f } }));
     }
 
-    // The name; a line under it fading out
     // The Redwing mark for the current look (a ring on the light one, a plate on the dark one)
     inline const Bitmap& mark()
     {
@@ -101,13 +68,27 @@ namespace Hud
         return DarkMode::active() ? plate : light;
     }
 
-    inline void drawHeader (Canvas& g, const Rect& area, const char* title)
+    // The top band of a window, the same as in every other plugin: 36 high, the mark and the name
+    constexpr float headerBand = 36.0f;
+    inline void paintHeaderBand (juce::Graphics& g, float width, const char* title)
     {
-        drawText (g, font (area.H() * 0.62f, true, text, Align::Near), title, area);
+        const auto p = look::palette (look::skin(), DarkMode::active());
+        g.setGradientFill (juce::ColourGradient (p.frameTop, 0.0f, 0.0f, p.frameBottom, 0.0f, headerBand, false));
+        g.fillRect (0.0f, 0.0f, width, headerBand);
+        look::header (g, p, { 22.0f, 0.0f, width - 44.0f, headerBand }, mark().image, title, {});
+    }
 
-        const auto y = area.B + 3.0f;
-        g.PathRect (Rect (area.L, y, area.R, y + 1.0f));
-        g.PathFill (Paint::CreateLinearGradient (area.L, y, area.R, y, { { accent, 0.0f }, { alpha (accent, 0.0f), 1.0f } }));
+    // A window of a base size with the band on top (Synth, Drums): its height, the contents scaled to the width and moved below the band
+    inline int windowHeight (int baseHeight) { return baseHeight + (int) headerBand; }
+    inline void scaleContent (juce::Component& content, int width, int baseWidth)
+    {
+        const auto s = (float) width / (float) baseWidth;
+        content.setTransform (juce::AffineTransform::scale (s).translated (0.0f, headerBand * s));
+    }
+    inline void paintScaledBand (juce::Graphics& g, int width, int baseWidth, const char* title)
+    {
+        g.addTransform (juce::AffineTransform::scale ((float) width / (float) baseWidth));
+        paintHeaderBand (g, (float) baseWidth, title);
     }
 
     // Section card: raised, with a small caption at the top

@@ -125,6 +125,7 @@ private:
     SoftLookAndFeel laf;
     void setThemeMode (theme::Mode);   // saved; with Mode::system the look follows the desktop while Redwing runs
     void setSkin (theme::Skin);   // saved
+    void setClassic (bool dark);   // the old Light or Dark look, saved
     void applyDark (bool on, bool force = false);
     void timerCallback() override;     // follows the desktop's theme
     // "Trouble Spot": the piece is what played while the key was held

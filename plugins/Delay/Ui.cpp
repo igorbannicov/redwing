@@ -39,7 +39,7 @@ void buildUi (FxUi& ui)
 {
     auto* plug = &ui.plug;
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "DELAY", "DL-01");
+    ui.header (area.removeFromTop (18), "DELAY", "DL-01");
     area.removeFromTop (16);
 
     // TIME, FEEDBACK, TONE and MIX in a row; under each its name and value

@@ -16,13 +16,14 @@ inline bool dark = false;
 enum class Mode { light, dark, system };
 inline Mode mode = Mode::light;   // what the user chose; with system the look follows the desktop (systemPrefersDark)
 bool systemPrefersDark();         // the desktop's choice of the dark look: GNOME's colour scheme on Linux, else JUCE's guess
-inline juce::Colour frameTop = rgb (0xffe4e9f2), frameBottom = rgb (0xffcdd5e3);
-inline juce::Colour bodyTop = rgb (0xfff2f5fa), bodyBottom = rgb (0xffdbe1ec);
-inline juce::Colour cardTop = rgb (0xfffcfdff), cardBottom = rgb (0xffe7ebf3);
-inline juce::Colour ink = rgb (0xff2a3140), inkDim = rgb (0xff687287), groove = rgb (0xffbcc4d3);
-inline juce::Colour screenTop = rgb (0xffdfe5ef), screenBottom = rgb (0xfff2f5fa);
-inline juce::Colour shade = rgb (0xff1b2438);
-enum class Skin { soft, vatra, lumen, linen, ember, porcelain };   // the whole look: the soft light/dark one, Vatra (grey panel, dark knobs, orange LEDs) Lumen (pale panel, glossy black knobs with pastel caps) Linen (warm paper, white cards, light knobs with a coloured arc) Ember (near-black, matte knobs, thin orange lines) or Porcelain (white and very calm, white knobs, thin dark lines)
+inline const auto startPalette = look::palette (look::Skin::soft, false);   // the one palette; setDark fills these in again
+inline juce::Colour frameTop = startPalette.frameTop, frameBottom = startPalette.frameBottom;
+inline juce::Colour bodyTop = startPalette.bodyTop, bodyBottom = startPalette.bodyBottom;
+inline juce::Colour cardTop = startPalette.cardTop, cardBottom = startPalette.cardBottom;
+inline juce::Colour ink = startPalette.ink, inkDim = startPalette.inkDim, groove = startPalette.groove;
+inline juce::Colour screenTop = startPalette.screenTop, screenBottom = startPalette.screenBottom;
+inline juce::Colour shade = startPalette.shade;
+enum class Skin { soft, vatra, lumen, linen, ember, porcelain, classic };   // the whole look: the soft light/dark one, Vatra (grey panel, dark knobs, orange LEDs) Lumen (pale panel, glossy black knobs with pastel caps) Linen (warm paper, white cards, light knobs with a coloured arc) Ember (near-black, matte knobs, thin orange lines) or Porcelain (white and very calm, white knobs, thin dark lines)
 inline Skin skin = Skin::soft;
 inline bool vatra() { return skin == Skin::vatra; }
 inline bool lumen() { return skin == Skin::lumen; }
@@ -30,7 +31,8 @@ inline bool linen() { return skin == Skin::linen; }
 inline bool ember() { return skin == Skin::ember; }
 inline bool porcelain() { return skin == Skin::porcelain; }
 inline bool capsSkin() { return ember() || porcelain(); }   // every caption in spaced capitals
-inline bool hardware() { return skin != Skin::soft; }   // the skins that look like a device: flat strips, scales, light look
+inline bool classic() { return skin == Skin::classic; }   // the old Light and Dark: bluish greys, a colour per module
+inline bool hardware() { return skin != Skin::soft && skin != Skin::classic; }   // the skins that look like a device: flat strips, scales, light look
 void setDark (bool on);   // the colours of the light or the dark look (the device skins have one palette each; Ember is dark); the look and feel must apply them again
 void setSkin (Skin s);    // changes the skin and its palette; the look and feel must apply them again
 const juce::Colour vatraAccent = rgb (0xffc27040), vatraHot = rgb (0xffb8432b);
@@ -38,8 +40,14 @@ const juce::Colour emberAccent = look::emberAccent, porcelainInk = look::porcela
 const juce::Colour linenAmber = rgb (0xffd4973a), linenGreen = rgb (0xff55a97c);
 const juce::Colour lumenBlue = rgb (0xff5fbdf5), lumenBlueDeep = rgb (0xff2f97e6), lumenGreen = rgb (0xff4fcf8c);
 
-const juce::Colour orange = rgb (0xffff7a2e), amber = rgb (0xffffb020), green = rgb (0xff5fcf6a), blue = rgb (0xff3d9bff);
-const juce::Colour violet = rgb (0xffa35cff), teal = rgb (0xff19c6b7), pink = rgb (0xffff5c8a), red = rgb (0xffe5484d);
+// The named colours: the soft look is grey only, so there they all become the one ink grey (setDark fills them in)
+inline juce::Colour orange = rgb (0xffff7a2e), amber = rgb (0xffffb020), green = rgb (0xff5fcf6a), blue = rgb (0xff3d9bff);
+inline juce::Colour violet = rgb (0xffa35cff), teal = rgb (0xff19c6b7), pink = rgb (0xffff5c8a), red = rgb (0xffe5484d);
+// A colour of the soft look turned grey (the other skins keep theirs): track colours, markers, selections
+inline juce::Colour grey (juce::Colour c)
+{
+    return skin == Skin::soft ? look::monoInk (dark).withAlpha (c.getAlpha()) : c;
+}
 
 // A soft shadow: stacked translucent rounded rectangles, each a bit larger than the last
 void shadow (juce::Graphics& g, juce::Rectangle<float> r, float radius, float size, float strength, float dy);
@@ -206,13 +214,27 @@ private:
     {
         const auto r = getLocalBounds().toFloat().withSizeKeepingCentre (11.0f, 11.0f);
         const bool on = getToggleState();
-        auto c = on ? juce::Colour (0xffdc143c) : theme::hardware() ? juce::Colour (0xff454544) : juce::Colour (0xff4a0d16);
+        auto c = on ? theme::grey (juce::Colour (0xffdc143c)) : theme::hardware() ? juce::Colour (0xff454544) : theme::skin == theme::Skin::soft ? theme::inkDim : juce::Colour (0xff4a0d16);
         if (highlighted || down)
             c = c.brighter (0.15f);
         if (on)
         {
             g.setColour (c.withAlpha (0.35f));
             g.fillEllipse (r.expanded (2.0f));
+        }
+        if (theme::skin == theme::Skin::soft)   // armed: a solid dot with a halo; not armed: an empty ring
+        {
+            if (on)
+            {
+                g.setColour (theme::ink);
+                g.fillEllipse (r);
+            }
+            else
+            {
+                g.setColour (theme::inkDim);
+                g.drawEllipse (r.reduced (1.0f), 1.5f);
+            }
+            return;
         }
         g.setColour (c);
         g.fillEllipse (r);

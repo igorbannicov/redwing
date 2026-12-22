@@ -6,7 +6,7 @@ std::unique_ptr<Effect> createEffect() { return std::make_unique<DeEsserFx>(); }
 void buildUi (FxUi& ui)
 {
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "DE-ESSER", "DS-01");
+    ui.header (area.removeFromTop (18), "DE-ESSER", "DS-01");
     area.removeFromTop (16);
     knobRow (ui, area.removeFromTop (150), { { DeEsserFx::freq, "FREQ" }, { DeEsserFx::threshold, "THRESH" }, { DeEsserFx::range, "RANGE" } });
     area.removeFromTop (12);

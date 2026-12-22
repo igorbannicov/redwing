@@ -315,7 +315,7 @@ void ChannelStrip::refresh()
         return;
     nameLabel.setText (t->name, juce::dontSendNotification);
     fader.setValue (t->volumeDb, juce::dontSendNotification);
-    fader.setColour (juce::Slider::trackColourId, t->colour);
+    fader.setColour (juce::Slider::trackColourId, grey (t->colour));
     dbLabel.setText (t->volumeDb <= -59.9f ? "-inf" : juce::String (t->volumeDb, 1) + TRANS (" dB"), juce::dontSendNotification);
     pan.setValue (t->pan, juce::dontSendNotification);
     rec.setToggleState (t->armed, juce::dontSendNotification);
@@ -331,7 +331,7 @@ void ChannelStrip::refresh()
         outBtn.setButtonText (TRANS ("Master"));
     sendBtn.setButtonText (t->sends.empty() ? TRANS ("Sends") : TRANS ("Sends (") + juce::String ((int) t->sends.size()) + ")");
 
-    rebuildSlots (t->plugins, t->colour);
+    rebuildSlots (t->plugins, grey (t->colour));
 }
 
 void ChannelStrip::refreshSlotStates()
@@ -375,7 +375,7 @@ void ChannelStrip::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat().reduced (3.0f, 2.0f);
     const auto* t = track();
-    const auto colour = t != nullptr ? t->colour : orange;
+    const auto colour = t != nullptr ? grey (t->colour) : orange;
     if (hardware())   // no card: the panel itself, a thin line between strips, a small mark in the track's colour (Linen: a soft white card)
     {
         if (linen() || ember() || porcelain())

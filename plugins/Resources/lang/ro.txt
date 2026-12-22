@@ -868,6 +868,8 @@ countries: ro md
 "Theme" = "Temă"
 "Light" = "Luminoasă"
 "Dark" = "Întunecată"
+"Classic light" = "Clasică luminoasă"
+"Classic dark" = "Clasică întunecată"
 "Follow the system theme" = "Ca în sistem"
 "Sessions" = "Sesiuni"
 "Backup at most every (minutes)" = "Copie de siguranță cel mult la fiecare (minute)"

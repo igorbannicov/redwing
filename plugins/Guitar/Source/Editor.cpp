@@ -47,7 +47,7 @@ GuitarEditor::GuitarEditor (GuitarProcessor& p) : AudioProcessorEditor (&p), pro
     };
 
     setWantsKeyboardFocus (true);   // keys reach a plugin window only through the component that has the focus
-    setSize (760, 540);
+    setSize (760, 500);
     startTimerHz (4);
     timerCallback();
 }
@@ -67,15 +67,15 @@ void GuitarEditor::paint (juce::Graphics& g)
 
 void GuitarEditor::resized()
 {
-    guitarBox.setBounds (22, 92, 200, 40);
-    artBox.setBounds (232, 92, 250, 40);
-    getButton.setBounds (492, 92, 130, 40);
-    folderButton.setBounds (632, 92, getWidth() - 22 - 632, 40);
+    guitarBox.setBounds (22, 52, 200, 40);
+    artBox.setBounds (232, 52, 250, 40);
+    getButton.setBounds (492, 52, 130, 40);
+    folderButton.setBounds (632, 52, getWidth() - 22 - 632, 40);
 
-    screenArea = { 22.0f, 148.0f, (float) getWidth() - 44.0f, 50.0f };
+    screenArea = { 22.0f, 108.0f, (float) getWidth() - 44.0f, 50.0f };
     statusLabel.setBounds (screenArea.reduced (18.0f, 4.0f).toNearestInt());
 
-    const float top = 214.0f, h = 270.0f;
+    const float top = 174.0f, h = 270.0f;
     playingCard = { 22.0f, top, 240.0f, h };
     ampCard = { 276.0f, top, 318.0f, h };
     outputCard = { 608.0f, top, (float) getWidth() - 630.0f, h };

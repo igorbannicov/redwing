@@ -8,7 +8,7 @@ void buildUi (FxUi& ui)
 {
     auto& fx = static_cast<AmpSimFx&> (ui.fx);
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "AMP SIM", "NAM CORE");
+    ui.header (area.removeFromTop (18), "AMP SIM", "NAM CORE");
     area.removeFromTop (16);
 
     // On top the signal graph, the power switch on its right

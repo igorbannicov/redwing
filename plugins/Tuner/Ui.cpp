@@ -25,7 +25,7 @@ void buildUi (FxUi& ui)
 {
     auto& fx = static_cast<TunerFx&> (ui.fx);
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "TUNER", "TN-440");
+    ui.header (area.removeFromTop (18), "TUNER", "TN-440");
     area.removeFromTop (16);
 
     // Chromatic or Guitar, under it the guitar tuning; at the bottom the switch (on: silent)

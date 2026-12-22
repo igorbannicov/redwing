@@ -11,7 +11,7 @@ void buildUi (FxUi& ui)
     auto area = ui.bounds().reduced (24, 18);
     const char* titles[] { "HIGH PASS", "LOW PASS", "BAND PASS" };
     const char* codes[] { "HP-01", "LP-01", "BP-01" };
-    ui.header (area.removeFromTop (34), titles[FILTER_TYPE], codes[FILTER_TYPE]);
+    ui.header (area.removeFromTop (18), titles[FILTER_TYPE], codes[FILTER_TYPE]);
     area.removeFromTop (16);
 
     // FREQ and RESONANCE (and SLOPE of the high and low pass) in a row, under each its name and value

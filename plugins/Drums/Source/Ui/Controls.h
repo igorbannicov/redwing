@@ -215,7 +215,7 @@ public:
     {
         Hud::drawPlate (g, mRECT.GetPadded (-0.5f), mMouseIsOver && enabled, pressed, shownLit);
         const auto size = mRECT.H() < 26.0f ? 13.0f : 15.0f;
-        Hud::drawText (g, Hud::font (size, false, Hud::mulAlpha (Hud::text, enabled ? 1.0f : 0.55f)), text.c_str(),
+        Hud::drawText (g, Hud::font (size, false, Hud::mulAlpha (shownLit ? SkinUi::onLit (Hud::text) : Hud::text, enabled ? 1.0f : 0.55f)), text.c_str(),
                        mRECT.W() < 40.0f ? mRECT : mRECT.GetPadded (-4.0f, 0.0f, -4.0f, 0.0f));
     }
 
@@ -458,34 +458,8 @@ private:
         const auto radius = std::min (s.W(), s.H()) / 2.0f - 2.0f;
         const auto angle = startAngle + norm * (endAngle - startAngle);
 
-        const auto skinned = SkinUi::rotary (g, cxp, cyp, radius, startAngle, endAngle, norm, def.min < 0.0f && def.max > 0.0f, Hud::accent);
-        for (int i = 0; i <= 20 && ! skinned; ++i)
-        {
-            const auto a = startAngle + (float) i / 20.0f * (endAngle - startAngle);
-            const auto major = i % 5 == 0;
-            const auto dx = std::sin (a), dy = -std::cos (a);
-            g.FillCircle (Hud::alpha (Hud::dim, major ? 0.55f : 0.28f), cxp + dx * (radius - 0.5f), cyp + dy * (radius - 0.5f), major ? 1.5f : 1.0f);
-        }
-
-        const auto arcRadius = radius - 5.0f;
-        if (! skinned)
-        {
-        arc (g, cxp, cyp, arcRadius, startAngle, endAngle);
-        g.PathStroke (Paint (Hud::alpha (Hud::dim, 0.14f)), 2.5f);
-        }
-
         const auto bipolar = def.min < 0.0f && def.max > 0.0f;
-        const auto from = bipolar ? startAngle + def.toNormalised (0.0f) * (endAngle - startAngle) : startAngle;
-        if (! skinned && std::abs (angle - from) > 0.001f)
-        {
-            arc (g, cxp, cyp, arcRadius, from, angle);
-            g.PathStroke (Paint (Hud::alpha (Hud::accent, 0.18f)), 7.0f);
-            arc (g, cxp, cyp, arcRadius, from, angle);
-            g.PathStroke (Paint (Hud::accent), 2.5f);
-        }
-
-        if (! skinned)
-            Hud::dial (g, cxp, cyp, arcRadius - 5.0f, angle);
+        SkinUi::rotary (g, cxp, cyp, radius, startAngle, endAngle, norm, bipolar, Hud::accent);
     }
 
     // Fader: thin cyan guide with ticks, neon bar from the bottom, a unity (0 dB) mark on volume faders, chamfered thumb
@@ -499,30 +473,6 @@ private:
 
         if (SkinUi::fader (g, s, pos, true))
             return;
-        Hud::inset (g, Rect (centre - 3.0f, s.T, centre + 3.0f, s.B), 3.0f);
-        for (int i = 0; i <= 8; ++i)
-        {
-            const auto major = i % 4 == 0;
-            const auto len = major ? 11.0f : 6.0f;
-            const auto p = std::floor (at ((float) i / 8.0f));
-            const auto c = Hud::alpha (Hud::dim, major ? 0.5f : 0.25f);
-            g.FillRect (c, Rect (centre - len - 4.0f, p, centre - 6.0f, p + 1.0f));
-            g.FillRect (c, Rect (centre + 6.0f, p, centre + len + 4.0f, p + 1.0f));
-        }
-
-        if (def.min < 0.0f && def.max > 0.0f)
-        {
-            const auto unity = std::floor (at (def.toNormalised (0.0f)));
-            g.FillRect (Hud::alpha (Hud::accent, 0.6f), Rect (centre - 14.0f, unity, centre + 14.0f, unity + 1.0f));
-        }
-
-        const auto fill = Rect (centre - 2.0f, pos, centre + 2.0f, s.B);
-        g.FillRect (Hud::alpha (Hud::accent, 0.25f), fill.GetPadded (2.0f, 0.0f, 2.0f, 0.0f));
-        g.FillRect (Hud::accent, fill);
-
-        const auto thumb = Rect (centre - 15.0f, pos - 7.0f, centre + 15.0f, pos + 7.0f);
-        Hud::drawPlate (g, thumb, mMouseIsOver, dragging);
-        g.FillRect (Hud::accent, Rect (centre - 9.0f, pos - 1.0f, centre + 9.0f, pos + 1.0f));
     }
 
     int param;

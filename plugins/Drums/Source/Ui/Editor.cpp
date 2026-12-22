@@ -160,14 +160,14 @@ Editor::Editor (DrumsPlugin& p) : juce::AudioProcessorEditor (p), plug (p), core
     addAndMakeVisible (content);
     content.setSize (baseWidth, baseHeight);
     content.setWantsKeyboardFocus (true);   // keys reach a plugin window only through the component that has the focus
-    setSize (baseWidth, baseHeight);
+    setSize (baseWidth, Hud::windowHeight (baseHeight));
     layout();
 
     // The window takes any size at the base proportions; the contents scale to it
-    setSize (baseWidth, baseHeight);
+    setSize (baseWidth, Hud::windowHeight (baseHeight));
     setResizable (true, false);
-    setResizeLimits (744, 480, 3720, 2400);
-    getConstrainer()->setFixedAspectRatio ((double) baseWidth / (double) baseHeight);
+    setResizeLimits (744, 502, 3720, 2508);
+    getConstrainer()->setFixedAspectRatio ((double) baseWidth / (double) Hud::windowHeight (baseHeight));
     startTimerHz (30);
 }
 
@@ -178,7 +178,12 @@ Editor::~Editor()
 
 void Editor::resized()
 {
-    content.setTransform (juce::AffineTransform::scale ((float) getWidth() / (float) baseWidth, (float) getHeight() / (float) baseHeight));
+    Hud::scaleContent (content, getWidth(), baseWidth);
+}
+
+void Editor::paint (juce::Graphics& g)
+{
+    Hud::paintScaledBand (g, getWidth(), baseWidth, "DRUMS");
 }
 
 void Editor::timerCallback()
@@ -200,7 +205,7 @@ void Editor::showWindowSizeMenu (float x, float y)
                         [safe = juce::Component::SafePointer<juce::Component> (this), this] (int result)
                         {
                             if (safe != nullptr && result > 0)
-                                setSize ((int) std::lround (baseWidth * result / 100.0f), (int) std::lround (baseHeight * result / 100.0f));
+                                setSize ((int) std::lround (baseWidth * result / 100.0f), (int) std::lround (Hud::windowHeight (baseHeight) * result / 100.0f));
                         });
 }
 
@@ -491,8 +496,6 @@ void Editor::refresh()
 void Editor::drawBackground (Canvas& g)
 {
     Hud::drawBackground (g, Rect (0.0f, 0.0f, (float) baseWidth, (float) baseHeight));
-    g.DrawFittedBitmap (Hud::mark(), Rect (20, 8, 70, 58));
-    Hud::drawHeader (g, Rect (78, 16, 150, 50), "DRUMS");
 
     if (page == 0)
     {

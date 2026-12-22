@@ -55,7 +55,7 @@ int main (int argc, char** argv)
     }
 
     std::unique_ptr<juce::AudioProcessorEditor> editor (plugin.createEditor());
-    editor->setSize ((int) (Editor::baseWidth * scale), (int) (Editor::baseHeight * scale));
+    editor->setSize ((int) (Editor::baseWidth * scale), (int) (Hud::windowHeight (Editor::baseHeight) * scale));
     auto* ed = dynamic_cast<Editor*> (editor.get());
     const char* pages[] { "kit", "mixer", "grooves", "map" };
     for (int p = 0; p < 4; ++p)

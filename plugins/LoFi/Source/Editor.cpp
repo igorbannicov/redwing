@@ -43,7 +43,7 @@ LoFiEditor::LoFiEditor (LoFiProcessor& p) : AudioProcessorEditor (&p), proc (p)
     };
 
     setWantsKeyboardFocus (true);   // keys reach a plugin window only through the component that has the focus
-    setSize (1200, 470);
+    setSize (1200, 430);
     startTimerHz (15);
     timerCallback();
 }
@@ -69,18 +69,18 @@ void LoFiEditor::paint (juce::Graphics& g)
 
 void LoFiEditor::resized()
 {
-    screenArea = { 22.0f, 92.0f, (float) getWidth() - 44.0f, 50.0f };
+    screenArea = { 22.0f, 52.0f, (float) getWidth() - 44.0f, 50.0f };
 
     int x = 22;
     for (auto& b : typeButtons)
     {
-        b.setBounds (x, 156, 100, 40);
+        b.setBounds (x, 116, 100, 40);
         x += 108;
     }
-    syncButton.setBounds (x + 6, 156, 90, 40);
-    rerollButton.setBounds (getWidth() - 22 - 126, 156, 126, 40);
+    syncButton.setBounds (x + 6, 116, 90, 40);
+    rerollButton.setBounds (getWidth() - 22 - 126, 116, 126, 40);
 
-    const float top = 214.0f, h = 212.0f, gap = 14.0f;
+    const float top = 174.0f, h = 212.0f, gap = 14.0f;
     vinylCard = { 22.0f, top, 600.0f, h };
     glitchCard = { vinylCard.getRight() + gap, top, 370.0f, h };
     outputCard = { glitchCard.getRight() + gap, top, (float) getWidth() - 22.0f - (glitchCard.getRight() + gap), h };

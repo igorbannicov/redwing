@@ -395,33 +395,9 @@ public:
         const auto top = b.T + 8.0f, bottom = b.B - 8.0f;   // the thumb's travel
         auto yFor = [&] (double n) { return bottom - (bottom - top) * (float) n; };
 
-        if (SkinUi::fader (g, b, yFor (hooks.norm()), true))
-        {
-            if (dragging)
-                FxDraw::drawBubble (g, hooks.text (hooks.norm()), cxp, yFor (hooks.norm()) - 10.0f);
-            return;
-        }
-        Soft::inset (g, Rect (cxp - 3.0f, b.T, cxp + 3.0f, b.B), 3.0f);
-        for (int i = 0; i <= 6; ++i)
-        {
-            const auto major = i % 3 == 0;
-            const auto y = std::floor (yFor (i / 6.0));
-            const auto len = major ? 12.0f : 7.0f;
-            g.FillRect (Hud::alpha (Soft::inkDim, major ? 0.5f : 0.25f), Rect (cxp - len - 4.0f, y, cxp - 6.0f, y + 1.0f));
-            g.FillRect (Hud::alpha (Soft::inkDim, major ? 0.5f : 0.25f), Rect (cxp + 6.0f, y, cxp + len + 4.0f, y + 1.0f));
-        }
-
-        const auto pos = yFor (hooks.norm());
-        const auto from = hooks.zeroNorm >= 0.0 ? yFor (hooks.zeroNorm) : b.B;
-        const Rect fill (cxp - 2.0f, std::min (from, pos), cxp + 2.0f, std::max (from, pos));
-        g.FillRect (Hud::alpha (colour, 0.25f), fill.GetPadded (2.0f, 0.0f, 2.0f, 0.0f));
-        g.FillRect (colour, fill);
-
-        const Rect thumb (cxp - 16.0f, pos - 8.0f, cxp + 16.0f, pos + 8.0f);
-        Soft::pill (g, thumb, 1, mMouseIsOver, dragging, false);
-        g.FillRect (colour, Rect (cxp - 9.0f, pos - 1.0f, cxp + 9.0f, pos + 1.0f));
+        SkinUi::fader (g, b, yFor (hooks.norm()), true);
         if (dragging)
-            FxDraw::drawBubble (g, hooks.text (hooks.norm()), cxp, pos - 10.0f);
+            FxDraw::drawBubble (g, hooks.text (hooks.norm()), cxp, yFor (hooks.norm()) - 10.0f);
     }
 
     void OnMouseDown (float, float, const MouseMod&) override

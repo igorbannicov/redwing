@@ -7,7 +7,7 @@ void buildUi (FxUi& ui)
 {
     auto* plug = &ui.plug;
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "UTILITY", "UT-01");
+    ui.header (area.removeFromTop (18), "UTILITY", "UT-01");
     area.removeFromTop (16);
     knobRow (ui, area.removeFromTop (150), { { UtilityFx::gain, "GAIN" }, { UtilityFx::width, "WIDTH" }, { UtilityFx::balance, "BALANCE" } });
     area.removeFromTop (20);

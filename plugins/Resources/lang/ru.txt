@@ -886,6 +886,8 @@ countries: ru md
 "Theme" = "Тема"
 "Light" = "Светлая"
 "Dark" = "Тёмная"
+"Classic light" = "Классическая светлая"
+"Classic dark" = "Классическая тёмная"
 "Follow the system theme" = "Следовать системной теме"
 "Sessions" = "Сессии"
 "Backup at most every (minutes)" = "Бэкап не чаще, чем раз в (минут)"

@@ -67,7 +67,7 @@ void buildUi (FxUi& ui)
 {
     auto& fx = static_cast<MeterFx&> (ui.fx);
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "METER", "MT-01");
+    ui.header (area.removeFromTop (18), "METER", "MT-01");
     area.removeFromTop (16);
 
     struct Readout { const char* title; const char* unit; std::function<float()> value; };

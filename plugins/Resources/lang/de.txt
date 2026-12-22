@@ -816,6 +816,8 @@ countries: de at ch
 "Theme" = "Design"
 "Light" = "Hell"
 "Dark" = "Dunkel"
+"Classic light" = "Klassisch hell"
+"Classic dark" = "Klassisch dunkel"
 "Follow the system theme" = "Wie das System"
 "Sessions" = "Sitzungen"
 "Backup at most every (minutes)" = "Sicherung höchstens alle (Minuten)"

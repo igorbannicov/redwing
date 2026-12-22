@@ -75,6 +75,7 @@ public:
     float scale() const { return (float) getWidth() / (float) baseWidth; }   // window size against the base size
 
     void resized() override;
+    void paint (juce::Graphics&) override;
     bool keyPressed (const juce::KeyPress&) override;
     bool keyStateChanged (bool isKeyDown) override;
 

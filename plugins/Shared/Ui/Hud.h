@@ -99,9 +99,9 @@ namespace Hud
     // A light recessed screen with a small coloured caption at the top (graphs, meters, file names)
     inline void drawFrame (Canvas& g, const Rect& r, const Color& colour, const std::string& label = {})
     {
-        g.FillRect (rgb (0xffc2cadb), r.GetPadded (1.0f));
+        g.FillRect (rgb (look::palette (look::Skin::soft, false).screenEdge.getARGB()), r.GetPadded (1.0f));
         g.PathRect (r);
-        g.PathFill (Paint::CreateLinearGradient (r.MW(), r.T, r.MW(), r.B, { { rgb (0xffdfe5ef), 0.0f }, { rgb (0xfff2f5fa), 1.0f } }));
+        g.PathFill (Paint::CreateLinearGradient (r.MW(), r.T, r.MW(), r.B, { { rgb (look::palette (look::Skin::soft, false).screenTop.getARGB()), 0.0f }, { rgb (look::palette (look::Skin::soft, false).screenBottom.getARGB()), 1.0f } }));
         if (! label.empty())
         {
             const Rect caption (r.L + 16.0f, r.T + 5.0f, r.R - 16.0f, r.T + 18.0f);

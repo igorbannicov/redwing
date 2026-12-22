@@ -7,7 +7,7 @@ void buildUi (FxUi& ui)
 {
     auto* plug = &ui.plug;
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "TUBE AMP", "TA-800");
+    ui.header (area.removeFromTop (18), "TUBE AMP", "TA-800");
     area.removeFromTop (16);
 
     // On top the model switch on the left, the signal graph, the power switch on the right

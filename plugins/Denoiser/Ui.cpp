@@ -7,7 +7,7 @@ void buildUi (FxUi& ui)
 {
     auto* plug = &ui.plug;
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "DENOISER", "DN-01");
+    ui.header (area.removeFromTop (18), "DENOISER", "DN-01");
     area.removeFromTop (16);
     ui.knob (DenoiserFx::amount, "AMOUNT", area.removeFromTop (150).withSizeKeepingCentre (130, 130), 70.0);
     area.removeFromTop (20);

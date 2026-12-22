@@ -282,7 +282,7 @@ private:
                 break;
             auto row = in.removeFromTop (58.0f);
             in.removeFromTop (6.0f);
-            const auto colour = track.colour;
+            const auto colour = grey (track.colour);
             const auto trackKey = key + "/" + juce::String (shown++);
             g.setColour (ink);
             g.setFont (font (13.5f, true));

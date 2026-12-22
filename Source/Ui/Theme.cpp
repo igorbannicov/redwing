@@ -45,6 +45,8 @@ void setDark (bool on)
     frameTop = p.frameTop; frameBottom = p.frameBottom; bodyTop = p.bodyTop; bodyBottom = p.bodyBottom;
     cardTop = p.cardTop; cardBottom = p.cardBottom; ink = p.ink; inkDim = p.inkDim; groove = p.groove;
     screenTop = p.screenTop; screenBottom = p.screenBottom; shade = p.shade;
+    orange = grey (rgb (0xffff7a2e)); amber = grey (rgb (0xffffb020)); green = grey (rgb (0xff5fcf6a)); blue = grey (rgb (0xff3d9bff));
+    violet = grey (rgb (0xffa35cff)); teal = grey (rgb (0xff19c6b7)); pink = grey (rgb (0xffff5c8a)); red = grey (rgb (0xffe5484d));
 }
 
 void setSkin (Skin s)
@@ -444,7 +446,7 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     using namespace theme;
     auto r = getLocalBounds().toFloat().reduced (1.0f);
     const bool on = getToggleState();
-    const auto accent = vatra() ? vatraAccent : lumen() ? lumenBlueDeep : linen() ? linenAmber : this->accent;   // one accent, one grey glyph
+    const auto accent = vatra() ? vatraAccent : lumen() ? lumenBlueDeep : linen() ? linenAmber : grey (this->accent);   // one accent, one grey glyph
 
     if (on)   // as in Reaper: just the icon, lit with a colour when it is on
     {
@@ -459,7 +461,7 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 
     const auto c = r.getCentre();
     const float s = juce::jmin (r.getWidth(), r.getHeight()) * 0.3f;
-    const auto glyph = on ? juce::Colours::white : (hardware() ? rgb (0xff454544) : icon == Icon::record ? red : icon == Icon::play ? green.darker (0.2f) : ink);
+    const auto glyph = on ? (skin == Skin::soft && dark ? rgb (0xff1b1d21) : juce::Colours::white) : (hardware() ? rgb (0xff454544) : icon == Icon::record ? red : icon == Icon::play ? green.darker (0.2f) : ink);
     g.setColour (glyph);
 
     juce::Path p;

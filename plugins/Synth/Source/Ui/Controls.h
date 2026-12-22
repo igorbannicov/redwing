@@ -342,7 +342,7 @@ public:
             if (i == selected)
                 Hud::drawPlate (g, cell.GetPadded (-3.0f), false, false, true);
 
-            const auto colour = i == selected ? Hud::text : SkinUi::plateDim (Hud::dim);
+            const auto colour = i == selected ? SkinUi::onLit (Hud::text) : SkinUi::plateDim (Hud::dim);
             if (Hud::isWave (labels[(size_t) i]))
                 Hud::drawWave (g, cell.GetPadded (-cellW * 0.25f, -cellH * 0.28f, -cellW * 0.25f, -cellH * 0.28f), labels[(size_t) i], colour);
             else
@@ -905,33 +905,7 @@ private:
         if (ed.dropTarget == this)
             g.FillCircle (Hud::alpha (Hud::accent, 0.25f), cxp, cyp, radius + 3.0f);
 
-        const auto skinned = SkinUi::rotary (g, cxp, cyp, radius, startAngle, endAngle, norm, bipolar, Hud::accent);
-        for (int i = 0; i <= 20 && ! skinned; ++i)
-        {
-            const auto a = startAngle + (float) i / 20.0f * (endAngle - startAngle);
-            const auto major = i % 5 == 0;
-            const auto dx = std::sin (a), dy = -std::cos (a);
-            g.FillCircle (Hud::alpha (Hud::dim, major ? 0.55f : 0.28f), cxp + dx * (radius - 0.5f), cyp + dy * (radius - 0.5f), major ? 1.5f : 1.0f);
-        }
-
-        const auto arcRadius = radius - 5.0f;
-        if (! skinned)
-        {
-        arc (g, cxp, cyp, arcRadius, startAngle, endAngle);
-        g.PathStroke (Paint (Hud::alpha (Hud::dim, 0.14f)), 2.5f);
-        }
-
-        const auto from = bipolar ? startAngle + zero * (endAngle - startAngle) : startAngle;
-        if (! skinned && std::abs (angle - from) > 0.001f)
-        {
-            arc (g, cxp, cyp, arcRadius, from, angle);
-            g.PathStroke (Paint (Hud::alpha (Hud::accent, 0.18f)), 7.0f);
-            arc (g, cxp, cyp, arcRadius, from, angle);
-            g.PathStroke (Paint (Hud::accent), 2.5f);
-        }
-
-        if (! skinned)
-            Hud::dial (g, cxp, cyp, arcRadius - 5.0f, angle);
+        SkinUi::rotary (g, cxp, cyp, radius, startAngle, endAngle, norm, bipolar, Hud::accent);
 
         // Mod rings and their dots
         auto ringRadius = radius + 3.5f;
@@ -981,28 +955,6 @@ private:
 
         if (SkinUi::fader (g, s, pos, vertical))
             return;
-        Hud::inset (g, vertical ? Rect (s.MW() - 3.0f, s.T, s.MW() + 3.0f, s.B) : Rect (s.L, s.MH() - 3.0f, s.R, s.MH() + 3.0f), 3.0f);
-        for (int i = 0; i <= 8; ++i)
-        {
-            const auto major = i % 4 == 0;
-            const auto len = major ? 11.0f : 6.0f;
-            const auto p = std::floor (at ((float) i / 8.0f));
-            const auto c = Hud::alpha (Hud::dim, major ? 0.5f : 0.25f);
-            if (vertical) { g.FillRect (c, Rect (centre - len - 4.0f, p, centre - 6.0f, p + 1.0f)); g.FillRect (c, Rect (centre + 6.0f, p, centre + len + 4.0f, p + 1.0f)); }
-            else          { g.FillRect (c, Rect (p, centre - len - 4.0f, p + 1.0f, centre - 6.0f)); g.FillRect (c, Rect (p, centre + 6.0f, p + 1.0f, centre + len + 4.0f)); }
-        }
-
-        const auto from = bipolar ? at (zero) : (vertical ? s.B : s.L);
-        const auto lo = std::min (from, pos), hi = std::max (from, pos);
-        const auto fill = vertical ? Rect (centre - 2.0f, lo, centre + 2.0f, hi) : Rect (lo, centre - 2.0f, hi, centre + 2.0f);
-        g.FillRect (Hud::alpha (Hud::accent, 0.25f), vertical ? fill.GetPadded (2.0f, 0.0f, 2.0f, 0.0f) : fill.GetPadded (0.0f, 2.0f, 0.0f, 2.0f));
-        g.FillRect (Hud::accent, fill);
-
-        const auto thumb = vertical ? Rect (centre - 15.0f, pos - 7.0f, centre + 15.0f, pos + 7.0f)
-                                    : Rect (pos - 7.0f, centre - 12.0f, pos + 7.0f, centre + 12.0f);
-        Hud::drawPlate (g, thumb, mMouseIsOver, mode == drag);
-        g.FillRect (Hud::accent, vertical ? Rect (centre - 9.0f, pos - 1.0f, centre + 9.0f, pos + 1.0f)
-                                               : Rect (pos - 1.0f, centre - 7.0f, pos + 1.0f, centre + 7.0f));
     }
 
     Rect handleRect (int i) const

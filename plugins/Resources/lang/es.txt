@@ -816,6 +816,8 @@ countries: es mx ar
 "Theme" = "Tema"
 "Light" = "Claro"
 "Dark" = "Oscuro"
+"Classic light" = "Clásico claro"
+"Classic dark" = "Clásico oscuro"
 "Follow the system theme" = "Como el sistema"
 "Sessions" = "Sesiones"
 "Backup at most every (minutes)" = "Copia de seguridad como máximo cada (minutos)"
