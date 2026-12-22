@@ -51,6 +51,8 @@ Les apparences se choisissent dans **View → Theme**. **Light** (par défaut) e
   <img src="docs/manual/img/skin-linen.png" alt="Linen" width="296">
   <img src="docs/manual/img/skin-ember.png" alt="Ember" width="296">
   <img src="docs/manual/img/skin-porcelain.png" alt="Porcelain" width="296">
+  <img src="docs/manual/img/skin-classic-light.png" alt="Classic light" width="296">
+  <img src="docs/manual/img/skin-classic-dark.png" alt="Classic dark" width="296">
 </p>
 
 ## Plugins
