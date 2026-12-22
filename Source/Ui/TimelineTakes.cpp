@@ -34,7 +34,7 @@ void TimelineView::paintTakeLanes (juce::Graphics& g, int index)
     {
         if (y + envHeight() < lanes.getY() || y > lanes.getBottom())
             continue;
-        g.setColour (t.colour.withAlpha (0.07f));
+        g.setColour (grey (t.colour).withAlpha (0.07f));
         g.fillRect (lanes.getX(), y, lanes.getWidth(), envHeight());
         g.setColour (groove.withAlpha (0.7f));
         g.fillRect (lanes.getX(), y + envHeight() - 1, lanes.getWidth(), 1);
@@ -47,7 +47,7 @@ void TimelineView::paintTakeLanes (juce::Graphics& g, int index)
             if (x2 < (float) lanes.getX() || x1 > (float) lanes.getRight())
                 continue;
             const juce::Rectangle<float> r (x1, (float) y + 2.0f, juce::jmax (2.0f, x2 - x1), (float) envHeight() - 4.0f);
-            g.setColour (t.colour.withAlpha (0.18f));
+            g.setColour (grey (t.colour).withAlpha (0.18f));
             g.fillRect (r);
             auto m = app.media.get (take.file);
             if (m->ready)
@@ -57,12 +57,12 @@ void TimelineView::paintTakeLanes (juce::Graphics& g, int index)
                 const float xa = juce::jmax (r.getX(), (float) lanes.getX()), xb = juce::jmin (r.getRight(), (float) lanes.getRight());
                 if (xb > xa)
                 {
-                    g.setColour ((dark ? t.colour.brighter (0.5f) : t.colour.darker (0.55f)).withAlpha (0.85f));
+                    g.setColour ((dark ? grey (t.colour).brighter (0.5f) : grey (t.colour).darker (0.55f)).withAlpha (0.85f));
                     m->draw (g, juce::Rectangle<float> (xa, r.getY() + 1.0f, xb - xa, r.getHeight() - 2.0f).toNearestInt(),
                              (take.offset + (timeAtX (xa) - c.start)) * m->rate, (take.offset + (timeAtX (xb) - c.start)) * m->rate, juce::jmin (c.gain, 8.0f));
                 }
             }
-            g.setColour (t.colour.darker (0.2f).withAlpha (0.7f));
+            g.setColour (grey (t.colour).darker (0.2f).withAlpha (0.7f));
             g.drawRect (r, 1.0f);
         }
     }
@@ -81,9 +81,9 @@ void TimelineView::paintTakeLaneLabels (juce::Graphics& g, int index)
     int y = takeLanesTop (index);
     for (int k = 0; k < n; ++k, y += envHeight())
     {
-        g.setColour (t.colour.withAlpha (0.08f));
+        g.setColour (grey (t.colour).withAlpha (0.08f));
         g.fillRect (0, y, headerWidth, envHeight());
-        g.setColour (t.colour);
+        g.setColour (grey (t.colour));
         g.fillRect (2, y, 3, envHeight());
         g.setColour (groove.withAlpha (0.7f));
         g.fillRect (0, y + envHeight() - 1, headerWidth, 1);
