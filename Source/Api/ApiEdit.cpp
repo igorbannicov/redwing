@@ -1161,7 +1161,7 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
-    api.add ("midi.quantize", "Moves note starts toward the grid. params: clip, grid (in beats: 1 = a beat, 0.5 = half a beat, 0.25...), strength (0..1, default 1), lengths (also round the lengths, default false)",
+    api.add ("midi.quantize", "Moves note starts toward the grid. params: clip, grid (in beats: 1 = a beat, 0.5 = half a beat, 0.25...), strength (0..1, default 1), swing (50..75, the percent of a pair of grid steps at which the second one sits: 50 straight, 67 triplet feel; default 50), lengths (also round the lengths, default false)",
              [self] (const juce::var& p)
     {
         auto& pr = self->app.project;
@@ -1171,16 +1171,7 @@ void registerEditMethods (Api& api)
             throw ApiError ("grid must be above 0");
         const bool lengths = Api::flag (p, "lengths", false);
         pr.checkpoint();
-        for (auto& n : c.notes)
-        {
-            const double absolute = c.start + n.start;
-            const auto seg = pr.tempoAt (absolute);
-            const double step = grid * seg.secondsPerBeat();
-            const double snapped = seg.start + std::round ((absolute - seg.start) / step) * step;
-            n.start = juce::jmax (0.0, n.start + (snapped - absolute) * strength);
-            if (lengths)
-                n.length = juce::jmax (step, std::round (n.length / step) * step);
-        }
+        pr.quantizeNotes (c, grid, strength, Api::num (p, "swing", 50.0) / 100.0, lengths);
         sortNotes (c);
         fitLength (c);
         pr.sendClips();

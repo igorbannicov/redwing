@@ -921,3 +921,7 @@ countries: de at ch
 "Punch in/out: record only inside the time selection, the rest plays" = "Punch in/out: nur innerhalb der Zeitauswahl aufnehmen, der Rest wird abgespielt"
 "Punch in/out" = "Punch in/out"
 "Punch: select a stretch of time first (drag on the ruler)" = "Punch: wählen Sie zuerst einen Zeitabschnitt (auf dem Lineal ziehen)"
+"Move the start of the selected notes (or all) toward the grid; the strength and a swing are set in the box" = "Die Anfänge der gewählten Noten (oder aller) zum Raster bewegen; Stärke und Swing stellt man im Fenster ein"
+"Strength" = "Stärke"
+"Swing" = "Swing"
+"Where the second note of each pair of grid steps sits: 50 % straight, 67 % a triplet feel" = "Wo die zweite Note jedes Rasterschritt-Paares liegt: 50 % gerade, 67 % Triolengefühl"

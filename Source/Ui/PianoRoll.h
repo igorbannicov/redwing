@@ -73,6 +73,7 @@ private:
     PictureButton quantize { PictureButton::quantize }, humanize { PictureButton::humanize };
     std::unique_ptr<juce::Button> shapeButtons[3];   // rectangle, triangle, diamond: the look of the selected notes, and of the next new ones
     int newShape = 0;
+    int quantizeStrength = 100, quantizeSwing = 50;   // percent: how far the notes move toward the grid, and the swing
     double humanizeMs = 10.0;     // the spread of the note starts, milliseconds either way
     int humanizeVelocity = 10;    // the spread of the velocities either way
     juce::ScrollBar hBar { false };

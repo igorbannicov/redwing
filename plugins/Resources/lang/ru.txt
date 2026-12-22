@@ -991,3 +991,7 @@ countries: ru md
 "Punch in/out: record only inside the time selection, the rest plays" = "Punch in/out: запись только внутри выделенного отрезка, остальное играет"
 "Punch in/out" = "Punch in/out"
 "Punch: select a stretch of time first (drag on the ruler)" = "Punch: сначала выделите отрезок времени (перетащите по линейке)"
+"Move the start of the selected notes (or all) toward the grid; the strength and a swing are set in the box" = "Передвинуть начала выбранных нот (или всех) к сетке; сила и свинг задаются в окне"
+"Strength" = "Сила"
+"Swing" = "Свинг"
+"Where the second note of each pair of grid steps sits: 50 % straight, 67 % a triplet feel" = "Где стоит вторая нота каждой пары шагов сетки: 50 % ровно, 67 % ощущение триоли"

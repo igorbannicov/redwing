@@ -846,6 +846,36 @@ std::vector<TempoSegment> Project::tempoSegments() const
     return segs;
 }
 
+void Project::quantizeNotes (Clip& c, double gridBeats, double strength, double swing, bool lengths, const std::set<int>* only) const
+{
+    swing = juce::jlimit (0.5, 0.75, swing);
+    strength = juce::jlimit (0.0, 1.0, strength);
+    for (size_t i = 0; i < c.notes.size(); ++i)
+    {
+        if (only != nullptr && ! only->count ((int) i))
+            continue;
+        auto& n = c.notes[i];
+        const double absolute = c.start + n.start;
+        const auto seg = tempoAt (absolute);
+        const double step = gridBeats * seg.secondsPerBeat();
+        const double k0 = std::floor ((absolute - seg.start) / step);
+        double best = absolute, bestDistance = 1.0e18;
+        for (double k = k0 - 1.0; k <= k0 + 2.0; k += 1.0)   // the nearest grid position, the swung ones included
+        {
+            const bool second = std::fmod (std::fabs (k), 2.0) > 0.5;
+            const double at = seg.start + (k + (second ? (swing * 2.0 - 1.0) : 0.0)) * step;
+            if (std::abs (at - absolute) < bestDistance)
+            {
+                bestDistance = std::abs (at - absolute);
+                best = at;
+            }
+        }
+        n.start = juce::jmax (0.0, n.start + (best - absolute) * strength);
+        if (lengths)
+            n.length = juce::jmax (step, std::round (n.length / step) * step);
+    }
+}
+
 TempoSegment Project::tempoAt (double seconds) const
 {
     const auto segs = tempoSegments();

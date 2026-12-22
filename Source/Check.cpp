@@ -1940,17 +1940,37 @@ int runChecks (const juce::File& logFile)
             call ("midi.transpose", Obj().set ("clip", midi["id"]).set ("semitones", 12));
             rep.check ((int) call ("midi.notes.get", Obj().set ("clip", midi["id"]))[0]["note"] == 72, "api: midi.transpose");
 
+            const double qs = 0.5 * state.project.secondsPerBeat();   // the grid: an eighth of a beat pair, 0.5 beat
+            const auto qTrack = call ("track.add", Obj().set ("name", "Quant").set ("type", "midi"))["id"];
+            auto quantised = [&] (double strength, double swing)
+            {
+                const auto q = call ("midi.addClip", Obj().set ("track", qTrack)
+                                                         .set ("notes", juce::Array<juce::var> { juce::var (Obj().set ("note", 60).set ("start", 0.02)),
+                                                                                                  juce::var (Obj().set ("note", 62).set ("start", qs + 0.03)),
+                                                                                                  juce::var (Obj().set ("note", 64).set ("start", 2.0 * qs - 0.02)) }));
+                call ("midi.quantize", Obj().set ("clip", q["id"]).set ("grid", 0.5).set ("strength", strength).set ("swing", swing));
+                return call ("midi.notes.get", Obj().set ("clip", q["id"]));
+            };
+            const auto straight = quantised (1.0, 50.0), swung = quantised (1.0, 66.7), half = quantised (0.5, 50.0);
+            rep.check (std::abs ((double) straight[0]["start"]) < 1.0e-6 && std::abs ((double) straight[1]["start"] - qs) < 1.0e-6 && std::abs ((double) straight[2]["start"] - 2.0 * qs) < 1.0e-6,
+                       "api: midi.quantize snaps onto the grid");
+            rep.check (std::abs ((double) swung[0]["start"]) < 1.0e-6 && std::abs ((double) swung[1]["start"] - qs * 1.334) < 0.002 && std::abs ((double) swung[2]["start"] - 2.0 * qs) < 1.0e-6,
+                       "api: midi.quantize swing delays the second note of each pair");
+            rep.check (std::abs ((double) half[0]["start"] - 0.01) < 1.0e-6 && std::abs ((double) half[1]["start"] - (qs + 0.015)) < 1.0e-6,
+                       "api: midi.quantize strength 0.5 moves the notes half way");
+
             call ("automation.set", Obj().set ("track", "Guitar").set ("target", "volume")
                                         .set ("points", juce::Array<juce::var> { juce::var (juce::Array<juce::var> { 0.0, 99.0 }) }));
             rep.check (std::abs (state.project.tracks[0]->envelopes[0].points[0].value - 12.0) < 1.0e-9, "api: automation values are clamped to the envelope's range");
+            const auto tracksBefore = state.project.tracks.size();
             const auto twin = call ("track.duplicate", Obj().set ("track", "Guitar"));
             auto& pt = state.project.tracks;
-            rep.check (twin.size() == 1 && pt.size() == 3 && pt[1]->name == "Guitar copy" && pt[1]->clips.size() == 2 && pt[1]->envelopes.size() == 1
+            rep.check (twin.size() == 1 && pt.size() == tracksBefore + 1 && pt[1]->name == "Guitar copy" && pt[1]->clips.size() == 2 && pt[1]->envelopes.size() == 1
                            && pt[1]->clips[0].id != pt[0]->clips[0].id && pt[1]->clips[0].file == pt[0]->clips[0].file && pt[1]->id != pt[0]->id
                            && pt[1]->envelopes[0].id != pt[0]->envelopes[0].id,
                        "api: track.duplicate copies the track with its clips and envelopes under new ids, right after it");
             call ("edit.undo");
-            rep.check (pt.size() == 2 && pt[0]->name == "Guitar", "api: undo takes the copy away");
+            rep.check (pt.size() == tracksBefore && pt[0]->name == "Guitar", "api: undo takes the copy away");
             call ("project.set", Obj().set ("bpm", 90.0));
             rep.check (std::abs (state.project.bpm - 90.0) < 1.0e-9, "api: project.set");
             rep.check ((bool) call ("edit.undo")["done"] && std::abs (state.project.bpm - 120.0) < 1.0e-9, "api: edit.undo takes the tempo change back");

@@ -973,3 +973,7 @@ countries: ro md
 "Punch in/out: record only inside the time selection, the rest plays" = "Punch in/out: înregistrează doar în selecția de timp, restul cântă"
 "Punch in/out" = "Punch in/out"
 "Punch: select a stretch of time first (drag on the ruler)" = "Punch: selectați mai întâi un interval de timp (trageți pe riglă)"
+"Move the start of the selected notes (or all) toward the grid; the strength and a swing are set in the box" = "Apropie începutul notelor alese (sau al tuturor) de grilă; forța și swing-ul se setează în căsuță"
+"Strength" = "Forță"
+"Swing" = "Swing"
+"Where the second note of each pair of grid steps sits: 50 % straight, 67 % a triplet feel" = "Unde stă a doua notă din fiecare pereche de pași: 50 % drept, 67 % aer de triolet"

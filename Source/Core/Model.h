@@ -304,6 +304,10 @@ public:
 
     std::vector<TempoSegment> tempoSegments() const;   // always at least one
     TempoSegment tempoAt (double seconds) const;
+    // Moves the note starts of a MIDI clip toward a grid (gridBeats: 1 = a beat). strength 0..1 is how far (1 snaps onto it);
+    // swing 0.5..0.75 is where the second note of each pair of grid steps sits in the pair (0.5 straight, 0.667 triplet feel);
+    // lengths: also round the lengths. only: indices of the notes to move (null: all)
+    void quantizeNotes (Clip& c, double gridBeats, double strength, double swing, bool lengths, const std::set<int>* only = nullptr) const;
     // The tempo from t0 to t1 (1e12: to the end) is about to change by factor (old bpm / new bpm; above 1 is slower): what comes
     // after t0 moves with it, keeping its bars and beats. MIDI clips are scaled; audio clips only move, or with stretchAudio are
     // also stretched (stretch markers) to keep their length in bars. No checkpoint.
