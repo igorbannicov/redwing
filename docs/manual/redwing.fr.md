@@ -1330,6 +1330,15 @@ Ce sont les valeurs par défaut. Chacune peut être changée dans **File → Opt
 
 Les commandes sans touche par défaut (Smart Tempo, Auto stretch markers, Reverse as a new take, la liste des marqueurs et d'autres) peuvent recevoir une touche dans la page Shortcuts.
 
+## Contrôleurs MIDI
+
+Un contrôleur MIDI (potentiomètres, faders, pads, une pédale) peut piloter Redwing. Activez d'abord l'appareil dans **File → Options → Audio and MIDI**.
+
+- **Toute action.** Ouvrez **Options → Shortcuts**, choisissez l'action, appuyez sur **MIDI learn** et tournez un potentiomètre ou appuyez sur une touche ou un pad. L'action affiche alors une seconde pastille, par exemple *CC 64* ou *Note 36*. Une touche ou un pad la lance à l'appui ; un potentiomètre ou une pédale la lance une fois à chaque passage par le milieu. **Remove MIDI** retire l'association.
+- **Faders, pan, mute et solo.** Faites un clic droit sur une tranche du mixeur (son nom ou l'espace vide) et choisissez **MIDI learn: volume**, **pan**, **mute** ou **solo**, puis bougez la commande. Un potentiomètre fixe la valeur (le fader va de −∞ à +12 dB, le pan de gauche à droite) ; une touche ou un pad bascule mute et solo. La tranche master a le volume.
+- Une commande n'est liée qu'à une chose : la lier de nouveau la déplace. Une association faite sur un canal MIDI n'entend que ce canal ; en apprenant depuis le contrôleur, on retient le canal d'envoi.
+- Les associations sont enregistrées dans les réglages du programme, pas dans la session. La télécommande offre les méthodes `midi.control.*`.
+
 # Dossiers et fichiers
 
 | Emplacement | Ce qu'il contient |

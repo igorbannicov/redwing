@@ -1325,6 +1325,15 @@ These are the defaults. Every one can be changed in **File → Options → Short
 
 Commands without a default key (Smart Tempo, Auto stretch markers, Reverse as a new take, the markers list and others) can be given one in the Shortcuts page.
 
+## MIDI controllers
+
+A MIDI controller (knobs, faders, pads, a foot pedal) can drive Redwing. Enable the device on **File → Options → Audio and MIDI** first.
+
+- **Any action.** Open **Options → Shortcuts**, select the action, press **MIDI learn** and move a knob or press a key or pad. The action now shows a second cap, for example *CC 64* or *Note 36*. A key or pad runs it when pressed; a knob or pedal runs it once each time it crosses the middle. **Remove MIDI** takes the binding away.
+- **Faders, pan, mute and solo.** Right-click a mixer strip (its name or the empty space) and choose **MIDI learn: volume**, **pan**, **mute** or **solo**, then move the control. A knob sets the value (the fader runs from −∞ to +12 dB, pan from left to right); a key or pad toggles mute and solo. The master strip has volume.
+- A control is tied to one thing: binding it again moves it. A binding made on one MIDI channel hears only that channel; learning from the controller ties it to the channel it sent on.
+- The bindings are saved with the program settings, not with the session. The remote control has `midi.control.*` methods for them.
+
 # Folders and files
 
 | Location | What is in it |

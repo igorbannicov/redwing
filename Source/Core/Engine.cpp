@@ -1686,6 +1686,8 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
 
 void Engine::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& message)
 {
+    if (onMidiMessage)
+        onMidiMessage (message);
     const juce::ScopedLock sl (midiLock);
     for (auto& [id, player] : armedMidi)
     {

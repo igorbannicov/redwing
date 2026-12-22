@@ -45,6 +45,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;   // right-click: MIDI learn for the fader, pan, mute and solo
 
     // Drag the Sends button onto a strip to send to it, the output button to play through it (onto Master: to the master)
     bool isInterestedInDragSource (const SourceDetails&) override;

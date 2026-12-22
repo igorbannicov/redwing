@@ -11,6 +11,7 @@
 #include "Core/Mp3.h"
 #include "Core/Stretch.h"
 #include "Core/TempoDetect.h"
+#include "MidiControl.h"
 #include "Shortcuts.h"
 #include "Core/PluginScan.h"
 #include <functional>
@@ -30,6 +31,7 @@ public:
     juce::AudioPluginFormatManager formats;
     juce::KnownPluginList knownPlugins;
     MediaPool media;
+    MidiControl midiControl { *this };   // a MIDI controller driving commands, faders, mute and solo (before the engine: the MIDI thread stops first)
     std::unique_ptr<Engine> engine;
     juce::ApplicationProperties props;
     Shortcuts shortcuts;   // key bindings, defaults as in Reaper

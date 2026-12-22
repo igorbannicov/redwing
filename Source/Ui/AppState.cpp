@@ -60,6 +60,7 @@ AppState::AppState()
     options.osxLibrarySubFolder = "Application Support";
     props.setStorageParameters (options);
     shortcuts.load (props.getUserSettings());
+    midiControl.load (props.getUserSettings());
 
     if (auto root = props.getUserSettings()->getValue ("sessionsRoot"); root.isNotEmpty())
         Project::sessionsRoot() = juce::File (root);
@@ -84,6 +85,7 @@ AppState::AppState()
     knownPlugins.addChangeListener (this);
 
     engine = std::make_unique<Engine>(project, formats, media);
+    engine->onMidiMessage = [this] (const juce::MidiMessage& m) { midiControl.incoming (m); };
     media.onLoaded = [this] { mediaLoaded.sendChangeMessage(); };
     project.listeners.add (this);
 

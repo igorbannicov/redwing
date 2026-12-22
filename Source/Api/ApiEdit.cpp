@@ -991,6 +991,42 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
+    api.add ("midi.control.list", "The MIDI controller bindings: each {channel (0 any), kind (\"cc\" or \"note\"), number, target}. Targets: \"cmd:<menu command number>\", \"vol:<track id or master>\", \"pan:<track id>\", \"mute:<track id>\", \"solo:<track id>\"", [self] (const juce::var&)
+    {
+        juce::Array<juce::var> out;
+        for (auto& b : self->app.midiControl.bindings())
+            out.add (juce::var (Obj().set ("channel", b.channel).set ("kind", b.note ? "note" : "cc").set ("number", b.number).set ("target", b.target)));
+        return juce::var (out);
+    });
+
+    api.add ("midi.control.bind", "Ties a MIDI note or controller to a target (see midi.control.list). params: target, cc or note (the number), channel (1..16, default any)", [self] (const juce::var& p)
+    {
+        const auto target = Api::str (p, "target");
+        if (! (target.startsWith ("cmd:") || target.startsWith ("vol:") || target.startsWith ("pan:") || target.startsWith ("mute:") || target.startsWith ("solo:")))
+            throw ApiError ("Unknown target");
+        const bool note = Api::has (p, "note");
+        if (! note && ! Api::has (p, "cc"))
+            throw ApiError ("Give cc or note");
+        self->app.midiControl.bind ({ (int) Api::num (p, "channel", 0), note, (int) Api::num (p, note ? "note" : "cc", 0), target });
+        return Api::ok();
+    });
+
+    api.add ("midi.control.unbind", "Removes the MIDI control of a target. params: target", [self] (const juce::var& p)
+    {
+        self->app.midiControl.unbind (Api::str (p, "target"));
+        return Api::ok();
+    });
+
+    api.add ("midi.control.send", "Feeds a MIDI message to the controls as if it came from a controller. params: cc (number) with value 0..127, or note; channel (1..16, default 1)", [self] (const juce::var& p)
+    {
+        const int channel = juce::jlimit (1, 16, (int) Api::num (p, "channel", 1));
+        if (Api::has (p, "note"))
+            self->app.midiControl.handle (juce::MidiMessage::noteOn (channel, (int) Api::num (p, "note", 0), (juce::uint8) 100));
+        else
+            self->app.midiControl.handle (juce::MidiMessage::controllerEvent (channel, (int) Api::num (p, "cc", 0), (int) Api::num (p, "value", 0)));
+        return Api::ok();
+    });
+
     api.add ("clip.splitTransients", "Cuts audio clips where sounds begin (drum hits, plucks). params: clips (default the selection), threshold (0..1: how strong a beginning must be, relative to the strongest one; default 0.25). The time selection, if any, limits the cuts.",
              [self] (const juce::var& p)
     {

@@ -1330,6 +1330,15 @@ Estos son los valores por defecto. Cada uno se puede cambiar en **File → Optio
 
 A los comandos sin tecla por defecto (Smart Tempo, Auto stretch markers, Reverse as a new take, la lista de marcadores y otros) se les puede dar una en la página Shortcuts.
 
+## Controladores MIDI
+
+Un controlador MIDI (mandos, faders, pads, un pedal) puede manejar Redwing. Active primero el dispositivo en **File → Options → Audio and MIDI**.
+
+- **Cualquier acción.** Abra **Options → Shortcuts**, elija la acción, pulse **MIDI learn** y gire un mando o pulse una tecla o un pad. La acción muestra una segunda ficha, por ejemplo *CC 64* o *Note 36*. Una tecla o un pad la ejecuta al pulsar; un mando o pedal la ejecuta una vez cada vez que cruza la mitad. **Remove MIDI** quita la asignación.
+- **Faders, pan, mute y solo.** Haga clic derecho en una tira del mezclador (su nombre o el espacio vacío) y elija **MIDI learn: volume**, **pan**, **mute** o **solo**, y mueva el control. Un mando fija el valor (el fader va de −∞ a +12 dB, el pan de izquierda a derecha); una tecla o un pad alterna mute y solo. La tira master tiene volumen.
+- Un control se asigna a una sola cosa: volver a asignarlo lo mueve. Una asignación hecha en un canal MIDI solo oye ese canal; al aprender desde el controlador se usa el canal por el que envió.
+- Las asignaciones se guardan con los ajustes del programa, no con la sesión. El control remoto tiene los métodos `midi.control.*` para ellas.
+
 # Carpetas y archivos
 
 | Ubicación | Qué contiene |

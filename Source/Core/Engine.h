@@ -123,6 +123,7 @@ public:
         return renderToFile (out, startSec, endSec, tailSec, progress, RenderFormat());
     }
 
+    std::function<void (const juce::MidiMessage&)> onMidiMessage;   // any thread (the MIDI input thread): every message from the enabled inputs, for controlling the app
     std::function<void()> onRecordingFinished;   // message thread, after the new clips are in the project
 
     // Safety fuse: a track that gets louder than db (dBFS) is muted at once; past the same level the whole output goes

@@ -1940,6 +1940,44 @@ int runChecks (const juce::File& logFile)
             call ("midi.transpose", Obj().set ("clip", midi["id"]).set ("semitones", 12));
             rep.check ((int) call ("midi.notes.get", Obj().set ("clip", midi["id"]))[0]["note"] == 72, "api: midi.transpose");
 
+            // a MIDI controller driving the app
+            {
+                const auto gid = state.project.tracks[0]->id.toString();
+                auto& tr = *state.project.tracks[0];
+                call ("midi.control.bind", Obj().set ("target", "vol:" + gid).set ("cc", 7));
+                call ("midi.control.bind", Obj().set ("target", "pan:" + gid).set ("cc", 10).set ("channel", 2));
+                call ("midi.control.bind", Obj().set ("target", "mute:" + gid).set ("note", 36));
+                call ("midi.control.bind", Obj().set ("target", "cmd:" + juce::String (777)).set ("cc", 64));
+                int ran = 0;
+                state.midiControl.runCommand = [&ran] (int c) { if (c == 777) ++ran; };
+                call ("midi.control.send", Obj().set ("cc", 7).set ("value", 127));
+                const bool top = std::abs (tr.volumeDb - 12.0f) < 0.01f;
+                call ("midi.control.send", Obj().set ("cc", 7).set ("value", 0));
+                rep.check (top && tr.volumeDb <= -59.9f, "midi control: a controller moves the fader from -inf to +12 dB");
+                call ("midi.control.send", Obj().set ("cc", 10).set ("value", 0).set ("channel", 2));
+                const bool left = tr.pan < -0.99f;
+                call ("midi.control.send", Obj().set ("cc", 10).set ("value", 127).set ("channel", 3));   // another channel: ignored
+                rep.check (left && tr.pan < -0.99f, "midi control: a binding with a channel hears only that channel");
+                const bool wasMuted = tr.mute;
+                call ("midi.control.send", Obj().set ("note", 36));
+                rep.check (tr.mute != wasMuted, "midi control: a note toggles mute");
+                call ("midi.control.send", Obj().set ("cc", 64).set ("value", 127));
+                call ("midi.control.send", Obj().set ("cc", 64).set ("value", 127));   // held: not again
+                call ("midi.control.send", Obj().set ("cc", 64).set ("value", 0));
+                call ("midi.control.send", Obj().set ("cc", 64).set ("value", 100));
+                rep.check (ran == 2, "midi control: a command runs once each time the controller crosses the middle");
+                rep.check (call ("midi.control.list").size() == 4, "midi control: the bindings are listed");
+                call ("midi.control.unbind", Obj().set ("target", "vol:" + gid));
+                rep.check (call ("midi.control.list").size() == 3, "midi control: unbind");
+                for (auto* tg : { "pan:", "mute:" })
+                    call ("midi.control.unbind", Obj().set ("target", tg + gid));
+                call ("midi.control.unbind", Obj().set ("target", "cmd:777"));
+                state.midiControl.runCommand = nullptr;
+                tr.mute = false;
+                tr.pan = 0.0f;
+                tr.volumeDb = 0.0f;
+            }
+
             // cutting at transients: four drum hits, half a second apart
             {
                 const auto hitsFile = dir.getChildFile ("hits.wav");

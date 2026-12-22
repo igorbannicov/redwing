@@ -403,14 +403,43 @@ public:
             app.shortcuts.resetAll();
             list.repaint();
         };
-        for (auto* b : { &set, &clear, &reset, &resetAll })
+        midiLearn.setTooltip (TRANS ("Press this, then move a knob or press a key or pad on your MIDI controller: it will run the chosen action"));
+        midiLearn.onClick = [this]
+        {
+            if (auto c = selected())
+            {
+                const auto target = "cmd:" + juce::String (*c);
+                if (app.midiControl.isLearning (target))
+                    app.midiControl.cancelLearn();
+                else
+                    app.midiControl.learn (target);
+                midiLearn.setButtonText (app.midiControl.isLearning (target) ? TRANS ("Waiting for MIDI...") : TRANS ("MIDI learn"));
+            }
+        };
+        midiClear.onClick = [this]
+        {
+            if (auto c = selected())
+            {
+                app.midiControl.unbind ("cmd:" + juce::String (*c));
+                list.repaint();
+            }
+        };
+        app.midiControl.onLearned = [this, safe = juce::Component::SafePointer<ShortcutsPage> (this)] (const juce::String&)
+        {
+            if (safe != nullptr)
+            {
+                midiLearn.setButtonText (TRANS ("MIDI learn"));
+                list.repaint();
+            }
+        };
+        for (auto* b : { &set, &clear, &reset, &resetAll, &midiLearn, &midiClear })
             addAndMakeVisible (*b);
     }
 
     void paint (juce::Graphics& g) override
     {
         const auto r = getLocalBounds().reduced (12);
-        card (g, r, TRANS ("Select an action, then press Set. The defaults follow Reaper."), teal);
+        card (g, r, TRANS ("Select an action, then press Set, or MIDI learn to run it from a MIDI controller. The defaults follow Reaper."), teal);
     }
 
     void resized() override
@@ -425,6 +454,16 @@ public:
         row.removeFromLeft (8);
         reset.setBounds (row.removeFromLeft (130));
         resetAll.setBounds (row.removeFromRight (180));
+        row.removeFromRight (8);
+        midiClear.setBounds (row.removeFromRight (100));
+        row.removeFromRight (8);
+        midiLearn.setBounds (row.removeFromRight (150));
+    }
+
+    ~ShortcutsPage() override
+    {
+        app.midiControl.cancelLearn();
+        app.midiControl.onLearned = nullptr;
     }
 
 private:
@@ -491,13 +530,23 @@ private:
             g.drawText (text, cap, juce::Justification::centred, false);
             x += width + 6.0f;
         }
+        if (const auto midi = app.midiControl.describe ("cmd:" + juce::String (info.command)); midi.isNotEmpty())   // and the MIDI control, on a cap of its own
+        {
+            const float width = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), midi) + 18.0f;
+            const juce::Rectangle<float> cap (x, (float) h * 0.5f - 11.0f, width, 21.0f);
+            g.setColour (teal.withAlpha (0.22f));
+            g.fillRoundedRectangle (cap, 5.0f);
+            g.setColour (ink);
+            g.drawText (midi, cap, juce::Justification::centred, false);
+        }
     }
 
     void listBoxItemDoubleClicked (int, const juce::MouseEvent&) override { capture(); }
 
     AppState& app;
     juce::ListBox list;
-    juce::TextButton set { TRANS ("Set...") }, clear { TRANS ("Remove keys") }, reset { TRANS ("Back to default") }, resetAll { TRANS ("Reset all to defaults") };
+    juce::TextButton set { TRANS ("Set...") }, clear { TRANS ("Remove keys") }, reset { TRANS ("Back to default") }, resetAll { TRANS ("Reset all to defaults") },
+                    midiLearn { TRANS ("MIDI learn") }, midiClear { TRANS ("Remove MIDI") };
 };
 
 // The three looks as small pictures of the window: light, dark, or whatever the desktop uses

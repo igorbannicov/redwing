@@ -1330,6 +1330,15 @@ Das sind die Standardwerte. Jedes lässt sich unter **File → Options → Short
 
 Befehlen ohne Standardtaste (Smart Tempo, Auto stretch markers, Reverse as a new take, die Markerliste und andere) können Sie auf der Seite Shortcuts eine Taste geben.
 
+## MIDI-Controller
+
+Ein MIDI-Controller (Regler, Fader, Pads, ein Fußpedal) kann Redwing steuern. Schalten Sie das Gerät zuerst unter **File → Options → Audio and MIDI** ein.
+
+- **Jede Aktion.** Öffnen Sie **Options → Shortcuts**, wählen Sie die Aktion, drücken Sie **MIDI learn** und drehen Sie einen Regler oder drücken Sie eine Taste oder ein Pad. Die Aktion zeigt nun eine zweite Kappe, etwa *CC 64* oder *Note 36*. Eine Taste oder ein Pad führt sie beim Drücken aus; ein Regler oder Pedal führt sie einmal aus, jedes Mal wenn es die Mitte überschreitet. **Remove MIDI** entfernt die Zuordnung.
+- **Fader, Pan, Mute und Solo.** Klicken Sie mit rechts auf einen Mixerkanal (Name oder freie Fläche) und wählen Sie **MIDI learn: volume**, **pan**, **mute** oder **solo**, dann bewegen Sie den Regler. Ein Regler setzt den Wert (der Fader läuft von −∞ bis +12 dB, Pan von links nach rechts); eine Taste oder ein Pad schaltet Mute und Solo um. Der Master hat Lautstärke.
+- Ein Regler gehört zu einer Sache: Wird er erneut zugeordnet, wandert er. Eine Zuordnung auf einem MIDI-Kanal hört nur diesen Kanal; beim Lernen wird der Kanal übernommen, auf dem der Controller gesendet hat.
+- Die Zuordnungen werden in den Programmeinstellungen gespeichert, nicht in der Session. Die Fernsteuerung hat dafür die Methoden `midi.control.*`.
+
 # Ordner und Dateien
 
 | Ort | Was darin liegt |

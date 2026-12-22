@@ -1330,6 +1330,15 @@ Acestea sunt valorile implicite. Fiecare poate fi schimbată în **File → Opti
 
 Comenzilor fără tastă implicită (Smart Tempo, Auto stretch markers, Reverse as a new take, lista de markere și altele) li se poate da una în pagina Shortcuts.
 
+## Controlere MIDI
+
+Un controler MIDI (butoane, faderi, pad-uri, un pedal) poate comanda Redwing. Activați mai întâi dispozitivul în **File → Options → Audio and MIDI**.
+
+- **Orice acțiune.** Deschideți **Options → Shortcuts**, alegeți acțiunea, apăsați **MIDI learn** și rotiți un buton sau apăsați o tastă sau un pad. Acțiunea arată acum o a doua căsuță, de exemplu *CC 64* sau *Note 36*. O tastă sau un pad o pornește la apăsare; un buton sau un pedal o pornește o dată de fiecare dată când trece de mijloc. **Remove MIDI** scoate legătura.
+- **Faderi, pan, mute și solo.** Clic dreapta pe o fâșie din mixer (numele sau spațiul gol) și alegeți **MIDI learn: volume**, **pan**, **mute** sau **solo**, apoi mișcați comanda. Un buton setează valoarea (faderul merge de la −∞ la +12 dB, pan-ul de la stânga la dreapta); o tastă sau un pad comută mute și solo. Fâșia master are volum.
+- O comandă e legată de un singur lucru: legarea ei din nou o mută. O legătură făcută pe un canal MIDI aude doar acel canal; la învățare se ține canalul pe care a trimis controlerul.
+- Legăturile se salvează în setările programului, nu în sesiune. Controlul de la distanță are metodele `midi.control.*` pentru ele.
+
 # Foldere și fișiere
 
 | Locație | Ce se află în ea |

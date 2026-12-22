@@ -114,6 +114,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
         menuItemSelected (*command, 0);
         return true;
     };
+    app.midiControl.runCommand = [this] (int command) { menuItemSelected (command, 0); };
     app.project.trackWillBeRemoved = [this] (const juce::Uuid& t) { plugins.closeFor (t); };
     app.showPluginManager = [this] { OptionsWindow::show (app, OptionsWindow::Page::plugins); };
     app.showAudioSettings = [this] { OptionsWindow::show (app, OptionsWindow::Page::audio); };
@@ -152,6 +153,8 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
 
 MainComponent::~MainComponent()
 {
+    app.midiControl.runCommand = nullptr;
+    app.midiControl.onLearned = nullptr;
     plugins.closeAll();
     setLookAndFeel (nullptr);
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
