@@ -33,15 +33,15 @@ struct Palette
     juce::Colour frameTop, frameBottom, bodyTop, bodyBottom, cardTop, cardBottom, ink, inkDim, groove, screenTop, screenBottom, shade, highlight, well;
 };
 
-inline const Palette lightPalette { juce::Colour (0xffe4e9f2), juce::Colour (0xffcdd5e3), juce::Colour (0xfff2f5fa), juce::Colour (0xffdbe1ec),
-                                    juce::Colour (0xfffcfdff), juce::Colour (0xffe7ebf3), juce::Colour (0xff2a3140), juce::Colour (0xff687287),
-                                    juce::Colour (0xffbcc4d3), juce::Colour (0xffdfe5ef), juce::Colour (0xfff2f5fa), juce::Colour (0xff1b2438),
-                                    juce::Colour (0xffffffff), juce::Colour (0xffd2d9e6) };
-inline const Palette darkPalette { juce::Colour (0xff3a3a3a), juce::Colour (0xff323232), juce::Colour (0xff2d2d2d), juce::Colour (0xff272727),
-                                   juce::Colour (0xff434343), juce::Colour (0xff393939), juce::Colour (0xffe2e2e2), juce::Colour (0xffa2a2a2),
-                                   juce::Colour (0xff5b5b5b), juce::Colour (0xff1d1d1d), juce::Colour (0xff2a2a2a), juce::Colour (0xff000000),
-                                   juce::Colour (0xff4a4a4a), juce::Colour (0xff1f1f1f) };
-
+inline Palette fromLook (bool dark, look::Skin skin = look::Skin::soft)
+{
+    const auto p = look::palette (skin, dark);
+    return { p.frameTop, p.frameBottom, p.bodyTop, p.bodyBottom, p.cardTop, p.cardBottom, p.ink, p.inkDim, p.groove, p.screenTop, p.screenBottom,
+             dark ? p.shade : juce::Colour (0xff1b2438), p.insetLight, p.insetFill };
+}
+inline const Palette lightPalette = fromLook (false);
+inline const Palette darkPalette = fromLook (true);
+inline const Palette classicLightPalette = fromLook (false, look::Skin::classic), classicDarkPalette = fromLook (true, look::Skin::classic);
 // True while the host's dark theme is on (looked at a few times a second)
 inline bool dark()
 {
@@ -56,7 +56,7 @@ inline bool dark()
     return on.load();
 }
 
-// The host's skin (DAW_SKIN): 0 soft, 1 vatra, 2 lumen, 3 linen, 4 ember, 5 porcelain
+// The host's skin (DAW_SKIN): 0 soft, 1 vatra, 2 lumen, 3 linen, 4 ember, 5 porcelain, 6 classic
 inline int skin() { return (int) look::skin(); }
 
 inline const Palette vatraPalette { juce::Colour (0xffa6a6a4), juce::Colour (0xff949492), juce::Colour (0xffb8b8b6), juce::Colour (0xffa0a09e),
@@ -90,6 +90,7 @@ inline const Palette& pal()
         case 3: return linenPalette;
         case 4: return emberPalette;
         case 5: return porcelainPalette;
+        case 6: return dark() ? classicDarkPalette : classicLightPalette;
         default: return dark() ? darkPalette : lightPalette;
     }
 }
@@ -110,7 +111,7 @@ inline const juce::Image& mark()
 const juce::Colour orange { 0xffff7a2e }, amber { 0xffffb020 }, green { 0xff5fcf6a }, blue { 0xff3d9bff }, violet { 0xffa35cff }, teal { 0xff19c6b7 }, pink { 0xffff5c8a };
 
 // The accent that is drawn: the plugin's own in the soft look, the skin's one in a skin (the editors name colours, the skin picks)
-inline juce::Colour tone (juce::Colour c) { return look::skin() == look::Skin::soft ? c : look::accent (look::skin()); }
+inline juce::Colour tone (juce::Colour c) { return look::skin() == look::Skin::soft ? look::monoInk (dark()) : look::accent (look::skin()); }
 
 #if JUCE_WINDOWS
 constexpr const char* uiFont = "Segoe UI";
@@ -171,34 +172,21 @@ inline void gradient (juce::Graphics& g, juce::Rectangle<float> r, float radius,
 }
 
 // A card standing on the body
-inline void raised (juce::Graphics& g, juce::Rectangle<float> r, float radius = 3.0f)
+inline void raised (juce::Graphics& g, juce::Rectangle<float> r, float radius = 18.0f)
 {
-    const auto& p = pal();
-    shadow (g, r, radius, 7.0f, 0.18f, 3.0f);
-    gradient (g, r, radius, p.cardTop, p.cardBottom);
-    g.setColour (p.highlight.withAlpha (0.9f));
-    g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
+    look::raised (g, look::palette ((look::Skin) skin(), dark()), r, radius);
 }
 
 // A recess in the body
-inline void inset (juce::Graphics& g, juce::Rectangle<float> r, float radius = 3.0f)
+inline void inset (juce::Graphics& g, juce::Rectangle<float> r, float radius = 9.0f)
 {
-    const auto& p = pal();
-    g.setColour (p.well);
-    g.fillRoundedRectangle (r, radius);
-    g.setColour (p.groove);
-    g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
+    look::inset (g, look::palette ((look::Skin) skin(), dark()), r, radius);
 }
 
 // A light recessed display with the accent glowing at its foot
-inline void screen (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour accent, float radius = 3.0f)
+inline void screen (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour accent, float radius = 12.0f)
 {
-    const auto& p = pal();
-    g.setColour (p.groove);
-    g.fillRoundedRectangle (r.expanded (1.0f), radius + 1.0f);
-    gradient (g, r, radius, p.screenTop, p.screenBottom);
-    g.setGradientFill (juce::ColourGradient (tone (accent).withAlpha (0.2f), r.getCentreX(), r.getBottom(), tone (accent).withAlpha (0.0f), r.getCentreX() - r.getWidth() * 0.55f, r.getBottom(), true));
-    g.fillRoundedRectangle (r, radius);
+    look::screen (g, look::palette ((look::Skin) skin(), dark()), r, radius, tone (accent));
 }
 
 // The title of a group of controls (no plate and no coloured line: the other plugins have none); the accent is kept for the callers
@@ -207,20 +195,15 @@ inline void card (juce::Graphics& g, juce::Rectangle<float> r, const juce::Strin
     drawSpaced (g, title, { r.getX() + 22.0f, r.getY() + 12.0f, r.getWidth() - 44.0f, 22.0f }, font (14.0f, true), pal().ink, 2.4f);
 }
 
-// The window: body, then the header band with the spaced name, a code on the right and a coloured line under it
-inline void paintWindow (juce::Graphics& g, int width, int height, const juce::String& name, const juce::String& code, juce::Colour line, int headerHeight = 76)
+// The window: body, then the header band (look::header); `line` is kept for the callers
+inline void paintWindow (juce::Graphics& g, int width, int height, const juce::String& name, const juce::String& code, juce::Colour line, int headerHeight = 36)
 {
     const auto& p = pal();
     g.setGradientFill (juce::ColourGradient (p.bodyTop, 0.0f, 0.0f, p.bodyBottom, 0.0f, (float) height, false));
     g.fillAll();
     g.setGradientFill (juce::ColourGradient (p.frameTop, 0.0f, 0.0f, p.frameBottom, 0.0f, (float) headerHeight, false));
     g.fillRect (0, 0, width, headerHeight);
-    g.setColour (tone (line));
-    g.fillRect (0, headerHeight - 2, width, 2);
-    const float markSize = 54.0f;
-    g.drawImage (mark(), juce::Rectangle<float> (22.0f, ((float) headerHeight - 2.0f - markSize) / 2.0f, markSize, markSize), juce::RectanglePlacement::stretchToFit);
-    drawRaw (g, name, { 22.0f + markSize + 14.0f, 14.0f, (float) width * 0.6f, (float) headerHeight - 26.0f }, font (26.0f, true), p.ink, 7.0f);
-    drawSpaced (g, code, { (float) width - 220.0f, 14.0f, 198.0f, (float) headerHeight - 26.0f }, font (15.0f), p.inkDim, 4.0f, juce::Justification::centredRight);
+    look::header (g, look::palette ((look::Skin) skin(), dark()), { 22.0f, 0.0f, (float) width - 44.0f, (float) headerHeight }, mark(), name, code);
 }
 
 class LookAndFeel : public juce::LookAndFeel_V4
@@ -329,7 +312,7 @@ public:
     static void pill (juce::Graphics& g, juce::Rectangle<float> r, bool hover, bool down, bool lit, juce::Colour accentIn)
     {
         const auto accent = tone (accentIn);
-        if (const auto sk = look::skin(); sk != look::Skin::soft)   // the device skins: the library's button
+        if (const auto sk = look::skin(); sk != look::Skin::soft && sk != look::Skin::classic)   // the device skins: the library's button
         {
             const auto lp = look::palette (sk, dark());
             look::pill (g, lp, sk, r.reduced (1.0f), lp.cardTop, accent, lit, hover, down);

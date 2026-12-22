@@ -46,7 +46,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
                     : saved == "dark" || (saved.isEmpty() && settings->getBoolValue ("darkTheme", false)) ? theme::Mode::dark
                     : theme::Mode::light;
         const auto skin = settings->getValue ("themeSkin");
-        theme::skin = skin == "vatra" ? theme::Skin::vatra : skin == "lumen" ? theme::Skin::lumen : skin == "linen" ? theme::Skin::linen : skin == "ember" ? theme::Skin::ember : skin == "porcelain" ? theme::Skin::porcelain : theme::Skin::soft;
+        theme::skin = skin == "vatra" ? theme::Skin::vatra : skin == "lumen" ? theme::Skin::lumen : skin == "linen" ? theme::Skin::linen : skin == "ember" ? theme::Skin::ember : skin == "porcelain" ? theme::Skin::porcelain : skin == "classic" ? theme::Skin::classic : theme::Skin::soft;
         theme::setDark (theme::mode == theme::Mode::system ? theme::systemPrefersDark() : theme::mode == theme::Mode::dark);
         if (theme::mode == theme::Mode::system)
             startTimer (3000);
@@ -117,7 +117,13 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
     app.project.trackWillBeRemoved = [this] (const juce::Uuid& t) { plugins.closeFor (t); };
     app.showPluginManager = [this] { OptionsWindow::show (app, OptionsWindow::Page::plugins); };
     app.showAudioSettings = [this] { OptionsWindow::show (app, OptionsWindow::Page::audio); };
-    app.setThemeMode = [this] (int mode) { setThemeMode ((theme::Mode) juce::jlimit (0, 2, mode)); };
+    app.setThemeMode = [this] (int mode)
+    {
+        if (mode >= 3)
+            setClassic (mode == 4);
+        else
+            setThemeMode ((theme::Mode) juce::jlimit (0, 2, mode));
+    };
     app.setRemoteControl = [this] (bool on) -> juce::String
     {
         if (on && api == nullptr)
@@ -160,7 +166,7 @@ void MainComponent::setThemeMode (theme::Mode mode)
         startTimer (3000);
     else
         stopTimer();
-    const bool leavingVatra = theme::hardware();   // a choice of light or dark brings the soft look back
+    const bool leavingVatra = theme::hardware() || theme::classic();   // a choice of light or dark brings the soft look back
     if (leavingVatra)
     {
         theme::skin = theme::Skin::soft;
@@ -173,9 +179,21 @@ void MainComponent::setThemeMode (theme::Mode mode)
 void MainComponent::setSkin (theme::Skin s)
 {
     theme::skin = s;
-    app.props.getUserSettings()->setValue ("themeSkin", s == theme::Skin::vatra ? "vatra" : s == theme::Skin::lumen ? "lumen" : s == theme::Skin::linen ? "linen" : s == theme::Skin::ember ? "ember" : s == theme::Skin::porcelain ? "porcelain" : "soft");
+    app.props.getUserSettings()->setValue ("themeSkin", s == theme::Skin::vatra ? "vatra" : s == theme::Skin::lumen ? "lumen" : s == theme::Skin::linen ? "linen" : s == theme::Skin::ember ? "ember" : s == theme::Skin::porcelain ? "porcelain" : s == theme::Skin::classic ? "classic" : "soft");
     app.props.saveIfNeeded();
     applyDark (theme::dark, true);
+}
+
+void MainComponent::setClassic (bool dark)
+{
+    theme::mode = dark ? theme::Mode::dark : theme::Mode::light;
+    theme::skin = theme::Skin::classic;
+    auto* settings = app.props.getUserSettings();
+    settings->setValue ("themeMode", dark ? "dark" : "light");
+    settings->setValue ("themeSkin", "classic");
+    app.props.saveIfNeeded();
+    stopTimer();
+    applyDark (dark, true);
 }
 
 void MainComponent::applyDark (bool on, bool force)
@@ -678,9 +696,11 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addSeparator();
             {
                 juce::PopupMenu themes;
-                themes.addItem (miThemeLight, TRANS ("Light"), true, ! theme::hardware() && theme::mode == theme::Mode::light);
-                themes.addItem (miThemeDark, TRANS ("Dark"), true, ! theme::hardware() && theme::mode == theme::Mode::dark);
-                themes.addItem (miThemeSystem, TRANS ("Follow the system theme"), true, ! theme::hardware() && theme::mode == theme::Mode::system);
+                themes.addItem (miThemeLight, TRANS ("Light"), true, ! theme::hardware() && ! theme::classic() && theme::mode == theme::Mode::light);
+                themes.addItem (miThemeDark, TRANS ("Dark"), true, ! theme::hardware() && ! theme::classic() && theme::mode == theme::Mode::dark);
+                themes.addItem (miThemeSystem, TRANS ("Follow the system theme"), true, ! theme::hardware() && ! theme::classic() && theme::mode == theme::Mode::system);
+                themes.addItem (miThemeClassicLight, TRANS ("Classic light"), true, theme::classic() && theme::mode == theme::Mode::light);
+                themes.addItem (miThemeClassicDark, TRANS ("Classic dark"), true, theme::classic() && theme::mode == theme::Mode::dark);
                 themes.addItem (miThemeVatra, "Vatra", true, theme::vatra());
                 themes.addItem (miThemeLumen, "Lumen", true, theme::lumen());
                 themes.addItem (miThemeLinen, "Linen", true, theme::linen());
@@ -825,6 +845,8 @@ void MainComponent::menuItemSelected (int id, int)
         case miThemeLinen: setSkin (theme::Skin::linen); break;
         case miThemeEmber: setSkin (theme::Skin::ember); break;
         case miThemePorcelain: setSkin (theme::Skin::porcelain); break;
+        case miThemeClassicLight: setClassic (false); break;
+        case miThemeClassicDark: setClassic (true); break;
         case miMasterTrack: p.showMasterTrack = ! p.showMasterTrack; p.sendSettings(); break;
         case miMetronome: p.metronome = ! p.metronome; p.sendSettings(); break;
         case miLoop: p.loopOn = ! p.loopOn; p.sendSettings(); break;

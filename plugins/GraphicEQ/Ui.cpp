@@ -136,7 +136,7 @@ void buildUi (FxUi& ui)
     auto& fx = static_cast<GraphicEQFx&> (ui.fx);
     auto* plug = &ui.plug;
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "GRAPHIC EQ", "EQ-7");
+    ui.header (area.removeFromTop (20), "GRAPHIC EQ", "EQ-7");
     area.removeFromTop (14);
     ui.add (new EqGraph (fx, ui.plug), area.removeFromTop (190));
     area.removeFromTop (12);

@@ -8,7 +8,7 @@ void buildUi (FxUi& ui)
 {
     using Fx = ParametricEqFx;
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "PARAMETRIC EQ", "PQ-04");
+    ui.header (area.removeFromTop (22), "PARAMETRIC EQ", "PQ-04");
     area.removeFromTop (12);
 
     // The response of the four bands with LEVEL

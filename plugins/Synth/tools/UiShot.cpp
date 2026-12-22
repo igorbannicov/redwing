@@ -39,7 +39,7 @@ int main (int argc, char** argv)
     }
 
     std::unique_ptr<juce::AudioProcessorEditor> editor (plugin.createEditor());
-    editor->setSize ((int) (Editor::baseWidth * scale), (int) (Editor::baseHeight * scale));
+    editor->setSize ((int) (Editor::baseWidth * scale), (int) ((Editor::baseHeight + Hud::headerBand) * scale));
     auto* ed = dynamic_cast<Editor*> (editor.get());
     auto shot = [&] (const char* name)
     {

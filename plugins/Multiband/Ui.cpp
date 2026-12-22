@@ -7,7 +7,7 @@ void buildUi (FxUi& ui)
 {
     using Fx = MultibandFx;
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "MULTIBAND COMP", "MB-03");
+    ui.header (area.removeFromTop (22), "MULTIBAND COMP", "MB-03");
     area.removeFromTop (12);
 
     // The power switch at the bottom, the rest split into four equal rows: a row per setting, a column per band

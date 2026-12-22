@@ -243,10 +243,26 @@ private:
         }
         const bool on = app.engine->isSlotOn (s) && ! missing;
         const float d = 12.0f, cy = (float) h * 0.5f;
-        g.setColour (on ? green : red);
-        g.fillEllipse (10.0f, cy - d * 0.5f, d, d);
-        g.setColour (ink.withAlpha (0.35f));
-        g.drawEllipse (10.0f, cy - d * 0.5f, d, d, 1.2f);
+        if (skin == Skin::soft)   // on: a solid dot; off: an empty ring
+        {
+            if (on)
+            {
+                g.setColour (ink);
+                g.fillEllipse (10.0f, cy - d * 0.5f, d, d);
+            }
+            else
+            {
+                g.setColour (inkDim);
+                g.drawEllipse (11.0f, cy - d * 0.5f + 1.0f, d - 2.0f, d - 2.0f, 1.5f);
+            }
+        }
+        else
+        {
+            g.setColour (on ? green : red);
+            g.fillEllipse (10.0f, cy - d * 0.5f, d, d);
+            g.setColour (ink.withAlpha (0.35f));
+            g.drawEllipse (10.0f, cy - d * 0.5f, d, d, 1.2f);
+        }
         g.setColour (on ? ink : inkDim);
         g.setFont (font (13.0f));
         g.drawFittedText (s.desc.name + (missing ? TRANS ("  (missing)") : ""), 30, 0, w - 36, h, juce::Justification::centredLeft, 1);

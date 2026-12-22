@@ -608,7 +608,7 @@ public:
         auto button = [&] (const Rect& r, const char* text, bool lit)
         {
             Hud::drawPlate (g, r.GetPadded (-0.5f), false, false, lit);
-            Hud::drawText (g, Hud::font (14.0f, false, Hud::text), text, r);
+            Hud::drawText (g, Hud::font (14.0f, false, lit ? SkinUi::onLit (Hud::text) : Hud::text), text, r);
         };
 
         caption (rowY (0), tr ("LANGUAGE"));

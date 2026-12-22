@@ -35,7 +35,7 @@ TransientShaperEditor::TransientShaperEditor (TransientShaperProcessor& p) : Aud
     clipAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, "clip", clipButton);
 
     setWantsKeyboardFocus (true);   // keys reach a plugin window only through the component that has the focus
-    setSize (680, 500);
+    setSize (680, 460);
     startTimerHz (30);
 }
 
@@ -73,16 +73,16 @@ void TransientShaperEditor::paint (juce::Graphics& g)
 
 void TransientShaperEditor::resized()
 {
-    screenArea = { 22.0f, 94.0f, (float) getWidth() - 44.0f, 140.0f };
+    screenArea = { 22.0f, 54.0f, (float) getWidth() - 44.0f, 140.0f };
 
     for (int k = 0; k < 3; ++k)
-        speedButtons[k].setBounds (22 + 108 * k, 248, 100, 40);
-    clipButton.setBounds (getWidth() - 22 - 126, 248, 126, 40);
+        speedButtons[k].setBounds (22 + 108 * k, 208, 100, 40);
+    clipButton.setBounds (getWidth() - 22 - 126, 208, 126, 40);
 
-    shapeCard = { 22.0f, 302.0f, 311.0f, 180.0f };
-    outputCard = { shapeCard.getRight() + 14.0f, 302.0f, 311.0f, 180.0f };
+    shapeCard = { 22.0f, 262.0f, 311.0f, 180.0f };
+    outputCard = { shapeCard.getRight() + 14.0f, 262.0f, 311.0f, 180.0f };
 
-    const int top = 348;
+    const int top = 308;
     attack.setBounds (55, top, 100, 126); sustain.setBounds (200, top, 100, 126);
     output.setBounds (380, top, 100, 126); mix.setBounds (525, top, 100, 126);
 }

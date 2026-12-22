@@ -91,7 +91,7 @@ public:
             m.id = t->id;
             m.key = t->id.toString();
             m.name = t->name;
-            m.colour = t->colour;
+            m.colour = grey (t->colour);
             m.rows.push_back ({ TRANS ("In"), Jack::Group::main, 0, TRANS ("Out"), Jack::Group::main });
             m.rows.push_back ({ TRANS ("Sidechain"), Jack::Group::sidechain, 2, TRANS ("Pre fader"), Jack::Group::pre });
             for (int b : auxBuses (*t))
@@ -154,7 +154,7 @@ public:
                 c.track = t->id;
                 c.key = "m" + t->id.toString();
                 c.stereo = true;
-                c.colour = t->colour;
+                c.colour = grey (t->colour);
                 c.from = { from, jackIndex (from, true, Jack::Group::main, Jack::Part::pair, 0) };
                 if (t->out.kind == Output::Kind::track && moduleOf.count (t->out.track.toString()) > 0)
                     c.to = { moduleOf[t->out.track.toString()], jackIndex (moduleOf[t->out.track.toString()], false, Jack::Group::main, Jack::Part::pair, 0) };
@@ -175,7 +175,7 @@ public:
                 c.send = s.id;
                 c.key = "s" + s.id.toString();
                 c.stereo = s.mono == 0;
-                c.colour = t->colour;
+                c.colour = grey (t->colour);
                 c.muted = s.mute;
                 c.label = levelText (s);
                 const auto part = s.mono == 1 ? Jack::Part::left : s.mono == 2 ? Jack::Part::right : Jack::Part::pair;
@@ -198,7 +198,7 @@ public:
                 c.track = t->id;
                 c.key = "f" + t->id.toString();
                 c.stereo = true;
-                c.colour = project.findTrack (t->fedBy) != nullptr ? project.findTrack (t->fedBy)->colour : t->colour;
+                c.colour = project.findTrack (t->fedBy) != nullptr ? grey (project.findTrack (t->fedBy)->colour) : grey (t->colour);
                 c.from = { fed->second, jackIndex (fed->second, true, Jack::Group::aux, Jack::Part::pair, t->fedBus) };
                 c.to = { from, jackIndex (from, false, Jack::Group::main, Jack::Part::pair, 0) };
                 add (c);

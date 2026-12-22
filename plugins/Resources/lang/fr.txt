@@ -816,6 +816,8 @@ countries: fr be ch ca
 "Theme" = "Thème"
 "Light" = "Clair"
 "Dark" = "Sombre"
+"Classic light" = "Classique clair"
+"Classic dark" = "Classique sombre"
 "Follow the system theme" = "Comme le système"
 "Sessions" = "Sessions"
 "Backup at most every (minutes)" = "Sauvegarde au plus toutes les (minutes)"

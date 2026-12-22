@@ -7,7 +7,7 @@ std::unique_ptr<Effect> createEffect() { return std::make_unique<CabSimFx>(); }
 void buildUi (FxUi& ui)
 {
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "CAB SIM", "IR LOADER");
+    ui.header (area.removeFromTop (18), "CAB SIM", "IR LOADER");
     area.removeFromTop (16);
 
     // At the bottom the two impulses' plates, each with its level on the right, and the power switch at the far right;

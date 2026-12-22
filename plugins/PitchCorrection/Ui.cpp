@@ -41,7 +41,7 @@ void buildUi (FxUi& ui)
     auto* plug = &ui.plug;
     auto& fx = static_cast<PitchCorrectionFx&> (ui.fx);
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "PITCH CORRECTION", "PC-01");
+    ui.header (area.removeFromTop (18), "PITCH CORRECTION", "PC-01");
     area.removeFromTop (16);
 
     // The note heard, how far off it is, and where it is pulled

@@ -25,10 +25,10 @@ Editor::Editor (SynthPlugin& p)
     layout();
 
     // The window takes any size at the base proportions (70-300 %); the contents scale to it
-    setSize (baseWidth, baseHeight);
+    setSize (baseWidth, baseHeight + (int) Hud::headerBand);
     setResizable (true, true);
-    setResizeLimits (868, 616, 3720, 2640);
-    getConstrainer()->setFixedAspectRatio ((double) baseWidth / (double) baseHeight);
+    setResizeLimits (868, 642, 3720, 2748);
+    getConstrainer()->setFixedAspectRatio ((double) baseWidth / (double) (baseHeight + Hud::headerBand));
     startTimerHz (30);
 }
 
@@ -40,7 +40,15 @@ Editor::~Editor()
 
 void Editor::resized()
 {
-    content.setTransform (juce::AffineTransform::scale ((float) getWidth() / (float) baseWidth, (float) getHeight() / (float) baseHeight));
+    const auto s = (float) getWidth() / (float) baseWidth;
+    content.setTransform (juce::AffineTransform::scale (s).translated (0.0f, Hud::headerBand * s));
+}
+
+void Editor::paint (juce::Graphics& g)
+{
+    const auto s = (float) getWidth() / (float) baseWidth;
+    g.addTransform (juce::AffineTransform::scale (s));
+    Hud::paintHeaderBand (g, (float) baseWidth, "SYNTH");
 }
 
 bool Editor::browserOpen() const { return browser != nullptr && ! browser->IsHidden(); }
@@ -712,8 +720,6 @@ void Editor::drawBackground (Canvas& g)
 {
     Hud::drawBackground (g, Rect (0, 0, (float) baseWidth, (float) baseHeight));
 
-    g.DrawFittedBitmap (Hud::mark(), Rect (gap + 2.0f, 2.0f, gap + 54.0f, 54.0f));
-    Hud::drawHeader (g, Rect (gap + 62.0f, 9.0f, gap + 186.0f, 41.0f), "SYNTH");
 
     for (auto& sec : sections)
         if (sec.page == page && ! browserOpen())   // their glow would show around the browser

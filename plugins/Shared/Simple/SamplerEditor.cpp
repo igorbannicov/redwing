@@ -57,7 +57,7 @@ SamplerEditor::SamplerEditor (SamplerProcessor& p) : AudioProcessorEditor (&p), 
     };
 
     setWantsKeyboardFocus (true);   // keys reach a plugin window only through the component that has the focus
-    setSize (760, 470);
+    setSize (760, 430);
     startTimerHz (4);
     timerCallback();
 }
@@ -93,15 +93,15 @@ void SamplerEditor::paint (juce::Graphics& g)
 
 void SamplerEditor::resized()
 {
-    libraryBox.setBounds (22, 92, 200, 40);
-    presetBox.setBounds (232, 92, 250, 40);
-    getButton.setBounds (492, 92, 130, 40);
-    folderButton.setBounds (632, 92, getWidth() - 22 - 632, 40);
+    libraryBox.setBounds (22, 52, 200, 40);
+    presetBox.setBounds (232, 52, 250, 40);
+    getButton.setBounds (492, 52, 130, 40);
+    folderButton.setBounds (632, 52, getWidth() - 22 - 632, 40);
 
-    screenArea = { 22.0f, 148.0f, (float) getWidth() - 44.0f, 50.0f };
+    screenArea = { 22.0f, 108.0f, (float) getWidth() - 44.0f, 50.0f };
     statusLabel.setBounds (screenArea.reduced (18.0f, 4.0f).toNearestInt());
 
-    const float top = 214.0f, h = 212.0f;
+    const float top = 174.0f, h = 212.0f;
     toneCard = { 22.0f, top, 300.0f, h };
     outputCard = { 336.0f, top, 140.0f, h };
     infoCard = { 490.0f, top, (float) getWidth() - 512.0f, h };

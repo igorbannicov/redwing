@@ -377,7 +377,7 @@ void buildUi (FxUi& ui)
     auto state = std::make_shared<State>();
     auto* plug = &ui.plug;
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "SPECTRA EQ", "SQ-24");
+    ui.header (area.removeFromTop (20), "SPECTRA EQ", "SQ-24");
     area.removeFromTop (14);
     ui.add (new SpectraGraph (ui.plug, static_cast<Fx&> (ui.fx), state), area.removeFromTop (372));
     area.removeFromTop (6);

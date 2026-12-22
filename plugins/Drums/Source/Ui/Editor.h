@@ -51,6 +51,7 @@ public:
     int kitGeneration = 0;                // counts kit changes, for controls that rebuild on a new kit
 
     void resized() override;
+    void paint (juce::Graphics&) override;
     bool keyPressed (const juce::KeyPress& k) override { return forwardKeyToHost (k); }
 
     // The window's contents at the base size, scaled to the window: paints the background, takes right-clicks (window size menu)

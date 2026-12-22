@@ -210,7 +210,7 @@ public:
                 g.FillRect (Hud::mulAlpha (Hud::alpha (Hud::accent, 0.6f), o), Rect (x - 3.0f, block.MH() - 2.0f, x + 9.0f, block.MH() + 2.0f));
 
             const char* names[] { "", "", "ACC", "TIE" };
-            Hud::drawText (g, Hud::font (11.0f, true, Hud::mulAlpha (k == Arpeggiator::rest ? SkinUi::plateDim (Hud::dim) : Hud::text, o)), names[k], block);
+            Hud::drawText (g, Hud::font (11.0f, true, Hud::mulAlpha (k == Arpeggiator::rest ? SkinUi::plateDim (Hud::dim) : k == Arpeggiator::accent ? SkinUi::onLit (Hud::text) : Hud::text, o)), names[k], block);
             Hud::drawText (g, Hud::font (13.0f, true, Hud::mulAlpha (k == Arpeggiator::note ? Hud::background : Hud::text, o), Align::Near, VAlign::Top),
                         std::to_string (i + 1).c_str(), block.GetPadded (-7.0f, -3.0f, -7.0f, -3.0f));
 
@@ -434,7 +434,7 @@ public:
         {
             if ((i == 1) == favouritesOnly)
                 Hud::drawPlate (g, halves[i].GetPadded (-3.0f), false, false, true);
-            Hud::drawText (g, Hud::font (13.0f, true, (i == 1) == favouritesOnly ? Hud::text : SkinUi::plateDim (Hud::dim)), names[i], halves[i]);
+            Hud::drawText (g, Hud::font (13.0f, true, (i == 1) == favouritesOnly ? SkinUi::onLit (Hud::text) : SkinUi::plateDim (Hud::dim)), names[i], halves[i]);
         }
 
         Hud::drawPlate (g, l.close.GetPadded (-0.5f), hoverClose, false);
@@ -662,7 +662,7 @@ public:
             const auto cell = catCell (l.cats, i);
             if (i == category)
                 Hud::drawPlate (g, cell.GetPadded (-3.0f), false, false, true);
-            Hud::drawText (g, Hud::font (13.0f, true, i == category ? Hud::text : SkinUi::plateDim (Hud::dim)), cats[(size_t) i].c_str(), cell);
+            Hud::drawText (g, Hud::font (13.0f, true, i == category ? SkinUi::onLit (Hud::text) : SkinUi::plateDim (Hud::dim)), cats[(size_t) i].c_str(), cell);
         }
 
         Hud::drawPlate (g, l.save, false, false);

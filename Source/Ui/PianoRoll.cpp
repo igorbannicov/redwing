@@ -486,7 +486,7 @@ void PianoRoll::paint (juce::Graphics& g)
             g.setColour (ink.withAlpha (0.25f));
             for (int k = 1; c->loopOrigin + k * c->loopLength < c->length && k < 2000; ++k)
                 g.fillRect (xAtTime (c->loopOrigin + k * c->loopLength), (float) area.getY(), 1.0f, (float) area.getHeight());
-            g.setColour (t->colour.withAlpha (0.25f));
+            g.setColour (grey (t->colour).withAlpha (0.25f));
             for (auto& n : c->repeatedNotes())
                 g.fillPath (notePath (noteRect (n).translated (0.0f, 0.5f), n.shape));
         }
@@ -505,9 +505,9 @@ void PianoRoll::paint (juce::Graphics& g)
             const bool sel = selection.count ((int) i) > 0;
             const int count = copies[{ n.note, std::llround ((c->start + n.start) * 1000.0) }];
             const auto path = notePath (r, n.shape);
-            g.setColour (t->colour.withAlpha (0.45f + 0.55f * (float) n.velocity / 127.0f));
+            g.setColour (grey (t->colour).withAlpha (0.45f + 0.55f * (float) n.velocity / 127.0f));
             g.fillPath (path);
-            g.setColour (sel ? juce::Colours::white : count > 1 ? red : t->colour.darker (0.5f));
+            g.setColour (sel ? juce::Colours::white : count > 1 ? red : grey (t->colour).darker (0.5f));
             g.strokePath (path, juce::PathStrokeType (sel || count > 1 ? 2.0f : 1.0f));
             if (count > 1 && r.getWidth() >= 24.0f && noteHeight >= 12)
             {
@@ -537,19 +537,19 @@ void PianoRoll::paint (juce::Graphics& g)
                 break;
             const int y = yAtNote (note);
             const bool black = isBlack (note) && noteNames.isEmpty();
-            g.setColour (black ? juce::Colour (dark ? 0xff17191e : 0xff2a3140) : juce::Colour (dark ? 0xffc4c8d0 : 0xffffffff));
+            g.setColour (black ? juce::Colour (dark ? 0xff17191e : theme::ink.getARGB()) : juce::Colour (dark ? 0xffc4c8d0 : 0xffffffff));
             g.fillRect (0, y, black ? (int) (keyWidth * 0.62f) : keyWidth, noteHeight);
             g.setColour (groove);
             g.fillRect (0, y + noteHeight - 1, keyWidth, 1);
             if (noteNames[note].isNotEmpty())
             {
-                g.setColour (juce::Colour (0xff2a3140));
+                g.setColour (theme::ink);
                 g.setFont (font (11.0f));
                 g.drawText (noteNames[note], 6, y, keyWidth - 12, noteHeight, juce::Justification::centredLeft, true);
             }
             else if (note % 12 == 0)
             {
-                g.setColour (juce::Colour (0xff687287));
+                g.setColour (theme::inkDim);
                 g.setFont (font (11.0f, true));
                 g.drawText (noteName (note), 0, y, keyWidth - 6, noteHeight, juce::Justification::centredRight, false);
             }
@@ -602,10 +602,10 @@ void PianoRoll::paint (juce::Graphics& g)
                     const float x = xAtTime (e.time), y = laneY (e.value, laneMode);
                     if (prev != nullptr)   // the value holds until the next event
                     {
-                        g.setColour (t->colour.withAlpha (0.35f));
+                        g.setColour (grey (t->colour).withAlpha (0.35f));
                         g.fillRect (xAtTime (prev->time), laneY (prev->value, laneMode), x - xAtTime (prev->time), 1.5f);
                     }
-                    g.setColour (t->colour);
+                    g.setColour (grey (t->colour));
                     g.fillRect (x - 1.0f, juce::jmin (y, zero), 2.0f, std::abs (zero - y) + 1.0f);
                     g.fillEllipse (x - 3.0f, y - 3.0f, 6.0f, 6.0f);
                     prev = &e;

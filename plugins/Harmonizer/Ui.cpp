@@ -7,7 +7,7 @@ void buildUi (FxUi& ui)
 {
     auto* plug = &ui.plug;
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "HARMONIZER", "HM-12");
+    ui.header (area.removeFromTop (18), "HARMONIZER", "HM-12");
     area.removeFromTop (16);
 
     // SHIFT, DRY and HARMONY in a row; under each its name and value: semitones with a sign, volumes in percent

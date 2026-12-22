@@ -309,26 +309,30 @@ namespace SkinUi
         return true;
     }
 
-    // A button plate of a device skin (the plugins' own plates call it); false in the soft look
+    // A button plate of a device skin (the plugins' own plates call it)
     inline bool plate (Canvas& g, const Rect& r, bool highlighted, bool down, bool lit)
     {
         const auto sk = look::skin();
-        if (sk == look::Skin::soft)
-            return false;
         const auto p = palette();
         look::pill (g.graphics(), p, sk, r.juce().reduced (0.5f), p.cardTop, look::accent (sk), lit, highlighted, down);
         return true;
     }
 
+    // The text on a lit plate: the soft look lights a plate dark (light in the dark theme), so its text turns over
+    inline Color onLit (const Color& normal)
+    {
+        if (look::skin() != look::Skin::soft)
+            return normal;
+        return DarkMode::active() ? Color (255, 0x1b, 0x1d, 0x21, true) : Color (255, 0xf4, 0xf6, 0xf9, true);
+    }
+
     // The dim text of a segment that is not picked: Vatra's plates are dark, so the dim ink of its light cards would vanish on them
     inline Color plateDim (const Color& dim) { return look::skin() == look::Skin::vatra ? Color (255, 0x9a, 0x9a, 0x98, true) : dim; }
 
-    // A fader of a device skin in the rectangle s (the thumb travels between T + 8 and B - 8); false in the soft look
+    // A fader of a device skin in the rectangle s (the thumb travels between T + 8 and B - 8)
     inline bool fader (Canvas& g, const Rect& s, float pos, bool vertical)
     {
         const auto sk = look::skin();
-        if (sk == look::Skin::soft)
-            return false;
         const auto a = vertical ? Rect (s.L, s.T + 2.0f, s.R, s.B - 2.0f) : Rect (s.L + 2.0f, s.T, s.R - 2.0f, s.B);
         look::linearSlider (g.graphics(), palette(), sk, (int) a.L, (int) a.T, (int) a.W(), (int) a.H(), pos, vertical, juce::Colour (0xffff7a2e), true);
         return true;

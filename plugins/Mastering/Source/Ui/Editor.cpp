@@ -1355,21 +1355,21 @@ struct MasteringEditor::Impl : private juce::Timer, private juce::MouseListener
 
 MasteringEditor::MasteringEditor(MasteringProcessor& p) : AudioProcessorEditor(p), impl(std::make_unique<Impl>(*this, p))
 {
-    setSize(width, height);
+    setSize(width, height + 36);
 }
 
 MasteringEditor::~MasteringEditor() = default;
 
 void MasteringEditor::paint(juce::Graphics& g)
 {
-    drawWindow(g, getWidth(), 48, "MASTERING", accent);
+    drawWindow(g, getWidth(), 36, "MASTERING", accent);
 }
 
 void MasteringEditor::resized()
 {
     auto r = getLocalBounds().reduced(12, 0);
+    r.removeFromTop(36);
     auto head = r.removeFromTop(48);
-    head.removeFromLeft(210);
     auto tab = [&](juce::TextButton& view, juce::Button& power, int w)
     {
         view.setBounds(head.removeFromLeft(w).reduced(0, 12));

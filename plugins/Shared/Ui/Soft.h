@@ -10,11 +10,13 @@ namespace Soft
     using Hud::mulAlpha;
     using Hud::rgb;
 
-    const Color frameTop   = rgb (0xffe4e9f2), frameBottom = rgb (0xffcdd5e3), frameEdge = rgb (0xffffffff);
-    const Color bodyTop    = rgb (0xfff2f5fa), bodyBottom = rgb (0xffdbe1ec);
-    const Color cardTop    = rgb (0xfffcfdff), cardBottom = rgb (0xffe7ebf3);
-    const Color ink        = rgb (0xff2a3140), inkDim = rgb (0xff687287), groove = rgb (0xffbcc4d3);
-    const Color screenTop  = rgb (0xffdfe5ef), screenBottom = rgb (0xfff2f5fa);
+    // The colours come from the one palette (look::palette); the dark look maps them in DarkMode
+    inline const auto lp = look::palette (look::Skin::soft, false);
+    const Color frameTop   = rgb (lp.frameTop.getARGB()), frameBottom = rgb (lp.frameBottom.getARGB()), frameEdge = rgb (0xffffffff);
+    const Color bodyTop    = rgb (lp.bodyTop.getARGB()), bodyBottom = rgb (lp.bodyBottom.getARGB());
+    const Color cardTop    = rgb (lp.cardTop.getARGB()), cardBottom = rgb (lp.cardBottom.getARGB());
+    const Color ink        = rgb (lp.ink.getARGB()), inkDim = rgb (lp.inkDim.getARGB()), groove = rgb (lp.groove.getARGB());
+    const Color screenTop  = rgb (lp.screenTop.getARGB()), screenBottom = rgb (lp.screenBottom.getARGB());
     const Color shade      = rgb (0xff1b2438);
 
     // One accent per module, always the same for a name
@@ -47,27 +49,21 @@ namespace Soft
     // A card standing on the body
     inline void raised (Canvas& g, const Rect& r, float radius, float opacity = 1.0f)
     {
-        shadow (g, r, radius, 7.0f, 0.18f * opacity, 3.0f);
-        g.FillRect (mulAlpha (rgb (0xffffffff), 0.9f * opacity), r.GetTranslated (-1.5f, -1.5f));
-        fillGradient (g, r, radius, mulAlpha (cardTop, opacity), mulAlpha (cardBottom, opacity));
-        g.DrawRect (mulAlpha (rgb (0xffffffff), 0.9f * opacity), r.GetPadded (-0.5f), nullptr, 1.0f);
+        look::raised (g.graphics(), look::palette (look::skin(), DarkMode::active()), r.juce(), radius, opacity);
     }
 
     // A recess in the body
     inline void inset (Canvas& g, const Rect& r, float radius, bool lit = false, const Color& accent = rgb (0xffff7a2e))
     {
-        g.FillRect (rgb (0xffd2d9e6), r);
-        g.DrawRect (lit ? alpha (accent, 0.9f) : rgb (0xffbcc4d4), r.GetPadded (-0.5f), nullptr, 1.0f);
-        g.DrawLine (rgb (0xfff6f8fc), r.L + radius, r.B + 0.5f, r.R - radius, r.B + 0.5f, nullptr, 1.0f);
+        look::inset (g.graphics(), look::palette (look::skin(), DarkMode::active()), r.juce(), radius);
+        if (lit)
+            g.DrawRect (alpha (accent, 0.9f), r.GetPadded (-0.5f), nullptr, 1.0f);
     }
 
     // A light recessed display: the name of a module sits on it, the accent glows at its foot
     inline void screen (Canvas& g, const Rect& r, float radius, const Color& accent, float opacity = 1.0f)
     {
-        g.FillRect (mulAlpha (rgb (0xffc2cadb), opacity), r.GetPadded (1.0f));
-        fillGradient (g, r, radius, mulAlpha (screenTop, opacity), mulAlpha (screenBottom, opacity));
-        g.PathRect (r);
-        g.PathFill (Paint::CreateRadialGradient (r.MW(), r.B, r.W() * 0.55f, { { alpha (accent, 0.2f * opacity), 0.0f }, { alpha (accent, 0.0f), 1.0f } }));
+        look::screen (g.graphics(), look::palette (look::skin(), DarkMode::active()), r.juce(), radius, accent.juce());
     }
 
     // The power symbol: an arc open at the top and a bar
@@ -98,7 +94,7 @@ namespace Soft
     // A rounded button on the body; active = the accent
     inline void pill (Canvas& g, const Rect& r, int look, bool hover, bool down, bool active, const Color& accent = rgb (0xffff7a2e), float opacity = 1.0f)
     {
-        if (const auto sk = look::skin(); sk != look::Skin::soft)   // the device skins: the library's button
+        if (const auto sk = look::skin(); sk != look::Skin::soft && sk != look::Skin::classic)   // the device skins: the library's button
         {
             const auto p = look::palette (sk, DarkMode::active());
             look::pill (g.graphics(), p, sk, r.juce().reduced (1.0f), p.cardTop, accent.juce(), active, hover, down);
@@ -125,39 +121,4 @@ namespace Soft
                       juce::Rectangle<float> (area.MW() - 18.0f, area.MH() - 9.0f, 36.0f, 18.0f), on, accent.juce());
     }
 
-    // The faces of the host's skins, in their own colours whatever the theme
-    inline void skinDial (Canvas& g, float cxp, float cyp, float r, float angle, int skin)
-    {
-        look::face (g.graphics(), { cxp, cyp }, r, angle, (look::Skin) skin);
-    }
-
-    // The face of a knob (radius r) turned to `angle` (clockwise from 12 o'clock): a raised disc with a dished top
-    // and a dark mark
-    inline void dial (Canvas& g, float cxp, float cyp, float r, float angle)
-    {
-        if (const auto skin = DarkMode::skin(); skin != 0)
-        {
-            skinDial (g, cxp, cyp, r, angle, skin);
-            return;
-        }
-        for (int i = 5; i >= 1; --i)
-            g.FillCircle (alpha (shade, 0.05f), cxp, cyp + r * 0.1f, r + (float) i * r * 0.04f);
-        g.PathCircle (cxp, cyp, r);
-        g.PathFill (Paint::CreateRadialGradient (cxp - r * 0.3f, cyp - r * 0.4f, r * 1.7f, { { rgb (0xffffffff), 0.0f }, { rgb (0xffd5dce8), 1.0f } }));
-        g.DrawCircle (alpha (rgb (0xffffffff), 0.95f), cxp, cyp, r - 0.5f, nullptr, 1.0f);
-        const auto big = r >= 20.0f;
-        if (big)
-        {
-            g.PathCircle (cxp, cyp, r * 0.74f);
-            g.PathFill (Paint::CreateLinearGradient (cxp, cyp - r * 0.74f, cxp, cyp + r * 0.74f, { { rgb (0xffdce2ed), 0.0f }, { rgb (0xfff8fafd), 1.0f } }));
-            g.DrawCircle (alpha (rgb (0xff9aa4b8), 0.35f), cxp, cyp, r * 0.74f, nullptr, 1.0f);
-        }
-        const auto dx = std::sin (angle), dy = -std::cos (angle);
-        StrokeOptions round;
-        round.mCapOption = Cap::Round;
-        g.PathClear();
-        g.PathMoveTo (cxp + dx * r * (big ? 0.3f : 0.4f), cyp + dy * r * (big ? 0.3f : 0.4f));
-        g.PathLineTo (cxp + dx * r * (big ? 0.62f : 0.78f), cyp + dy * r * (big ? 0.62f : 0.78f));
-        g.PathStroke (Paint (ink), std::max (2.2f, r * 0.09f), round);
-    }
 }

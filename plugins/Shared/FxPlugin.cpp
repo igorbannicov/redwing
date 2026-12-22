@@ -156,22 +156,17 @@ public:
         Soft::fillGradient (g, mRECT, 0.0f, Soft::bodyTop, Soft::bodyBottom);
         if (! title.empty())
         {
-            // A bar on top with the name; a line of the effect's colour under it
-            const Rect bar (mRECT.L, mRECT.T, mRECT.R, header.bottom() + 10.0f);
+            // The same header band as every other plugin window (look::header)
+            const Rect bar (mRECT.L, mRECT.T, mRECT.R, mRECT.T + 36.0f);
             Soft::fillGradient (g, bar, 0.0f, Soft::frameTop, Soft::frameBottom);
-            g.FillRect (Hud::alpha (accent, 0.9f), Rect (bar.L, bar.B, bar.R, bar.B + 2.0f));
             static const auto load = [] (const char* name)
             {
                 const auto* f = Embedded::find (Embedded::ui, name);
                 return f != nullptr ? juce::ImageFileFormat::loadFrom (f->data, f->size) : juce::Image();
             };
             static const juce::Image light = load ("mark-light.png"), plate = load ("mark-dark.png");
-            const float markSize = bar.H() - 8.0f;
-            g.graphics().drawImage (DarkMode::active() ? plate : light, juce::Rectangle<float> (header.x, bar.T + 4.0f, markSize, markSize), juce::RectanglePlacement::stretchToFit);
-            auto nameArea = header.r();
-            nameArea.L += markSize + 12.0f;
-            Hud::spacedRaw (g, Hud::font (header.h * 0.62f, true, Soft::ink, Align::Near), title, nameArea, 0.14f);
-            Hud::spacedText (g, Hud::font (11.0f, false, Soft::inkDim, Align::Far, VAlign::Bottom), code, header.r(), 0.2f);
+            look::header (g.graphics(), look::palette (look::skin(), DarkMode::active()), { 22.0f, 0.0f, (float) mRECT.W() - 44.0f, 36.0f },
+                          DarkMode::active() ? plate : light, title, code);
         }
         for (auto& f : painters)
             f (g);
@@ -186,7 +181,7 @@ public:
 FxEditor::FxEditor (FxPlugin& p) : AudioProcessorEditor (p), plug (p)
 {
     setWantsKeyboardFocus (true);   // keys reach a plugin window only through the component that has the focus
-    setSize (FX_WIDTH, FX_HEIGHT);
+    setSize (FX_WIDTH, FX_HEIGHT - 16);
     FxUi ui (*this);
     buildUi (ui);
     startTimerHz (30);

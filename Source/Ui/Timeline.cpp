@@ -201,8 +201,8 @@ void TrackHeader::refresh()
     fx.setButtonText (t->plugins.empty() ? TRANS ("FX") : TRANS ("FX ") + juce::String ((int) t->plugins.size()));
     fx.payload = t->plugins.empty() ? juce::String() : pluginmenu::chainDragText (trackId);
     fx.setToggleState (! t->plugins.empty(), juce::dontSendNotification);
-    fx.setColour (juce::TextButton::buttonOnColourId, t->colour);
-    vol.setColour (juce::Slider::trackColourId, t->colour);
+    fx.setColour (juce::TextButton::buttonOnColourId, grey (t->colour));
+    vol.setColour (juce::Slider::trackColourId, grey (t->colour));
     rec.setTooltip (TRANS ("Arm for recording. Right click: input (") + juce::String (t->input == Track::Input::midi ? TRANS ("MIDI in")
                          : t->inputStereo ? TRANS ("In ") + juce::String (t->inputChannel + 1) + "+" + juce::String (t->inputChannel + 2)
                                           : TRANS ("In ") + juce::String (t->inputChannel + 1)) + ")");
@@ -225,12 +225,12 @@ void TrackHeader::paint (juce::Graphics& g)
         }
         if (t->frozen)
         {
-            g.setColour (juce::Colour (0xff4a90c8).withAlpha (0.18f));
+            g.setColour (grey (juce::Colour (0xff4a90c8)).withAlpha (0.18f));
             g.fillRect (getLocalBounds().toFloat().withTrimmedBottom (1.0f));
         }
         g.setColour (juce::Colours::black.withAlpha (0.15f));
         g.fillRect (0.0f, (float) getHeight() - 1.0f, (float) getWidth(), 1.0f);
-        g.setColour (t->colour);
+        g.setColour (grey (t->colour));
         g.fillRect (0.0f, 0.0f, 4.0f, (float) getHeight() - 1.0f);
         for (size_t i = 0; i < app.project.tracks.size(); ++i)
             if (app.project.tracks[i]->id == trackId)
@@ -252,14 +252,14 @@ void TrackHeader::paint (juce::Graphics& g)
     raised (g, r, 8.0f);
     if (t->frozen)
     {
-        g.setColour (juce::Colour (0xff4a90c8).withAlpha (0.18f));
+        g.setColour (grey (juce::Colour (0xff4a90c8)).withAlpha (0.18f));
         g.fillRoundedRectangle (r, 8.0f);
     }
     const bool chosen = app.isTrackSelected (trackId);
-    g.setGradientFill (juce::ColourGradient (t->colour.withAlpha (chosen ? 0.42f : 0.24f), r.getX(), 0.0f,
-                                             t->colour.withAlpha (chosen ? 0.12f : 0.0f), r.getX() + r.getWidth() * 0.75f, 0.0f, false));
+    g.setGradientFill (juce::ColourGradient (grey (t->colour).withAlpha (chosen ? 0.42f : 0.24f), r.getX(), 0.0f,
+                                             grey (t->colour).withAlpha (chosen ? 0.12f : 0.0f), r.getX() + r.getWidth() * 0.75f, 0.0f, false));
     g.fillRoundedRectangle (r, 7.0f);
-    g.setColour (t->colour);
+    g.setColour (grey (t->colour));
     g.fillRoundedRectangle (r.getX(), r.getY(), 5.0f, r.getHeight(), 2.5f);
     // the number of the track in the project, from 1: big, a little lighter than the header, part of its look (the controls are over it)
     for (size_t i = 0; i < app.project.tracks.size(); ++i)
@@ -271,7 +271,7 @@ void TrackHeader::paint (juce::Graphics& g)
         }
     if (app.isTrackSelected (trackId))
     {
-        g.setColour (t->colour.withAlpha (0.7f));
+        g.setColour (grey (t->colour).withAlpha (0.7f));
         g.drawRoundedRectangle (r, 8.0f, 1.6f);
     }
     g.setColour (orange);
@@ -287,7 +287,7 @@ void TrackHeader::paint (juce::Graphics& g)
     g.setFont (mono (juce::jlimit (10.0f, 18.0f, 10.0f * (float) getHeight() / 60.0f), true));
     if (t->frozen && ! panText.isEmpty())
     {
-        g.setColour (juce::Colour (0xff2f6fa3));
+        g.setColour (grey (juce::Colour (0xff2f6fa3)));
         g.drawText (TRANS ("FROZEN"), panText, juce::Justification::centredLeft, false);
         g.setColour (inkDim);
     }
@@ -1360,7 +1360,7 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
         return;
 
     const bool sel = app.isSelected (c.id);
-    const auto colour = track.colour;
+    const auto colour = grey (track.colour);
     
     const float radius = juce::jmin (6.0f, r.getWidth() * 0.5f);
     const float band = r.getHeight() >= 34.0f ? 16.0f : 0.0f;   // the name's strip, when there is room for it

@@ -508,18 +508,18 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        const char* names[] { "Light", "Dark", "Follow the system theme" };
-        for (int i = 0; i < 3; ++i)
+        const char* names[] { "Light", "Dark", "Follow the system theme", "Classic light", "Classic dark" };
+        for (int i = 0; i < 5; ++i)
         {
             auto r = tile (i);
-            const auto label = r.removeFromBottom (22.0f);
-            const bool on = (int) theme::mode == i;
+            const auto label = r.removeFromBottom (32.0f);
+            const bool on = i < 3 ? ! theme::classic() && (int) theme::mode == i : theme::classic() && (int) theme::mode == i - 3;
             if (on)
             {
                 g.setColour (orange.withAlpha (0.28f));
                 g.fillRoundedRectangle (r.expanded (4.0f), 11.0f);
             }
-            picture (g, r, i == 1);
+            picture (g, r, i == 1 || i == 4);
             if (i == 2)   // half light, half dark
             {
                 juce::Graphics::ScopedSaveState state (g);
@@ -530,13 +530,13 @@ public:
             }
             g.setColour (on ? orange : groove);
             g.drawRoundedRectangle (r, 8.0f, on ? 2.5f : 1.0f);
-            write (g, TRANS (juce::String (names[i])), label.toNearestInt(), 12.5f, on ? ink : inkDim, on, juce::Justification::centred);
+            write (g, TRANS (juce::String (names[i])), label.toNearestInt(), 12.5f, on ? ink : inkDim, on, juce::Justification::centred, 2);
         }
     }
 
     void mouseUp (const juce::MouseEvent& e) override
     {
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < 5; ++i)
             if (tile (i).contains (e.position) && app.setThemeMode)
                 app.setThemeMode (i);
     }
@@ -544,7 +544,7 @@ public:
 private:
     juce::Rectangle<float> tile (int i) const
     {
-        const float w = ((float) getWidth() - 36.0f) / 3.0f;
+        const float w = ((float) getWidth() - 8.0f - 14.0f * 4.0f) / 5.0f;
         return { 4.0f + (float) i * (w + 14.0f), 4.0f, w, (float) getHeight() - 6.0f };
     }
 

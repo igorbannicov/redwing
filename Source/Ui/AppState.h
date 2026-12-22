@@ -66,7 +66,7 @@ public:
     std::function<bool (const juce::KeyPress&)> transportKey;   // play / record keys pressed in a plugin window; true if used
     std::function<void()> showPluginManager;
     std::function<void()> showAudioSettings;
-    std::function<void (int mode)> setThemeMode;   // 0 light, 1 dark, 2 follow the system (theme::Mode)
+    std::function<void (int mode)> setThemeMode;   // 0 light, 1 dark, 2 follow the system (theme::Mode), 3 classic light, 4 classic dark
     // Options > General > Sessions: backupMinutes, backupsKept, autosaveSeconds, undoDepth (numbers) and openLastSession (0 or 1)
     int sessionOption (const juce::String& key);
     void applySessionOptions();

@@ -59,9 +59,9 @@ namespace Hud
 
     const Color red        = rgb (0xffff3048);
 
-    const Color text       = rgb (0xff2a3140);
+    const Color text       = rgb (look::palette (look::Skin::soft, false).ink.getARGB());
 
-    const Color dim        = rgb (0xff687287);
+    const Color dim        = rgb (look::palette (look::Skin::soft, false).inkDim.getARGB());
 
     const Color white      = rgb (0xffffffff);
 

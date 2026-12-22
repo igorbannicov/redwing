@@ -7,7 +7,7 @@ void buildUi (FxUi& ui)
 {
     auto& fx = static_cast<NoiseGateFx&> (ui.fx);
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "NOISE GATE", "GT-01");
+    ui.header (area.removeFromTop (20), "NOISE GATE", "GT-01");
     area.removeFromTop (14);
 
     // THRESHOLD large on top, ATTACK and RELEASE under it

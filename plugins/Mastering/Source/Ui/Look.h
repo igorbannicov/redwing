@@ -17,11 +17,12 @@ struct Tint
     juce::Colour darker(float amount = 0.4f) const { return juce::Colour(*this).darker(amount); }
 };
 
-inline const Tint bg { juce::Colour(0xfff2f5fa) }, panel { juce::Colour(0xfffcfdff) }, edge { juce::Colour(0xffbcc4d3) },
-    text { juce::Colour(0xff2a3140) }, dim { juce::Colour(0xff687287) }, accent { juce::Colour(0xffff7a2e) }, hot { juce::Colour(0xffe5484d) };
+inline const auto lightPal = look::palette(look::Skin::soft, false);   // the one palette
+inline const Tint bg { lightPal.bodyTop }, panel { lightPal.cardTop }, edge { lightPal.groove },
+    text { lightPal.ink }, dim { lightPal.inkDim }, accent { juce::Colour(0xffff7a2e) }, hot { juce::Colour(0xffe5484d) };
 
 // the screen the spectrum is drawn on: light, as the scopes of the other plugins
-inline const Tint screenLight { juce::Colour(0xffdfe5ef) }, screenDark { juce::Colour(0xfff2f5fa) };
+inline const Tint screenLight { lightPal.screenTop }, screenDark { lightPal.screenBottom };
 
 inline const juce::Colour bandColour[4] = { juce::Colour(0xff3d9bff), juce::Colour(0xff5fcf6a), juce::Colour(0xffffb020), juce::Colour(0xffff5c8a) };
 inline const juce::Colour eqColour[6] = { juce::Colour(0xffa35cff), juce::Colour(0xff3d9bff), juce::Colour(0xff19c6b7), juce::Colour(0xff5fcf6a), juce::Colour(0xffffb020), juce::Colour(0xffff5c8a) };
@@ -71,23 +72,20 @@ inline void drawTitle(juce::Graphics& g, const juce::String& s, juce::Rectangle<
     Hud::spacedRaw(c, Hud::font(12.f, true, colour.c, left ? Align::Near : Align::Center), s.toUpperCase().toStdString(), toRect(r), 0.18f);
 }
 
-// The window: the light body and a bar on top with the mark, the name and a line of the plugin's colour under it
+// The window: the light body and the header band (look::header)
 inline void drawWindow(juce::Graphics& g, int width, int barHeight, const std::string& name, Ink colour)
 {
     Canvas c(g);
     Soft::fillGradient(c, Rect(0.f, 0.f, (float) width, (float) g.getClipBounds().getBottom()), 0.f, Soft::bodyTop, Soft::bodyBottom);
     const Rect bar(0.f, 0.f, (float) width, (float) barHeight);
     Soft::fillGradient(c, bar, 0.f, Soft::frameTop, Soft::frameBottom);
-    c.FillRect(Hud::alpha(colour.c, 0.9f), Rect(0.f, bar.B, (float) width, bar.B + 2.f));
     static const auto load = [](const char* file)
     {
         const auto* f = Embedded::find(Embedded::ui, file);
         return f != nullptr ? juce::ImageFileFormat::loadFrom(f->data, f->size) : juce::Image();
     };
     static const juce::Image light = load("mark-light.png"), plate = load("mark-dark.png");
-    const float mark = bar.H() - 8.f;
-    g.drawImage(DarkMode::active() ? plate : light, juce::Rectangle<float>(12.f, bar.T + 4.f, mark, mark), juce::RectanglePlacement::centred);
-    Hud::spacedRaw(c, Hud::font(bar.H() * 0.42f, true, Soft::ink, Align::Near), name, Rect(12.f + mark + 10.f, bar.T, 240.f, bar.B), 0.14f);
+    look::header(g, look::palette(look::skin(), DarkMode::active()), { 22.f, 0.f, (float) width - 44.f, (float) barHeight }, DarkMode::active() ? plate : light, name, {});
 }
 
 inline void drawBar(juce::Graphics& g, juce::Rectangle<float> r, float fraction, Ink c, bool vertical)
@@ -95,7 +93,7 @@ inline void drawBar(juce::Graphics& g, juce::Rectangle<float> r, float fraction,
     Canvas canvas(g);
     Soft::inset(canvas, toRect(r), 3.f);
     fraction = juce::jlimit(0.f, 1.f, fraction);
-    if (const auto sk = look::skin(); sk != look::Skin::soft && sk != look::Skin::linen)   // rows of LEDs
+    if (const auto sk = look::skin(); sk != look::Skin::soft && sk != look::Skin::classic && sk != look::Skin::linen)   // rows of LEDs
     {
         look::ledRow(g, sk, r.reduced(1.f), fraction, 0.f, false, vertical);
         return;
@@ -169,67 +167,13 @@ struct Look : juce::LookAndFeel_V4
     // a dial: dotted scale, the arc of the value in the colour of the module, a round light knob with a mark
     void drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider& s) override
     {
-        {
-            const auto sk = look::skin();
-            look::rotary(g, SkinUi::palette(), sk, x, y, w, h, pos, a0, a1, s.getMinimum() < 0 && s.getMaximum() > 0, s.findColour(juce::Slider::rotarySliderFillColourId));
-            return;
-        }
-        Canvas c(g);
-        const float cx = (float) x + (float) w * 0.5f, cy = (float) y + (float) h * 0.5f;
-        const float radius = juce::jmin((float) w, (float) h) * 0.5f - 3.f;
-        const auto colour = toColor(s.findColour(juce::Slider::rotarySliderFillColourId));
-        const auto tick = toColor(dim);
-        const float angle = a0 + pos * (a1 - a0);
-
-        for (int i = 0; i <= 40; ++i)
-        {
-            const float a = a0 + (float) i / 40.f * (a1 - a0);
-            const bool major = i % 4 == 0;
-            c.FillCircle(Hud::alpha(tick, major ? 0.55f : 0.28f), cx + std::sin(a) * (radius - 0.5f), cy - std::cos(a) * (radius - 0.5f), major ? 1.5f : 1.f);
-        }
-        const float arcRadius = radius - 6.f;
-        auto arc = [&](float from, float to)
-        {
-            c.PathClear();
-            c.PathArc(cx, cy, arcRadius, Hud::rad2deg(juce::jmin(from, to)), Hud::rad2deg(juce::jmax(from, to)));
-        };
-        arc(a0, a1);
-        c.PathStroke(Paint(Hud::alpha(tick, 0.12f)), 2.5f);
-        const bool bipolar = s.getMinimum() < 0 && s.getMaximum() > 0;
-        const float from = bipolar ? a0 + (a1 - a0) * (float) s.valueToProportionOfLength(0.0) : a0;
-        if (std::abs(angle - from) > 0.001f)
-        {
-            arc(from, angle);
-            c.PathStroke(Paint(Hud::alpha(colour, 0.2f)), 7.f);
-            arc(from, angle);
-            c.PathStroke(Paint(colour), 2.5f);
-        }
-        Soft::dial(c, cx, cy, arcRadius - 5.f, angle);
+        look::rotary(g, SkinUi::palette(), look::skin(), x, y, w, h, pos, a0, a1, s.getMinimum() < 0 && s.getMaximum() > 0, s.findColour(juce::Slider::rotarySliderFillColourId));
     }
 
     // a groove with the part up to the thumb in the module's colour, and a round thumb
     void drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle style, juce::Slider& s) override
     {
-        if (style != juce::Slider::LinearHorizontal)
-        {
-            juce::LookAndFeel_V4::drawLinearSlider(g, x, y, w, h, pos, 0.f, 0.f, style, s);
-            return;
-        }
-        if (const auto sk = look::skin(); sk != look::Skin::soft)
-        {
-            look::linearSlider(g, SkinUi::palette(), sk, x, y, w, h, pos, false, s.findColour(juce::Slider::trackColourId), s.isEnabled());
-            return;
-        }
-        Canvas c(g);
-        const float cy = (float) y + (float) h * 0.5f;
-        const Rect groove((float) x + 4.f, cy - 3.f, (float) (x + w) - 4.f, cy + 3.f);
-        Soft::inset(c, groove, 3.f);
-        const auto colour = toColor(s.findColour(juce::Slider::trackColourId));
-        if (pos > groove.L)
-            c.FillRect(colour, Rect(groove.L + 1.f, groove.T + 1.f, juce::jlimit(groove.L + 1.f, groove.R - 1.f, pos), groove.B - 1.f));
-        c.FillCircle(Hud::alpha(Soft::shade, 0.25f), pos, cy + 1.5f, 8.f);
-        c.PathCircle(pos, cy, 7.f);
-        c.PathFill(Paint::CreateLinearGradient(pos, cy - 7.f, pos, cy + 7.f, { { Hud::rgb(0xffffffff), 0.f }, { Hud::rgb(0xffdfe5ee), 1.f } }));
+        look::linearSlider(g, SkinUi::palette(), look::skin(), x, y, w, h, pos, style == juce::Slider::LinearVertical, s.findColour(juce::Slider::trackColourId), s.isEnabled());
     }
 };
 }

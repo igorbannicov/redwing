@@ -6,7 +6,7 @@ std::unique_ptr<Effect> createEffect() { return std::make_unique<ShimmerFx>(); }
 void buildUi (FxUi& ui)
 {
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "SHIMMER", "SH-01");
+    ui.header (area.removeFromTop (18), "SHIMMER", "SH-01");
     area.removeFromTop (16);
 
     // DECAY, SHIMMER, TONE and MIX in a row

@@ -8,7 +8,7 @@ void buildUi (FxUi& ui)
     auto& fx = static_cast<CompressorFx&> (ui.fx);
     auto* plug = &ui.plug;
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "COMPRESSOR", "CP-01");
+    ui.header (area.removeFromTop (18), "COMPRESSOR", "CP-01");
     area.removeFromTop (16);
 
     // SUSTAIN, ATTACK, LEVEL and BLEND in a row; under each its name and value

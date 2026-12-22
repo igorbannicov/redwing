@@ -9,17 +9,17 @@
 // paints skin-specific parts through it. The host tells the plugins (other binaries, same process) by DAW_SKIN.
 namespace look
 {
-    enum class Skin { soft = 0, vatra, lumen, linen, ember, porcelain };
+    enum class Skin { soft = 0, vatra, lumen, linen, ember, porcelain, classic };
 
     inline Skin fromName (const juce::String& n)
     {
         return n == "vatra" ? Skin::vatra : n == "lumen" ? Skin::lumen : n == "linen" ? Skin::linen
-             : n == "ember" ? Skin::ember : n == "porcelain" ? Skin::porcelain : Skin::soft;
+             : n == "ember" ? Skin::ember : n == "porcelain" ? Skin::porcelain : n == "classic" ? Skin::classic : Skin::soft;
     }
 
     inline const char* name (Skin s)
     {
-        static const char* names[] { "soft", "vatra", "lumen", "linen", "ember", "porcelain" };
+        static const char* names[] { "soft", "vatra", "lumen", "linen", "ember", "porcelain", "classic" };
         return names[(int) s];
     }
 
@@ -147,6 +147,7 @@ namespace look
         juce::Colour frameTop, frameBottom, bodyTop, bodyBottom, cardTop, cardBottom, ink, inkDim, groove, screenTop, screenBottom, shade;
         juce::Colour insetFill, insetEdge, insetLight, screenEdge;
         bool dark;
+        float lift = 1.0f;   // how far a card floats: the soft look lifts its cards with a wide shadow
     };
 
     inline Palette palette (Skin s, bool dark)
@@ -166,12 +167,24 @@ namespace look
                                            C (0xff8d8d8b), C (0xff7a7a78), C (0xffc4c4c2), C (0xffc2cadb), false };
             default: break;
         }
+        if (s == Skin::classic)   // the old Light and Dark: bluish greys, a colour per module
+        {
+            if (dark)
+                return { C (0xff3a3a3a), C (0xff323232), C (0xff2d2d2d), C (0xff272727), C (0xff434343), C (0xff393939), C (0xffe2e2e2), C (0xffa2a2a2), C (0xff5b5b5b), C (0xff1d1d1d), C (0xff2a2a2a), C (0xff000000),
+                         C (0xff1f1f1f), C (0xff4a4a4a), C (0xff3c3c3c), C (0xff4a4a4a), true };
+            return { C (0xffe4e9f2), C (0xffcdd5e3), C (0xfff2f5fa), C (0xffdbe1ec), C (0xfffcfdff), C (0xffe7ebf3), C (0xff2a3140), C (0xff687287), C (0xffbcc4d3), C (0xffdfe5ef), C (0xfff2f5fa), C (0xff1b2438),
+                     C (0xffd2d9e6), C (0xffbcc4d4), C (0xfff6f8fc), C (0xffc2cadb), false };
+        }
+        // The soft look: grey only. Light and Dark share the shapes; the surfaces are turned over
         if (dark)
-            return { C (0xff3a3a3a), C (0xff323232), C (0xff2d2d2d), C (0xff272727), C (0xff434343), C (0xff393939), C (0xffe2e2e2), C (0xffa2a2a2), C (0xff5b5b5b), C (0xff1d1d1d), C (0xff2a2a2a), C (0xff000000),
-                     C (0xff1f1f1f), C (0xff4a4a4a), C (0xff3c3c3c), C (0xff4a4a4a), true };
-        return { C (0xffe4e9f2), C (0xffcdd5e3), C (0xfff2f5fa), C (0xffdbe1ec), C (0xfffcfdff), C (0xffe7ebf3), C (0xff2a3140), C (0xff687287), C (0xffbcc4d3), C (0xffdfe5ef), C (0xfff2f5fa), C (0xff1b2438),
-                 C (0xffd2d9e6), C (0xffbcc4d4), C (0xfff6f8fc), C (0xffc2cadb), false };
+            return { C (0xff202328), C (0xff1a1c20), C (0xff1b1d21), C (0xff16181c), C (0xff272b31), C (0xff1f2227), C (0xffe8ebf0), C (0xff8c95a3), C (0xff353a42), C (0xff0e0f12), C (0xff1b1d21), C (0xff000000),
+                     C (0xff121417), C (0xff2c3037), C (0xff2a2e35), C (0xff2c3037), true, 2.2f };
+        return { C (0xffeef0f3), C (0xffe3e6eb), C (0xffeceff3), C (0xffe6e9ee), C (0xfff7f8fa), C (0xffeff1f4), C (0xff262b33), C (0xff7b8493), C (0xffd5d9e0), C (0xffe2e5ea), C (0xfff2f3f5), C (0xff5a6270),
+                 C (0xffe3e6eb), C (0xffcdd2da), C (0xffffffff), C (0xffd0d4db), false, 2.2f };
     }
+
+    // The one ink of the soft look's lit things (a lit key, a toggle, a coloured line): dark grey, light grey in Dark
+    inline juce::Colour monoInk (bool dark) { return dark ? juce::Colour (0xffb3b9c2) : juce::Colour (0xff5b626c); }
 
     // The one accent colour of a skin (the soft look keeps one accent per module)
     inline juce::Colour accent (Skin s)
@@ -190,12 +203,21 @@ namespace look
     // Corners are softened, not round: cards and displays ask for more than they get
     inline float soften (float radius) { return juce::jmin (radius, 7.0f); }
 
-    inline void shadow (juce::Graphics& g, const Palette& p, juce::Rectangle<float> r, float radius, float size, float strength, float dy)
+    // The soft look has three corner sizes: a card 18, a display 12, anything smaller as asked (a control 9 at most)
+    inline float fit (const Palette& p, float radius)
+    {
+        if (p.lift <= 1.0f)
+            return soften (radius);
+        return radius >= 14.0f ? 18.0f : radius >= 10.0f ? 12.0f : juce::jmin (radius, 9.0f);
+    }
+
+    inline void shadow (juce::Graphics& g, const Palette& p, juce::Rectangle<float> r, float radius, float size, float strength, float dy, bool exact = false)
     {
         size *= 0.3f;
         strength *= 0.6f;
         dy *= 0.5f;
-        radius = soften (radius);
+        if (! exact)
+            radius = soften (radius);
         constexpr int layers = 2;
         for (int i = layers; i >= 1; --i)
         {
@@ -205,24 +227,24 @@ namespace look
         }
     }
 
-    inline void fillGradient (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour top, juce::Colour bottom)
+    inline void fillGradient (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour top, juce::Colour bottom, bool exact = false)
     {
         g.setGradientFill (juce::ColourGradient (top, r.getX(), r.getY(), bottom, r.getX(), r.getBottom(), false));
-        g.fillRoundedRectangle (r, soften (radius));
+        g.fillRoundedRectangle (r, exact ? radius : soften (radius));
     }
 
     inline void raised (juce::Graphics& g, const Palette& p, juce::Rectangle<float> r, float radius, float opacity = 1.0f)
     {
-        radius = soften (radius);
-        shadow (g, p, r, radius, 7.0f, 0.18f * opacity, 3.0f);
-        fillGradient (g, r, radius, p.cardTop.withMultipliedAlpha (opacity), p.cardBottom.withMultipliedAlpha (opacity));
+        radius = fit (p, radius);
+        shadow (g, p, r, radius, 7.0f * p.lift, 0.18f * opacity * (p.lift > 1.0f ? 1.4f : 1.0f), 3.0f * p.lift, true);
+        fillGradient (g, r, radius, p.cardTop.withMultipliedAlpha (opacity), p.cardBottom.withMultipliedAlpha (opacity), true);
         g.setColour (p.groove.withMultipliedAlpha (opacity * 0.8f));
         g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
     }
 
     inline void inset (juce::Graphics& g, const Palette& p, juce::Rectangle<float> r, float radius)
     {
-        radius = soften (radius);
+        radius = fit (p, radius);
         g.setColour (p.insetFill);
         g.fillRoundedRectangle (r, radius);
         g.setColour (p.insetEdge);
@@ -233,10 +255,10 @@ namespace look
 
     inline void screen (juce::Graphics& g, const Palette& p, juce::Rectangle<float> r, float radius, juce::Colour accent)
     {
-        radius = soften (radius);
+        radius = fit (p, radius);
         g.setColour (p.screenEdge);
         g.fillRoundedRectangle (r.expanded (1.0f), radius + 1.0f);
-        fillGradient (g, r, radius, p.screenTop, p.screenBottom);
+        fillGradient (g, r, radius, p.screenTop, p.screenBottom, true);
         g.setGradientFill (juce::ColourGradient (accent.withAlpha (0.2f), r.getCentreX(), r.getBottom(), accent.withAlpha (0.0f),
                                                  r.getCentreX() - r.getWidth() * 0.55f, r.getBottom(), true));
         g.fillRoundedRectangle (r, radius);
@@ -356,6 +378,22 @@ namespace look
         }
         return;
     }
+    if (skin == Skin::soft)   // grey only: a raised key, a lit one is a darker (in Dark: lighter) grey with the same soft shadow
+    {
+        shadow (g, p, r, radius, 6.0f, p.dark ? 0.5f : 0.3f, 3.0f);
+        if (on)
+            fillGradient (g, r, radius, p.dark ? juce::Colour (0xffc2c8d0) : juce::Colour (0xff5b626c), p.dark ? juce::Colour (0xffa3aab4) : juce::Colour (0xff4a5058));
+        else
+            fillGradient (g, r, radius, p.cardTop, p.cardBottom);
+        g.setColour (p.dark ? juce::Colours::white.withAlpha (on ? 0.0f : 0.07f) : juce::Colours::white.withAlpha (on ? 0.18f : 0.8f));
+        g.drawLine (r.getX() + radius, r.getY() + 0.5f, r.getRight() - radius, r.getY() + 0.5f, 1.0f);
+        if (down)
+        {
+            g.setColour (p.shade.withAlpha (0.12f));
+            g.fillRoundedRectangle (r, radius);
+        }
+        return;
+    }
     if (on)
         fillGradient (g, r, radius, accent.brighter (0.15f), accent.darker (0.08f));
     else
@@ -379,6 +417,47 @@ namespace look
     {
         using juce::Colour;
         const auto style = vertical ? juce::Slider::LinearVertical : juce::Slider::LinearHorizontal;
+    if (skin == Skin::soft)   // no channel: two thin rails (dark below the thumb, light above it), ticks, a small grey bar for a thumb
+    {
+        const float a = enabled ? 1.0f : 0.4f;
+        const auto below = p.dark ? juce::Colour (0xffb3b9c2) : juce::Colour (0xff4a5058), above = p.dark ? juce::Colour (0xff4a5058) : juce::Colour (0xffb3b9c2);
+        const auto bar = [&] (juce::Rectangle<float> cap)
+        {
+            shadow (g, p, cap, 3.0f, 8.0f, 0.5f, 5.0f);
+            fillGradient (g, cap, 3.0f, juce::Colour (0xff8b929c).withAlpha (a), juce::Colour (0xff646b75).withAlpha (a));
+            g.setColour (juce::Colours::white.withAlpha (0.3f * a));
+            g.drawLine (cap.getX() + 3.0f, cap.getY() + 0.5f, cap.getRight() - 3.0f, cap.getY() + 0.5f, 1.0f);
+        };
+        if (vertical)
+        {
+            const float cx = (float) x + (float) w * 0.5f, top = (float) y + 6.0f, bottom = (float) (y + h) - 6.0f;
+            for (int i = 0; i <= 10 && w >= 30; ++i)
+            {
+                const float ty = top + (bottom - top) * (float) i / 10.0f, len = i % 5 == 0 ? 5.0f : 3.0f;
+                g.setColour (p.inkDim.withAlpha (0.8f * a));
+                g.fillRect (cx - 8.0f - len, ty - 0.5f, len, 1.0f);
+                g.fillRect (cx + 8.0f, ty - 0.5f, len, 1.0f);
+            }
+            for (float rx : { cx - 4.0f, cx + 2.0f })
+            {
+                g.setColour (above.withAlpha (a));
+                g.fillRoundedRectangle (rx, top, 2.0f, juce::jmax (0.0f, pos - top), 1.0f);
+                g.setColour (below.withAlpha (a));
+                g.fillRoundedRectangle (rx, pos, 2.0f, juce::jmax (0.0f, bottom - pos), 1.0f);
+            }
+            bar (juce::Rectangle<float> (26.0f, 6.0f).withCentre ({ cx, pos }));
+        }
+        else
+        {
+            const float cy = (float) y + (float) h * 0.5f, left = (float) x + 6.0f, right = (float) (x + w) - 6.0f;
+            g.setColour (below.withAlpha (a));
+            g.fillRoundedRectangle (left, cy - 1.0f, juce::jmax (0.0f, pos - left), 2.0f, 1.0f);
+            g.setColour (above.withAlpha (a));
+            g.fillRoundedRectangle (pos, cy - 1.0f, juce::jmax (0.0f, right - pos), 2.0f, 1.0f);
+            bar (juce::Rectangle<float> (6.0f, 20.0f).withCentre ({ pos, cy }));
+        }
+        return;
+    }
     if (style == juce::Slider::LinearVertical && skin == Skin::porcelain)   // a soft p.groove, a light line above the cap and a dark one below, a white pill cap
     {
         const float cx = (float) x + (float) w * 0.5f, top = (float) y + 6.0f, bottom = (float) (y + h) - 6.0f;
@@ -740,7 +819,9 @@ namespace look
         return;
     }
 
-    // The soft look (Light and Dark): a dotted scale with numbers around it, an accent arc and a round light knob
+    if (skin == Skin::classic)
+    {
+    // Classic (the old Light and Dark): a dotted scale with numbers around it, an accent arc and a round light knob
     const float radius = size * 0.5f - 2.0f;
     const auto at = [&] (float angle, float r) { return juce::Point<float> (c.x + std::sin (angle) * r, c.y - std::cos (angle) * r); };
     for (int i = 0; i <= 40; ++i)
@@ -804,12 +885,65 @@ namespace look
     }
     g.setColour (K (0xff2a3347, 0xffcdd0d7));
     g.drawLine (juce::Line<float> (at (a, r * (big ? 0.3f : 0.4f)), at (a, r * (big ? 0.62f : 0.78f))), juce::jmax (2.2f, r * 0.09f));
+    return;
+    }
+
+    // The soft look (Light and Dark): grey only. A ring of ticks with 0, 5, 10 outside, a grey bezel, a dark ring, a light cap
+    // and a light wedge from the cap to the bezel's edge
+    {
+        const float u = size / 60.0f, a = start + (end - start) * pos;
+        const auto at = [&] (float angle, float r) { return juce::Point<float> (c.x + std::sin (angle) * r, c.y - std::cos (angle) * r); };
+        for (int i = 0; i <= 10; ++i)
+        {
+            const float ta = start + (end - start) * (float) i / 10.0f;
+            const bool major = i % 5 == 0;
+            g.setColour (p.inkDim);
+            g.drawLine (juce::Line<float> (at (ta, 25.5f * u), at (ta, (major ? 29.5f : 28.0f) * u)), juce::jmax (0.8f, (major ? 1.2f : 0.8f) * u));
+            if (major && scaleText && size >= 44.0f)
+            {
+                g.setColour (p.inkDim);
+                g.setFont (juce::Font (juce::FontOptions (juce::jmax (8.0f, 7.5f * u), juce::Font::bold)));
+                g.drawText (scaleText (i), juce::Rectangle<float> (30.0f, 11.0f).withCentre (at (ta, 35.0f * u)), juce::Justification::centred, false);
+            }
+        }
+        const float bz = 20.5f * u;
+        const juce::Rectangle<float> bez (c.x - bz, c.y - bz, bz * 2.0f, bz * 2.0f);
+        {   // a wide soft shadow below: one radial fade, no steps
+            const float R = bz + 16.0f * u, cy = c.y + 7.0f * u;
+            juce::ColourGradient fade (p.shade.withAlpha (p.dark ? 0.7f : 0.3f), c.x, cy, p.shade.withAlpha (0.0f), c.x + R, cy, true);
+            fade.addColour ((double) (bz - 3.0f * u) / (double) R, p.shade.withAlpha (p.dark ? 0.6f : 0.26f));
+            fade.addColour ((double) (bz + 5.0f * u) / (double) R, p.shade.withAlpha (p.dark ? 0.22f : 0.09f));
+            g.setGradientFill (fade);
+            g.fillEllipse (c.x - R, cy - R, R * 2.0f, R * 2.0f);
+        }
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff8b929c), 0.0f, bez.getY(), juce::Colour (0xff646b75), 0.0f, bez.getBottom(), false));
+        g.fillEllipse (bez);
+        g.setColour (juce::Colours::white.withAlpha (0.22f));
+        g.drawEllipse (bez.reduced (0.4f), 0.8f);
+        const float ring = 17.2f * u, cap = 13.5f * u;
+        g.setColour (juce::Colour (0xff4a5058));
+        g.fillEllipse (c.x - ring, c.y - ring, ring * 2.0f, ring * 2.0f);
+        const auto capFill = juce::ColourGradient (juce::Colour (0xffffffff), 0.0f, c.y - cap, juce::Colour (0xffd5d9df), 0.0f, c.y + cap, false);
+        juce::Path wedge;
+        wedge.startNewSubPath (-7.0f * u, 0.0f);
+        wedge.lineTo (-3.0f * u, -19.6f * u);
+        wedge.lineTo (3.0f * u, -19.6f * u);
+        wedge.lineTo (7.0f * u, 0.0f);
+        wedge.closeSubPath();
+        const auto rot = juce::AffineTransform::rotation (a).translated (c.x, c.y);
+        g.setGradientFill (capFill);
+        g.fillPath (wedge.createPathWithRoundedCorners (1.6f * u), rot);
+        g.setGradientFill (capFill);
+        g.fillEllipse (c.x - cap, c.y - cap, cap * 2.0f, cap * 2.0f);
+    }
     }
 
     // A switch: a rounded track, a round light thumb (light in the dark looks too); `on` colours the track
     inline void toggle (juce::Graphics& g, const Palette& p, juce::Rectangle<float> track, bool on, juce::Colour accent, float opacity = 1.0f, bool highlighted = false)
     {
         const auto radius = track.getHeight() * 0.5f;
+        if (p.lift > 1.0f)   // the soft look is grey only
+            accent = p.dark ? juce::Colour (0xffb3b9c2) : juce::Colour (0xff5b626c);
         if (on)
         {
             g.setGradientFill (juce::ColourGradient (accent.brighter (0.1f).withMultipliedAlpha (opacity), track.getX(), track.getY(),
@@ -888,5 +1022,34 @@ namespace look
     inline std::string captionText (const std::string& s)
     {
         return capsSkin (skin()) ? caps (juce::String::fromUTF8 (s.c_str())).toStdString() : s;
+    }
+
+    // The header of every plugin window: the Redwing mark, the name spaced out, the code on the right
+    inline void header (juce::Graphics& g, const Palette& p, juce::Rectangle<float> row, const juce::Image& mark, const juce::String& name, const juce::String& code)
+    {
+        const float side = juce::jmin (row.getHeight(), 36.0f);
+        const auto markBox = juce::Rectangle<float> (row.getX(), row.getCentreY() - side * 0.5f, side, side);
+        if (mark.isValid())
+            g.drawImage (mark, markBox, juce::RectanglePlacement::stretchToFit);
+
+        auto spaced = [&] (const juce::String& text, juce::Rectangle<float> r, const juce::Font& f, juce::Colour colour, float spacing, bool right)
+        {
+            float width = -spacing;
+            for (auto c : text)
+                width += juce::GlyphArrangement::getStringWidth (f, juce::String::charToString (c)) + spacing;
+            float x = right ? r.getRight() - width : r.getX();
+            const float baseline = r.getCentreY() + (f.getAscent() - f.getDescent()) * 0.5f;
+            g.setColour (colour);
+            for (auto c : text)
+            {
+                juce::GlyphArrangement ga;
+                const auto one = juce::String::charToString (c);
+                ga.addLineOfText (f, one, x, baseline);
+                ga.draw (g);
+                x += juce::GlyphArrangement::getStringWidth (f, one) + spacing;
+            }
+        };
+        spaced (name, row.withTrimmedLeft (side + 10.0f), juce::Font (juce::FontOptions (18.0f, juce::Font::bold)), p.ink, 2.5f, false);
+        spaced (code, row, juce::Font (juce::FontOptions (11.0f, juce::Font::plain)), p.inkDim, 2.0f, true);
     }
 }

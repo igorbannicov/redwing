@@ -6,7 +6,7 @@ std::unique_ptr<Effect> createEffect() { return std::make_unique<ReverbFx>(); }
 void buildUi (FxUi& ui)
 {
     auto area = ui.bounds().reduced (24, 18);
-    ui.header (area.removeFromTop (34), "REVERB", "RV-01");
+    ui.header (area.removeFromTop (18), "REVERB", "RV-01");
     area.removeFromTop (16);
 
     // The knobs in a triangle: TONE in the middle and higher, DECAY and MIX at the sides lower

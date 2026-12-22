@@ -8,7 +8,6 @@ using namespace theme;
 namespace
 {
 constexpr int flagHeight = 12;   // the top row of the ruler holds the markers
-const juce::Colour markerColour = rgb (0xffd9534f), regionColour = rgb (0xff8a63d2);
 
 float labelWidth (const Marker& m)
 {
@@ -21,7 +20,7 @@ void TimelineView::paintMarkers (juce::Graphics& g)
     for (auto& m : app.project.markers)
     {
         const float x = xAtTime (m.time);
-        const auto colour = m.isRegion() ? regionColour : markerColour;
+        const auto colour = grey (rgb (m.isRegion() ? 0xff8a63d2 : 0xffd9534f));
         if (m.isRegion())
         {
             const float xe = xAtTime (m.end);
