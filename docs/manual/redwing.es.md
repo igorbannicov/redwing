@@ -157,6 +157,8 @@ Los otros dos iconos cierran el panel inferior y mueven su vista a una ventana p
 
 Cuando el mezclador es demasiado bajo para todo, sus tiras renuncian a controles, los menos usados primero: la lista de plugins se pliega en un solo botón **FX** con su número (abre la cadena de plugins), luego desaparecen la salida y los envíos, luego el valor en dB (se muestra mientras arrastra el fader), el control de panorama y el botón de plugin. El nombre, el fader, el medidor y **R**, **M**, **S** siempre se quedan.
 
+**La línea de estado.** A la derecha de los botones de paneles, abajo en la ventana, hay una línea de texto. Muestra la ayuda del control bajo el ratón y, si no hay ninguna, el último mensaje (uno nuevo se resalta unos segundos y luego queda atenuado). Un clic en ella abre la lista de los mensajes recientes con su hora.
+
 ## Zoom, desplazamiento y seguimiento
 
 <kbd>Ctrl</kbd> + rueda del ratón hace zoom en el tiempo. <kbd>+</kbd> y <kbd>-</kbd> acercan y alejan, <kbd>F</kbd> ajusta el zoom a todo el proyecto. La rueda desplaza arriba y abajo, <kbd>Shift</kbd> + rueda (o una rueda lateral) desplaza en el tiempo, y la barra bajo los carriles también. Con **Follow the playhead** activado, la vista se desplaza sola durante la reproducción.

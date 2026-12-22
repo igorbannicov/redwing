@@ -151,6 +151,8 @@ The other two icons there close the bottom panel and move its view into a window
 
 When the mixer is too low for everything, its strips give up controls, the least used first: the plugin list folds into one **FX** button with their number (it opens the plugin chain), then output and sends go, then the dB value (it shows while you drag the fader), the pan knob and the plugin button. The name, the fader, the meter and **R**, **M**, **S** always stay.
 
+**The status line.** Right of the panel buttons at the bottom of the window is a line of text. It shows the hint of the control under the mouse, and otherwise the latest message (a new one is highlighted for a few seconds, then stays dim). Click it for the list of the recent messages with their times.
+
 ## Zoom, scroll and follow
 
 <kbd>Ctrl</kbd> + mouse wheel zooms in time. <kbd>+</kbd> and <kbd>-</kbd> zoom in and out, <kbd>F</kbd> zooms to fit the whole project. The wheel scrolls up and down, <kbd>Shift</kbd> + wheel (or a sideways wheel) scrolls in time, and the bar below the lanes does too. With **Follow the playhead** on, the view scrolls by itself while playing.

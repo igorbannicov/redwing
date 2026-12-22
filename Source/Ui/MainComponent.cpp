@@ -78,6 +78,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
         tabs[v]->onClick = [this, v] { setDock ((Dock) v); };
         addAndMakeVisible (*tabs[v]);
     }
+    addAndMakeVisible (statusLine);
 
     transport.addButton.onClick = [this] { showAddMenu (juce::PopupMenu::Options().withTargetComponent (&transport.addButton)); };
     timeline.onEmptyMenu = [this] (juce::Point<int> screen, double time)
@@ -85,7 +86,8 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
         showAddMenu (juce::PopupMenu::Options().withTargetScreenArea ({ screen.x, screen.y, 1, 1 }), time);
     };
 
-    app.notify = [this] (const juce::String& m) { transport.setMessage (m); };
+    app.notify = [this] (const juce::String& m) { statusLine.show (m); };
+    transport.onMessage = [this] (const juce::String& m) { statusLine.show (m); };
     app.renderRegion = [this] (const juce::Uuid& id) { renderMix (id); };
     app.openPluginEditor = [this] (const juce::Uuid& t, const juce::Uuid& s) { plugins.show (t, s); };
     app.releasePluginEditor = [this] (const juce::Uuid& s) { plugins.release (s); };
@@ -466,6 +468,8 @@ void MainComponent::resized()
         tabs[(int) d]->setBounds (bar.removeFromLeft (32));
         bar.removeFromLeft (4);
     }
+    bar.removeFromLeft (8);
+    statusLine.setBounds (bar);
 
     // where a window dragged by its header lands: the bottom panel, or a strip along the edge where a closed one would open
     const int dockRoom = dock == Dock::keyboard && floating[(int) Dock::keyboard] == nullptr ? KeyboardPanel::heightFor (getWidth()) : dockHeight;   // the keyboard sets its own height

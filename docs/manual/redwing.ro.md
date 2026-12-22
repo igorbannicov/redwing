@@ -157,6 +157,8 @@ Celelalte două pictograme de acolo închid panoul de jos și mută vederea lui 
 
 Când consola este prea joasă pentru toate, canalele ei renunță la comenzi, cele mai puțin folosite întâi: lista de pluginuri se strânge într-un singur buton **FX** cu numărul lor (deschide lanțul de pluginuri), apoi dispar ieșirea și trimiterile, apoi valoarea în dB (apare cât trageți fader-ul), butonul de panoramare și butonul de plugin. Numele, fader-ul, indicatorul de nivel și **R**, **M**, **S** rămân întotdeauna.
 
+**Linia de stare.** În dreapta butoanelor de panouri, jos în fereastră, se află o linie de text. Arată sfatul comenzii de sub mouse, iar altfel ultimul mesaj (unul nou e evidențiat câteva secunde, apoi rămâne estompat). Un clic pe ea arată lista mesajelor recente cu ora lor.
+
 ## Zoom, derulare și urmărire
 
 <kbd>Ctrl</kbd> + rotița mouse-ului face zoom în timp. <kbd>+</kbd> și <kbd>-</kbd> măresc și micșorează, <kbd>F</kbd> face zoom pe tot proiectul. Rotița derulează în sus și în jos, <kbd>Shift</kbd> + rotița (sau o rotiță laterală) derulează în timp, la fel și bara de sub benzi. Cu **Follow the playhead** pornit, vederea derulează singură în timpul redării.

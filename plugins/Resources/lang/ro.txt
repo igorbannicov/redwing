@@ -991,3 +991,5 @@ countries: ro md
 "MIDI learn: solo" = "MIDI learn: solo"
 "Remove the MIDI controls of this strip" = "Scoate comenzile MIDI ale acestei fâșii"
 "Move a knob or press a key on your MIDI controller" = "Rotiți un buton sau apăsați o tastă de pe controlerul MIDI"
+"The latest messages: click for the list" = "Ultimele mesaje: clic pentru listă"
+"No messages yet" = "Încă niciun mesaj"

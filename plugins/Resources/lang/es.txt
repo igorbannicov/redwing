@@ -940,3 +940,5 @@ countries: es mx ar
 "MIDI learn: solo" = "MIDI learn: solo"
 "Remove the MIDI controls of this strip" = "Quitar los controles MIDI de esta tira"
 "Move a knob or press a key on your MIDI controller" = "Gire un mando o pulse una tecla de su controlador MIDI"
+"The latest messages: click for the list" = "Los últimos mensajes: clic para ver la lista"
+"No messages yet" = "Aún no hay mensajes"

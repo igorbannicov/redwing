@@ -38,6 +38,7 @@ public:
 
     IconButton addButton { IconButton::Icon::plus, theme::blue, TRANS ("Add a track or import files") };
 
+    std::function<void (const juce::String&)> onMessage;   // where the messages go (the status line)
     void setMessage (const juce::String&);
 
     void paint (juce::Graphics&) override;
@@ -73,8 +74,6 @@ private:
     juce::ComboBox polyGrid;   // the second time signature, item id = beats * 100 + note value, 1 = off
     BpmSlider bpm { juce::Slider::IncDecButtons, juce::Slider::TextBoxLeft };
 
-    juce::String message, status;
-    juce::uint32 messageUntil = 0;
-    bool messageWasShown = false;
+    juce::String status;
 };
 }

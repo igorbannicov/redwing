@@ -308,9 +308,8 @@ void TransportBar::showBranchMenu()
 
 void TransportBar::setMessage (const juce::String& m)
 {
-    message = m;
-    messageUntil = juce::Time::getMillisecondCounter() + 5000;
-    repaint();
+    if (onMessage)
+        onMessage (m);
 }
 
 void TransportBar::syncButtons()
@@ -407,10 +406,8 @@ void TransportBar::timerCallback()
                                      + juce::String (device->getOutputLatencyInSamples() * 1000.0 / device->getCurrentSampleRate(), 1) + TRANS (" ms")
                                      + "   XRUN " + juce::String (app.engine->deviceManager.getXRunCount())
                                : juce::String (TRANS ("No audio device"));
-    const bool messageShown = juce::Time::getMillisecondCounter() < messageUntil;
-    if (status != oldStatus || messageShown != messageWasShown)
+    if (status != oldStatus)
         repaint (getWidth() - 360, 0, 360, getHeight());
-    messageWasShown = messageShown;
     repaint (resizedTimeBox);
 }
 
@@ -439,7 +436,7 @@ void TransportBar::paint (juce::Graphics& g)
                     + " / " + juce::String (mins) + ":" + juce::String (secs, 3).paddedLeft ('0', 6),
                 box.toNearestInt(), juce::Justification::centred, false);
 
-    g.setFont (font (12.5f, juce::Time::getMillisecondCounter() < messageUntil));
+    g.setFont (font (12.5f));
     // The Redwing logo at the very end of the bar, after the status text
     static const juce::Image wordLight = juce::ImageFileFormat::loadFrom (BinaryData::wordmarklight_png, BinaryData::wordmarklight_pngSize),
                              wordDark = juce::ImageFileFormat::loadFrom (BinaryData::wordmarkdark_png, BinaryData::wordmarkdark_pngSize);
@@ -449,8 +446,8 @@ void TransportBar::paint (juce::Graphics& g)
 
     auto right = getLocalBounds().removeFromRight (350 + (int) logoW + 10).reduced (12, 6);
     right.removeFromRight ((int) logoW + 6);
-    g.setColour (juce::Time::getMillisecondCounter() < messageUntil ? orange.darker (0.3f) : inkDim);
-    g.drawFittedText (juce::Time::getMillisecondCounter() < messageUntil ? message : status, right, juce::Justification::centredRight, 2);
+    g.setColour (inkDim);
+    g.drawFittedText (status, right, juce::Justification::centredRight, 2);
 }
 
 void TransportBar::resized()

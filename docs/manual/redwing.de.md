@@ -157,6 +157,8 @@ Die beiden anderen Symbole dort schließen das untere Panel und verschieben sein
 
 Wenn der Mixer für alles zu niedrig ist, geben seine Kanalzüge Bedienelemente ab, die am wenigsten benutzten zuerst: Die Plugin-Liste faltet sich zu einer einzigen **FX**-Schaltfläche mit ihrer Anzahl zusammen (sie öffnet die Plugin-Kette), dann verschwinden Ausgang und Sends, dann der dB-Wert (er erscheint beim Ziehen des Faders), der Pan-Regler und die Plugin-Schaltfläche. Der Name, der Fader, der Pegelmesser und **R**, **M**, **S** bleiben immer.
 
+**Die Statuszeile.** Rechts neben den Panel-Knöpfen unten im Fenster steht eine Textzeile. Sie zeigt den Hinweis des Elements unter der Maus, sonst die letzte Meldung (eine neue ist einige Sekunden hervorgehoben, danach gedämpft). Ein Klick darauf zeigt die Liste der letzten Meldungen mit Uhrzeit.
+
 ## Zoom, Scrollen und Folgen
 
 <kbd>Ctrl</kbd> + Mausrad zoomt in der Zeit. <kbd>+</kbd> und <kbd>-</kbd> zoomen hinein und heraus, <kbd>F</kbd> zoomt auf das ganze Projekt. Das Rad scrollt nach oben und unten, <kbd>Shift</kbd> + Rad (oder ein seitliches Rad) scrollt in der Zeit, ebenso die Leiste unter den Spuren. Bei eingeschaltetem **Follow the playhead** scrollt die Ansicht während der Wiedergabe von selbst.

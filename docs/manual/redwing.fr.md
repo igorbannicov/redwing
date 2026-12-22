@@ -157,6 +157,8 @@ Les deux autres icônes ferment le panneau du bas et déplacent sa vue dans une 
 
 Quand la console est trop basse pour tout afficher, ses tranches abandonnent des commandes, les moins utilisées d'abord : la liste de plugins se replie en un seul bouton **FX** avec leur nombre (il ouvre la chaîne de plugins), puis la sortie et les départs disparaissent, puis la valeur en dB (elle s'affiche pendant que vous déplacez le fader), le bouton de panoramique et le bouton de plugin. Le nom, le fader, l'indicateur de niveau et **R**, **M**, **S** restent toujours.
 
+**La ligne d'état.** À droite des boutons de panneaux, en bas de la fenêtre, se trouve une ligne de texte. Elle affiche l'aide de la commande sous la souris et, à défaut, le dernier message (un nouveau est mis en valeur quelques secondes, puis s'estompe). Un clic dessus ouvre la liste des derniers messages avec leur heure.
+
 ## Zoom, défilement et suivi
 
 <kbd>Ctrl</kbd> + molette zoome dans le temps. <kbd>+</kbd> et <kbd>-</kbd> zooment avant et arrière, <kbd>F</kbd> zoome pour afficher tout le projet. La molette fait défiler vers le haut et le bas, <kbd>Shift</kbd> + molette (ou une molette latérale) fait défiler dans le temps, tout comme la barre sous les voies. Avec **Follow the playhead** activé, la vue défile d'elle-même pendant la lecture.

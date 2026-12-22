@@ -9,6 +9,7 @@
 #include "RoutingView.h"
 #include "Theme.h"
 #include "Timeline.h"
+#include "StatusLine.h"
 #include "TransportBar.h"
 
 namespace daw
@@ -147,6 +148,7 @@ private:
     PluginWindows plugins;
     KeyboardPanel keyboard;
     Divider divider { [this] (juce::Point<int> p) { setDockHeight (getHeight() - p.y - 30); } };
+    StatusLine statusLine { *this };   // right of the panel buttons: hints and messages
     std::unique_ptr<PictureButton> tabs[viewCount];   // the views of the bottom panel
     PanelIcon bottomIcon { PanelIcon::bottom }, detachIcon { PanelIcon::window };
     juce::Rectangle<int> bottomDrop, dropArea;
