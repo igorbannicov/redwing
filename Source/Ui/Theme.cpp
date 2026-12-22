@@ -487,6 +487,12 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
             p.addCentredArc (c.x, c.y, s * 1.05f, s * 0.8f, 0.0f, juce::MathConstants<float>::pi + 0.4f, juce::MathConstants<float>::twoPi - 0.2f, true);
             g.strokePath (p, juce::PathStrokeType (2.0f));
             break;
+        case Icon::punch:   // the punch region: two brackets round a dot
+            p.startNewSubPath (c.x - s * 0.5f, c.y - s); p.lineTo (c.x - s, c.y - s); p.lineTo (c.x - s, c.y + s); p.lineTo (c.x - s * 0.5f, c.y + s);
+            p.startNewSubPath (c.x + s * 0.5f, c.y - s); p.lineTo (c.x + s, c.y - s); p.lineTo (c.x + s, c.y + s); p.lineTo (c.x + s * 0.5f, c.y + s);
+            g.strokePath (p, juce::PathStrokeType (1.8f));
+            g.fillEllipse (c.x - s * 0.32f, c.y - s * 0.32f, s * 0.64f, s * 0.64f);
+            break;
         case Icon::metronome:
             p.addTriangle (c.x - s, c.y + s, c.x + s, c.y + s, c.x, c.y - s);
             g.strokePath (p, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved));

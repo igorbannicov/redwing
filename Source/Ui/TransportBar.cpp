@@ -9,10 +9,10 @@ TransportBar::TransportBar (AppState& a) : app (a)
 {
     app.project.listeners.add (this);
 
-    for (auto* b : { &rewind, &play, &stop, &record, &loop, &metronome, &snap, &monitor })
+    for (auto* b : { &rewind, &play, &stop, &record, &loop, &punch, &metronome, &snap, &monitor })
         addAndMakeVisible (*b);
     addAndMakeVisible (addButton);
-    for (auto* b : { &loop, &metronome, &snap, &monitor, &play, &record })
+    for (auto* b : { &loop, &punch, &metronome, &snap, &monitor, &play, &record })
         b->setClickingTogglesState (false);
 
     rewind.onClick = [this]
@@ -43,6 +43,18 @@ TransportBar::TransportBar (AppState& a) : app (a)
         {
             app.project.loopStart = app.hasTimeSelection() ? app.selStart : 0.0;
             app.project.loopEnd = app.hasTimeSelection() ? app.selEnd : 0.0;
+        }
+        app.project.sendSettings();
+    };
+    punch.onClick = [this]
+    {
+        app.project.punchOn = ! app.project.punchOn;
+        if (app.project.punchOn)   // the punch is the time selection, like Repeat
+        {
+            app.project.punchStart = app.hasTimeSelection() ? app.selStart : 0.0;
+            app.project.punchEnd = app.hasTimeSelection() ? app.selEnd : 0.0;
+            if (! app.hasTimeSelection())
+                setMessage (TRANS ("Punch: select a stretch of time first (drag on the ruler)"));
         }
         app.project.sendSettings();
     };
@@ -306,6 +318,7 @@ void TransportBar::syncButtons()
     play.setToggleState (app.engine->isPlaying() && ! app.engine->isRecording(), juce::dontSendNotification);
     record.setToggleState (app.engine->isRecording(), juce::dontSendNotification);
     loop.setToggleState (app.project.loopOn, juce::dontSendNotification);
+    punch.setToggleState (app.project.punchOn, juce::dontSendNotification);
     metronome.setToggleState (app.project.metronome, juce::dontSendNotification);
     snap.setToggleState (app.project.snap, juce::dontSendNotification);
     gridSize.setSelectedId (juce::jmax (1, app.project.gridDiv), juce::dontSendNotification);
@@ -329,15 +342,15 @@ void TransportBar::mouseDown (const juce::MouseEvent& e)
         return;
     // right click on the bar: choose which buttons it shows
     auto hidden = juce::StringArray::fromTokens (app.props.getUserSettings()->getValue ("toolbarHidden"), ",", "");
-    const std::pair<const char*, juce::String> items[] { { "tempo", TRANS ("Tempo") }, { "timesig", TRANS ("Time signature") }, { "loop", TRANS ("Repeat") },
+    const std::pair<const char*, juce::String> items[] { { "tempo", TRANS ("Tempo") }, { "timesig", TRANS ("Time signature") }, { "loop", TRANS ("Repeat") }, { "punch", TRANS ("Punch in/out") },
                                                         { "metronome", TRANS ("Metronome") }, { "snap", TRANS ("Snap") }, { "monitor", TRANS ("Monitor") } };
     juce::PopupMenu menu;
     menu.addSectionHeader (TRANS ("Show in the toolbar"));
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 7; ++i)
         menu.addItem (1 + i, items[i].second, true, ! hidden.contains (items[i].first));
     menu.showMenuAsync ({}, [this, hidden, items] (int r) mutable
     {
-        if (r < 1 || r > 6)
+        if (r < 1 || r > 7)
             return;
         const juce::String key = items[r - 1].first;
         if (hidden.contains (key))
@@ -474,7 +487,7 @@ void TransportBar::resized()
     branch.setBounds (r.removeFromLeft (110).withSizeKeepingCentre (110, 20));
     r.removeFromLeft (14);
 
-    const std::pair<juce::Button*, const char*> icons[] { { &loop, "loop" }, { &metronome, "metronome" }, { &snap, "snap" }, { &monitor, "monitor" } };
+    const std::pair<juce::Button*, const char*> icons[] { { &loop, "loop" }, { &punch, "punch" }, { &metronome, "metronome" }, { &snap, "snap" }, { &monitor, "monitor" } };
     for (auto& [b, key] : icons)
     {
         b->setVisible (shown (key));

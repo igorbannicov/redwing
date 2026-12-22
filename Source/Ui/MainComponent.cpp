@@ -675,6 +675,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                     templates.addItem (7999, TRANS ("No templates yet: right click a track to save one"), false);
                 m.addSubMenu (TRANS ("New track from a template"), templates);
             }
+            addMenuItem (m, miDuplicateTrack, app.trackSelection().size() > 1 ? TRANS ("Duplicate the selected tracks") : TRANS ("Duplicate the selected track"), sc (miDuplicateTrack), ! app.trackSelection().empty());
             addMenuItem (m, miRemoveTrack, app.trackSelection().size() > 1 ? TRANS ("Remove the selected tracks") : TRANS ("Remove the selected track"), sc (miRemoveTrack), ! app.trackSelection().empty());
             break;
         case 2:
@@ -709,6 +710,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                 m.addSubMenu (TRANS ("Theme"), themes);
             }
             addMenuItem (m, miLoop, TRANS ("Repeat (loop)"), sc (miLoop), true, p.loopOn);
+            addMenuItem (m, miPunch, TRANS ("Punch in/out"), sc (miPunch), true, p.punchOn);
             break;
         case 3:
             addMenuItem (m, miPlay, TRANS ("Play / stop"), sc (miPlay));
@@ -810,6 +812,7 @@ void MainComponent::menuItemSelected (int id, int)
         case miNewTrack: addTrack(); break;
         case miNewDrumKit: addDrumKit(); break;
         case miRemoveTrack: app.deleteTracks (app.trackSelection()); break;
+        case miDuplicateTrack: app.duplicateTracks (app.trackSelection()); break;
         case miMixer: setDock (Dock::mixer); break;
         case miToggleMixer: setDock (dock == Dock::mixer ? Dock::hidden : Dock::mixer); break;
         case miKeyboard: setDock (Dock::keyboard); break;
@@ -850,6 +853,15 @@ void MainComponent::menuItemSelected (int id, int)
         case miMasterTrack: p.showMasterTrack = ! p.showMasterTrack; p.sendSettings(); break;
         case miMetronome: p.metronome = ! p.metronome; p.sendSettings(); break;
         case miLoop: p.loopOn = ! p.loopOn; p.sendSettings(); break;
+        case miPunch:
+            p.punchOn = ! p.punchOn;
+            if (p.punchOn)
+            {
+                p.punchStart = app.hasTimeSelection() ? app.selStart : 0.0;
+                p.punchEnd = app.hasTimeSelection() ? app.selEnd : 0.0;
+            }
+            p.sendSettings();
+            break;
         case miPlay: togglePlayStop(); break;
         case miPlayPause: engine.togglePlay(); break;
         case miStop: engine.stop(); break;

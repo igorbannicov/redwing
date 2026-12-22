@@ -288,6 +288,8 @@ public:
     std::vector<Send> masterSends;       // more places the master plays on: device outputs (to == hardware) or tracks (to == track, dest)
     bool loopOn = false;
     double loopStart = 0.0, loopEnd = 0.0;   // loopEnd <= loopStart: no region, the whole project loops
+    bool punchOn = false;                    // recording writes only inside the time selection (punchStart..punchEnd); the rest just plays
+    double punchStart = 0.0, punchEnd = 0.0;
     bool snap = true, metronome = false, monitor = true;
     int gridDiv = 0;                     // timeline grid as 1/gridDiv of a whole note (2..64); 0 = follows the zoom
     int polyNum = 0, polyDen = 4;        // a second time signature laid over the first, at the same tempo (4/4 over 7/8); polyNum 0 = off

@@ -1171,6 +1171,8 @@ void Project::reset (const juce::File& newFolder)
     masterSends.clear();
     routingLayout.clear();
     loopOn = false;
+    punchOn = false;
+    punchStart = punchEnd = 0.0;
     loopStart = 0.0;
     loopEnd = 0.0;   // no region of its own: Repeat loops the whole project
     snap = true;
@@ -1336,6 +1338,7 @@ juce::var Project::toVar() const
         o->setProperty ("routingLayout", juce::var (lo));
     }
     o->setProperty ("loopOn", loopOn);
+    o->setProperty ("punchOn", punchOn);
     o->setProperty ("loopStart", loopStart);
     o->setProperty ("loopEnd", loopEnd);
     o->setProperty ("snap", snap);
@@ -1520,6 +1523,8 @@ bool Project::fromVar (const juce::var& v)
             if (auto* xy = nv.value.getArray(); xy != nullptr && xy->size() == 2)
                 routingLayout[nv.name.toString()] = { juce::jlimit (0, 100000, (int) (*xy)[0]), juce::jlimit (0, 100000, (int) (*xy)[1]) };
     loopOn = (bool) v["loopOn"];
+    punchOn = (bool) v["punchOn"];
+    punchStart = punchEnd = 0.0;   // follows the time selection, like Repeat
     loopStart = loopEnd = 0.0;   // Repeat follows the time selection; an old session's saved region is dropped
     snap = (bool) v["snap"];
     gridDiv = isGridDiv ((int) v["grid"]) ? (int) v["grid"] : 0;

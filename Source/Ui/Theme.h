@@ -147,7 +147,7 @@ private:
 class IconButton : public juce::Button
 {
 public:
-    enum class Icon { rewind, play, stop, record, loop, metronome, snap, monitor, plus, menu };
+    enum class Icon { rewind, play, stop, record, loop, punch, metronome, snap, monitor, plus, menu };
 
     IconButton (Icon i, juce::Colour accentColour, const juce::String& tip) : juce::Button (tip), icon (i), accent (accentColour)
     {

@@ -372,6 +372,24 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
+    api.add ("track.duplicate", "Copies a track with its clips, plugins, envelopes and routing, right after it (a folder takes the tracks inside it); undo removes the copy. params: track (default the selected tracks). Returns the new tracks", [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        std::vector<juce::Uuid> ids;
+        if (Api::has (p, "track"))
+            ids.push_back (self->realTrack (p).id);
+        else
+            ids = self->app.trackSelection();
+        const auto made = self->app.duplicateTracks (ids);
+        if (made.empty())
+            throw ApiError ("No track given or selected");
+        juce::Array<juce::var> out;
+        for (auto& id : made)
+            if (auto* t = pr.findTrack (id))
+                out.add (oneTrack (*self, *t));
+        return juce::var (out);
+    });
+
     api.add ("track.move", "Moves a track (with the tracks inside it). params: track, and either beside (another track) with after (bool, default false), or folder (a folder track; \"none\" takes it out)",
              [self] (const juce::var& p)
     {

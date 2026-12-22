@@ -533,6 +533,7 @@ void TrackHeader::showMenu()
     if (! t->eq.empty())
         menu.addItem (30, TRANS ("Clear the EQ cuts (from the mix doctor)"));
     menu.addSeparator();
+    menu.addItem (34, group.size() > 1 ? TRANS ("Duplicate the chosen tracks") : TRANS ("Duplicate track"));
     menu.addItem (9, TRANS ("Make a summing stack with this track (drag more tracks onto it)"));
     menu.addItem (4, TRANS ("Add track inside (folder)"));
     const auto outputs = app.engine->extraOutputs (trackId);
@@ -634,6 +635,8 @@ void TrackHeader::showMenu()
         }
         else if (result == 9)
             app.stackTrack (id);
+        else if (result == 34)
+            app.duplicateTracks (group);
         else if (result == 8)
             juce::MessageManager::callAsync ([this, id, safe] { if (safe != nullptr) app.bounceInPlace (id); });   // after the menu has closed
         else if (result == 3 || result == 31)
@@ -1023,6 +1026,11 @@ void TimelineView::timerCallback()
             app.project.loopStart = sel.first;
             app.project.loopEnd = sel.second;
             app.project.sendSettings();
+        }
+        if (app.project.punchOn)   // the punch is the time selection too
+        {
+            app.project.punchStart = sel.first;
+            app.project.punchEnd = sel.second;
         }
     }
 

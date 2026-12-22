@@ -137,6 +137,7 @@ El clic derecho en un encabezado ofrece:
 - **New track for an instrument output**, para un instrumento de varias salidas (vea Plugins y VST3).
 - **Play an instrument output on this track**: esta pista, que ya existe, recibe una salida de un instrumento de varias salidas. Elija de nuevo la salida marcada para quitarla. Un envío de ese instrumento a esta pista se elimina, porque añadiría el instrumento entero encima.
 - **Detect chords** y **Remove chords** (vea Acordes).
+- **Duplicate track** (con varias elegidas, **Duplicate the chosen tracks**): copia la pista con sus clips, plugins, envolventes y enrutamiento justo detrás de ella, con el nombre «… copia». En una carpeta copia también las pistas de dentro. Un solo paso de deshacer. También en el menú **Track → Duplicate the selected tracks** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>).
 - **Delete track** (se puede deshacer). En una carpeta, **Delete track with the tracks inside** elimina la carpeta entera.
 
 Una pista **congelada** se tiñe de azul y se marca FROZEN en su encabezado.
@@ -215,6 +216,7 @@ Un clip puede contener varias **tomas**: grabaciones alternativas de la misma pa
 
 - **Grabar sobre un clip.** Si graba en una pista donde ya empieza un clip dentro de la nueva grabación, la nueva pasada se convierte en una toma de ese clip. Es la que suena; el sonido anterior pasa a un carril de toma.
 - **Grabación en bucle.** Active el bucle, empiece a grabar dentro de él y siga tocando. Cada vuelta se convierte en una toma de un solo clip; suena la última vuelta y las anteriores están en los carriles. (Las pistas MIDI no hacen vueltas.)
+- **Punch in/out.** Seleccione un tramo de tiempo en la regla y pulse **Punch** en la barra de transporte (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>). Empiece a grabar antes del tramo: el proyecto suena hasta el punch-in, solo se graba el tramo y en el punch-out la grabación se detiene mientras la música sigue. El trozo nuevo sustituye lo que había debajo; el resto de la toma antigua queda a ambos lados. Punch sigue la selección de tiempo, como Repeat.
 - **Combinar clips como tomas.** Seleccione varios clips de una pista, clic derecho → **Combine the selected clips as takes**. El primer clip conserva los demás como sus tomas.
 - **Reverse as a new take** y **Render as a new take** (abajo).
 
@@ -1285,6 +1287,7 @@ Estos son los valores por defecto. Cada uno se puede cambiar en **File → Optio
 | Reproducir / pausa | <kbd>Space</kbd> |
 | Grabar | <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 | Repetir (bucle) | <kbd>R</kbd> |
+| Punch in/out | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> |
 | Metrónomo | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> |
 | Insertar un marcador | <kbd>M</kbd> |
 | Insertar una región desde la selección de tiempo | <kbd>Shift</kbd>+<kbd>R</kbd> |
@@ -1315,6 +1318,7 @@ Estos son los valores por defecto. Cada uno se puede cambiar en **File → Optio
 |---|---|
 | Pista nueva | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Quitar la pista seleccionada | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> |
+| Duplicar las pistas seleccionadas | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Sesión nueva / abrir / guardar | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd> |
 | Renderizar la mezcla | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> |
 | Options | <kbd>Ctrl</kbd>+<kbd>P</kbd> o <kbd>Ctrl</kbd>+<kbd>,</kbd> |

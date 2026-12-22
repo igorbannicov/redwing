@@ -173,6 +173,7 @@ public:
     void renderStretchesNow();      // makes every stretched sound that is still missing, and waits (before an export)
     void deleteTrack (const juce::Uuid& trackId, bool withContents = false);   // undoable (Ctrl+Z); keeps the plugin states
     void deleteTracks (const std::vector<juce::Uuid>& trackIds, bool withContents = false);   // all in one undo step
+    std::vector<juce::Uuid> duplicateTracks (const std::vector<juce::Uuid>& trackIds);   // copies with clips, plugins and envelopes, right after the last of them (a folder takes the tracks inside it); one undo step; returns the copies
 
     // Sessions
     void newSession();

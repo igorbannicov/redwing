@@ -137,6 +137,7 @@ Clic dreapta pe un antet oferă:
 - **New track for an instrument output**, pentru un instrument cu mai multe ieșiri (vedeți Pluginuri și VST3).
 - **Play an instrument output on this track**: această pistă, care există deja, primește o ieșire a unui instrument cu mai multe ieșiri. Alegeți din nou ieșirea bifată pentru a o scoate. O trimitere de la acel instrument către această pistă este eliminată, pentru că ar adăuga instrumentul întreg peste.
 - **Detect chords** și **Remove chords** (vedeți Acorduri).
+- **Duplicate track** (cu mai multe alese, **Duplicate the chosen tracks**): copiază pista cu clipurile, plugin-urile, înfășurătoarele și rutarea imediat după ea, numită «… copie». La un folder copiază și pistele din interior. Un singur pas de anulare. Și în meniul **Track → Duplicate the selected tracks** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>).
 - **Delete track** (poate fi anulată). La un folder, **Delete track with the tracks inside** șterge tot folderul.
 
 O pistă **înghețată** este colorată în albastru și marcată FROZEN în antetul ei.
@@ -215,6 +216,7 @@ Un clip poate conține mai multe **preluări**: înregistrări alternative ale a
 
 - **Înregistrare peste un clip.** Dacă înregistrați pe o pistă unde un clip începe deja în interiorul noii înregistrări, noua trecere devine o preluare a acelui clip. Ea este cea care cântă; sunetul mai vechi trece într-o bandă de preluare.
 - **Înregistrare în buclă.** Porniți bucla, începeți înregistrarea în interiorul ei și continuați să cântați. Fiecare tură devine o preluare a unui singur clip; ultima tură cântă, iar cele dinainte sunt în benzi. (Pistele MIDI nu fac ture.)
+- **Punch in/out.** Selectați un interval de timp pe riglă și apăsați **Punch** în bara de transport (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>). Porniți înregistrarea înaintea intervalului: proiectul cântă până la punch-in, se înregistrează doar intervalul, iar la punch-out înregistrarea se oprește în timp ce muzica merge mai departe. Bucata nouă înlocuiește ce era dedesubt; restul duratei vechi rămâne de ambele părți. Punch urmează selecția de timp, ca Repeat.
 - **Combinarea clipurilor ca preluări.** Selectați mai multe clipuri de pe o pistă, clic dreapta → **Combine the selected clips as takes**. Primul clip le păstrează pe celelalte ca preluări ale sale.
 - **Reverse as a new take** și **Render as a new take** (mai jos).
 
@@ -1285,6 +1287,7 @@ Acestea sunt valorile implicite. Fiecare poate fi schimbată în **File → Opti
 | Redare / pauză | <kbd>Space</kbd> |
 | Înregistrare | <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 | Repetare (buclă) | <kbd>R</kbd> |
+| Punch in/out | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> |
 | Metronom | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> |
 | Inserare marker | <kbd>M</kbd> |
 | Inserare regiune din selecția de timp | <kbd>Shift</kbd>+<kbd>R</kbd> |
@@ -1315,6 +1318,7 @@ Acestea sunt valorile implicite. Fiecare poate fi schimbată în **File → Opti
 |---|---|
 | Pistă nouă | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Eliminarea pistei selectate | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> |
+| Duplicarea pistelor selectate | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Sesiune nouă / deschidere / salvare | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd> |
 | Randarea mixului | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> |
 | Options | <kbd>Ctrl</kbd>+<kbd>P</kbd> sau <kbd>Ctrl</kbd>+<kbd>,</kbd> |

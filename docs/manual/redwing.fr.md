@@ -137,6 +137,7 @@ Un clic droit sur un en-tête offre :
 - **New track for an instrument output**, pour un instrument à plusieurs sorties (voir Plugins et VST3).
 - **Play an instrument output on this track** : cette piste, déjà présente, reçoit une sortie d'un instrument à plusieurs sorties. Choisissez de nouveau la sortie cochée pour la retirer. Un départ de cet instrument vers cette piste est supprimé, car il ajouterait l'instrument entier par-dessus.
 - **Detect chords** et **Remove chords** (voir Accords).
+- **Duplicate track** (avec plusieurs pistes choisies, **Duplicate the chosen tracks**) : copie la piste avec ses clips, plugins, enveloppes et routage juste après elle, nommée « … copie ». Sur un dossier, elle copie aussi les pistes à l'intérieur. Une seule étape d'annulation. Aussi dans le menu **Track → Duplicate the selected tracks** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>).
 - **Delete track** (peut être annulé). Sur un dossier, **Delete track with the tracks inside** supprime le dossier entier.
 
 Une piste **gelée** est teintée de bleu et marquée FROZEN dans son en-tête.
@@ -215,6 +216,7 @@ Un clip peut contenir plusieurs **prises** : des enregistrements alternatifs de 
 
 - **Enregistrer par-dessus un clip.** Si vous enregistrez sur une piste où un clip commence déjà à l'intérieur du nouvel enregistrement, le nouveau passage devient une prise de ce clip. C'est celle qui joue ; l'ancien son passe dans une voie de prise.
 - **Enregistrement en boucle.** Activez la boucle, démarrez l'enregistrement à l'intérieur et continuez à jouer. Chaque tour devient une prise d'un même clip ; le dernier tour joue et les précédents sont dans les voies. (Les pistes MIDI ne font pas de tours.)
+- **Punch in/out.** Sélectionnez un passage sur la règle et appuyez sur **Punch** dans la barre de transport (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>). Lancez l'enregistrement avant le passage : le projet joue jusqu'au punch-in, seul le passage est enregistré, et l'enregistrement s'arrête au punch-out tandis que la musique continue. Le nouveau morceau remplace ce qui se trouvait dessous ; le reste de l'ancienne prise reste de part et d'autre. Punch suit la sélection de temps, comme Repeat.
 - **Combiner des clips en prises.** Sélectionnez plusieurs clips sur une piste, clic droit → **Combine the selected clips as takes**. Le premier clip garde les autres comme prises.
 - **Reverse as a new take** et **Render as a new take** (ci-dessous).
 
@@ -1285,6 +1287,7 @@ Ce sont les valeurs par défaut. Chacune peut être changée dans **File → Opt
 | Lecture / pause | <kbd>Space</kbd> |
 | Enregistrement | <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 | Répétition (boucle) | <kbd>R</kbd> |
+| Punch in/out | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> |
 | Métronome | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> |
 | Insérer un marqueur | <kbd>M</kbd> |
 | Insérer une région à partir de la sélection de temps | <kbd>Shift</kbd>+<kbd>R</kbd> |
@@ -1315,6 +1318,7 @@ Ce sont les valeurs par défaut. Chacune peut être changée dans **File → Opt
 |---|---|
 | Nouvelle piste | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Retirer la piste sélectionnée | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> |
+| Dupliquer les pistes sélectionnées | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Nouvelle / ouvrir / enregistrer la session | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd> |
 | Rendre le mixage | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> |
 | Options | <kbd>Ctrl</kbd>+<kbd>P</kbd> ou <kbd>Ctrl</kbd>+<kbd>,</kbd> |

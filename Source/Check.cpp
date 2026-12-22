@@ -396,6 +396,29 @@ int runChecks (const juce::File& logFile)
         const bool took = started && in.clips.size() == 1 && read (in.clips[0].file, pool.formatManager(), r) && r.data.getNumSamples() == 20 * 512;
         rep.check (took && std::abs (r.data.getSample (0, 5000) - wantL) < 0.005f && std::abs (r.data.getSample (1, 5000) - wantR) < 0.005f,
                    "and so does the recorded take");
+
+        // punch in/out: only the stretch 0.05 s .. 0.10 s is recorded, it replaces what was under it, the rest of the old take stays
+        const double sr2 = e2.getSampleRate();
+        p2.punchOn = true;
+        p2.punchStart = 0.05;
+        p2.punchEnd = 0.10;
+        e2.setPosition (0.0);
+        const bool punchStarted = e2.startRecording();
+        for (int i = 0; i < (int) std::ceil (0.3 * sr2 / 512.0); ++i)
+            e2.audioDeviceIOCallbackWithContext (input.getArrayOfReadPointers(), 4, output.getArrayOfWritePointers(), 2, 512, {});
+        e2.stop();
+        p2.punchOn = false;
+        std::vector<const Clip*> pieces;
+        for (auto& c : in.clips)
+            pieces.push_back (&c);
+        std::sort (pieces.begin(), pieces.end(), [] (auto* x, auto* y) { return x->start < y->start; });
+        const bool three = punchStarted && pieces.size() == 3;
+        rep.check (three && std::abs (pieces[0]->end() - 0.05) < 0.002 && std::abs (pieces[1]->start - 0.05) < 0.002 && std::abs (pieces[1]->length - 0.05) < 0.002
+                       && std::abs (pieces[2]->start - 0.10) < 0.002,
+                   "a punch records only between its in and out and cuts the old take round it");
+        rep.check (three && read (pieces[1]->file, pool.formatManager(), r) && std::abs (r.data.getNumSamples() - 0.05 * sr2) < sr2 * 0.002
+                       && std::abs (r.data.getSample (0, 500) - wantL) < 0.005f,
+                   "the punched piece holds the input");
     }
 
     // routing: through a bus, sends (post and pre fader), solo, device outputs, save/load, deleting the bus
@@ -1920,6 +1943,14 @@ int runChecks (const juce::File& logFile)
             call ("automation.set", Obj().set ("track", "Guitar").set ("target", "volume")
                                         .set ("points", juce::Array<juce::var> { juce::var (juce::Array<juce::var> { 0.0, 99.0 }) }));
             rep.check (std::abs (state.project.tracks[0]->envelopes[0].points[0].value - 12.0) < 1.0e-9, "api: automation values are clamped to the envelope's range");
+            const auto twin = call ("track.duplicate", Obj().set ("track", "Guitar"));
+            auto& pt = state.project.tracks;
+            rep.check (twin.size() == 1 && pt.size() == 3 && pt[1]->name == "Guitar copy" && pt[1]->clips.size() == 2 && pt[1]->envelopes.size() == 1
+                           && pt[1]->clips[0].id != pt[0]->clips[0].id && pt[1]->clips[0].file == pt[0]->clips[0].file && pt[1]->id != pt[0]->id
+                           && pt[1]->envelopes[0].id != pt[0]->envelopes[0].id,
+                       "api: track.duplicate copies the track with its clips and envelopes under new ids, right after it");
+            call ("edit.undo");
+            rep.check (pt.size() == 2 && pt[0]->name == "Guitar", "api: undo takes the copy away");
             call ("project.set", Obj().set ("bpm", 90.0));
             rep.check (std::abs (state.project.bpm - 90.0) < 1.0e-9, "api: project.set");
             rep.check ((bool) call ("edit.undo")["done"] && std::abs (state.project.bpm - 120.0) < 1.0e-9, "api: edit.undo takes the tempo change back");

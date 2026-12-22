@@ -131,6 +131,7 @@ Right-click a header for:
 - **New track for an instrument output**, for a multi-output instrument (see Plugins and VST3).
 - **Play an instrument output on this track**: this track, already there, receives one output of a multi-output instrument. Pick the ticked output again to take it away. A send from that instrument to this track is removed, because it would add the whole instrument on top.
 - **Detect chords** and **Remove chords** (see Chords).
+- **Duplicate track** (**Duplicate the chosen tracks** with several): copies the track with its clips, plugins, envelopes and routing right after it, named «… copy». On a folder it copies the tracks inside too. One undo step. Also **Track → Duplicate the selected tracks** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>).
 - **Delete track** (can be undone). On a folder, **Delete track with the tracks inside** removes the whole folder.
 
 A track that is **frozen** is tinted blue and marked FROZEN in its header.
@@ -209,6 +210,7 @@ A clip can hold several **takes**: alternative recordings of the same part. Redw
 
 - **Recording over a clip.** If you record on a track where a clip already starts inside the new recording, the new pass becomes a take of that clip. It is the one that plays; the older sound moves to a take lane.
 - **Loop recording.** Turn the loop on, start recording inside it and keep playing. Every lap becomes a take of one clip; the last lap plays and the earlier ones are in the lanes. (MIDI tracks do not make laps.)
+- **Punch in/out.** Select a stretch of time on the ruler and press **Punch** on the transport bar (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>). Record from before the stretch: the project plays up to the punch-in, only the stretch is recorded, and the recording stops at the punch-out while the music goes on. The new piece replaces what was under it; the rest of the old take stays on both sides. The punch follows the time selection, like Repeat.
 - **Combine clips as takes.** Select several clips on a track, right-click → **Combine the selected clips as takes**. The first clip keeps the others as its takes.
 - **Reverse as a new take** and **Render as a new take** (below).
 
@@ -1280,6 +1282,7 @@ These are the defaults. Every one can be changed in **File → Options → Short
 | Play / pause | <kbd>Space</kbd> |
 | Record | <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 | Repeat (loop) | <kbd>R</kbd> |
+| Punch in/out | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> |
 | Metronome | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> |
 | Insert a marker | <kbd>M</kbd> |
 | Insert a region from the time selection | <kbd>Shift</kbd>+<kbd>R</kbd> |
@@ -1310,6 +1313,7 @@ These are the defaults. Every one can be changed in **File → Options → Short
 |---|---|
 | New track | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Remove the selected track | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> |
+| Duplicate the selected tracks | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | New / open / save session | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd> |
 | Render the mix | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> |
 | Options | <kbd>Ctrl</kbd>+<kbd>P</kbd> or <kbd>Ctrl</kbd>+<kbd>,</kbd> |

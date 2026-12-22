@@ -137,6 +137,7 @@ Rechtsklick auf einen Spurkopf bietet:
 - **New track for an instrument output**, für ein Instrument mit mehreren Ausgängen (siehe Plugins und VST3).
 - **Play an instrument output on this track**: Diese Spur, die schon existiert, erhält einen Ausgang eines Instruments mit mehreren Ausgängen. Wählen Sie den abgehakten Ausgang noch einmal, um ihn zu entfernen. Ein Send von diesem Instrument zu dieser Spur wird entfernt, weil er das ganze Instrument obendrauf legen würde.
 - **Detect chords** und **Remove chords** (siehe Akkorde).
+- **Duplicate track** (bei mehreren gewählten **Duplicate the chosen tracks**): kopiert die Spur mit Clips, Plugins, Hüllkurven und Routing direkt hinter sich, Name «… Kopie». Bei einem Ordner werden die Spuren darin mitkopiert. Ein Schritt zum Rückgängigmachen. Auch im Menü **Track → Duplicate the selected tracks** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>).
 - **Delete track** (lässt sich rückgängig machen). Bei einem Ordner entfernt **Delete track with the tracks inside** den ganzen Ordner.
 
 Eine **eingefrorene** Spur ist blau getönt und in ihrem Spurkopf mit FROZEN markiert.
@@ -215,6 +216,7 @@ Ein Clip kann mehrere **Takes** enthalten: alternative Aufnahmen desselben Parts
 
 - **Über einen Clip aufnehmen.** Wenn Sie auf einer Spur aufnehmen, auf der innerhalb der neuen Aufnahme bereits ein Clip beginnt, wird der neue Durchgang zu einem Take dieses Clips. Er ist der, der spielt; der ältere Klang wandert in eine Take-Spur.
 - **Loop-Aufnahme.** Schalten Sie den Loop ein, starten Sie die Aufnahme innerhalb davon und spielen Sie weiter. Jede Runde wird zu einem Take eines Clips; die letzte Runde spielt, die früheren liegen in den Spuren. (MIDI-Spuren erzeugen keine Runden.)
+- **Punch in/out.** Wählen Sie auf dem Lineal einen Zeitabschnitt und drücken Sie **Punch** in der Transportleiste (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>). Starten Sie die Aufnahme vor dem Abschnitt: Das Projekt spielt bis zum Punch-in, nur der Abschnitt wird aufgenommen, am Punch-out endet die Aufnahme, und die Musik läuft weiter. Das neue Stück ersetzt, was darunter lag; der Rest des alten Takes bleibt auf beiden Seiten stehen. Punch folgt der Zeitauswahl, wie Repeat.
 - **Clips als Takes kombinieren.** Wählen Sie mehrere Clips auf einer Spur, Rechtsklick → **Combine the selected clips as takes**. Der erste Clip behält die anderen als seine Takes.
 - **Reverse as a new take** und **Render as a new take** (siehe unten).
 
@@ -1285,6 +1287,7 @@ Das sind die Standardwerte. Jedes lässt sich unter **File → Options → Short
 | Wiedergabe / Pause | <kbd>Space</kbd> |
 | Aufnahme | <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 | Wiederholen (Loop) | <kbd>R</kbd> |
+| Punch in/out | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> |
 | Metronom | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> |
 | Marker einfügen | <kbd>M</kbd> |
 | Region aus der Zeitauswahl einfügen | <kbd>Shift</kbd>+<kbd>R</kbd> |
@@ -1315,6 +1318,7 @@ Das sind die Standardwerte. Jedes lässt sich unter **File → Options → Short
 |---|---|
 | Neue Spur | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Gewählte Spur entfernen | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> |
+| Gewählte Spuren duplizieren | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Session neu / öffnen / speichern | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd> |
 | Mix rendern | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> |
 | Options | <kbd>Ctrl</kbd>+<kbd>P</kbd> oder <kbd>Ctrl</kbd>+<kbd>,</kbd> |

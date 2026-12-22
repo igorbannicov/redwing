@@ -801,6 +801,69 @@ void AppState::deleteTracks (const std::vector<juce::Uuid>& trackIds, bool withC
         notify (trackIds.size() > 1 ? TRANS ("Tracks deleted. Ctrl+Z brings them back.") : TRANS ("Track deleted. Ctrl+Z brings it back."));
 }
 
+std::vector<juce::Uuid> AppState::duplicateTracks (const std::vector<juce::Uuid>& trackIds)
+{
+    std::vector<size_t> at;   // positions in the track list, of the chosen tracks and the tracks inside the chosen folders
+    for (size_t i = 0; i < project.tracks.size(); ++i)
+    {
+        auto& t = *project.tracks[i];
+        const bool chosen = std::find (trackIds.begin(), trackIds.end(), t.id) != trackIds.end();
+        const bool inside = std::any_of (trackIds.begin(), trackIds.end(), [&] (auto& f) { return project.isInside (t, f); });
+        if (chosen || inside)
+            at.push_back (i);
+    }
+    if (at.empty())
+        return {};
+
+    engine->syncPluginStates();   // the plugin settings as they are now
+    project.checkpoint (true);
+    std::map<juce::String, juce::Uuid> renamed;
+    for (auto i : at)
+        renamed[project.tracks[i]->id.toString()] = juce::Uuid();
+    auto fresh = [&] (const juce::Uuid& id) { auto it = renamed.find (id.toString()); return it != renamed.end() ? it->second : id; };   // what is not copied stays as it was
+
+    std::vector<std::unique_ptr<Track>> copies;
+    std::vector<juce::Uuid> made;
+    for (auto i : at)
+    {
+        auto& src = *project.tracks[i];
+        auto t = std::make_unique<Track> (src);
+        t->id = fresh (src.id);
+        t->name = src.name + TRANS (" copy");
+        t->armed = false;
+        t->parent = fresh (src.parent);
+        t->fedBy = fresh (src.fedBy);
+        if (src.out.kind == Output::Kind::track)
+            t->out.track = fresh (src.out.track);
+        for (auto& slot : t->plugins)
+            slot.id = juce::Uuid();
+        for (auto& c : t->clips)
+            c.id = juce::Uuid();
+        for (auto& e : t->envelopes)
+            e.id = juce::Uuid();
+        for (auto& s : t->sends)
+        {
+            s.id = juce::Uuid();
+            s.dest = fresh (s.dest);
+        }
+        made.push_back (t->id);
+        copies.push_back (std::move (t));
+    }
+
+    auto pos = project.tracks.begin() + (std::ptrdiff_t) at.back() + 1;
+    for (auto& t : copies)
+        pos = project.tracks.insert (pos, std::move (t)) + 1;
+
+    selectedClips.clear();
+    selectedTracks = made;
+    selectedTrack = made.back();
+    project.sendStructure();
+    project.sendClips();
+    project.sendMix();
+    selectionChanged.sendChangeMessage();
+    return made;
+}
+
 void AppState::separateStemsSelected (bool sixStems)
 {
     const auto& model = stemModel (sixStems);
