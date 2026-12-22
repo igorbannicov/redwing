@@ -120,7 +120,7 @@ void TimelineView::paintEnvelopeLane (juce::Graphics& g, const Track& t, const E
     if (lane.getBottom() < lanes.getY() || lane.getY() > lanes.getBottom())
         return;
     const int x0 = headerWidth, x1 = lane.getRight();
-    g.setColour (t.colour.withAlpha (0.1f));
+    g.setColour (grey (t.colour).withAlpha (0.1f));
     g.fillRect (x0, lane.getY(), x1 - x0, lane.getHeight());
     g.setColour (groove.withAlpha (0.7f));
     g.fillRect (x0, lane.getBottom() - 1, x1 - x0, 1);
@@ -150,7 +150,7 @@ void TimelineView::paintEnvelopeLane (juce::Graphics& g, const Track& t, const E
             curve.lineTo ((float) x, y);
         first = false;
     }
-    g.setColour (dark ? t.colour.brighter (0.5f) : t.colour.darker (0.5f));
+    g.setColour (dark ? grey (t.colour).brighter (0.5f) : grey (t.colour).darker (0.5f));
     g.strokePath (curve, juce::PathStrokeType (1.5f));
 
     for (size_t i = 0; i < e.points.size(); ++i)
@@ -159,7 +159,7 @@ void TimelineView::paintEnvelopeLane (juce::Graphics& g, const Track& t, const E
         if (x < (float) x0 - 6.0f || x > (float) x1 + 6.0f)
             continue;
         const bool dragged = drag == Drag::envPoint && envId == e.id && envPoint == (int) i;
-        g.setColour (dragged ? orange : dark ? t.colour.brighter (0.7f) : t.colour.darker (0.7f));
+        g.setColour (dragged ? orange : dark ? grey (t.colour).brighter (0.7f) : grey (t.colour).darker (0.7f));
         g.fillRect (x - pointSize * 0.5f, y - pointSize * 0.5f, (float) pointSize, (float) pointSize);
         g.setColour (cardTop);
         g.drawRect (x - pointSize * 0.5f, y - pointSize * 0.5f, (float) pointSize, (float) pointSize, 1.0f);
@@ -174,9 +174,9 @@ void TimelineView::paintEnvelopeLane (juce::Graphics& g, const Track& t, const E
 
 void TimelineView::paintEnvelopeLabel (juce::Graphics& g, const Track& t, const Envelope& e, const juce::Rectangle<int>& lane)
 {
-    g.setColour (t.colour.withAlpha (0.12f));
+    g.setColour (grey (t.colour).withAlpha (0.12f));
     g.fillRect (lane);
-    g.setColour (t.colour);
+    g.setColour (grey (t.colour));
     g.fillRect (lane.getX() + 2, lane.getY(), 3, lane.getHeight());
     g.setColour (groove.withAlpha (0.7f));
     g.fillRect (lane.getX(), lane.getBottom() - 1, lane.getWidth(), 1);

@@ -11,7 +11,7 @@ namespace
 using Audio = std::shared_ptr<const juce::AudioBuffer<float>>;
 
 constexpr int width = 760, height = 564;
-const juce::Colour accents[] { orange, violet, teal };
+juce::Colour accentOf (int i) { return i == 0 ? orange : i == 1 ? violet : teal; }   // read when drawn: the colours follow the theme
 
 // What a musician would call it
 juce::String nickname (float hz)
@@ -215,7 +215,7 @@ private:
         {
             const float hz = report.spots[i].hz;
             const float band = 6.0f * std::log2 (hz / 60.0f) - 0.5f;
-            const auto accent = accents[i];
+            const auto accent = accentOf (i);
             const auto key = "band" + juce::String ((int) i);
             const juce::Point<float> at (xOf (band), yOf (levels[(size_t) juce::jlimit (0, (int) levels.size() - 1, juce::roundToInt (band))]));
             const float glow = playing == key ? 16.0f + 9.0f * pulse() : 15.0f;
@@ -258,7 +258,7 @@ private:
     {
         auto& spot = report.spots[(size_t) index];
         const float hz = spot.hz;
-        const auto accent = accents[index];
+        const auto accent = accentOf ((int) index);
         const auto key = "band" + juce::String (index);
         raised (g, r, 12.0f);
         g.setColour (accent);

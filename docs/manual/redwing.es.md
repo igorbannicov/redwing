@@ -1,7 +1,7 @@
 ---
 title: Redwing
 subtitle: Un estudio de grabación multipista con sus propios efectos e instrumentos: audio, MIDI y plugins VST3 en una sola ventana suave y despejada.
-version: 0.11.0-beta
+version: 0.12.0-beta
 accent: #9a1713
 cover: img/main.png
 kind: Manual del usuario
@@ -418,10 +418,10 @@ Scripts y asistentes de IA pueden manejar Redwing mediante una API local. Actív
 # Aspecto y opciones
 
 - **Theme** está en el menú View y en Options → General: **Light** (el predeterminado, un tema suave), **Dark**, o **Follow the system theme**, que cambia con el ajuste claro/oscuro del escritorio mientras Redwing está en marcha (en GNOME y Ubuntu: Configuración → Apariencia → Estilo).
-- **Classic light** y **Classic dark** (View → Theme y Options → General) son los aspectos anteriores de Light y Dark: grises azulados, mandos redondos claros con arco de color, un color por pista y por módulo. Light y Dark normales son solo blanco, negro y gris, con un único juego de controles para el host y todos los plugins.
+- **Classic light** y **Classic dark** (View → Theme y Options → General) son los aspectos anteriores de Light y Dark: grises azulados, mandos redondos claros con arco de color, un color por pista y por módulo. Light y Dark normales son solo blanco, negro y gris, con un único juego de controles para el host y todos los plugins. Las pistas de color de este manual (una pista congelada teñida de azul, interruptores de encendido verdes y rojos, líneas de compás turquesa) se ven en Classic y en los skins; en el aspecto predeterminado son tonos de gris.
 - Los **skins** cambian los propios controles, no solo los colores: **View → Theme → Vatra** (panel gris de hardware, mandos y teclas gris oscuro, un acento naranja, medidores LED), **Lumen** (panel claro, mandos negros brillantes con tapa pastel, tapa de fader negra pequeña, teclas que se iluminan), **Linen** (papel crema, tarjetas blancas, mandos claros con un arco ámbar fino, faders de línea fina, teclas en forma de píldora, medidores de línea fina), **Ember** (casi negro con líneas finas naranjas, mandos oscuros mates con un fino arco de acento) y **Porcelain** (blanco y tranquilo, mandos blancos con un fino anillo de puntos, líneas finas oscuras). Los skins tienen su propio aspecto (Ember es oscuro, los demás claros), así que Dark no se aplica; elegir Light, Dark o el tema del sistema devuelve el aspecto suave. En un skin el mezclador muestra una escala de dB junto al fader, la etiqueta **PAN** y los nombres de pista en mayúsculas, y el teclado MIDI virtual ocupa todo el ancho de la ventana. Los plugins propios de Redwing también siguen el skin. La elección se recuerda entre sesiones.
 
-![Los siete aspectos: Light, Dark, Vatra, Lumen, Linen, Ember y Porcelain.](img/skins.png)
+![Los ocho aspectos: Light, Dark, Vatra, Lumen, Linen, Ember, Porcelain y Classic light.](img/skins.png)
 
 - La **barra de herramientas** se puede recortar: elija qué botones se muestran.
 - **Snap to grid** está en el menú View; mantenga <kbd>Alt</kbd> al arrastrar para saltárselo en un movimiento. La lista **grid** de la barra de transporte fija el paso de la línea de tiempo: **1/2**, **1/4**, **1/8**, **1/16**, **1/32** o **1/64** de redonda, o **Auto**, que sigue el zoom. Sus líneas finas aparecen cuando acerca lo suficiente. El piano roll tiene su propia lista **grid** con los mismos pasos.

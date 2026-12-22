@@ -1,7 +1,7 @@
 ---
 title: Redwing
 subtitle: Un studio de înregistrare multipistă cu efecte și instrumente proprii: audio, MIDI și pluginuri VST3 într-o singură fereastră liniștită și aerisită.
-version: 0.11.0-beta
+version: 0.12.0-beta
 accent: #9a1713
 cover: img/main.png
 kind: Manualul utilizatorului
@@ -418,10 +418,10 @@ Scripturile și asistenții AI pot comanda Redwing printr-un API local. Porniți
 # Aspect și opțiuni
 
 - **Theme** este în meniul View și în Options → General: **Light** (implicit, o temă blândă), **Dark**, sau **Follow the system theme**, care comută odată cu setarea deschis/închis a desktopului cât timp rulează Redwing (pe GNOME și Ubuntu: Setări → Aspect → Stil).
-- **Classic light** și **Classic dark** (View → Theme și Options → General) sunt aspectele de dinainte Light și Dark: gri albăstrui, butoane rotunde deschise cu arc colorat, o culoare pe pistă și pe modul. Light și Dark obișnuite sunt doar alb, negru și gri, cu un singur set de controale pentru host și toate pluginurile.
+- **Classic light** și **Classic dark** (View → Theme și Options → General) sunt aspectele de dinainte Light și Dark: gri albăstrui, butoane rotunde deschise cu arc colorat, o culoare pe pistă și pe modul. Light și Dark obișnuite sunt doar alb, negru și gri, cu un singur set de controale pentru host și toate pluginurile. Reperele de culoare din acest manual (o pistă înghețată colorată în albastru, comutatoare de pornire verzi și roșii, linii de măsură turcoaz) se văd în Classic și în skin-uri; în aspectul implicit sunt nuanțe de gri.
 - **Skin-urile** schimbă înseși controalele, nu doar culorile: **View → Theme → Vatra** (panou gri de hardware, butoane și clape gri închis, un singur accent portocaliu, indicatoare LED), **Lumen** (panou deschis, butoane negre lucioase cu capac pastel, capac mic negru la fader, clape care se aprind), **Linen** (hârtie crem, carduri albe, butoane deschise cu un arc fin chihlimbar, faderi foarte subțiri, clape în formă de pilulă, indicatoare cu linii subțiri), **Ember** (aproape negru, linii subțiri portocalii, butoane închise mate cu un arc fin de accent) și **Porcelain** (alb și calm, butoane albe cu un inel fin de puncte, linii subțiri închise). Skin-urile au propriul aspect (Ember este închis, celelalte deschise), deci Dark nu li se aplică; alegerea Light, Dark sau a temei sistemului readuce aspectul blând. Într-un skin, mixerul arată o scară în dB lângă fader, eticheta **PAN** și numele pistelor cu majuscule, iar claviatura MIDI virtuală ocupă toată lățimea ferestrei. Și plugin-urile proprii Redwing urmează skin-ul. Alegerea se păstrează între porniri.
 
-![Cele șapte aspecte: Light, Dark, Vatra, Lumen, Linen, Ember și Porcelain.](img/skins.png)
+![Cele opt aspecte: Light, Dark, Vatra, Lumen, Linen, Ember, Porcelain și Classic light.](img/skins.png)
 
 - **Bara de unelte** poate fi redusă: alegeți ce butoane se arată.
 - **Snap to grid** este în meniul View; țineți apăsat <kbd>Alt</kbd> în timp ce trageți pentru a-l ocoli pentru o singură mișcare. Lista **grid** din bara de transport stabilește pasul cronologiei: **1/2**, **1/4**, **1/8**, **1/16**, **1/32** sau **1/64** dintr-o notă întreagă, sau **Auto**, care urmează zoom-ul. Liniile fine apar când măriți destul. Piano roll-ul are propria listă **grid** cu aceiași pași.
