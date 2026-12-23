@@ -21,7 +21,7 @@ juce::String groupOf (const juce::PluginDescription& d)
         { "Dynamics", "Noise Gate,Compressor,De-Esser,Leveler,Limiter,Multiband Comp,Transient Shaper" },
         { "EQ and filters", "Graphic EQ,Parametric EQ,Spectra EQ,High Pass,Low Pass,Band Pass" },
         { "Distortion", "Saturator,Bit Crusher,Lo-Fi" },
-        { "Modulation", "Chorus,Flanger,Phaser,Tremolo,Ring Mod" },
+        { "Modulation", "Chorus,Flanger,Doubler,Phaser,Tremolo,Ring Mod" },
         { "Delay and reverb", "Delay,Reverb,Shimmer" },
         { "Pitch", "Pitch Correction,Harmonizer" },
         { "Utility", "Tuner,Denoiser,Utility,Meter" } };

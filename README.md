@@ -68,7 +68,7 @@ Built with Redwing and installed with it, as ordinary VST3 (any other host loads
 | **Instruments** | Synth, Drums (multi-mic sampler with its own mixer), Bass, Guitar, Piano |
 | **Amp and drive** | Amp Sim (NAM models), Tube Amp (four circuit-modelled high-gain heads), Cab Sim, Overdrive, Fuzz, Tuner |
 | **Dynamics and EQ** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
-| **Space and modulation** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer, Pitch Correction |
+| **Space and modulation** | Delay, Reverb, Shimmer, Chorus, Flanger, Doubler, Phaser, Tremolo, Ring Mod, Harmonizer, Pitch Correction |
 | **Other** | Mastering (EQ, multiband, imager, limiter, loudness meters and an assistant), Saturator, Utility, Meter, Bit Crusher, Lo-Fi |
 
 The Guitar, Bass and Piano samples and the amp and cabinet models are not bundled: the plugins offer to download free, openly licensed sets, or you point them at your own folder.
