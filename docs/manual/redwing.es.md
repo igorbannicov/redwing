@@ -645,14 +645,17 @@ Un fuzz al estilo Big Muff con dos etapas de recorte (sobremuestreado cuatro vec
 
 ## Saturator
 
-Un recortador suave en paralelo que añade calidez y un poco de densidad armónica, para voces o cualquier otra cosa.
+Saturación que añade calidez y densidad armónica, mezclada en paralelo. **Type** elige el carácter: **Tube** (asimétrico, cálido), **Tape** (suave, más apagado al apretar) o **Transistor** (limpio hasta un límite duro). **Tone** inclina el sonido saturado hacia oscuro o brillante. El nivel se mantiene igualado al girar **Drive**, así que se oye el carácter y no el volumen.
 
 ![Saturator.](img/fx-saturator.png)
 
 | Control | Rango | Por defecto |
 |---|---|---|
+| **Type** | Tube, Tape, Transistor | Tube |
 | **Drive** | 0 a 100 % | 25 % |
+| **Tone** | -100 a 100 % | 0 % |
 | **Mix** | 0 a 100 % | 50 % |
+| **Output** | -12 a 12 dB | 0 dB |
 
 ## Parametric EQ
 

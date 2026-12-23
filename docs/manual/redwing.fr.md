@@ -645,14 +645,17 @@ Un fuzz de style Big Muff avec deux étages d'écrêtage (suréchantillonné qua
 
 ## Saturator
 
-Un écrêteur doux en parallèle qui ajoute de la chaleur et un peu de densité harmonique, pour les voix ou n'importe quoi d'autre.
+Une saturation qui ajoute de la chaleur et de la densité harmonique, mélangée en parallèle. **Type** choisit le caractère : **Tube** (asymétrique, chaud), **Tape** (doux, plus sourd quand on pousse) ou **Transistor** (propre jusqu’à une limite nette). **Tone** fait pencher le son saturé vers le sombre ou le brillant. Le niveau reste compensé quand on tourne **Drive** : on entend le caractère, pas le volume.
 
 ![Saturator.](img/fx-saturator.png)
 
 | Commande | Plage | Par défaut |
 |---|---|---|
+| **Type** | Tube, Tape, Transistor | Tube |
 | **Drive** | 0 à 100 % | 25 % |
+| **Tone** | -100 à 100 % | 0 % |
 | **Mix** | 0 à 100 % | 50 % |
+| **Output** | -12 à 12 dB | 0 dB |
 
 ## Parametric EQ
 

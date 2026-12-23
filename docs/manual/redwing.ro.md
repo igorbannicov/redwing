@@ -645,14 +645,17 @@ Un fuzz în stilul Big Muff, cu două trepte de clipping (supraeșantionat de pa
 
 ## Saturator
 
-Un soft clipper paralel care adaugă căldură și puțină densitate armonică, pentru voci sau orice altceva.
+Saturație care adaugă căldură și densitate armonică, amestecată în paralel. **Type** alege caracterul: **Tube** (asimetric, cald), **Tape** (moale, mai înfundat când e forțat) sau **Transistor** (curat până la o limită dură). **Tone** înclină sunetul saturat spre întunecat sau luminos. Nivelul rămâne egalat când rotești **Drive**, așa că auzi caracterul, nu volumul.
 
 ![Saturator.](img/fx-saturator.png)
 
 | Comandă | Interval | Implicit |
 |---|---|---|
+| **Type** | Tube, Tape, Transistor | Tube |
 | **Drive** | 0 la 100 % | 25 % |
+| **Tone** | -100 la 100 % | 0 % |
 | **Mix** | 0 la 100 % | 50 % |
+| **Output** | -12 la 12 dB | 0 dB |
 
 ## Parametric EQ
 
