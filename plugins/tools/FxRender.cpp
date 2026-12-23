@@ -20,9 +20,11 @@
 #include "../BitCrusher/BitCrusher.h"
 #include "../Fuzz/Fuzz.h"
 #include "../ParametricEQ/ParametricEQ.h"
+#include "../MidSideEQ/MidSideEQ.h"
 #include "../Modulation/ModDelay.h"
 #include "../Phaser/Phaser.h"
-#include "../MidSideEQ/MidSideEQ.h"
+#include "../Doubler/Doubler.h"
+#include "../AutoWah/AutoWah.h"
 #include "../Tremolo/Tremolo.h"
 #include "../RingMod/RingMod.h"
 #include "../Limiter/Limiter.h"
@@ -210,6 +212,106 @@ namespace
                       << " dB, other channel " << (dark == 0.0 ? "silent" : "NOT silent") << "\n";
         }
         return failures;
+    }
+
+    // Saturator: at full drive every type keeps the level of a -12 dB sine, and a 5 kHz one aliases little
+    // (its 7th harmonic, 35 kHz, would fold back to 13 kHz)
+    int checkSaturator()
+    {
+        int failures = 0;
+        const char* names[] { "Tube", "Tape", "Transistor" };
+        for (int type = 0; type < 3; ++type)
+        {
+            SaturatorFx fx;
+            std::vector<float> v;
+            for (auto& p : fx.params)
+                v.push_back (p.def);
+            v[SaturatorFx::drive] = v[SaturatorFx::mix] = 100.0f;
+            v[SaturatorFx::type] = (float) type;
+            const int length = (int) rate;
+            auto run = [&] (double hz)
+            {
+                fx.prepare (rate, block);
+                std::vector<float> left ((size_t) length), right ((size_t) length);
+                for (int i = 0; i < length; ++i)
+                    left[(size_t) i] = 0.25f * (float) std::sin (2.0 * cx::pi * hz * i / rate);
+                for (int pos = 0; pos < length; pos += block)
+                    fx.process (left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+                return left;
+            };
+            auto amplitude = [&] (const std::vector<float>& x, double hz)   // of one frequency, over the last half second
+            {
+                double re = 0.0, im = 0.0;
+                for (int i = length / 2; i < length; ++i)
+                {
+                    re += x[(size_t) i] * std::cos (2.0 * cx::pi * hz * i / rate);
+                    im += x[(size_t) i] * std::sin (2.0 * cx::pi * hz * i / rate);
+                }
+                return 4.0 * std::sqrt (re * re + im * im) / length;
+            };
+            const auto low = run (200.0);
+            double out = 0.0;
+            for (int i = length / 2; i < length; ++i)
+                out += (double) low[(size_t) i] * low[(size_t) i];
+            const auto gain = 10.0 * std::log10 (out / (length / 2) / (0.5 * 0.25 * 0.25));
+            const auto high = run (5000.0);
+            const auto alias = 20.0 * std::log10 (amplitude (high, 13000.0) / amplitude (high, 5000.0) + 1.0e-12);
+            const auto ok = std::abs (gain) < 1.0 && alias < -45.0;
+            failures += ok ? 0 : 1;
+            std::cout << (ok ? "ok    " : "FAIL  ") << "Saturator " << names[type] << " at full drive: level " << cx::fixed ((float) gain, 1)
+                      << " dB, alias " << cx::fixed ((float) alias, 1) << " dB\n";
+        }
+        return failures;
+    }
+
+    // Doubler: with no variation an impulse comes back at 0.8 and 1.2 times the delay, the first only on the left and the second only on the right
+    int checkDoubler()
+    {
+        DoublerFx fx;
+        std::vector<float> v;
+        for (auto& p : fx.params)
+            v.push_back (p.def);
+        v[(size_t) DoublerFx::variation] = 0.0f;
+        v[(size_t) DoublerFx::mix] = 100.0f;
+        fx.prepare (rate, block);
+        const int length = (int) (0.1 * rate);
+        std::vector<float> left ((size_t) length, 0.0f), right ((size_t) length, 0.0f);
+        left[0] = 1.0f;
+        for (int pos = 0; pos < length; pos += block)
+            fx.process (left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+        const auto at = [&] (const std::vector<float>& s, double ms) { return std::abs (s[(size_t) std::lround (ms * rate / 1000.0)]); };
+        const auto ok = at (left, 20.0) > 0.4 && at (right, 30.0) > 0.4 && at (left, 30.0) < 0.01 && at (right, 20.0) < 0.01;
+        std::cout << (ok ? "ok    " : "FAIL  ") << "Doubler impulse: left at 20 ms " << cx::fixed (at (left, 20.0), 2) << ", right at 30 ms "
+                  << cx::fixed (at (right, 30.0), 2) << ", left at 30 ms " << cx::fixed (at (left, 30.0), 2) << "\n";
+        return ok ? 0 : 1;
+    }
+
+    // Auto-Wah: a 2 kHz sine comes through far stronger played loud (the filter opens up to it) than played soft
+    int checkAutoWah()
+    {
+        AutoWahFx fx;
+        std::vector<float> v;
+        for (auto& p : fx.params)
+            v.push_back (p.def);
+        auto gain = [&] (float amplitude)
+        {
+            fx.prepare (rate, block);
+            const int length = (int) rate;
+            std::vector<float> left ((size_t) length), right ((size_t) length);
+            for (int i = 0; i < length; ++i)
+                left[(size_t) i] = amplitude * (float) std::sin (2.0 * cx::pi * 2000.0 * i / rate);
+            for (int pos = 0; pos < length; pos += block)
+                fx.process (left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+            double out = 0.0;
+            for (int i = length / 2; i < length; ++i)
+                out += (double) left[(size_t) i] * left[(size_t) i];
+            return 10.0 * std::log10 (out / (length / 2) / (0.5 * amplitude * amplitude));
+        };
+        const auto soft = gain (0.01f), loud = gain (0.5f);
+        const auto ok = loud - soft > 12.0;
+        std::cout << (ok ? "ok    " : "FAIL  ") << "Auto-Wah at 2 kHz: soft " << cx::fixed ((float) soft, 1) << " dB, loud "
+                  << cx::fixed ((float) loud, 1) << " dB\n";
+        return ok ? 0 : 1;
     }
 
     // Mid-Side EQ: a +9 dB peak on the mid at 1 kHz lifts a 1 kHz sine that is the same in both channels by 9 dB and leaves
@@ -598,10 +700,12 @@ int main (int argc, char* argv[])
     effects.emplace_back ("Bit Crusher", std::make_unique<BitCrusherFx>());
     effects.emplace_back ("Fuzz", std::make_unique<FuzzFx>());
     effects.emplace_back ("Parametric EQ", std::make_unique<ParametricEqFx>());
+    effects.emplace_back ("Mid-Side EQ", std::make_unique<MidSideEqFx>());
     effects.emplace_back ("Chorus", std::make_unique<ModDelayFx> (0));
     effects.emplace_back ("Flanger", std::make_unique<ModDelayFx> (1));
     effects.emplace_back ("Phaser", std::make_unique<PhaserFx>());
-    effects.emplace_back ("Mid-Side EQ", std::make_unique<MidSideEqFx>());
+    effects.emplace_back ("Doubler", std::make_unique<DoublerFx>());
+    effects.emplace_back ("Auto-Wah", std::make_unique<AutoWahFx>());
     effects.emplace_back ("Tremolo", std::make_unique<TremoloFx>());
     effects.emplace_back ("Ring Mod", std::make_unique<RingModFx>());
     effects.emplace_back ("Limiter", std::make_unique<LimiterFx>());
@@ -639,6 +743,9 @@ int main (int argc, char* argv[])
     failures += checkSpectra();
     failures += checkDuck();
     failures += checkMidSide();
+    failures += checkSaturator();
+    failures += checkDoubler();
+    failures += checkAutoWah();
     failures += checkStereoEffects();
     failures += checkDualEffects();
     failures += checkUtilityAndMeter();

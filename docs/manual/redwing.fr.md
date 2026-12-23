@@ -645,14 +645,17 @@ Un fuzz de style Big Muff avec deux étages d'écrêtage (suréchantillonné qua
 
 ## Saturator
 
-Un écrêteur doux en parallèle qui ajoute de la chaleur et un peu de densité harmonique, pour les voix ou n'importe quoi d'autre.
+Une saturation qui ajoute de la chaleur et de la densité harmonique, mélangée en parallèle. **Type** choisit le caractère : **Tube** (asymétrique, chaud), **Tape** (doux, plus sourd quand on pousse) ou **Transistor** (propre jusqu’à une limite nette). **Tone** fait pencher le son saturé vers le sombre ou le brillant. Le niveau reste compensé quand on tourne **Drive** : on entend le caractère, pas le volume.
 
 ![Saturator.](img/fx-saturator.png)
 
 | Commande | Plage | Par défaut |
 |---|---|---|
+| **Type** | Tube, Tape, Transistor | Tube |
 | **Drive** | 0 à 100 % | 25 % |
+| **Tone** | -100 à 100 % | 0 % |
 | **Mix** | 0 à 100 % | 50 % |
+| **Output** | -12 à 12 dB | 0 dB |
 
 ## Parametric EQ
 
@@ -716,6 +719,22 @@ Une ligne à retard oscillante avec un signal traité stéréo. Le Flanger a un 
 | **Feedback** | −90 à +90 % (0 %) | −90 à +90 % (50 %) |
 | **Mix** | 0 à 100 % (50 %) | 0 à 100 % (50 %) |
 
+## Doubler
+
+Un doublage de la prise pour les voix et les guitares : deux copies du son, une de chaque côté, chacune un peu en retard et dont le timing fluctue comme dans une seconde interprétation. Elles se placent sous l’original, qui reste au centre. Les deux copies sont toujours en retard, il n’y a donc pas de latence.
+
+![Doubler.](img/fx-doubler.png)
+
+| Commande | Plage | Par défaut |
+|---|---|---|
+| **Delay** | 10 à 60 ms | 25 ms |
+| **Variation** | 0 à 100 % | 50 % |
+| **Speed** | 0.1 à 3 Hz | 0.6 Hz |
+| **Width** | 0 à 100 % | 100 % |
+| **Mix** | 0 à 100 % | 50 % |
+
+**Variation** règle l’ampleur des fluctuations du timing de chaque copie, **Speed** leur rapidité ; à 0, les copies sont de simples échos. **Width** à 0 place les deux copies au centre.
+
 ## Phaser
 
 De quatre à douze étages passe-tout.
@@ -754,6 +773,23 @@ Multiplie la guitare par une porteuse pour des sons métalliques, semblables à 
 | **Wave** | Sine, Square, Saw | |
 | **Mix** | 0 à 100 % | 100 % |
 | **Level** | -12 à 12 dB | 0 dB |
+
+## Auto-Wah
+
+Un filtre passe-bande résonant qui suit votre jeu : plus l’attaque est forte, plus il va loin de **Bottom** vers **Top** (**Down** fait l’inverse). **Sensitivity** l’adapte au niveau de la guitare.
+
+![Auto-Wah.](img/fx-autowah.png)
+
+| Commande | Plage | Par défaut |
+|---|---|---|
+| **Sensitivity** | 0 à 100 % | 50 % |
+| **Attack** | 1 à 100 ms | 10 ms |
+| **Release** | 10 à 1000 ms | 150 ms |
+| **Bottom** | 100 à 800 Hz | 300 Hz |
+| **Top** | 800 à 5000 Hz | 2200 Hz |
+| **Resonance** | 1 à 12 | 4 |
+| **Direction** | Up, Down | Up |
+| **Mix** | 0 à 100 % | 100 % |
 
 ## Limiter
 

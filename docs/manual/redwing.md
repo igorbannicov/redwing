@@ -640,14 +640,17 @@ A Big Muff style fuzz with two clipping stages (oversampled four times).
 
 ## Saturator
 
-A parallel soft clipper that adds warmth and a little harmonic density, for voices or anything else.
+Saturation that adds warmth and harmonic density, mixed in parallel. **Type** picks the character: **Tube** (asymmetric, warm), **Tape** (soft, duller as it is driven) or **Transistor** (clean until a hard edge). **Tone** tilts the saturated sound darker or brighter. The level stays matched as you turn **Drive**, so what you hear is the character, not the volume.
 
 ![Saturator.](img/fx-saturator.png)
 
 | Control | Range | Default |
 |---|---|---|
+| **Type** | Tube, Tape, Transistor | Tube |
 | **Drive** | 0 to 100 % | 25 % |
+| **Tone** | -100 to 100 % | 0 % |
 | **Mix** | 0 to 100 % | 50 % |
+| **Output** | -12 to 12 dB | 0 dB |
 
 ## Parametric EQ
 
@@ -711,6 +714,22 @@ A swaying delay line with a stereo wet signal. The Flanger has a short delay and
 | **Feedback** | −90 to +90 % (0 %) | −90 to +90 % (50 %) |
 | **Mix** | 0 to 100 % (50 %) | 0 to 100 % (50 %) |
 
+## Doubler
+
+A double of the take for vocals and guitars: two copies of the sound, one to each side, each a little late and with its timing wandering the way a second performance would. They sit under the original, which stays in the middle. Both copies are always late, so there is no latency.
+
+![Doubler.](img/fx-doubler.png)
+
+| Control | Range | Default |
+|---|---|---|
+| **Delay** | 10 to 60 ms | 25 ms |
+| **Variation** | 0 to 100 % | 50 % |
+| **Speed** | 0.1 to 3 Hz | 0.6 Hz |
+| **Width** | 0 to 100 % | 100 % |
+| **Mix** | 0 to 100 % | 50 % |
+
+**Variation** is how far each copy's timing wanders, **Speed** how fast; at 0 the copies are plain echoes. **Width** 0 puts both copies in the middle.
+
 ## Phaser
 
 Four to twelve all-pass stages.
@@ -749,6 +768,23 @@ Multiplies the guitar with a carrier for metallic, bell-like sounds.
 | **Wave** | Sine, Square, Saw | |
 | **Mix** | 0 to 100 % | 100 % |
 | **Level** | -12 to 12 dB | 0 dB |
+
+## Auto-Wah
+
+A resonant band-pass filter that follows your playing: the harder the pick attack, the further it moves, from **Bottom** towards **Top** (**Down** goes the other way). **Sensitivity** matches it to the level of your guitar.
+
+![Auto-Wah.](img/fx-autowah.png)
+
+| Control | Range | Default |
+|---|---|---|
+| **Sensitivity** | 0 to 100 % | 50 % |
+| **Attack** | 1 to 100 ms | 10 ms |
+| **Release** | 10 to 1000 ms | 150 ms |
+| **Bottom** | 100 to 800 Hz | 300 Hz |
+| **Top** | 800 to 5000 Hz | 2200 Hz |
+| **Resonance** | 1 to 12 | 4 |
+| **Direction** | Up, Down | Up |
+| **Mix** | 0 to 100 % | 100 % |
 
 ## Limiter
 

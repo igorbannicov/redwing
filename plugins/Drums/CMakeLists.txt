@@ -2,7 +2,6 @@
 # The plugin (VST3) is JUCE 8.
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)   # Linux: the static library goes into the VST3 module
 
 # Files compiled into the binary: the kit pictures and the translations
@@ -99,12 +98,8 @@ target_compile_definitions(Drums PRIVATE
     JUCE_REPORT_APP_USAGE=0
     JUCE_VST3_EMULATE_MIDI_CC_WITH_PARAMETERS=0)
 target_compile_features(Drums PRIVATE cxx_std_17)
-target_link_libraries(Drums PRIVATE
-    DrumsCore
-    juce::juce_audio_utils
-    juce::juce_audio_processors
-    juce::juce_gui_extra
-    juce::juce_recommended_config_flags)
+target_link_libraries(Drums PRIVATE DrumsCore FxJuce)
+set_source_files_properties(${DAW_JUCE_MODULE_SOURCES} PROPERTIES HEADER_FILE_ONLY ON)   # FxJuce has them
 
 # Strict warnings for our sources only (the target also compiles JUCE's)
 set_source_files_properties(Source/DrumsPlugin.cpp TARGET_DIRECTORY Drums PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/W4;/wd4100>")
@@ -118,5 +113,5 @@ target_compile_definitions(DrumsShot PRIVATE
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_FORCE_USE_LEGACY_PARAM_IDS=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_STRICT_REFCOUNTEDPOINTER=1
     JucePlugin_Name="Drums" JucePlugin_Build_Standalone=0)
 target_compile_features(DrumsShot PRIVATE cxx_std_17)
-target_link_libraries(DrumsShot PRIVATE DrumsCore juce::juce_audio_utils juce::juce_audio_processors juce::juce_gui_extra juce::juce_recommended_config_flags)
+target_link_libraries(DrumsShot PRIVATE DrumsCore FxJuce)
 daw_check(DrumsShot)
