@@ -78,6 +78,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
         tabs[v]->onClick = [this, v] { setDock ((Dock) v); };
         addAndMakeVisible (*tabs[v]);
     }
+    addAndMakeVisible (statusLine);
 
     transport.addButton.onClick = [this] { showAddMenu (juce::PopupMenu::Options().withTargetComponent (&transport.addButton)); };
     timeline.onEmptyMenu = [this] (juce::Point<int> screen, double time)
@@ -85,7 +86,8 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
         showAddMenu (juce::PopupMenu::Options().withTargetScreenArea ({ screen.x, screen.y, 1, 1 }), time);
     };
 
-    app.notify = [this] (const juce::String& m) { transport.setMessage (m); };
+    app.notify = [this] (const juce::String& m) { statusLine.show (m); };
+    transport.onMessage = [this] (const juce::String& m) { statusLine.show (m); };
     app.renderRegion = [this] (const juce::Uuid& id) { renderMix (id); };
     app.openPluginEditor = [this] (const juce::Uuid& t, const juce::Uuid& s) { plugins.show (t, s); };
     app.releasePluginEditor = [this] (const juce::Uuid& s) { plugins.release (s); };
@@ -114,6 +116,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
         menuItemSelected (*command, 0);
         return true;
     };
+    app.midiControl.runCommand = [this] (int command) { menuItemSelected (command, 0); };
     app.project.trackWillBeRemoved = [this] (const juce::Uuid& t) { plugins.closeFor (t); };
     app.showPluginManager = [this] { OptionsWindow::show (app, OptionsWindow::Page::plugins); };
     app.showAudioSettings = [this] { OptionsWindow::show (app, OptionsWindow::Page::audio); };
@@ -136,6 +139,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
         return on && api == nullptr ? TRANS ("Could not start the remote control") : juce::String();
     };
     app.remoteControlPort = [this] { return api != nullptr ? api->serverPort() : 0; };
+    app.showNotation = [this] (int mode) { roll.setNotationShown (mode); };
     app.openPianoRoll = [this] (const juce::Uuid& id)
     {
         roll.setClip (id);
@@ -152,6 +156,8 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
 
 MainComponent::~MainComponent()
 {
+    app.midiControl.runCommand = nullptr;
+    app.midiControl.onLearned = nullptr;
     plugins.closeAll();
     setLookAndFeel (nullptr);
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -463,6 +469,8 @@ void MainComponent::resized()
         tabs[(int) d]->setBounds (bar.removeFromLeft (32));
         bar.removeFromLeft (4);
     }
+    bar.removeFromLeft (8);
+    statusLine.setBounds (bar);
 
     // where a window dragged by its header lands: the bottom panel, or a strip along the edge where a closed one would open
     const int dockRoom = dock == Dock::keyboard && floating[(int) Dock::keyboard] == nullptr ? KeyboardPanel::heightFor (getWidth()) : dockHeight;   // the keyboard sets its own height
@@ -675,6 +683,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                     templates.addItem (7999, TRANS ("No templates yet: right click a track to save one"), false);
                 m.addSubMenu (TRANS ("New track from a template"), templates);
             }
+            addMenuItem (m, miDuplicateTrack, app.trackSelection().size() > 1 ? TRANS ("Duplicate the selected tracks") : TRANS ("Duplicate the selected track"), sc (miDuplicateTrack), ! app.trackSelection().empty());
             addMenuItem (m, miRemoveTrack, app.trackSelection().size() > 1 ? TRANS ("Remove the selected tracks") : TRANS ("Remove the selected track"), sc (miRemoveTrack), ! app.trackSelection().empty());
             break;
         case 2:
@@ -709,6 +718,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                 m.addSubMenu (TRANS ("Theme"), themes);
             }
             addMenuItem (m, miLoop, TRANS ("Repeat (loop)"), sc (miLoop), true, p.loopOn);
+            addMenuItem (m, miPunch, TRANS ("Punch in/out"), sc (miPunch), true, p.punchOn);
             break;
         case 3:
             addMenuItem (m, miPlay, TRANS ("Play / stop"), sc (miPlay));
@@ -810,6 +820,7 @@ void MainComponent::menuItemSelected (int id, int)
         case miNewTrack: addTrack(); break;
         case miNewDrumKit: addDrumKit(); break;
         case miRemoveTrack: app.deleteTracks (app.trackSelection()); break;
+        case miDuplicateTrack: app.duplicateTracks (app.trackSelection()); break;
         case miMixer: setDock (Dock::mixer); break;
         case miToggleMixer: setDock (dock == Dock::mixer ? Dock::hidden : Dock::mixer); break;
         case miKeyboard: setDock (Dock::keyboard); break;
@@ -850,6 +861,15 @@ void MainComponent::menuItemSelected (int id, int)
         case miMasterTrack: p.showMasterTrack = ! p.showMasterTrack; p.sendSettings(); break;
         case miMetronome: p.metronome = ! p.metronome; p.sendSettings(); break;
         case miLoop: p.loopOn = ! p.loopOn; p.sendSettings(); break;
+        case miPunch:
+            p.punchOn = ! p.punchOn;
+            if (p.punchOn)
+            {
+                p.punchStart = app.hasTimeSelection() ? app.selStart : 0.0;
+                p.punchEnd = app.hasTimeSelection() ? app.selEnd : 0.0;
+            }
+            p.sendSettings();
+            break;
         case miPlay: togglePlayStop(); break;
         case miPlayPause: engine.togglePlay(); break;
         case miStop: engine.stop(); break;
@@ -950,13 +970,25 @@ void MainComponent::toggleRecord()
 void MainComponent::importFiles()
 {
     chooser = std::make_shared<juce::FileChooser> (TRANS ("Import audio or MIDI"), juce::File::getSpecialLocation (juce::File::userMusicDirectory),
-                                                   "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.mid;*.midi");
+                                                   "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.mid;*.midi;*.musicxml;*.xml;*.mxl;*.gp;*.gp3;*.gp4;*.gp5;*.gtp;*.gpx");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectMultipleItems | juce::FileBrowserComponent::canSelectFiles,
                           [this] (const juce::FileChooser& c)
     {
         const double at = app.engine->getPositionSeconds();
         for (auto& f : c.getResults())
         {
+            if (f.hasFileExtension ("musicxml;xml;mxl"))
+            {
+                if (auto error = app.importMusicXml (f, at); error.isNotEmpty() && app.notify)
+                    app.notify (error);
+                continue;
+            }
+            if (f.hasFileExtension ("gp;gp3;gp4;gp5;gtp;gpx"))
+            {
+                if (auto error = app.importGuitarPro (f, at); error.isNotEmpty() && app.notify)
+                    app.notify (error);
+                continue;
+            }
             if (f.hasFileExtension ("mid;midi"))
             {
                 app.importMidiFile (f, at);

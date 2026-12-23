@@ -137,6 +137,7 @@ Clic dreapta pe un antet oferă:
 - **New track for an instrument output**, pentru un instrument cu mai multe ieșiri (vedeți Pluginuri și VST3).
 - **Play an instrument output on this track**: această pistă, care există deja, primește o ieșire a unui instrument cu mai multe ieșiri. Alegeți din nou ieșirea bifată pentru a o scoate. O trimitere de la acel instrument către această pistă este eliminată, pentru că ar adăuga instrumentul întreg peste.
 - **Detect chords** și **Remove chords** (vedeți Acorduri).
+- **Duplicate track** (cu mai multe alese, **Duplicate the chosen tracks**): copiază pista cu clipurile, plugin-urile, înfășurătoarele și rutarea imediat după ea, numită «… copie». La un folder copiază și pistele din interior. Un singur pas de anulare. Și în meniul **Track → Duplicate the selected tracks** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>).
 - **Delete track** (poate fi anulată). La un folder, **Delete track with the tracks inside** șterge tot folderul.
 
 O pistă **înghețată** este colorată în albastru și marcată FROZEN în antetul ei.
@@ -155,6 +156,8 @@ Celelalte două pictograme de acolo închid panoul de jos și mută vederea lui 
 **Trageți o fereastră în panoul de jos** de antetul ei: o vedere detașată. Lăsați-o pe panoul deschis, sau la marginea de jos a ferestrei principale, acolo unde s-ar deschide unul închis (locul se luminează). Redwing ține minte aranjamentul.
 
 Când consola este prea joasă pentru toate, canalele ei renunță la comenzi, cele mai puțin folosite întâi: lista de pluginuri se strânge într-un singur buton **FX** cu numărul lor (deschide lanțul de pluginuri), apoi dispar ieșirea și trimiterile, apoi valoarea în dB (apare cât trageți fader-ul), butonul de panoramare și butonul de plugin. Numele, fader-ul, indicatorul de nivel și **R**, **M**, **S** rămân întotdeauna.
+
+**Linia de stare.** În dreapta butoanelor de panouri, jos în fereastră, se află o linie de text. Arată sfatul comenzii de sub mouse, iar altfel ultimul mesaj (unul nou e evidențiat câteva secunde, apoi rămâne estompat). Un clic pe ea arată lista mesajelor recente cu ora lor.
 
 ## Zoom, derulare și urmărire
 
@@ -180,6 +183,8 @@ Dacă lăsați un clip sub ultima pistă, ajunge pe o pistă nouă.
 | Ștergere | <kbd>Delete</kbd> |
 | Anulare / refacere | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> |
 | Normalizare | <kbd>Shift</kbd>+<kbd>N</kbd> |
+
+**Split at transients** (clic dreapta pe un clip audio) taie clipurile audio alese chiar înaintea fiecărui început de sunet: lovituri de tobe, note ciupite. Contează doar începuturile clare (un sfert din cel mai puternic) și niciunul la mai puțin de 50 ms de altul. Cu o selecție de timp se taie doar acea parte. Un singur pas de anulare. Util pentru a muta o lovitură sau pentru a desface un loop de tobe în lovituri separate.
 
 ## Selecția de timp și repetarea
 
@@ -215,6 +220,7 @@ Un clip poate conține mai multe **preluări**: înregistrări alternative ale a
 
 - **Înregistrare peste un clip.** Dacă înregistrați pe o pistă unde un clip începe deja în interiorul noii înregistrări, noua trecere devine o preluare a acelui clip. Ea este cea care cântă; sunetul mai vechi trece într-o bandă de preluare.
 - **Înregistrare în buclă.** Porniți bucla, începeți înregistrarea în interiorul ei și continuați să cântați. Fiecare tură devine o preluare a unui singur clip; ultima tură cântă, iar cele dinainte sunt în benzi. (Pistele MIDI nu fac ture.)
+- **Punch in/out.** Selectați un interval de timp pe riglă și apăsați **Punch** în bara de transport (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>). Porniți înregistrarea înaintea intervalului: proiectul cântă până la punch-in, se înregistrează doar intervalul, iar la punch-out înregistrarea se oprește în timp ce muzica merge mai departe. Bucata nouă înlocuiește ce era dedesubt; restul duratei vechi rămâne de ambele părți. Punch urmează selecția de timp, ca Repeat.
 - **Combinarea clipurilor ca preluări.** Selectați mai multe clipuri de pe o pistă, clic dreapta → **Combine the selected clips as takes**. Primul clip le păstrează pe celelalte ca preluări ale sale.
 - **Reverse as a new take** și **Render as a new take** (mai jos).
 
@@ -335,7 +341,9 @@ O pistă MIDI conține clipuri MIDI și un plugin instrument. Armați-o și înr
 - **Dublu clic** pe un loc gol pentru a desena o notă, **dublu clic pe o notă** pentru a o șterge, trageți pentru a o muta, trageți marginea ei pentru a-i schimba dimensiunea. **Trageți peste un loc gol** pentru a selecta notele din dreptunghi (țineți <kbd>Shift</kbd> pentru a adăuga la selecție); notele selectate se mută, își schimbă dimensiunea și velocitatea împreună.
 - **Banda de velocitate** editează cât de tare se cântă fiecare notă.
 - **Benzile de controler și de pitch bend** desenează și șterg schimbări de control.
-- **Quantize** aliniază notele la grilă.
+- **Quantize** apropie notele de grilă și deschide o căsuță mică: **Strength** (100 % le aliniază exact, mai puțin le mută doar o parte, iar interpretarea rămâne vie) și **Swing** (50 % e drept; 67 % întârzie a doua notă din fiecare pereche de pași spre un aer de triolet, până la 75 %). **Apply** acționează asupra notelor alese sau asupra tuturor. Cu a doua măsură pornită, swing-ul nu se folosește.
+- **Score** (butonul din dreapta barei de instrumente) arată aceleași note ca partitură: cheie sol și fa, măsuri în măsura proiectului (și 5/4, 7/8 și altele asemenea, numărate pe grupe, și o schimbare de măsură sau tempo în interiorul clipului), armura dedusă din note, valorile și pauzele calculate pentru dumneavoastră (puncte, legături peste bara de măsură, triolete, optimi și șaisprezecimi grupate, alterații o dată pe măsură). Doar pentru citire; un clic mută cursorul de redare, care urmărește notele în timpul redării. Apăsați din nou **Score** ca să reveniți la piano roll. Ritmul se rotunjește la șaisprezecimi, treizecișidoimi și triolete de optimi (fiecare timp separat), așa că o interpretare foarte liberă merită trecută mai întâi prin Quantize.
+- **Tab** (lângă **Score**) arată notele ca tabulatură de chitară: corzile pistei ca linii, numerele de fret pe ele, ritmul dedesubt. Coarda și fretul sunt găsite pentru dumneavoastră, ca mâna să se miște cât mai puțin și un acord să încapă în câteva freturi; o notă la care nu ajunge nicio coardă arată un **?**. Lista de deasupra butonului este acordajul pistei (standard, drop D, un semiton mai jos, D standard, open G, DADGAD, 7 corzi, bas cu 4 și 5 corzi, ukulele). O notă venită dintr-un fișier Guitar Pro își păstrează coarda și fretul.
 - Lista **grid** de deasupra notelor are și triolete (**1/4T**, **1/8T**, **1/16T**, **1/32T** și **1/2T**): notele se desenează, se aliniază și se cuantizează la ele.
 - Trei butoane de **formă** (dreptunghi, triunghi, romb) schimbă cum sunt desenate notele selectate, sau cum vor fi desenate următoarele note noi: pe o pistă de tobe ele deosebesc, de exemplu, un hi-hat deschis de unul închis. Este doar un aspect (salvat cu sesiunea), sunetul nu se schimbă. **Banda de velocitate** este colorată după velocitate, de la albastru (încet) prin verde și chihlimbar până la roșu (tare).
 - **2nd time signature** (lângă **grid**, și în bara de transport) așază o a doua măsură peste prima, în același tempo: de exemplu 4/4 peste 7/8. Liniile ei de măsură sunt desenate în verde-albastru (timpii ei mai deschiși), numărate de la începutul piesei sau al schimbării de tempo, așa că cele două metrice se îndepărtează și se întâlnesc din nou. Este o setare a proiectului, salvată cu sesiunea, și funcționează și pe cronologie. Cât timp este pornită, notele și clipurile se aliniază la cea mai apropiată linie din oricare grilă, iar **Quantize** la fel.
@@ -346,7 +354,15 @@ O pistă MIDI conține clipuri MIDI și un plugin instrument. Armați-o și înr
 - Când instrumentul își numește notele (Drums o face), claviatura arată numele: toba mare, toba mică și așa mai departe.
 - <kbd>Shift</kbd> + rotița (sau o rotiță laterală) și bara de jos derulează în timp, rotița derulează în sus și în jos, <kbd>Ctrl</kbd> + rotița face zoom.
 
+![Aceleași note ca tabulatură.](img/piano-roll-tab.png)
+
+![Aceleași note ca partitură.](img/piano-roll-score.png)
+
 **Export to a .mid file** este în meniul clic dreapta al unui clip MIDI. Mai multe clipuri se scriu câte o pistă fiecare, plasate ca în proiect, cu harta de tempo.
+
+**Export the MIDI clips as a score (MusicXML)**, **Save the score as a PDF** și **Print the score** sunt în același meniu. MusicXML se deschide în MuseScore, Sibelius, Finale, Dorico și altele: o partidă pentru fiecare clip, cu portative, armură, legături, triolete și tempo ca în vederea de partitură. PDF-ul are pagini A4 cu note negre pe alb (primul clip ales); **Print the score** trimite aceleași pagini la imprimanta implicită (e nevoie de comanda `lp` din CUPS). Ca să aduceți o partitură, trageți un fișier **.musicxml**, **.xml** sau **.mxl** pe timeline sau folosiți **Import**: fiecare partidă devine o pistă MIDI, pusă pe măsurile proiectului din locul ales (tempoul fișierului nu se preia; dacă diferă, se anunță).
+
+**Export the MIDI clips as a tab (Guitar Pro)**, **Save the tab as a PDF** și **Print the tab** sunt în același meniu. Fișierul este Guitar Pro 7/8 (**.gp**): o pistă pentru fiecare clip, cu acordaj, corzi și freturi, legături, triolete, armură, măsuri și tempo. Îl citesc Guitar Pro 7 și 8 și TuxGuitar; efectele se scriu și ele (bend, slide, hammer-on și pull-off, vibrato, palm mute, note mute și fantomă, armonice, let ring, triluri, accente, lovituri); notele de ornament, tremolo picking și staccato nu (o notă de ornament devine o notă scurtă). Un fișier **.gp** tras pe timeline sau deschis cu **Import** devine o pistă MIDI pentru fiecare pistă din fișier, cu corzile, freturile și acordajul păstrate; O pistă de baterie din fișier primește pluginul **Drums**, iar sunetele ei devin note de baterie General MIDI, deci cântă imediat; sunetele pe care kiturile noastre nu le au (mai ales percuția) se omit. Un acordaj care nu e în listă se arată prin notele lui. Vechile **.gp5**, **.gp4**, **.gp3** (și **.gtp** din acele versiuni) și **.gpx** (Guitar Pro 6) se citesc și ele, după începutul fișierului; Guitar Pro 1 și 2 nu. Repetările și finalurile alternative se desfășoară așa cum sună; bend-urile, slide-urile, hammer-on, vibrato, palm mute, notele mute și fantomă, armonicele și restul se păstrează; **Tab** le desenează semnele, iar la redarea pistei devin ce poate spune MIDI: bend-urile și slide-urile ca pitch bend (instrumentul trebuie să îndoaie două semitonuri, ca ale noastre; un bend mișcă tot acordul), hammer-on, pull-off și slide-urile legato ca note care se suprapun (pluginul **Guitar** cântă atunci hammer-on-ul lui), notele mute scurte și încet, armonicele cu o octavă sau mai sus, tremolo picking și trilurile ca note repetate, loviturile ca note puțin decalate. Exportul MIDI sună la fel. Dacă proiectul e gol, ia tempoul fișierului; altfel îl păstrează pe al lui și un mesaj spune tempoul fișierului.
 
 # Acorduri
 
@@ -1285,6 +1301,7 @@ Acestea sunt valorile implicite. Fiecare poate fi schimbată în **File → Opti
 | Redare / pauză | <kbd>Space</kbd> |
 | Înregistrare | <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 | Repetare (buclă) | <kbd>R</kbd> |
+| Punch in/out | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> |
 | Metronom | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> |
 | Inserare marker | <kbd>M</kbd> |
 | Inserare regiune din selecția de timp | <kbd>Shift</kbd>+<kbd>R</kbd> |
@@ -1315,6 +1332,7 @@ Acestea sunt valorile implicite. Fiecare poate fi schimbată în **File → Opti
 |---|---|
 | Pistă nouă | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Eliminarea pistei selectate | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> |
+| Duplicarea pistelor selectate | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Sesiune nouă / deschidere / salvare | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd> |
 | Randarea mixului | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> |
 | Options | <kbd>Ctrl</kbd>+<kbd>P</kbd> sau <kbd>Ctrl</kbd>+<kbd>,</kbd> |
@@ -1323,6 +1341,15 @@ Acestea sunt valorile implicite. Fiecare poate fi schimbată în **File → Opti
 | Zoom pe tot | <kbd>F</kbd> sau <kbd>Ctrl</kbd>+<kbd>0</kbd> |
 
 Comenzilor fără tastă implicită (Smart Tempo, Auto stretch markers, Reverse as a new take, lista de markere și altele) li se poate da una în pagina Shortcuts.
+
+## Controlere MIDI
+
+Un controler MIDI (butoane, faderi, pad-uri, un pedal) poate comanda Redwing. Activați mai întâi dispozitivul în **File → Options → Audio and MIDI**.
+
+- **Orice acțiune.** Deschideți **Options → Shortcuts**, alegeți acțiunea, apăsați **MIDI learn** și rotiți un buton sau apăsați o tastă sau un pad. Acțiunea arată acum o a doua căsuță, de exemplu *CC 64* sau *Note 36*. O tastă sau un pad o pornește la apăsare; un buton sau un pedal o pornește o dată de fiecare dată când trece de mijloc. **Remove MIDI** scoate legătura.
+- **Faderi, pan, mute și solo.** Clic dreapta pe o fâșie din mixer (numele sau spațiul gol) și alegeți **MIDI learn: volume**, **pan**, **mute** sau **solo**, apoi mișcați comanda. Un buton setează valoarea (faderul merge de la −∞ la +12 dB, pan-ul de la stânga la dreapta); o tastă sau un pad comută mute și solo. Fâșia master are volum.
+- O comandă e legată de un singur lucru: legarea ei din nou o mută. O legătură făcută pe un canal MIDI aude doar acel canal; la învățare se ține canalul pe care a trimis controlerul.
+- Legăturile se salvează în setările programului, nu în sesiune. Controlul de la distanță are metodele `midi.control.*` pentru ele.
 
 # Foldere și fișiere
 

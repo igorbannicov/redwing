@@ -36,6 +36,7 @@ juce_add_binary_data(DawFonts SOURCES ${DAW_ASIO_LOGO}
     Resources/logo/wordmark-light.png Resources/logo/wordmark-dark.png
     Resources/fonts/NotoSans-Regular.ttf Resources/fonts/NotoSans-Bold.ttf
     Resources/fonts/NotoSansMono-Regular.ttf Resources/fonts/NotoSansMono-Bold.ttf
+    Resources/fonts/NotoMusic-Regular.ttf
     # the translations, shared with the plugins
     plugins/Resources/lang/ru.txt plugins/Resources/lang/ro.txt plugins/Resources/lang/de.txt
     plugins/Resources/lang/es.txt plugins/Resources/lang/fr.txt)

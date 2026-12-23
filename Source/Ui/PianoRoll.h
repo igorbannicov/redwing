@@ -2,6 +2,7 @@
 
 #include "AppState.h"
 #include "PictureButton.h"
+#include "ScoreView.h"
 #include "Theme.h"
 #include <set>
 
@@ -20,6 +21,8 @@ public:
 
     void setClip (const juce::Uuid& clipId);
     juce::Uuid getClip() const { return clipId; }
+    int notationShown() const { return score.isVisible() ? 1 : tabView.isVisible() ? 2 : 0; }   // 0 the roll, 1 the score, 2 the tab
+    void setNotationShown (int mode) { scoreButton.setToggleState (mode == 1, juce::dontSendNotification); tabButton.setToggleState (mode == 2, juce::dontSendNotification); showNotation (mode); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -69,10 +72,18 @@ private:
     juce::Uuid clipId;
     juce::Label title;
     juce::ComboBox grid;
+    ScoreView score { app };   // the same notes as a score, over the notes and the velocity lane
+    juce::TextButton scoreButton { TRANS ("Score") };
+    ScoreView tabView { app };   // and as a tab
+    juce::TextButton tabButton { TRANS ("Tab") };
+    juce::ComboBox tuningBox;    // the strings of the track, when the tab is shown
+    void showNotation (int mode);
+    void syncTuningBox();   // 0 the roll, 1 the score, 2 the tab
     juce::ComboBox poly;   // the project's second time signature (item id = beats * 100 + note value, 1 = off)
     PictureButton quantize { PictureButton::quantize }, humanize { PictureButton::humanize };
     std::unique_ptr<juce::Button> shapeButtons[3];   // rectangle, triangle, diamond: the look of the selected notes, and of the next new ones
     int newShape = 0;
+    int quantizeStrength = 100, quantizeSwing = 50;   // percent: how far the notes move toward the grid, and the swing
     double humanizeMs = 10.0;     // the spread of the note starts, milliseconds either way
     int humanizeVelocity = 10;    // the spread of the velocities either way
     juce::ScrollBar hBar { false };

@@ -137,6 +137,7 @@ Rechtsklick auf einen Spurkopf bietet:
 - **New track for an instrument output**, für ein Instrument mit mehreren Ausgängen (siehe Plugins und VST3).
 - **Play an instrument output on this track**: Diese Spur, die schon existiert, erhält einen Ausgang eines Instruments mit mehreren Ausgängen. Wählen Sie den abgehakten Ausgang noch einmal, um ihn zu entfernen. Ein Send von diesem Instrument zu dieser Spur wird entfernt, weil er das ganze Instrument obendrauf legen würde.
 - **Detect chords** und **Remove chords** (siehe Akkorde).
+- **Duplicate track** (bei mehreren gewählten **Duplicate the chosen tracks**): kopiert die Spur mit Clips, Plugins, Hüllkurven und Routing direkt hinter sich, Name «… Kopie». Bei einem Ordner werden die Spuren darin mitkopiert. Ein Schritt zum Rückgängigmachen. Auch im Menü **Track → Duplicate the selected tracks** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>).
 - **Delete track** (lässt sich rückgängig machen). Bei einem Ordner entfernt **Delete track with the tracks inside** den ganzen Ordner.
 
 Eine **eingefrorene** Spur ist blau getönt und in ihrem Spurkopf mit FROZEN markiert.
@@ -155,6 +156,8 @@ Die beiden anderen Symbole dort schließen das untere Panel und verschieben sein
 **Ziehen Sie ein Fenster am Kopf in das untere Panel**: eine abgelöste Ansicht. Lassen Sie es auf dem offenen Panel los oder am unteren Rand des Hauptfensters, wo sich ein geschlossenes öffnen würde (die Stelle leuchtet auf). Redwing merkt sich das Layout.
 
 Wenn der Mixer für alles zu niedrig ist, geben seine Kanalzüge Bedienelemente ab, die am wenigsten benutzten zuerst: Die Plugin-Liste faltet sich zu einer einzigen **FX**-Schaltfläche mit ihrer Anzahl zusammen (sie öffnet die Plugin-Kette), dann verschwinden Ausgang und Sends, dann der dB-Wert (er erscheint beim Ziehen des Faders), der Pan-Regler und die Plugin-Schaltfläche. Der Name, der Fader, der Pegelmesser und **R**, **M**, **S** bleiben immer.
+
+**Die Statuszeile.** Rechts neben den Panel-Knöpfen unten im Fenster steht eine Textzeile. Sie zeigt den Hinweis des Elements unter der Maus, sonst die letzte Meldung (eine neue ist einige Sekunden hervorgehoben, danach gedämpft). Ein Klick darauf zeigt die Liste der letzten Meldungen mit Uhrzeit.
 
 ## Zoom, Scrollen und Folgen
 
@@ -180,6 +183,8 @@ Wenn Sie einen Clip unter der letzten Spur ablegen, landet er auf einer neuen Sp
 | Löschen | <kbd>Delete</kbd> |
 | Rückgängig / wiederholen | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> |
 | Normalisieren | <kbd>Shift</kbd>+<kbd>N</kbd> |
+
+**Split at transients** (Rechtsklick auf einen Audioclip) schneidet die gewählten Audioclips kurz vor jedem Klangbeginn: Schlagzeugschläge, gezupfte Noten. Es zählen nur deutliche Einsätze (ein Viertel des stärksten) und keine näher als 50 ms beieinander. Mit einer Zeitauswahl wird nur dieser Teil geschnitten. Ein Schritt zum Rückgängigmachen. Praktisch, um einen einzelnen Schlag zu verschieben oder einen Drumloop in einzelne Schläge zu zerlegen.
 
 ## Zeitauswahl und Wiederholen
 
@@ -215,6 +220,7 @@ Ein Clip kann mehrere **Takes** enthalten: alternative Aufnahmen desselben Parts
 
 - **Über einen Clip aufnehmen.** Wenn Sie auf einer Spur aufnehmen, auf der innerhalb der neuen Aufnahme bereits ein Clip beginnt, wird der neue Durchgang zu einem Take dieses Clips. Er ist der, der spielt; der ältere Klang wandert in eine Take-Spur.
 - **Loop-Aufnahme.** Schalten Sie den Loop ein, starten Sie die Aufnahme innerhalb davon und spielen Sie weiter. Jede Runde wird zu einem Take eines Clips; die letzte Runde spielt, die früheren liegen in den Spuren. (MIDI-Spuren erzeugen keine Runden.)
+- **Punch in/out.** Wählen Sie auf dem Lineal einen Zeitabschnitt und drücken Sie **Punch** in der Transportleiste (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>). Starten Sie die Aufnahme vor dem Abschnitt: Das Projekt spielt bis zum Punch-in, nur der Abschnitt wird aufgenommen, am Punch-out endet die Aufnahme, und die Musik läuft weiter. Das neue Stück ersetzt, was darunter lag; der Rest des alten Takes bleibt auf beiden Seiten stehen. Punch folgt der Zeitauswahl, wie Repeat.
 - **Clips als Takes kombinieren.** Wählen Sie mehrere Clips auf einer Spur, Rechtsklick → **Combine the selected clips as takes**. Der erste Clip behält die anderen als seine Takes.
 - **Reverse as a new take** und **Render as a new take** (siehe unten).
 
@@ -335,7 +341,9 @@ In der Piano Roll:
 - **Doppelklick** auf eine leere Stelle zeichnet eine Note, **Doppelklick auf eine Note** löscht sie, Ziehen verschiebt sie, Ziehen an ihrem Rand ändert die Größe. **Ziehen über eine leere Stelle** wählt die Noten im Rechteck (halten Sie <kbd>Shift</kbd>, um zur Auswahl hinzuzufügen); die gewählten Noten bewegen sich, ändern ihre Größe und ihre Velocity dann gemeinsam.
 - Die **Velocity-Spur** bearbeitet, wie hart jede Note gespielt wird.
 - **Controller- und Pitch-Bend-Spuren** zeichnen und löschen Control Changes.
-- **Quantize** rastet Noten am Raster ein.
+- **Quantize** bewegt die Noten zum Raster und öffnet ein kleines Fenster: **Strength** (100 % rastet exakt ein, weniger bewegt die Noten nur ein Stück, das Spiel bleibt lebendig) und **Swing** (50 % ist gerade; 67 % verschiebt die zweite Note jedes Rasterschritt-Paares auf ein Triolengefühl, bis 75 %). **Apply** wirkt auf die gewählten Noten oder auf alle. Bei eingeschalteter zweiter Taktart wird der Swing nicht verwendet.
+- **Score** (Knopf rechts in der Werkzeugleiste) zeigt dieselben Noten als Partitur: Violin- und Bassschlüssel, Takte in der Taktart des Projekts (auch 5/4, 7/8 und ähnliche, in Gruppen gezählt, und ein Wechsel von Taktart oder Tempo im Clip), die Tonart aus den Noten, Notenwerte und Pausen werden für Sie berechnet (Punktierungen, Haltebögen über Taktstriche, Triolen, gebalkte Achtel und Sechzehntel, Vorzeichen einmal pro Takt). Nur zum Ansehen; ein Klick bewegt den Abspielkopf, beim Spielen folgt er den Noten. **Score** noch einmal drücken führt zur Pianorolle zurück. Der Rhythmus wird auf Sechzehntel, Zweiunddreißigstel und Achteltriolen gerundet (jeder Schlag für sich), ein sehr freies Spiel sollte daher zuerst durch Quantize.
+- **Tab** (neben **Score**) zeigt die Noten als Gitarrentabulatur: die Saiten der Spur als Linien, die Bundnummern darauf, der Rhythmus darunter. Saite und Bund werden für Sie gefunden, so dass die Hand sich möglichst wenig bewegt und ein Akkord in wenigen Bünden liegt; eine Note, die keine Saite erreicht, zeigt ein **?**. Die Liste über dem Knopf ist die Stimmung der Spur (Standard, Drop D, einen Halbton tiefer, D Standard, Open G, DADGAD, 7 Saiten, Bass mit 4 und 5 Saiten, Ukulele). Eine Note aus einer Guitar-Pro-Datei behält ihre Saite und ihren Bund.
 - Die Liste **grid** über den Noten hat auch Triolen (**1/4T**, **1/8T**, **1/16T**, **1/32T** und **1/2T**): Noten werden danach gezeichnet, eingerastet und quantisiert.
 - Drei Schaltflächen für die **Form** (Rechteck, Dreieck, Raute) ändern, wie die gewählten Noten gezeichnet werden oder wie die nächsten neuen Noten gezeichnet werden: Auf einer Drum-Spur unterscheiden sie zum Beispiel eine offene von einer geschlossenen Hi-Hat. Das ist nur eine Darstellung (mit der Session gespeichert), der Klang ändert sich nicht. Die **Velocity-Spur** ist nach Velocity eingefärbt, von Blau (leise) über Grün und Bernstein bis Rot (hart).
 - **2nd time signature** (neben **grid** und auch in der Transportleiste) legt eine zweite Taktart über die erste, im selben Tempo: zum Beispiel 4/4 über 7/8. Ihre Taktstriche werden in Türkis gezeichnet (ihre Zählzeiten heller), gezählt vom Anfang des Stücks oder der Tempoänderung, sodass die beiden Metren auseinanderdriften und sich wieder treffen. Es ist eine Projekteinstellung, mit der Session gespeichert, und funktioniert auch auf der Zeitleiste. Solange sie an ist, rasten Noten und Clips an der nächsten Linie eines der beiden Raster ein, und **Quantize** tut das auch.
@@ -346,7 +354,15 @@ In der Piano Roll:
 - Wenn das Instrument seine Noten benennt (Drums tut das), zeigt das Keyboard die Namen: Kick, Snare und so weiter.
 - <kbd>Shift</kbd> + Rad (oder ein seitliches Rad) und die Leiste unten scrollen in der Zeit, das Rad scrollt nach oben und unten, <kbd>Ctrl</kbd> + Rad zoomt.
 
+![Dieselben Noten als Tabulatur.](img/piano-roll-tab.png)
+
+![Dieselben Noten als Partitur.](img/piano-roll-score.png)
+
 **Export to a .mid file** steht im Rechtsklick-Menü eines MIDI-Clips. Mehrere Clips werden als je eine Spur geschrieben, platziert wie im Projekt, mit der Tempo-Map.
+
+**Export the MIDI clips as a score (MusicXML)**, **Save the score as a PDF** und **Print the score** stehen im selben Menü. MusicXML öffnet sich in MuseScore, Sibelius, Finale, Dorico und ähnlichen: ein Part je Clip, mit Systemen, Tonart, Haltebögen, Triolen und Tempo wie in der Notenansicht. Das PDF hat A4-Seiten mit schwarzen Noten auf Weiß (der erste gewählte Clip); **Print the score** schickt dieselben Seiten an den Standarddrucker (dazu braucht es den Befehl `lp` von CUPS). Zum Einlesen eine Datei **.musicxml**, **.xml** oder **.mxl** auf die Timeline ziehen oder **Import** benutzen: jeder Part wird eine MIDI-Spur, auf die Takte des Projekts gelegt, ab der gewählten Stelle (das Tempo der Datei wird nicht übernommen; weicht es ab, wird das gemeldet).
+
+**Export the MIDI clips as a tab (Guitar Pro)**, **Save the tab as a PDF** und **Print the tab** stehen im selben Menü. Die Datei ist eine Guitar-Pro-7/8-Datei (**.gp**): je Clip eine Spur, mit Stimmung, Saiten und Bünden, Haltebögen, Triolen, Tonart, Taktarten und Tempo. Guitar Pro 7 und 8 sowie TuxGuitar lesen sie; Effekte werden mitgeschrieben (Bendings, Slides, Hammer-ons und Pull-offs, Vibrato, Palm Mute, tote und Geisternoten, Flageoletts, Let Ring, Triller, Akzente, Anschläge); Vorschlagsnoten, Tremolo-Picking und Staccato nicht (eine Vorschlagsnote wird zur kurzen Note). Eine **.gp**-Datei, die auf die Timeline gezogen oder mit **Import** geöffnet wird, wird je Spur der Datei zu einer MIDI-Spur, Saiten, Bünde und Stimmung bleiben erhalten; Eine Schlagzeugspur der Datei bekommt das Plugin **Drums**, und ihre Klänge werden zu General-MIDI-Schlagzeugnoten, sie spielt also sofort; Klänge, die unsere Kits nicht haben (meist Percussion), entfallen. Eine Stimmung, die nicht in der Liste steht, wird mit ihren Noten angezeigt. Die älteren **.gp5**, **.gp4**, **.gp3** (auch **.gtp** dieser Versionen) und **.gpx** (Guitar Pro 6) werden ebenfalls gelesen, erkannt am Dateianfang; Guitar Pro 1 und 2 nicht. Wiederholungen und Alternativ-Enden werden ausgespielt, wie sie klingen; Bendings, Slides, Hammer-ons, Vibrato, Palm Mute, tote und Geisternoten, Flageoletts und der Rest bleiben erhalten; **Tab** zeichnet ihre Zeichen, und beim Abspielen werden sie zu dem, was MIDI sagen kann: Bendings und Slides als Pitch Bend (das Instrument muss zwei Halbtöne biegen, wie unsere; ein Bend bewegt den ganzen Akkord mit), Hammer-ons, Pull-offs und Legato-Slides als überlappende Noten (das **Guitar**-Plugin spielt dann sein Hammer-on), tote Noten kurz und leise, Flageoletts eine Oktave und mehr höher, Tremolo-Picking und Triller als wiederholte Noten, Anschläge als leicht versetzte Noten. Der MIDI-Export klingt genauso. Ist das Projekt leer, übernimmt es das Tempo der Datei; sonst behält es sein eigenes und eine Meldung nennt das Tempo der Datei.
 
 # Akkorde
 
@@ -1285,6 +1301,7 @@ Das sind die Standardwerte. Jedes lässt sich unter **File → Options → Short
 | Wiedergabe / Pause | <kbd>Space</kbd> |
 | Aufnahme | <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 | Wiederholen (Loop) | <kbd>R</kbd> |
+| Punch in/out | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> |
 | Metronom | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> |
 | Marker einfügen | <kbd>M</kbd> |
 | Region aus der Zeitauswahl einfügen | <kbd>Shift</kbd>+<kbd>R</kbd> |
@@ -1315,6 +1332,7 @@ Das sind die Standardwerte. Jedes lässt sich unter **File → Options → Short
 |---|---|
 | Neue Spur | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Gewählte Spur entfernen | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> |
+| Gewählte Spuren duplizieren | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Session neu / öffnen / speichern | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd> |
 | Mix rendern | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> |
 | Options | <kbd>Ctrl</kbd>+<kbd>P</kbd> oder <kbd>Ctrl</kbd>+<kbd>,</kbd> |
@@ -1323,6 +1341,15 @@ Das sind die Standardwerte. Jedes lässt sich unter **File → Options → Short
 | Auf das Ganze zoomen | <kbd>F</kbd> oder <kbd>Ctrl</kbd>+<kbd>0</kbd> |
 
 Befehlen ohne Standardtaste (Smart Tempo, Auto stretch markers, Reverse as a new take, die Markerliste und andere) können Sie auf der Seite Shortcuts eine Taste geben.
+
+## MIDI-Controller
+
+Ein MIDI-Controller (Regler, Fader, Pads, ein Fußpedal) kann Redwing steuern. Schalten Sie das Gerät zuerst unter **File → Options → Audio and MIDI** ein.
+
+- **Jede Aktion.** Öffnen Sie **Options → Shortcuts**, wählen Sie die Aktion, drücken Sie **MIDI learn** und drehen Sie einen Regler oder drücken Sie eine Taste oder ein Pad. Die Aktion zeigt nun eine zweite Kappe, etwa *CC 64* oder *Note 36*. Eine Taste oder ein Pad führt sie beim Drücken aus; ein Regler oder Pedal führt sie einmal aus, jedes Mal wenn es die Mitte überschreitet. **Remove MIDI** entfernt die Zuordnung.
+- **Fader, Pan, Mute und Solo.** Klicken Sie mit rechts auf einen Mixerkanal (Name oder freie Fläche) und wählen Sie **MIDI learn: volume**, **pan**, **mute** oder **solo**, dann bewegen Sie den Regler. Ein Regler setzt den Wert (der Fader läuft von −∞ bis +12 dB, Pan von links nach rechts); eine Taste oder ein Pad schaltet Mute und Solo um. Der Master hat Lautstärke.
+- Ein Regler gehört zu einer Sache: Wird er erneut zugeordnet, wandert er. Eine Zuordnung auf einem MIDI-Kanal hört nur diesen Kanal; beim Lernen wird der Kanal übernommen, auf dem der Controller gesendet hat.
+- Die Zuordnungen werden in den Programmeinstellungen gespeichert, nicht in der Session. Die Fernsteuerung hat dafür die Methoden `midi.control.*`.
 
 # Ordner und Dateien
 

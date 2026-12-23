@@ -8,9 +8,12 @@
 #include "Core/MixAnalysis.h"
 #include "Core/StemSeparation.h"
 #include "Core/Model.h"
+#include "Core/Effects.h"
+#include "Core/MusicXml.h"
 #include "Core/Mp3.h"
 #include "Core/Stretch.h"
 #include "Core/TempoDetect.h"
+#include "MidiControl.h"
 #include "Shortcuts.h"
 #include "Core/PluginScan.h"
 #include <functional>
@@ -30,6 +33,7 @@ public:
     juce::AudioPluginFormatManager formats;
     juce::KnownPluginList knownPlugins;
     MediaPool media;
+    MidiControl midiControl { *this };   // a MIDI controller driving commands, faders, mute and solo (before the engine: the MIDI thread stops first)
     std::unique_ptr<Engine> engine;
     juce::ApplicationProperties props;
     Shortcuts shortcuts;   // key bindings, defaults as in Reaper
@@ -60,6 +64,7 @@ public:
 
     // Callbacks the main window fills in
     std::function<void (const juce::Uuid& clipId)> openPianoRoll;
+    std::function<void (int)> showNotation;   // the piano roll shows its notes as a roll (0), a score (1) or a tab (2)
     std::function<void (const juce::Uuid& trackId, const juce::Uuid& slotId)> openPluginEditor;
     std::function<void (const juce::Uuid& slotId)> releasePluginEditor;   // before a plugin goes to another chain
     std::function<void (const juce::Uuid& trackId)> closePluginWindows;   // null id = all
@@ -79,7 +84,15 @@ public:
     // Editing helpers (all create an undo step)
     Clip* importAudio (const juce::File& file, Track& track, double atTime);
     Track* importMidiFile (const juce::File& file, double atTime);
+    // A MusicXML file (.musicxml, .xml, .mxl): a new MIDI track for each part, laid on the project's bars from atTime. Returns an error text, empty if it worked
+    juce::String importMusicXml (const juce::File& file, double atTime, std::vector<Track*>* created = nullptr);
+    // A Guitar Pro 7/8 file (.gp): the same, with the strings and frets and the tuning of each track
+    juce::String importGuitarPro (const juce::File& file, double atTime, std::vector<Track*>* created = nullptr);
+    // Writes the given MIDI clips as the tabs of a .gp file (one track each, strings and frets found as the tab view finds them)
+    juce::String exportTab (const juce::File& dest, const std::vector<juce::Uuid>& clips);
+    juce::String importScore (const musicxml::Imported&, const juce::String& fallbackName, double atTime, std::vector<Track*>* created);
     void splitAt (double time);
+    void splitAtTransients (double threshold = 0.25);   // cuts the selected audio clips (or the part under a time selection) where sounds begin; one undo step
     void deleteSelected();
     void duplicateSelected();
     void copySelected();
@@ -114,6 +127,8 @@ public:
     void setItemProperties (double rateFactor, double pitchSemitones);
     // Writes the selected MIDI clips to a .mid file (one track each, placed as in the project, with the tempo map)
     juce::String exportMidi (const juce::File& dest);
+    // Writes the given MIDI clips as the score of a MusicXML file (one part each; see Core/Notation.h)
+    juce::String exportMusicXml (const juce::File& dest, const std::vector<juce::Uuid>& clips);
     void freezeTrack (const juce::Uuid& track);     // renders the track (clips and plugins, before the fader) to a file; it plays that from then on
     void unfreezeTrack (const juce::Uuid& track);
     void stackTrack (const juce::Uuid& track);   // a summing stack: a new folder track where the track is, with the track inside it
@@ -173,6 +188,7 @@ public:
     void renderStretchesNow();      // makes every stretched sound that is still missing, and waits (before an export)
     void deleteTrack (const juce::Uuid& trackId, bool withContents = false);   // undoable (Ctrl+Z); keeps the plugin states
     void deleteTracks (const std::vector<juce::Uuid>& trackIds, bool withContents = false);   // all in one undo step
+    std::vector<juce::Uuid> duplicateTracks (const std::vector<juce::Uuid>& trackIds);   // copies with clips, plugins and envelopes, right after the last of them (a folder takes the tracks inside it); one undo step; returns the copies
 
     // Sessions
     void newSession();
@@ -201,6 +217,7 @@ public:
     void saveSessionsRoot();
 
 private:
+    bool splitOne (const juce::Uuid& clip, double time, juce::Uuid& created);   // cuts one clip in two; the new right half is returned
     void timerCallback() override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void structureChanged() override { dirty = true; }

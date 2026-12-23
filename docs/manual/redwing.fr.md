@@ -137,6 +137,7 @@ Un clic droit sur un en-tête offre :
 - **New track for an instrument output**, pour un instrument à plusieurs sorties (voir Plugins et VST3).
 - **Play an instrument output on this track** : cette piste, déjà présente, reçoit une sortie d'un instrument à plusieurs sorties. Choisissez de nouveau la sortie cochée pour la retirer. Un départ de cet instrument vers cette piste est supprimé, car il ajouterait l'instrument entier par-dessus.
 - **Detect chords** et **Remove chords** (voir Accords).
+- **Duplicate track** (avec plusieurs pistes choisies, **Duplicate the chosen tracks**) : copie la piste avec ses clips, plugins, enveloppes et routage juste après elle, nommée « … copie ». Sur un dossier, elle copie aussi les pistes à l'intérieur. Une seule étape d'annulation. Aussi dans le menu **Track → Duplicate the selected tracks** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>).
 - **Delete track** (peut être annulé). Sur un dossier, **Delete track with the tracks inside** supprime le dossier entier.
 
 Une piste **gelée** est teintée de bleu et marquée FROZEN dans son en-tête.
@@ -155,6 +156,8 @@ Les deux autres icônes ferment le panneau du bas et déplacent sa vue dans une 
 **Faites glisser une fenêtre dans le panneau du bas** par son en-tête : une vue détachée. Déposez-la sur le panneau ouvert, ou au bord inférieur de la fenêtre principale à l'endroit où un panneau fermé s'ouvrirait (l'endroit s'éclaire). Redwing retient la disposition.
 
 Quand la console est trop basse pour tout afficher, ses tranches abandonnent des commandes, les moins utilisées d'abord : la liste de plugins se replie en un seul bouton **FX** avec leur nombre (il ouvre la chaîne de plugins), puis la sortie et les départs disparaissent, puis la valeur en dB (elle s'affiche pendant que vous déplacez le fader), le bouton de panoramique et le bouton de plugin. Le nom, le fader, l'indicateur de niveau et **R**, **M**, **S** restent toujours.
+
+**La ligne d'état.** À droite des boutons de panneaux, en bas de la fenêtre, se trouve une ligne de texte. Elle affiche l'aide de la commande sous la souris et, à défaut, le dernier message (un nouveau est mis en valeur quelques secondes, puis s'estompe). Un clic dessus ouvre la liste des derniers messages avec leur heure.
 
 ## Zoom, défilement et suivi
 
@@ -180,6 +183,8 @@ Déposer un clip sous la dernière piste le met sur une nouvelle piste.
 | Supprimer | <kbd>Delete</kbd> |
 | Annuler / rétablir | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> |
 | Normaliser | <kbd>Shift</kbd>+<kbd>N</kbd> |
+
+**Split at transients** (clic droit sur un clip audio) coupe les clips audio choisis juste avant chaque début de son : coups de batterie, notes pincées. Seuls les débuts nets comptent (un quart du plus fort), et aucun à moins de 50 ms d'un autre. Avec une sélection de temps, seule cette partie est coupée. Une seule étape d'annulation. Pratique pour déplacer un coup isolé ou pour transformer une boucle de batterie en coups séparés.
 
 ## Sélection de temps et répétition
 
@@ -215,6 +220,7 @@ Un clip peut contenir plusieurs **prises** : des enregistrements alternatifs de 
 
 - **Enregistrer par-dessus un clip.** Si vous enregistrez sur une piste où un clip commence déjà à l'intérieur du nouvel enregistrement, le nouveau passage devient une prise de ce clip. C'est celle qui joue ; l'ancien son passe dans une voie de prise.
 - **Enregistrement en boucle.** Activez la boucle, démarrez l'enregistrement à l'intérieur et continuez à jouer. Chaque tour devient une prise d'un même clip ; le dernier tour joue et les précédents sont dans les voies. (Les pistes MIDI ne font pas de tours.)
+- **Punch in/out.** Sélectionnez un passage sur la règle et appuyez sur **Punch** dans la barre de transport (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>). Lancez l'enregistrement avant le passage : le projet joue jusqu'au punch-in, seul le passage est enregistré, et l'enregistrement s'arrête au punch-out tandis que la musique continue. Le nouveau morceau remplace ce qui se trouvait dessous ; le reste de l'ancienne prise reste de part et d'autre. Punch suit la sélection de temps, comme Repeat.
 - **Combiner des clips en prises.** Sélectionnez plusieurs clips sur une piste, clic droit → **Combine the selected clips as takes**. Le premier clip garde les autres comme prises.
 - **Reverse as a new take** et **Render as a new take** (ci-dessous).
 
@@ -335,7 +341,9 @@ Dans le piano roll :
 - **Double-cliquez** sur un endroit vide pour dessiner une note, **double-cliquez sur une note** pour la supprimer, faites glisser pour la déplacer, faites glisser son bord pour la redimensionner. **Faites glisser sur un endroit vide** pour sélectionner les notes dans le rectangle (maintenez <kbd>Shift</kbd> pour ajouter à la sélection) ; les notes sélectionnées se déplacent, se redimensionnent et changent de vélocité ensemble.
 - La **voie de vélocité** édite la force avec laquelle chaque note est jouée.
 - Les **voies de contrôleurs et de pitch bend** dessinent et effacent des changements de contrôle.
-- **Quantize** aimante les notes à la grille.
+- **Quantize** rapproche les notes de la grille et ouvre une petite boîte : **Strength** (100 % aimante exactement, moins ne déplace les notes qu'en partie, le jeu garde de la vie) et **Swing** (50 % est droit ; 67 % retarde la seconde note de chaque paire de pas vers un feeling de triolet, jusqu'à 75 %). **Apply** agit sur les notes choisies ou sur toutes. Avec une deuxième signature active, le swing n'est pas utilisé.
+- **Score** (bouton à droite de la barre d'outils) montre les mêmes notes en partition : clés de sol et de fa, mesures dans la signature rythmique du projet (aussi 5/4, 7/8 et semblables, comptées par groupes, et un changement de signature ou de tempo dans le clip), armure déduite des notes, valeurs et silences calculés pour vous (points, liaisons par-dessus les barres de mesure, triolets, croches et doubles croches liées, altérations une fois par mesure). Lecture seule ; un clic déplace la tête de lecture, qui suit les notes pendant la lecture. Appuyez de nouveau sur **Score** pour revenir au piano roll. Le rythme est arrondi aux doubles croches, triples croches et triolets de croches (chaque temps à part) ; un jeu très libre gagne à passer d'abord par Quantize.
+- **Tab** (à côté de **Score**) montre les notes en tablature de guitare : les cordes de la piste en lignes, les numéros de case dessus, le rythme dessous. La corde et la case sont trouvées pour vous, pour que la main bouge le moins possible et qu'un accord tienne en peu de cases ; une note qu'aucune corde n'atteint montre un **?**. La liste au-dessus du bouton est l'accordage de la piste (standard, drop D, un demi-ton plus bas, D standard, open G, DADGAD, 7 cordes, basse 4 et 5 cordes, ukulélé). Une note venue d'un fichier Guitar Pro garde sa corde et sa case.
 - La liste **grid** au-dessus des notes propose aussi les triolets (**1/4T**, **1/8T**, **1/16T**, **1/32T** et **1/2T**) : les notes sont dessinées, aimantées et quantifiées sur eux.
 - Trois boutons de **forme** (rectangle, triangle, losange) changent la façon dont les notes sélectionnées sont dessinées, ou dont le seront les prochaines notes : sur une piste de batterie, ils distinguent par exemple un charleston ouvert d'un charleston fermé. C'est seulement un aspect (enregistré avec la session), le son ne change pas. La **voie de vélocité** est colorée selon la vélocité, du bleu (doux) au rouge (fort) en passant par le vert et l'ambre.
 - **2nd time signature** (à côté de **grid**, et aussi dans la barre de transport) superpose une deuxième signature rythmique à la première, au même tempo : par exemple 4/4 sur 7/8. Ses barres de mesure sont dessinées en sarcelle (ses temps plus clairs), comptées depuis le début du morceau ou du changement de tempo, de sorte que les deux métriques dérivent l'une de l'autre et se retrouvent. C'est un réglage du projet, enregistré avec la session, et il fonctionne aussi sur la timeline. Tant qu'il est activé, les notes et les clips s'aimantent à la ligne la plus proche de l'une ou l'autre grille, et **Quantize** aussi.
@@ -346,7 +354,15 @@ Dans le piano roll :
 - Quand l'instrument nomme ses notes (Drums le fait), le clavier montre les noms : grosse caisse, caisse claire, etc.
 - <kbd>Shift</kbd> + molette (ou une molette latérale) et la barre du bas font défiler dans le temps, la molette fait défiler vers le haut et le bas, <kbd>Ctrl</kbd> + molette zoome.
 
+![Les mêmes notes en tablature.](img/piano-roll-tab.png)
+
+![Les mêmes notes en partition.](img/piano-roll-score.png)
+
 **Export to a .mid file** est dans le menu clic droit d'un clip MIDI. Plusieurs clips sont écrits à raison d'une piste chacun, placés comme dans le projet, avec la carte de tempo.
+
+**Export the MIDI clips as a score (MusicXML)**, **Save the score as a PDF** et **Print the score** sont dans le même menu. Le MusicXML s'ouvre dans MuseScore, Sibelius, Finale, Dorico et d'autres : une partie par clip, avec portées, armure, liaisons, triolets et tempo comme dans la vue partition. Le PDF a des pages A4 de notes noires sur blanc (le premier clip choisi) ; **Print the score** envoie les mêmes pages à l'imprimante par défaut (il faut la commande `lp` de CUPS). Pour importer une partition, déposez un fichier **.musicxml**, **.xml** ou **.mxl** sur la timeline ou utilisez **Import** : chaque partie devient une piste MIDI posée sur les mesures du projet à partir de l'endroit choisi (le tempo du fichier n'est pas repris ; s'il diffère, on le signale).
+
+**Export the MIDI clips as a tab (Guitar Pro)**, **Save the tab as a PDF** et **Print the tab** sont dans le même menu. Le fichier est un fichier Guitar Pro 7/8 (**.gp**) : une piste par clip, avec l'accordage, cordes et cases, liaisons, triolets, armure, signatures rythmiques et tempo. Guitar Pro 7 et 8 et TuxGuitar le lisent ; les les effets sont écrits aussi (bends, slides, hammer-ons et pull-offs, vibrato, palm mute, notes étouffées et fantômes, harmoniques, let ring, trilles, accents, coups de médiator) ; les notes d'ornement, le tremolo picking et le staccato ne le sont pas (une note d'ornement devient une note courte). Un fichier **.gp** déposé sur la timeline ou ouvert avec **Import** devient une piste MIDI par piste du fichier, cordes, cases et accordage conservés ; Une piste de batterie du fichier reçoit le plugin **Drums** et ses sons deviennent des notes de batterie General MIDI, elle joue donc tout de suite ; les sons que nos kits n'ont pas (surtout les percussions) sont laissés de côté. Un accordage qui n'est pas dans la liste est montré par ses notes. Les anciens **.gp5**, **.gp4**, **.gp3** (et **.gtp** de ces versions) et **.gpx** (Guitar Pro 6) sont lus aussi, reconnus au début du fichier ; pas Guitar Pro 1 et 2. Les reprises et les fins alternatives sont jouées comme elles sonnent ; les bends, slides, hammer-ons, vibrato, palm mute, notes étouffées et fantômes, harmoniques et le reste sont gardés ; **Tab** dessine leurs signes et, à la lecture de la piste, ils deviennent ce que MIDI sait dire : bends et slides en pitch bend (l'instrument doit plier de deux demi-tons, comme les nôtres ; un bend entraîne tout l'accord), hammer-ons, pull-offs et slides legato en notes qui se chevauchent (le plugin **Guitar** joue alors son hammer-on), notes étouffées courtes et douces, harmoniques une octave plus haut ou plus, tremolo picking et trilles en notes répétées, coups de médiator en notes un peu décalées. L'export MIDI sonne pareil. Si le projet est vide, il prend le tempo du fichier ; sinon il garde le sien et un message donne le tempo du fichier.
 
 # Accords
 
@@ -1285,6 +1301,7 @@ Ce sont les valeurs par défaut. Chacune peut être changée dans **File → Opt
 | Lecture / pause | <kbd>Space</kbd> |
 | Enregistrement | <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 | Répétition (boucle) | <kbd>R</kbd> |
+| Punch in/out | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> |
 | Métronome | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> |
 | Insérer un marqueur | <kbd>M</kbd> |
 | Insérer une région à partir de la sélection de temps | <kbd>Shift</kbd>+<kbd>R</kbd> |
@@ -1315,6 +1332,7 @@ Ce sont les valeurs par défaut. Chacune peut être changée dans **File → Opt
 |---|---|
 | Nouvelle piste | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Retirer la piste sélectionnée | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> |
+| Dupliquer les pistes sélectionnées | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Nouvelle / ouvrir / enregistrer la session | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd> |
 | Rendre le mixage | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> |
 | Options | <kbd>Ctrl</kbd>+<kbd>P</kbd> ou <kbd>Ctrl</kbd>+<kbd>,</kbd> |
@@ -1323,6 +1341,15 @@ Ce sont les valeurs par défaut. Chacune peut être changée dans **File → Opt
 | Zoom pour tout afficher | <kbd>F</kbd> ou <kbd>Ctrl</kbd>+<kbd>0</kbd> |
 
 Les commandes sans touche par défaut (Smart Tempo, Auto stretch markers, Reverse as a new take, la liste des marqueurs et d'autres) peuvent recevoir une touche dans la page Shortcuts.
+
+## Contrôleurs MIDI
+
+Un contrôleur MIDI (potentiomètres, faders, pads, une pédale) peut piloter Redwing. Activez d'abord l'appareil dans **File → Options → Audio and MIDI**.
+
+- **Toute action.** Ouvrez **Options → Shortcuts**, choisissez l'action, appuyez sur **MIDI learn** et tournez un potentiomètre ou appuyez sur une touche ou un pad. L'action affiche alors une seconde pastille, par exemple *CC 64* ou *Note 36*. Une touche ou un pad la lance à l'appui ; un potentiomètre ou une pédale la lance une fois à chaque passage par le milieu. **Remove MIDI** retire l'association.
+- **Faders, pan, mute et solo.** Faites un clic droit sur une tranche du mixeur (son nom ou l'espace vide) et choisissez **MIDI learn: volume**, **pan**, **mute** ou **solo**, puis bougez la commande. Un potentiomètre fixe la valeur (le fader va de −∞ à +12 dB, le pan de gauche à droite) ; une touche ou un pad bascule mute et solo. La tranche master a le volume.
+- Une commande n'est liée qu'à une chose : la lier de nouveau la déplace. Une association faite sur un canal MIDI n'entend que ce canal ; en apprenant depuis le contrôleur, on retient le canal d'envoi.
+- Les associations sont enregistrées dans les réglages du programme, pas dans la session. La télécommande offre les méthodes `midi.control.*`.
 
 # Dossiers et fichiers
 

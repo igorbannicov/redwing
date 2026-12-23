@@ -20,6 +20,7 @@ Shortcuts::Shortcuts()
     add (miStop, "Transport", "Stop", K {});
     add (miRecord, "Transport", "Record", K { key ('R', ctrl) });
     add (miLoop, "Transport", "Repeat (loop)", K { key ('R') });
+    add (miPunch, "Transport", "Punch in/out", K { key ('R', ctrl | shift) });
     add (miMetronome, "Transport", "Metronome", K { key ('M', ctrl | shift) });
     add (miInsertMarker, "Transport", "Insert a marker at the cursor", K { key ('M') });
     add (miInsertRegion, "Transport", "Insert a region from the time selection", K { key ('R', shift) });
@@ -57,6 +58,7 @@ Shortcuts::Shortcuts()
     add (miNewTrack, "Track", "New track", K { key ('T', ctrl) });
     add (miNewDrumKit, "Track", "New drum kit (folder with a track for each drum)", K {});
     add (miRemoveTrack, "Track", "Remove the selected track", K { key (del, ctrl) });
+    add (miDuplicateTrack, "Track", "Duplicate the selected tracks", K { key ('D', ctrl | shift) });
 
     add (miNewSession, "File", "New session", K { key ('N', ctrl) });
     add (miOpenSession, "File", "Open session", K { key ('O', ctrl) });

@@ -277,6 +277,48 @@ ChannelStrip::ChannelStrip (AppState& a, const juce::Uuid& id) : trackId (id), a
     refresh();
 }
 
+void ChannelStrip::mouseDown (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu())
+        return;
+    struct Item { const char* what; juce::String text; };
+    std::vector<Item> items { { "vol", TRANS ("MIDI learn: volume") } };
+    if (! isMaster())
+    {
+        items.push_back ({ "pan", TRANS ("MIDI learn: pan") });
+        items.push_back ({ "mute", TRANS ("MIDI learn: mute") });
+        items.push_back ({ "solo", TRANS ("MIDI learn: solo") });
+    }
+    juce::PopupMenu menu;
+    for (size_t i = 0; i < items.size(); ++i)
+    {
+        const auto bound = app.midiControl.describe (MidiControl::trackTarget (items[i].what, trackId));
+        menu.addItem (1 + (int) i, items[i].text + (bound.isNotEmpty() ? "  (" + bound + ")" : juce::String()), true, app.midiControl.isLearning (MidiControl::trackTarget (items[i].what, trackId)));
+    }
+    menu.addSeparator();
+    menu.addItem (100, TRANS ("Remove the MIDI controls of this strip"));
+    menu.showMenuAsync (juce::PopupMenu::Options(), [safe = SafePointer<ChannelStrip> (this), items] (int result)
+    {
+        if (safe == nullptr || result == 0)
+            return;
+        auto& midi = safe->app.midiControl;
+        if (result == 100)
+        {
+            for (auto& it : items)
+                midi.unbind (MidiControl::trackTarget (it.what, safe->trackId));
+            return;
+        }
+        const auto target = MidiControl::trackTarget (items[(size_t) result - 1].what, safe->trackId);
+        if (midi.isLearning (target))
+            midi.cancelLearn();
+        else
+        {
+            midi.learn (target);
+            safe->app.notify (TRANS ("Move a knob or press a key on your MIDI controller"));
+        }
+    });
+}
+
 juce::String describeSend (const Project& project, const Send& s)
 {
     juce::String where;

@@ -1,5 +1,7 @@
 #include "Engine.h"
 
+#include "Effects.h"
+
 namespace daw
 {
 namespace
@@ -231,14 +233,26 @@ bool Engine::startRecording()
         midiEvents.clear();
     }
     recordStart = rt.pos.load();
-    if (project.countInBars > 0)   // clicks for some bars first; the recording starts at recordStart
-        rt.pos = recordStart - (juce::int64) std::llround (project.tempoAt ((double) recordStart / sampleRate).secondsPerBar() * project.countInBars * sampleRate);
+    recordEnd = 0;
+    punched = false;
+    if (project.punchOn && project.punchEnd > project.punchStart)   // writes only from the punch-in to the punch-out; before it the project plays (the pre-roll)
+    {
+        const auto ps = (juce::int64) std::llround (project.punchStart * sampleRate), pe = (juce::int64) std::llround (project.punchEnd * sampleRate);
+        if (recordStart >= pe)
+            recordStart = rt.pos = ps;
+        recordStart = juce::jmax (recordStart, ps);
+        recordEnd = pe;
+        punched = true;
+    }
+    countInEnd = rt.pos.load();
+    if (project.countInBars > 0)   // clicks for some bars first, then the project plays up to recordStart
+        rt.pos = countInEnd - (juce::int64) std::llround (project.tempoAt ((double) countInEnd / sampleRate).secondsPerBar() * project.countInBars * sampleRate);
     recordWallStart = juce::Time::getMillisecondCounterHiRes() + (double) (recordStart - rt.pos.load()) / sampleRate * 1000.0;   // the wall time at which the recording itself starts
     recordedSamples = 0;
     {
         // Recording from inside the loop goes round it, every lap a take
         const auto ls = (juce::int64) std::llround (project.loopStart * sampleRate), le = (juce::int64) std::llround (project.loopEnd * sampleRate);
-        const bool laps = project.loopOn && le > ls && recordStart >= ls && recordStart < le;
+        const bool laps = ! punched && project.loopOn && le > ls && recordStart >= ls && recordStart < le;
         recLoopStart = laps ? ls : 0;
         recLoopEnd = laps ? le : 0;
     }
@@ -247,10 +261,49 @@ bool Engine::startRecording()
     return true;
 }
 
-void Engine::finishRecording()
+namespace
+{
+// A punch replaces what was there: the audio clips of the track lose the stretch [from, to); one that spans it is cut in two
+void carveAudio (Track& track, double from, double to)
+{
+    std::vector<Clip> keep;
+    for (auto& c : track.clips)
+    {
+        if (c.type != Clip::Type::audio || c.end() <= from + 1.0e-4 || c.start >= to - 1.0e-4)
+        {
+            keep.push_back (std::move (c));
+            continue;
+        }
+        if (c.start < from - 1.0e-4)   // what is before the punch-in stays
+        {
+            Clip left = c;
+            left.length = from - c.start;
+            left.fadeOut = 0.005;
+            std::erase_if (left.stretch, [&] (auto& m) { return m.pos >= left.length; });
+            keep.push_back (std::move (left));
+        }
+        if (c.end() > to + 1.0e-4)   // and what is after the punch-out
+        {
+            Clip right = c;
+            right.id = juce::Uuid();
+            const double d = to - c.start;
+            for (auto& tk : right.takes)
+                if (tk.stretch.empty())
+                    tk.offset += d;
+            right.trimStart (d);
+            right.fadeIn = 0.005;
+            keep.push_back (std::move (right));
+        }
+    }
+    track.clips = std::move (keep);
+}
+}
+
+void Engine::finishRecording (bool keepPlaying)
 {
     recording = false;
-    rt.playing = false;
+    rt.playing = keepPlaying && rt.playing.load();
+    recordEnd = 0;
 
     std::vector<std::unique_ptr<Recorder>> done;
     std::vector<MidiEvent> events;
@@ -310,6 +363,18 @@ void Engine::finishRecording()
         }
         else
             pass (startSec - latency, fileSec, 0.0);
+
+        if (punched)   // the punch replaces what was under it
+        {
+            for (auto& c : passes)
+                if (c.length >= 0.02)
+                {
+                    carveAudio (*track, c.start, c.start + c.length);
+                    c.fadeIn = c.fadeOut = 0.005;
+                    track->clips.push_back (std::move (c));
+                }
+            continue;
+        }
 
         // A pass over a clip is added as a new take of it (the one that plays); the clip must begin inside the pass. So the
         // laps of a loop recording end up as the takes of one clip.
@@ -787,6 +852,7 @@ std::shared_ptr<TrackRT> Engine::buildTrackRT (const std::vector<Clip>& clips)
         const auto half = (r.end - r.start) / 2;
         r.fadeIn = juce::jmin (half, (juce::int64) std::llround (c.fadeIn * sr));
         r.fadeOut = juce::jmin (half, (juce::int64) std::llround (c.fadeOut * sr));
+        std::vector<CcEvent> effectsCc;   // the pitch bend that a tab's effects make
         if (c.type == Clip::Type::audio)
         {
             const auto stretched = ! c.processed() ? juce::File() : project.stretchFile (c);   // made in the background after an edit
@@ -805,9 +871,26 @@ std::shared_ptr<TrackRT> Engine::buildTrackRT (const std::vector<Clip>& clips)
                 const auto off = juce::jmin (r.end, on + juce::jmax<juce::int64> (1, (juce::int64) std::llround (n.length * sr)));
                 r.notes.push_back ({ on, off, n.note, n.velocity });
             };
-            for (auto& n : c.notes)
-                addNote (n);
+            auto played = c.notes;
             for (auto& n : c.repeatedNotes())   // a clip pulled out past its pattern repeats it
+                played.push_back (n);
+            if (effects::anyEffects (played))   // a tab: bends, slides, hammer-ons ... become what MIDI can say
+            {
+                const auto segs = project.tempoSegments();
+                const double clipStart = c.start;
+                auto spq = [&segs, clipStart] (double t)
+                {
+                    const double at = clipStart + t;
+                    for (auto& s : segs)
+                        if (at < s.end)
+                            return 60.0 / s.bpm;
+                    return segs.empty() ? 0.5 : 60.0 / segs.back().bpm;
+                };
+                std::vector<Note> realized;
+                effects::realize (played, spq, realized, effectsCc);
+                played = std::move (realized);
+            }
+            for (auto& n : played)
                 addNote (n);
         }
         if (c.type == Clip::Type::midi)
@@ -821,6 +904,8 @@ std::shared_ptr<TrackRT> Engine::buildTrackRT (const std::vector<Clip>& clips)
             for (auto& e : c.cc)
                 addCc (e);
             for (auto& e : c.repeatedCc())
+                addCc (e);
+            for (auto& e : effectsCc)
                 addCc (e);
         }
         rtTrack->clips.push_back (std::move (r));
@@ -1209,6 +1294,8 @@ void Engine::timerCallback()
 #endif
     for (auto& [key, tn] : trackNodes)
         tn.p->snapshot.collect();
+    if (recording && recordEnd.load() > 0 && rt.pos.load() >= recordEnd.load())
+        finishRecording (true);   // the punch-out
     metronomeTempo.collect();
     hostTempo.collect();
     automation.collect();
@@ -1463,11 +1550,18 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
         rt.input = inPtr;
         rt.numInputs = nIn;
 
-        const bool countingIn = rec && pos < recordStart;   // the clicks before a recording: nothing is recorded or played yet
+        const bool countingIn = rec && pos < countInEnd;   // the clicks before a recording: nothing is recorded or played yet
         if (countingIn)
+            chunk = (int) juce::jmin ((juce::int64) chunk, countInEnd - pos);
+        const auto punchOut = recordEnd.load();
+        const bool preRoll = rec && ! countingIn && pos < recordStart;   // a punch: the project plays up to the punch-in
+        if (preRoll)
             chunk = (int) juce::jmin ((juce::int64) chunk, recordStart - pos);
+        const bool punchedOut = rec && punchOut > 0 && pos >= punchOut;   // past the punch-out: playing only, until the message thread ends the recording
+        if (rec && ! countingIn && ! preRoll && ! punchedOut && punchOut > 0)
+            chunk = (int) juce::jmin ((juce::int64) chunk, punchOut - pos);
 
-        if (rec && ! countingIn)
+        if (rec && ! countingIn && ! preRoll && ! punchedOut)
         {
             const juce::ScopedTryLock tl (recLock);
             if (tl.isLocked())
@@ -1614,11 +1708,13 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
 
 void Engine::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& message)
 {
+    if (onMidiMessage)
+        onMidiMessage (message);
     const juce::ScopedLock sl (midiLock);
     for (auto& [id, player] : armedMidi)
     {
         player->midiIn.addMessageToQueue (message);
-        if (recording && rt.pos.load() >= recordStart)   // not during the count-in
+        if (recording && rt.pos.load() >= recordStart && (recordEnd.load() == 0 || rt.pos.load() < recordEnd.load()))   // not during the count-in, nor outside a punch
         {
             const juce::ScopedLock rl (recLock);
             midiEvents.push_back ({ id, (double) recordStart / sampleRate + (juce::Time::getMillisecondCounterHiRes() - recordWallStart) / 1000.0, message });

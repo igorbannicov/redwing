@@ -92,6 +92,7 @@ void registerStateMethods (Api& api)
         return juce::var (Obj().set ("position", e.getPositionSeconds()).set ("playing", e.isPlaying()).set ("recording", e.isRecording())
                               .set ("sampleRate", e.getSampleRate()).set ("bars", secondsToBars (p, e.getPositionSeconds()))
                               .set ("loop", juce::var (Obj().set ("on", p.loopOn).set ("start", p.loopStart).set ("end", p.loopEnd)))
+                              .set ("punch", juce::var (Obj().set ("on", p.punchOn).set ("start", p.punchStart).set ("end", p.punchEnd)))
                               .set ("length", p.length()));
     };
     auto selectionJson = [self]
@@ -117,6 +118,7 @@ void registerStateMethods (Api& api)
             .set ("timeSignature", juce::var (Obj().set ("num", pr.timeSigNum).set ("den", pr.timeSigDen)))
             .set ("masterDb", (double) pr.masterDb).set ("masterOut", pr.masterOut).set ("masterSends", masterSendsJson (pr))
             .set ("loop", juce::var (Obj().set ("on", pr.loopOn).set ("start", pr.loopStart).set ("end", pr.loopEnd)))
+            .set ("punch", juce::var (Obj().set ("on", pr.punchOn).set ("start", pr.punchStart).set ("end", pr.punchEnd)))
             .set ("snap", pr.snap).set ("grid", pr.gridDiv).set ("polySignature", juce::var (Obj().set ("num", pr.polyNum).set ("den", pr.polyDen))).set ("metronome", pr.metronome).set ("monitor", pr.monitor).set ("ripple", pr.rippleMode)
             .set ("countInBars", pr.countInBars)
             .set ("click", juce::var (Obj().set ("sound", pr.clickSound).set ("db", (double) pr.clickDb).set ("accent", pr.clickAccent)))
@@ -141,7 +143,7 @@ void registerStateMethods (Api& api)
         return juce::var (o);
     });
 
-    api.add ("project.set", "Project settings (any of): name, bpm, timeSigNum, timeSigDen, masterDb, masterOut, loop (bool), loopStart, loopEnd, snap, grid (timeline grid 1/N: 2, 4, 8, 16, 32, 64; 0 follows the zoom), polyNum (a second time signature laid over the first: beats per bar 1..32, 0 off) and polyDen (1, 2, 4, 8, 16, 32), metronome, monitor, ripple (0 off, 1 track, 2 all tracks), countInBars (0..8), clickSound (0 beep, 1 click), clickDb, clickAccent",
+    api.add ("project.set", "Project settings (any of): name, bpm, timeSigNum, timeSigDen, masterDb, masterOut, loop (bool), loopStart, loopEnd, punch (bool: record only from punchStart to punchEnd, the rest plays), punchStart, punchEnd, snap, grid (timeline grid 1/N: 2, 4, 8, 16, 32, 64; 0 follows the zoom), polyNum (a second time signature laid over the first: beats per bar 1..32, 0 off) and polyDen (1, 2, 4, 8, 16, 32), metronome, monitor, ripple (0 off, 1 track, 2 all tracks), countInBars (0..8), clickSound (0 beep, 1 click), clickDb, clickAccent",
              [self] (const juce::var& p)
     {
         auto& pr = self->app.project;
@@ -170,6 +172,14 @@ void registerStateMethods (Api& api)
             pr.loopEnd = juce::jmax (0.0, Api::num (p, "loopEnd", pr.loopEnd));
         if (pr.loopEnd <= pr.loopStart && pr.loopOn)
             throw ApiError ("The loop must end after it starts");
+        if (Api::has (p, "punch"))
+            pr.punchOn = Api::flag (p, "punch", pr.punchOn);
+        if (Api::has (p, "punchStart"))
+            pr.punchStart = juce::jmax (0.0, Api::num (p, "punchStart", pr.punchStart));
+        if (Api::has (p, "punchEnd"))
+            pr.punchEnd = juce::jmax (0.0, Api::num (p, "punchEnd", pr.punchEnd));
+        if (pr.punchOn && pr.punchEnd <= pr.punchStart)
+            throw ApiError ("The punch must end after it starts");
         if (Api::has (p, "snap"))
             pr.snap = Api::flag (p, "snap", pr.snap);
         if (Api::has (p, "grid"))
@@ -843,6 +853,20 @@ void registerStateMethods (Api& api)
             throw ApiError ("That is not a MIDI clip");
         if (self->app.openPianoRoll)
             self->app.openPianoRoll (c.id);
+        return Api::ok();
+    });
+
+    api.add ("ui.score", "The piano roll shows its notes as a score (on: true) or as a roll (on: false)", [self] (const juce::var& p)
+    {
+        if (self->app.showNotation)
+            self->app.showNotation (Api::flag (p, "on", true) ? 1 : 0);
+        return Api::ok();
+    });
+
+    api.add ("ui.tab", "The piano roll shows its notes as a guitar tab (on: true) or as a roll (on: false)", [self] (const juce::var& p)
+    {
+        if (self->app.showNotation)
+            self->app.showNotation (Api::flag (p, "on", true) ? 2 : 0);
         return Api::ok();
     });
 

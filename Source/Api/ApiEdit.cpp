@@ -1,5 +1,6 @@
 #include "Api.h"
 
+#include "Ui/ScorePrint.h"
 namespace daw
 {
 using apijson::Obj;
@@ -56,7 +57,8 @@ juce::var notesJson (const std::vector<Note>& notes)
     juce::Array<juce::var> list;
     for (size_t i = 0; i < notes.size(); ++i)
         list.add (juce::var (Obj().set ("index", (int) i).set ("start", notes[i].start).set ("length", notes[i].length)
-                                 .set ("note", notes[i].note).set ("velocity", notes[i].velocity).set ("shape", notes[i].shape)));
+                                 .set ("note", notes[i].note).set ("velocity", notes[i].velocity).set ("shape", notes[i].shape)
+                                 .set ("string", notes[i].string).set ("fret", notes[i].fret).set ("fx", (int) notes[i].fx.flags)));
     return juce::var (list);
 }
 
@@ -372,6 +374,24 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
+    api.add ("track.duplicate", "Copies a track with its clips, plugins, envelopes and routing, right after it (a folder takes the tracks inside it); undo removes the copy. params: track (default the selected tracks). Returns the new tracks", [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        std::vector<juce::Uuid> ids;
+        if (Api::has (p, "track"))
+            ids.push_back (self->realTrack (p).id);
+        else
+            ids = self->app.trackSelection();
+        const auto made = self->app.duplicateTracks (ids);
+        if (made.empty())
+            throw ApiError ("No track given or selected");
+        juce::Array<juce::var> out;
+        for (auto& id : made)
+            if (auto* t = pr.findTrack (id))
+                out.add (oneTrack (*self, *t));
+        return juce::var (out);
+    });
+
     api.add ("track.move", "Moves a track (with the tracks inside it). params: track, and either beside (another track) with after (bool, default false), or folder (a folder track; \"none\" takes it out)",
              [self] (const juce::var& p)
     {
@@ -666,6 +686,68 @@ void registerEditMethods (Api& api)
         if (t == nullptr)
             throw ApiError ("Cannot read " + f.getFileName() + " (no notes?)");
         return oneTrack (*self, *t);
+    });
+
+    api.add ("clip.importMusicXml", "A MusicXML file (.musicxml, .xml, .mxl) as a MIDI track for each part. params: file, at (seconds, default 0). Returns the tracks", [self] (const juce::var& p)
+    {
+        const auto f = self->file (p);
+        if (! f.existsAsFile())
+            throw ApiError ("No such file: " + f.getFullPathName());
+        std::vector<Track*> tracks;
+        if (auto error = self->app.importMusicXml (f, Api::num (p, "at", 0.0), &tracks); error.isNotEmpty())
+            throw ApiError (error);
+        juce::Array<juce::var> list;
+        for (auto* t : tracks)
+            list.add (oneTrack (*self, *t));
+        return juce::var (list);
+    });
+
+    api.add ("clip.exportMusicXml", "Writes MIDI clips as the score of a MusicXML file. params: file, clips (ids; default the selected ones)", [self] (const juce::var& p)
+    {
+        std::vector<juce::Uuid> ids;
+        if (auto* a = p.getProperty ("clips", {}).getArray())
+            for (auto& v : *a)
+                ids.push_back (juce::Uuid (v.toString()));
+        else
+            ids = self->app.selectedClips;
+        if (auto error = self->app.exportMusicXml (self->file (p), ids); error.isNotEmpty())
+            throw ApiError (error);
+        return Api::ok();
+    });
+
+    api.add ("clip.importGuitarPro", "A Guitar Pro 7/8 file (.gp) as a MIDI track for each track, with the strings and frets and the tuning. params: file, at (seconds, default 0). Returns the tracks", [self] (const juce::var& p)
+    {
+        const auto f = self->file (p);
+        if (! f.existsAsFile())
+            throw ApiError ("No such file: " + f.getFullPathName());
+        std::vector<Track*> tracks;
+        if (auto error = self->app.importGuitarPro (f, Api::num (p, "at", 0.0), &tracks); error.isNotEmpty())
+            throw ApiError (error);
+        juce::Array<juce::var> list;
+        for (auto* t : tracks)
+            list.add (oneTrack (*self, *t));
+        return juce::var (list);
+    });
+
+    api.add ("clip.exportGuitarPro", "Writes MIDI clips as the tabs of a Guitar Pro 7/8 file (.gp). params: file, clips (ids; default the selected ones)", [self] (const juce::var& p)
+    {
+        std::vector<juce::Uuid> ids;
+        if (auto* a = p.getProperty ("clips", {}).getArray())
+            for (auto& v : *a)
+                ids.push_back (juce::Uuid (v.toString()));
+        else
+            ids = self->app.selectedClips;
+        if (auto error = self->app.exportTab (self->file (p), ids); error.isNotEmpty())
+            throw ApiError (error);
+        return Api::ok();
+    });
+
+    api.add ("clip.scorePdf", "Writes the score (or, with tab: true, the guitar tab) of a MIDI clip as PDF pages for printing. params: clip, file, tab", [self] (const juce::var& p)
+    {
+        auto& c = self->clip (p);
+        if (auto error = writeScorePdf (self->app, c.id, self->file (p), Api::flag (p, "tab", false)); error.isNotEmpty())
+            throw ApiError (error);
+        return Api::ok();
     });
 
     api.add ("midi.addClip", "A new MIDI clip with notes. params: track, start (seconds), length (default: as long as the notes need, at least a bar), name, notes: [{start, length, note, velocity}] (start and length in seconds from the clip's start; note is 0..127 or a name like C4). Returns the clip",
@@ -973,6 +1055,52 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
+    api.add ("midi.control.list", "The MIDI controller bindings: each {channel (0 any), kind (\"cc\" or \"note\"), number, target}. Targets: \"cmd:<menu command number>\", \"vol:<track id or master>\", \"pan:<track id>\", \"mute:<track id>\", \"solo:<track id>\"", [self] (const juce::var&)
+    {
+        juce::Array<juce::var> out;
+        for (auto& b : self->app.midiControl.bindings())
+            out.add (juce::var (Obj().set ("channel", b.channel).set ("kind", b.note ? "note" : "cc").set ("number", b.number).set ("target", b.target)));
+        return juce::var (out);
+    });
+
+    api.add ("midi.control.bind", "Ties a MIDI note or controller to a target (see midi.control.list). params: target, cc or note (the number), channel (1..16, default any)", [self] (const juce::var& p)
+    {
+        const auto target = Api::str (p, "target");
+        if (! (target.startsWith ("cmd:") || target.startsWith ("vol:") || target.startsWith ("pan:") || target.startsWith ("mute:") || target.startsWith ("solo:")))
+            throw ApiError ("Unknown target");
+        const bool note = Api::has (p, "note");
+        if (! note && ! Api::has (p, "cc"))
+            throw ApiError ("Give cc or note");
+        self->app.midiControl.bind ({ (int) Api::num (p, "channel", 0), note, (int) Api::num (p, note ? "note" : "cc", 0), target });
+        return Api::ok();
+    });
+
+    api.add ("midi.control.unbind", "Removes the MIDI control of a target. params: target", [self] (const juce::var& p)
+    {
+        self->app.midiControl.unbind (Api::str (p, "target"));
+        return Api::ok();
+    });
+
+    api.add ("midi.control.send", "Feeds a MIDI message to the controls as if it came from a controller. params: cc (number) with value 0..127, or note; channel (1..16, default 1)", [self] (const juce::var& p)
+    {
+        const int channel = juce::jlimit (1, 16, (int) Api::num (p, "channel", 1));
+        if (Api::has (p, "note"))
+            self->app.midiControl.handle (juce::MidiMessage::noteOn (channel, (int) Api::num (p, "note", 0), (juce::uint8) 100));
+        else
+            self->app.midiControl.handle (juce::MidiMessage::controllerEvent (channel, (int) Api::num (p, "cc", 0), (int) Api::num (p, "value", 0)));
+        return Api::ok();
+    });
+
+    api.add ("clip.splitTransients", "Cuts audio clips where sounds begin (drum hits, plucks). params: clips (default the selection), threshold (0..1: how strong a beginning must be, relative to the strongest one; default 0.25). The time selection, if any, limits the cuts.",
+             [self] (const juce::var& p)
+    {
+        if (self->useClips (p).empty())
+            throw ApiError ("No clips given or selected");
+        self->waitForMedia();
+        self->app.splitAtTransients (juce::jlimit (0.0, 1.0, Api::num (p, "threshold", 0.25)));
+        return Api::ok();
+    });
+
     api.add ("clip.detectTempo", "Finds the tempo of an audio clip (apply it with project.set bpm). params: clip. Returns bpm, confidence and the first beats (timeline seconds)",
              [self] (const juce::var& p)
     {
@@ -1068,7 +1196,7 @@ void registerEditMethods (Api& api)
 
     // ---------------------------------------------------------------- MIDI
 
-    api.add ("midi.notes.get", "The notes of a MIDI clip. params: clip", [self] (const juce::var& p)
+    api.add ("midi.notes.get", "The notes of a MIDI clip (from a tab file also string, fret and fx: the effect flags, see NoteFx in Core/Model.h). params: clip", [self] (const juce::var& p)
     {
         return notesJson (midiClip (*self, p).notes);
     });
@@ -1143,7 +1271,7 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
-    api.add ("midi.quantize", "Moves note starts toward the grid. params: clip, grid (in beats: 1 = a beat, 0.5 = half a beat, 0.25...), strength (0..1, default 1), lengths (also round the lengths, default false)",
+    api.add ("midi.quantize", "Moves note starts toward the grid. params: clip, grid (in beats: 1 = a beat, 0.5 = half a beat, 0.25...), strength (0..1, default 1), swing (50..75, the percent of a pair of grid steps at which the second one sits: 50 straight, 67 triplet feel; default 50), lengths (also round the lengths, default false)",
              [self] (const juce::var& p)
     {
         auto& pr = self->app.project;
@@ -1153,16 +1281,7 @@ void registerEditMethods (Api& api)
             throw ApiError ("grid must be above 0");
         const bool lengths = Api::flag (p, "lengths", false);
         pr.checkpoint();
-        for (auto& n : c.notes)
-        {
-            const double absolute = c.start + n.start;
-            const auto seg = pr.tempoAt (absolute);
-            const double step = grid * seg.secondsPerBeat();
-            const double snapped = seg.start + std::round ((absolute - seg.start) / step) * step;
-            n.start = juce::jmax (0.0, n.start + (snapped - absolute) * strength);
-            if (lengths)
-                n.length = juce::jmax (step, std::round (n.length / step) * step);
-        }
+        pr.quantizeNotes (c, grid, strength, Api::num (p, "swing", 50.0) / 100.0, lengths);
         sortNotes (c);
         fitLength (c);
         pr.sendClips();

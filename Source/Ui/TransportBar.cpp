@@ -9,10 +9,10 @@ TransportBar::TransportBar (AppState& a) : app (a)
 {
     app.project.listeners.add (this);
 
-    for (auto* b : { &rewind, &play, &stop, &record, &loop, &metronome, &snap, &monitor })
+    for (auto* b : { &rewind, &play, &stop, &record, &loop, &punch, &metronome, &snap, &monitor })
         addAndMakeVisible (*b);
     addAndMakeVisible (addButton);
-    for (auto* b : { &loop, &metronome, &snap, &monitor, &play, &record })
+    for (auto* b : { &loop, &punch, &metronome, &snap, &monitor, &play, &record })
         b->setClickingTogglesState (false);
 
     rewind.onClick = [this]
@@ -43,6 +43,18 @@ TransportBar::TransportBar (AppState& a) : app (a)
         {
             app.project.loopStart = app.hasTimeSelection() ? app.selStart : 0.0;
             app.project.loopEnd = app.hasTimeSelection() ? app.selEnd : 0.0;
+        }
+        app.project.sendSettings();
+    };
+    punch.onClick = [this]
+    {
+        app.project.punchOn = ! app.project.punchOn;
+        if (app.project.punchOn)   // the punch is the time selection, like Repeat
+        {
+            app.project.punchStart = app.hasTimeSelection() ? app.selStart : 0.0;
+            app.project.punchEnd = app.hasTimeSelection() ? app.selEnd : 0.0;
+            if (! app.hasTimeSelection())
+                setMessage (TRANS ("Punch: select a stretch of time first (drag on the ruler)"));
         }
         app.project.sendSettings();
     };
@@ -296,9 +308,8 @@ void TransportBar::showBranchMenu()
 
 void TransportBar::setMessage (const juce::String& m)
 {
-    message = m;
-    messageUntil = juce::Time::getMillisecondCounter() + 5000;
-    repaint();
+    if (onMessage)
+        onMessage (m);
 }
 
 void TransportBar::syncButtons()
@@ -306,6 +317,7 @@ void TransportBar::syncButtons()
     play.setToggleState (app.engine->isPlaying() && ! app.engine->isRecording(), juce::dontSendNotification);
     record.setToggleState (app.engine->isRecording(), juce::dontSendNotification);
     loop.setToggleState (app.project.loopOn, juce::dontSendNotification);
+    punch.setToggleState (app.project.punchOn, juce::dontSendNotification);
     metronome.setToggleState (app.project.metronome, juce::dontSendNotification);
     snap.setToggleState (app.project.snap, juce::dontSendNotification);
     gridSize.setSelectedId (juce::jmax (1, app.project.gridDiv), juce::dontSendNotification);
@@ -329,15 +341,15 @@ void TransportBar::mouseDown (const juce::MouseEvent& e)
         return;
     // right click on the bar: choose which buttons it shows
     auto hidden = juce::StringArray::fromTokens (app.props.getUserSettings()->getValue ("toolbarHidden"), ",", "");
-    const std::pair<const char*, juce::String> items[] { { "tempo", TRANS ("Tempo") }, { "timesig", TRANS ("Time signature") }, { "loop", TRANS ("Repeat") },
+    const std::pair<const char*, juce::String> items[] { { "tempo", TRANS ("Tempo") }, { "timesig", TRANS ("Time signature") }, { "loop", TRANS ("Repeat") }, { "punch", TRANS ("Punch in/out") },
                                                         { "metronome", TRANS ("Metronome") }, { "snap", TRANS ("Snap") }, { "monitor", TRANS ("Monitor") } };
     juce::PopupMenu menu;
     menu.addSectionHeader (TRANS ("Show in the toolbar"));
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 7; ++i)
         menu.addItem (1 + i, items[i].second, true, ! hidden.contains (items[i].first));
     menu.showMenuAsync ({}, [this, hidden, items] (int r) mutable
     {
-        if (r < 1 || r > 6)
+        if (r < 1 || r > 7)
             return;
         const juce::String key = items[r - 1].first;
         if (hidden.contains (key))
@@ -394,10 +406,8 @@ void TransportBar::timerCallback()
                                      + juce::String (device->getOutputLatencyInSamples() * 1000.0 / device->getCurrentSampleRate(), 1) + TRANS (" ms")
                                      + "   XRUN " + juce::String (app.engine->deviceManager.getXRunCount())
                                : juce::String (TRANS ("No audio device"));
-    const bool messageShown = juce::Time::getMillisecondCounter() < messageUntil;
-    if (status != oldStatus || messageShown != messageWasShown)
+    if (status != oldStatus)
         repaint (getWidth() - 360, 0, 360, getHeight());
-    messageWasShown = messageShown;
     repaint (resizedTimeBox);
 }
 
@@ -426,7 +436,7 @@ void TransportBar::paint (juce::Graphics& g)
                     + " / " + juce::String (mins) + ":" + juce::String (secs, 3).paddedLeft ('0', 6),
                 box.toNearestInt(), juce::Justification::centred, false);
 
-    g.setFont (font (12.5f, juce::Time::getMillisecondCounter() < messageUntil));
+    g.setFont (font (12.5f));
     // The Redwing logo at the very end of the bar, after the status text
     static const juce::Image wordLight = juce::ImageFileFormat::loadFrom (BinaryData::wordmarklight_png, BinaryData::wordmarklight_pngSize),
                              wordDark = juce::ImageFileFormat::loadFrom (BinaryData::wordmarkdark_png, BinaryData::wordmarkdark_pngSize);
@@ -436,8 +446,8 @@ void TransportBar::paint (juce::Graphics& g)
 
     auto right = getLocalBounds().removeFromRight (350 + (int) logoW + 10).reduced (12, 6);
     right.removeFromRight ((int) logoW + 6);
-    g.setColour (juce::Time::getMillisecondCounter() < messageUntil ? orange.darker (0.3f) : inkDim);
-    g.drawFittedText (juce::Time::getMillisecondCounter() < messageUntil ? message : status, right, juce::Justification::centredRight, 2);
+    g.setColour (inkDim);
+    g.drawFittedText (status, right, juce::Justification::centredRight, 2);
 }
 
 void TransportBar::resized()
@@ -474,7 +484,7 @@ void TransportBar::resized()
     branch.setBounds (r.removeFromLeft (110).withSizeKeepingCentre (110, 20));
     r.removeFromLeft (14);
 
-    const std::pair<juce::Button*, const char*> icons[] { { &loop, "loop" }, { &metronome, "metronome" }, { &snap, "snap" }, { &monitor, "monitor" } };
+    const std::pair<juce::Button*, const char*> icons[] { { &loop, "loop" }, { &punch, "punch" }, { &metronome, "metronome" }, { &snap, "snap" }, { &monitor, "monitor" } };
     for (auto& [b, key] : icons)
     {
         b->setVisible (shown (key));
@@ -483,18 +493,16 @@ void TransportBar::resized()
             b->setBounds (r.removeFromLeft (s + 2));
             r.removeFromLeft (2);
         }
-        if (b == &snap)
-        {
-            gridSize.setVisible (b->isVisible());
-            polyGrid.setVisible (b->isVisible());
-            if (b->isVisible())
-            {
-                gridSize.setBounds (r.removeFromLeft (70).withSizeKeepingCentre (70, 24));
-                r.removeFromLeft (4);
-                polyGrid.setBounds (r.removeFromLeft (200).withSizeKeepingCentre (200, 24));
-                r.removeFromLeft (4);
-            }
-        }
+    }
+    // the grid boxes of the snap button follow all the buttons, so the buttons stay together
+    gridSize.setVisible (snap.isVisible());
+    polyGrid.setVisible (snap.isVisible());
+    if (snap.isVisible())
+    {
+        r.removeFromLeft (6);
+        gridSize.setBounds (r.removeFromLeft (70).withSizeKeepingCentre (70, 24));
+        r.removeFromLeft (4);
+        polyGrid.setBounds (r.removeFromLeft (200).withSizeKeepingCentre (200, 24));
     }
 }
 }

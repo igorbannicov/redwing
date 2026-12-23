@@ -11,11 +11,61 @@
 namespace daw
 {
 // A MIDI note inside a clip; times are seconds from the clip's start
+// How a guitarist plays a note, from a tab file: what Guitar Pro calls the effects of a note. They are kept for the tab view and for writing a
+// tab back; `effects::realize` (Effects.h) turns them into what the instrument plays (pitch bend, overlaps, shorter notes, repeated notes).
+struct NoteFx
+{
+    enum : uint32_t
+    {
+        hopo = 1u << 0,           // a hammer-on or pull-off to the next note on the string
+        slideShift = 1u << 1,     // slides to the next note and picks it
+        slideLegato = 1u << 2,    // slides to the next note without picking it
+        slideOutDown = 1u << 3,
+        slideOutUp = 1u << 4,
+        slideInBelow = 1u << 5,
+        slideInAbove = 1u << 6,
+        palmMute = 1u << 7,
+        dead = 1u << 8,           // a muted note: x
+        ghost = 1u << 9,          // played softly, in brackets
+        staccato = 1u << 10,
+        letRing = 1u << 11,
+        vibrato = 1u << 12,
+        wideVibrato = 1u << 13,
+        harmonic = 1u << 14,      // see harmonicKind
+        tremoloPicking = 1u << 15, // picked over and over; the speed is in `speed`
+        accent = 1u << 16,
+        heavyAccent = 1u << 17,
+        tapped = 1u << 18,
+        slap = 1u << 19,
+        pop = 1u << 20,
+        trill = 1u << 21,         // alternates with the note `trillFret` of its string, `speed` is how fast
+        grace = 1u << 22,         // a grace note: a short note just before the beat
+        strokeUp = 1u << 23,      // the notes of a chord are played one after the other, from the highest string
+        strokeDown = 1u << 24,    // ... from the lowest; `strokeSpeed` is the gap
+        fadeIn = 1u << 25
+    };
+    enum Harmonic : uint8_t { none = 0, natural, artificial, tappedH, pinch, semi };
+
+    uint32_t flags = 0;
+    uint8_t harmonicKind = 0;   // Harmonic
+    uint8_t speed = 0;          // tremolo picking and trill: the note value of one stroke as a denominator (8, 16, 32)
+    uint8_t strokeSpeed = 0;    // the gap between the notes of a stroke, as a note value denominator (8 .. 128)
+    int8_t trillFret = 0;
+    uint8_t bendCount = 0;      // a bend (or the tremolo bar of the beat): up to 6 points, the position along the note 0..12, the value in quarter tones
+    int8_t bendPos[6] = {};
+    int8_t bendVal[6] = {};
+
+    bool has (uint32_t f) const { return (flags & f) != 0; }
+    bool any() const { return flags != 0 || bendCount != 0; }
+};
+
 struct Note
 {
     double start = 0.0, length = 0.25;
     int note = 60, velocity = 100;
     int shape = 0;   // how the piano roll draws it: 0 rectangle, 1 triangle, 2 diamond (a look only, for telling drum hits apart)
+    int string = 0, fret = 0;   // where a guitarist plays it, from a tab file: the string (1 is the lowest of the track's tuning; 0: not set, the tab view finds one) and the fret
+    NoteFx fx;
 };
 
 // A stretch marker: the sound at src seconds in the file plays pos seconds after the start of the clip. Between two markers the
@@ -184,6 +234,7 @@ struct Track
     // (the envelopes drive the volume and pan), 2 Touch (a moved control writes while it is held), 3 Latch (from the first
     // touch to the stop), 4 Write (every shown envelope writes all the time). 1..4 are absolute: the fader is overridden.
     int autoMode = 0;
+    std::vector<int> tuning;    // MIDI notes of the open strings of a stringed instrument, lowest first, for the tab view (empty: guitar, E A D G B E)
     int inputChannel = 0;       // audio input: first device channel
     bool inputStereo = false;   // audio input: record channels inputChannel and inputChannel + 1
     std::vector<InputTap> moreInputs;   // audio: further device inputs summed into the take (up to maxInputTaps - 1)
@@ -288,6 +339,8 @@ public:
     std::vector<Send> masterSends;       // more places the master plays on: device outputs (to == hardware) or tracks (to == track, dest)
     bool loopOn = false;
     double loopStart = 0.0, loopEnd = 0.0;   // loopEnd <= loopStart: no region, the whole project loops
+    bool punchOn = false;                    // recording writes only inside the time selection (punchStart..punchEnd); the rest just plays
+    double punchStart = 0.0, punchEnd = 0.0;
     bool snap = true, metronome = false, monitor = true;
     int gridDiv = 0;                     // timeline grid as 1/gridDiv of a whole note (2..64); 0 = follows the zoom
     int polyNum = 0, polyDen = 4;        // a second time signature laid over the first, at the same tempo (4/4 over 7/8); polyNum 0 = off
@@ -302,6 +355,10 @@ public:
 
     std::vector<TempoSegment> tempoSegments() const;   // always at least one
     TempoSegment tempoAt (double seconds) const;
+    // Moves the note starts of a MIDI clip toward a grid (gridBeats: 1 = a beat). strength 0..1 is how far (1 snaps onto it);
+    // swing 0.5..0.75 is where the second note of each pair of grid steps sits in the pair (0.5 straight, 0.667 triplet feel);
+    // lengths: also round the lengths. only: indices of the notes to move (null: all)
+    void quantizeNotes (Clip& c, double gridBeats, double strength, double swing, bool lengths, const std::set<int>* only = nullptr) const;
     // The tempo from t0 to t1 (1e12: to the end) is about to change by factor (old bpm / new bpm; above 1 is slower): what comes
     // after t0 moves with it, keeping its bars and beats. MIDI clips are scaled; audio clips only move, or with stretchAudio are
     // also stretched (stretch markers) to keep their length in bars. No checkpoint.

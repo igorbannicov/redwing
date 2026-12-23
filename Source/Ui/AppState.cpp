@@ -1,4 +1,6 @@
 #include "AppState.h"
+#include "Core/Gpif.h"
+#include "Core/MusicXml.h"
 #include "Core/TroubleSpot.h"
 
 namespace daw
@@ -60,6 +62,7 @@ AppState::AppState()
     options.osxLibrarySubFolder = "Application Support";
     props.setStorageParameters (options);
     shortcuts.load (props.getUserSettings());
+    midiControl.load (props.getUserSettings());
 
     if (auto root = props.getUserSettings()->getValue ("sessionsRoot"); root.isNotEmpty())
         Project::sessionsRoot() = juce::File (root);
@@ -84,6 +87,7 @@ AppState::AppState()
     knownPlugins.addChangeListener (this);
 
     engine = std::make_unique<Engine>(project, formats, media);
+    engine->onMidiMessage = [this] (const juce::MidiMessage& m) { midiControl.incoming (m); };
     media.onLoaded = [this] { mediaLoaded.sendChangeMessage(); };
     project.listeners.add (this);
 
@@ -567,6 +571,70 @@ Track* AppState::importMidiFile (const juce::File& file, double atTime)
 
 // ---------------------------------------------------------------- editing
 
+bool AppState::splitOne (const juce::Uuid& id, double time, juce::Uuid& created)
+{
+    Track* owner = nullptr;
+    auto* c = project.findClip (id, &owner);
+    if (c == nullptr || time <= c->start + 0.01 || time >= c->end() - 0.01)
+        return false;
+
+    if (c->type == Clip::Type::midi)
+        c->bakeLoop();   // the repeats become notes, so that both halves keep what they play
+    Clip right = *c;
+    right.id = juce::Uuid();
+    const double d = time - c->start;
+    right.start = time;
+    right.length = c->length - d;
+    right.fadeIn = 0.003;
+    if (c->type == Clip::Type::audio)
+    {
+        Clip rest = *c;
+        rest.trimStart (d);   // what is left of the clip after the cut: its own offset and markers
+        right.offset = rest.offset;
+        right.stretch = std::move (rest.stretch);
+        for (auto& tk : right.takes)   // the other takes are cut at the same place
+            if (tk.stretch.empty())
+                tk.offset += d;
+        std::erase_if (c->stretch, [d] (auto& m) { return m.pos >= d; });
+    }
+    else
+    {
+        right.notes.clear();
+        right.cc.clear();
+        right.offset += d;   // for the chords
+        std::vector<CcEvent> leftCc;
+        for (auto e : c->cc)
+            if (e.time >= d)
+            {
+                e.time -= d;
+                right.cc.push_back (e);
+            }
+            else
+                leftCc.push_back (e);
+        c->cc = std::move (leftCc);
+        std::vector<Note> left;
+        for (auto n : c->notes)
+        {
+            if (n.start >= d)
+            {
+                n.start -= d;
+                right.notes.push_back (n);
+            }
+            else
+            {
+                n.length = juce::jmin (n.length, d - n.start);
+                left.push_back (n);
+            }
+        }
+        c->notes = std::move (left);
+    }
+    c->length = d;
+    c->fadeOut = 0.003;
+    created = right.id;
+    owner->clips.push_back (std::move (right));
+    return true;
+}
+
 void AppState::splitAt (double time)
 {
     std::vector<juce::Uuid> ids = selectedClips;
@@ -580,66 +648,12 @@ void AppState::splitAt (double time)
     std::vector<juce::Uuid> created;
     for (auto& id : ids)
     {
-        Track* owner = nullptr;
-        auto* c = project.findClip (id, &owner);
-        if (c == nullptr || time <= c->start + 0.01 || time >= c->end() - 0.01)
-            continue;
-
-        if (c->type == Clip::Type::midi)
-            c->bakeLoop();   // the repeats become notes, so that both halves keep what they play
-        Clip right = *c;
-        right.id = juce::Uuid();
-        const double d = time - c->start;
-        right.start = time;
-        right.length = c->length - d;
-        right.fadeIn = 0.003;
-        if (c->type == Clip::Type::audio)
+        juce::Uuid right;
+        if (splitOne (id, time, right))
         {
-            Clip rest = *c;
-            rest.trimStart (d);   // what is left of the clip after the cut: its own offset and markers
-            right.offset = rest.offset;
-            right.stretch = std::move (rest.stretch);
-            for (auto& tk : right.takes)   // the other takes are cut at the same place
-                if (tk.stretch.empty())
-                    tk.offset += d;
-            std::erase_if (c->stretch, [d] (auto& m) { return m.pos >= d; });
+            created.push_back (right);
+            any = true;
         }
-        else
-        {
-            right.notes.clear();
-            right.cc.clear();
-            right.offset += d;   // for the chords
-            std::vector<CcEvent> leftCc;
-            for (auto e : c->cc)
-                if (e.time >= d)
-                {
-                    e.time -= d;
-                    right.cc.push_back (e);
-                }
-                else
-                    leftCc.push_back (e);
-            c->cc = std::move (leftCc);
-            std::vector<Note> left;
-            for (auto n : c->notes)
-            {
-                if (n.start >= d)
-                {
-                    n.start -= d;
-                    right.notes.push_back (n);
-                }
-                else
-                {
-                    n.length = juce::jmin (n.length, d - n.start);
-                    left.push_back (n);
-                }
-            }
-            c->notes = std::move (left);
-        }
-        c->length = d;
-        c->fadeOut = 0.003;
-        created.push_back (right.id);
-        owner->clips.push_back (std::move (right));
-        any = true;
     }
     if (any)
     {
@@ -799,6 +813,69 @@ void AppState::deleteTracks (const std::vector<juce::Uuid>& trackIds, bool withC
         project.removeTrack (id, withContents, false);
     if (notify)
         notify (trackIds.size() > 1 ? TRANS ("Tracks deleted. Ctrl+Z brings them back.") : TRANS ("Track deleted. Ctrl+Z brings it back."));
+}
+
+std::vector<juce::Uuid> AppState::duplicateTracks (const std::vector<juce::Uuid>& trackIds)
+{
+    std::vector<size_t> at;   // positions in the track list, of the chosen tracks and the tracks inside the chosen folders
+    for (size_t i = 0; i < project.tracks.size(); ++i)
+    {
+        auto& t = *project.tracks[i];
+        const bool chosen = std::find (trackIds.begin(), trackIds.end(), t.id) != trackIds.end();
+        const bool inside = std::any_of (trackIds.begin(), trackIds.end(), [&] (auto& f) { return project.isInside (t, f); });
+        if (chosen || inside)
+            at.push_back (i);
+    }
+    if (at.empty())
+        return {};
+
+    engine->syncPluginStates();   // the plugin settings as they are now
+    project.checkpoint (true);
+    std::map<juce::String, juce::Uuid> renamed;
+    for (auto i : at)
+        renamed[project.tracks[i]->id.toString()] = juce::Uuid();
+    auto fresh = [&] (const juce::Uuid& id) { auto it = renamed.find (id.toString()); return it != renamed.end() ? it->second : id; };   // what is not copied stays as it was
+
+    std::vector<std::unique_ptr<Track>> copies;
+    std::vector<juce::Uuid> made;
+    for (auto i : at)
+    {
+        auto& src = *project.tracks[i];
+        auto t = std::make_unique<Track> (src);
+        t->id = fresh (src.id);
+        t->name = src.name + TRANS (" copy");
+        t->armed = false;
+        t->parent = fresh (src.parent);
+        t->fedBy = fresh (src.fedBy);
+        if (src.out.kind == Output::Kind::track)
+            t->out.track = fresh (src.out.track);
+        for (auto& slot : t->plugins)
+            slot.id = juce::Uuid();
+        for (auto& c : t->clips)
+            c.id = juce::Uuid();
+        for (auto& e : t->envelopes)
+            e.id = juce::Uuid();
+        for (auto& s : t->sends)
+        {
+            s.id = juce::Uuid();
+            s.dest = fresh (s.dest);
+        }
+        made.push_back (t->id);
+        copies.push_back (std::move (t));
+    }
+
+    auto pos = project.tracks.begin() + (std::ptrdiff_t) at.back() + 1;
+    for (auto& t : copies)
+        pos = project.tracks.insert (pos, std::move (t)) + 1;
+
+    selectedClips.clear();
+    selectedTracks = made;
+    selectedTrack = made.back();
+    project.sendStructure();
+    project.sendClips();
+    project.sendMix();
+    selectionChanged.sendChangeMessage();
+    return made;
 }
 
 void AppState::separateStemsSelected (bool sixStems)
@@ -1416,6 +1493,146 @@ void AppState::setItemProperties (double rate, double pitch)
     project.sendClips();
 }
 
+juce::String AppState::exportMusicXml (const juce::File& dest, const std::vector<juce::Uuid>& clips)
+{
+    std::vector<musicxml::PartScore> parts;
+    for (auto& t : project.tracks)
+        for (auto& c : t->clips)
+            if (c.type == Clip::Type::midi && std::find (clips.begin(), clips.end(), c.id) != clips.end())
+                if (auto score = notation::build (project, c); ! score.bars.empty())
+                    parts.push_back ({ t->name, std::move (score) });
+    if (parts.empty())
+        return TRANS ("Select a MIDI clip with notes first");
+    const auto xml = musicxml::write (dest.getFileNameWithoutExtension(), parts);
+    if (! dest.replaceWithText (xml))
+        return TRANS ("Cannot write ") + dest.getFileName();
+    return {};
+}
+
+juce::String AppState::importMusicXml (const juce::File& file, double atTime, std::vector<Track*>* created)
+{
+    musicxml::Imported in;
+    if (auto error = musicxml::read (file, in); error.isNotEmpty())
+        return error;
+    return importScore (in, file.getFileNameWithoutExtension(), atTime, created);
+}
+
+juce::String AppState::importGuitarPro (const juce::File& file, double atTime, std::vector<Track*>* created)
+{
+    musicxml::Imported in;
+    if (auto error = gpif::readAny (file, in); error.isNotEmpty())
+        return error;
+    return importScore (in, file.getFileNameWithoutExtension(), atTime, created);
+}
+
+juce::String AppState::exportTab (const juce::File& dest, const std::vector<juce::Uuid>& clips)
+{
+    std::vector<gpif::TabPart> parts;
+    for (auto& t : project.tracks)
+        for (auto& c : t->clips)
+            if (c.type == Clip::Type::midi && std::find (clips.begin(), clips.end(), c.id) != clips.end())
+            {
+                gpif::TabPart part { t->name, notation::build (project, c, true), tab::tuningOf (*t) };
+                if (part.score.bars.empty())
+                    continue;
+                tab::finger (part.score, part.tuning);
+                parts.push_back (std::move (part));
+            }
+    if (parts.empty())
+        return TRANS ("Select a MIDI clip with notes first");
+    return gpif::write (dest, dest.getFileNameWithoutExtension(), parts);
+}
+
+juce::String AppState::importScore (const musicxml::Imported& in, const juce::String& fallbackName, double atTime, std::vector<Track*>* created)
+{
+    project.checkpoint();
+    bool tempoTaken = false;   // an empty project takes the tempo of the file; one with music keeps its own
+    if (in.bpm >= 20.0 && in.bpm <= 400.0 && project.tempoMarkers.empty())
+    {
+        bool empty = true;
+        for (auto& t : project.tracks)
+            empty = empty && t->clips.empty();
+        if (empty)
+        {
+            project.bpm = std::round (in.bpm * 100.0) / 100.0;
+            project.sendSettings();
+            tempoTaken = true;
+        }
+    }
+    const auto segs = project.tempoSegments();
+    auto quartersAt = [&segs] (double t)   // seconds -> quarter notes through the tempo map
+    {
+        double q = 0.0;
+        for (auto& s : segs)
+        {
+            if (t <= s.start)
+                break;
+            q += (juce::jmin (t, s.end) - s.start) * s.bpm / 60.0;
+        }
+        return q;
+    };
+    auto secondsAt = [&segs] (double q)
+    {
+        double t = 0.0;
+        for (auto& s : segs)
+        {
+            const double span = (s.end - s.start) * s.bpm / 60.0;
+            if (q <= span || &s == &segs.back())
+                return s.start + q * 60.0 / s.bpm;
+            q -= span;
+        }
+        return t;
+    };
+    const double start = juce::jmax (0.0, atTime), q0 = quartersAt (start);
+    std::vector<juce::Uuid> drumTracks;
+    for (auto& part : in.parts)
+    {
+        Clip c;
+        c.type = Clip::Type::midi;
+        c.name = part.name.isNotEmpty() ? part.name : fallbackName;
+        c.start = start;
+        double end = 0.0;
+        for (auto& n : part.notes)
+        {
+            const double s = secondsAt (q0 + n.start) - start, e = secondsAt (q0 + n.start + n.length) - start;
+            Note note { s, juce::jmax (0.01, e - s), n.note, 96 };
+            note.string = n.string;
+            note.fret = n.fret;
+            note.fx = n.fx;
+            c.notes.push_back (note);
+            end = juce::jmax (end, e);
+        }
+        c.length = end;
+        auto& t = project.addTrack();
+        t.name = c.name;
+        t.input = Track::Input::midi;
+        if (! part.drums && part.tuning != tab::presets().front().pitches)
+            t.tuning = part.tuning;
+        if (part.drums)
+            drumTracks.push_back (t.id);
+        t.clips.push_back (std::move (c));
+        if (created != nullptr)
+            created->push_back (&t);
+    }
+    project.sendClips();
+    if (! drumTracks.empty())   // the notes are General MIDI drum notes: our Drums plugin plays them as they are
+    {
+        const juce::PluginDescription* drums = nullptr;
+        auto types = knownPlugins.getTypes();
+        for (auto& d : types)
+            if (d.isInstrument && d.name == "Drums" && drums == nullptr)
+                drums = &d;
+        if (drums != nullptr && engine != nullptr)
+            for (auto& id : drumTracks)
+                engine->addPlugin (id, *drums);
+        else if (notify)
+            notify (TRANS ("The Drums plugin was not found: the drum tracks have no instrument"));
+    }
+    if (notify && ! tempoTaken && in.bpm > 0.0 && std::abs (in.bpm - project.bpm) > 0.5)
+        notify (TRANS ("The file is at ") + juce::String (in.bpm, 0) + TRANS (" bpm; the project stays at ") + juce::String (project.bpm, 0));
+    return {};
+}
+
 juce::String AppState::exportMidi (const juce::File& dest)
 {
     constexpr int ticksPerQuarter = 960;
@@ -1454,7 +1671,25 @@ juce::String AppState::exportMidi (const juce::File& dest)
             {
                 juce::MidiMessageSequence seq;
                 seq.addEvent (juce::MidiMessage::textMetaEvent (3, t->name));
-                for (auto& n : c.notes)
+                auto notes = c.notes;
+                auto ccs = c.cc;
+                if (effects::anyEffects (notes))   // a tab: the MIDI file plays as the project does
+                {
+                    const auto clipStart = c.start;
+                    std::vector<Note> realized;
+                    std::vector<CcEvent> made;
+                    effects::realize (notes, [&] (double t)
+                                      {
+                                          const double at = clipStart + t;
+                                          for (auto& s : segs)
+                                              if (at < s.end)
+                                                  return 60.0 / s.bpm;
+                                          return 60.0 / segs.back().bpm;
+                                      }, realized, made);
+                    notes = std::move(realized);
+                    ccs.insert (ccs.end(), made.begin(), made.end());
+                }
+                for (auto& n : notes)
                 {
                     auto on = juce::MidiMessage::noteOn (1, n.note, (juce::uint8) n.velocity);
                     on.setTimeStamp (quarters (c.start + n.start) * ticksPerQuarter);
@@ -1463,7 +1698,7 @@ juce::String AppState::exportMidi (const juce::File& dest)
                     seq.addEvent (on);
                     seq.addEvent (off);
                 }
-                for (auto& e : c.cc)
+                for (auto& e : ccs)
                 {
                     auto m = e.controller == CcEvent::pitchBend ? juce::MidiMessage::pitchWheel (1, e.value) : juce::MidiMessage::controllerEvent (1, e.controller, e.value);
                     m.setTimeStamp (quarters (c.start + e.time) * ticksPerQuarter);
@@ -2322,6 +2557,72 @@ void AppState::smartTempo()
         if (notify)
             notify (r == 1 ? TRANS ("Project tempo set") : TRANS ("Tempo map made from the clip"));
     }), true);
+}
+
+void AppState::splitAtTransients (double threshold)
+{
+    struct Cut { juce::Uuid id; std::vector<double> times; };
+    std::vector<Cut> cuts;
+    const bool partial = hasTimeSelection();   // only the selected part of the clips
+    bool anyAudio = false, loading = false;
+    for (auto& id : selectedClips)
+        if (auto* c = project.findClip (id); c != nullptr && c->type == Clip::Type::audio)
+        {
+            anyAudio = true;
+            auto m = media.get (c->file);
+            if (! m->ready)
+            {
+                loading = true;
+                continue;
+            }
+            const double from = partial ? juce::jmax (0.0, selStart - c->start) : 0.0, to = partial ? juce::jmin (c->length, selEnd - c->start) : c->length;
+            if (to - from < 0.1)
+                continue;
+            Cut cut { id, {} };
+            double last = -1.0;
+            for (auto& o : detectOnsets (m->data, m->rate, c->sourceAt (from), c->sourceAt (to)))   // the clip as it plays now: its markers count
+            {
+                const double pos = c->posAt (o.time) - 0.003;   // a hair before the attack, so that the click of the sound stays whole
+                if (o.strength >= (float) threshold && pos > from + 0.02 && pos < to - 0.02 && pos - last >= 0.05)
+                {
+                    cut.times.push_back (c->start + pos);
+                    last = pos;
+                }
+            }
+            if (! cut.times.empty())
+                cuts.push_back (std::move (cut));
+        }
+    if (! anyAudio || loading)
+    {
+        if (notify)
+            notify (loading ? TRANS ("The audio is still loading") : TRANS ("Select an audio clip first"));
+        return;
+    }
+    if (cuts.empty())
+    {
+        if (notify)
+            notify (TRANS ("No clear beginnings of sounds found"));
+        return;
+    }
+
+    project.checkpoint();
+    int pieces = 0;
+    std::vector<juce::Uuid> made;
+    for (auto& cut : cuts)
+        for (auto it = cut.times.rbegin(); it != cut.times.rend(); ++it)   // from the end: the clip we cut keeps its id
+        {
+            juce::Uuid right;
+            if (splitOne (cut.id, *it, right))
+            {
+                made.push_back (right);
+                ++pieces;
+            }
+        }
+    selectedClips.insert (selectedClips.end(), made.begin(), made.end());
+    project.sendClips();
+    selectionChanged.sendChangeMessage();
+    if (notify)
+        notify (TRANS ("Split at transients: ") + juce::String (pieces) + TRANS (" cuts (Ctrl+Z undoes it)"));
 }
 
 void AppState::autoStretchSelected()

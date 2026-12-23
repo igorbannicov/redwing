@@ -61,6 +61,59 @@ private:
     int shape;
 };
 
+// The Quantize settings in a call-out: how far the notes move toward the grid, the swing, and Apply
+class QuantizeBox : public juce::Component
+{
+public:
+    QuantizeBox (int strength, int swing, std::function<void (int, int)> apply) : onApply (std::move (apply))
+    {
+        auto setup = [this] (juce::Slider& s, juce::Label& l, const juce::String& text, double min, double max, double value)
+        {
+            s.setSliderStyle (juce::Slider::LinearHorizontal);
+            s.setTextBoxStyle (juce::Slider::TextBoxRight, false, 62, 20);
+            s.setRange (min, max, 1.0);
+            s.setValue (value, juce::dontSendNotification);
+            s.setTextValueSuffix (" %");
+            l.setText (text, juce::dontSendNotification);
+            l.setColour (juce::Label::textColourId, ink);
+            addAndMakeVisible (s);
+            addAndMakeVisible (l);
+        };
+        setup (strength_, strengthLabel, TRANS ("Strength"), 0.0, 100.0, strength);
+        setup (swing_, swingLabel, TRANS ("Swing"), 50.0, 75.0, swing);
+        swing_.setTooltip (TRANS ("Where the second note of each pair of grid steps sits: 50 % straight, 67 % a triplet feel"));
+        apply_.setButtonText (TRANS ("Apply"));
+        apply_.onClick = [this]
+        {
+            onApply ((int) strength_.getValue(), (int) swing_.getValue());
+            if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+                box->dismiss();
+        };
+        addAndMakeVisible (apply_);
+        setSize (280, 112);
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (8);
+        auto row = r.removeFromTop (28);
+        strengthLabel.setBounds (row.removeFromLeft (62));
+        strength_.setBounds (row);
+        r.removeFromTop (4);
+        row = r.removeFromTop (28);
+        swingLabel.setBounds (row.removeFromLeft (62));
+        swing_.setBounds (row);
+        r.removeFromTop (6);
+        apply_.setBounds (r.removeFromRight (90));
+    }
+
+private:
+    juce::Slider strength_, swing_;
+    juce::Label strengthLabel, swingLabel;
+    juce::TextButton apply_;
+    std::function<void (int, int)> onApply;
+};
+
 // The Humanize settings in a call-out: how far the starts and the velocities may move, and Apply
 class HumanizeBox : public juce::Component
 {
@@ -119,6 +172,33 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
     app.project.listeners.add (this);
     app.selectionChanged.addChangeListener (this);
 
+    scoreButton.setClickingTogglesState (true);
+    scoreButton.setTooltip (TRANS ("Show the notes as a score: the rhythm is written out for you, in the time signature of the project"));
+    scoreButton.onClick = [this] { setNotationShown (scoreButton.getToggleState() ? 1 : 0); };
+    addAndMakeVisible (scoreButton);
+    addChildComponent (score);
+
+    tabView.setTab (true);
+    tabButton.setClickingTogglesState (true);
+    tabButton.setTooltip (TRANS ("Show the notes as a guitar tab: the strings and frets are found for you; the tuning is the track's"));
+    tabButton.onClick = [this] { setNotationShown (tabButton.getToggleState() ? 2 : 0); };
+    addAndMakeVisible (tabButton);
+    addChildComponent (tabView);
+
+    tuningBox.setTooltip (TRANS ("The strings of this track, for the tab"));
+    for (size_t i = 0; i < tab::presets().size(); ++i)
+        tuningBox.addItem (TRANS (tab::presets()[i].name), (int) i + 1);
+    tuningBox.onChange = [this]
+    {
+        if (auto* t = owner(); t != nullptr && tuningBox.getSelectedId() > 0)
+        {
+            app.project.checkpoint();
+            t->tuning = tab::presets()[(size_t) tuningBox.getSelectedId() - 1].pitches;
+            app.project.sendClips();
+        }
+    };
+    addChildComponent (tuningBox);
+
     title.setFont (font (14.0f, true));
     addAndMakeVisible (title);
 
@@ -152,17 +232,29 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
     };
     addAndMakeVisible (poly);
 
-    quantize.setTooltip (TRANS ("Quantize") + ": " + TRANS ("Snap the start of the selected notes (or all) to the grid"));
+    quantize.setTooltip (TRANS ("Quantize") + ": " + TRANS ("Move the start of the selected notes (or all) toward the grid; the strength and a swing are set in the box"));
     quantize.onClick = [this]
     {
-        auto* c = clip();
-        if (c == nullptr)
-            return;
-        app.project.checkpoint();
-        for (size_t i = 0; i < c->notes.size(); ++i)
-            if (selection.empty() || selection.count ((int) i))
-                c->notes[i].start = juce::jmax (0.0, snapped (c->notes[i].start, false));
-        app.project.sendClips();
+        juce::CallOutBox::launchAsynchronously (std::make_unique<QuantizeBox> (quantizeStrength, quantizeSwing, [this, safe = juce::Component::SafePointer<PianoRoll> (this)] (int strength, int swing)   // NOSONAR: clip() is only called while the roll is alive
+        {
+            auto* c = safe != nullptr ? clip() : nullptr;
+            if (c == nullptr)
+                return;
+            quantizeStrength = strength;
+            quantizeSwing = swing;
+            app.project.checkpoint();
+            if (app.project.polyNum > 0)   // the second signature has lines of its own: the notes go to the nearest of either grid, without swing
+            {
+                for (size_t i = 0; i < c->notes.size(); ++i)
+                    if (selection.empty() || selection.count ((int) i))
+                        c->notes[i].start = juce::jmax (0.0, c->notes[i].start + (snapped (c->notes[i].start, false) - c->notes[i].start) * strength / 100.0);
+            }
+            else
+            {
+                app.project.quantizeNotes (*c, gridStep() / segment().secondsPerBeat(), strength / 100.0, swing / 100.0, false, selection.empty() ? nullptr : &selection);
+            }
+            app.project.sendClips();
+        }), quantize.getScreenBounds(), nullptr);
     };
     addAndMakeVisible (quantize);
 
@@ -298,6 +390,13 @@ void PianoRoll::update()
     }
     updateNoteNames();
     updateScrollBar();
+    if (score.isVisible())
+        score.setClip (clipId);
+    if (tabView.isVisible())
+    {
+        tabView.setClip (clipId);
+        syncTuningBox();
+    }
     repaint();
 }
 
@@ -344,9 +443,61 @@ void PianoRoll::setScroll (double sec, int top)
     repaint();
 }
 
+void PianoRoll::syncTuningBox()
+{
+    int id = 0;   // a tuning that is not one of ours shows as nothing chosen
+    if (auto* t = owner())
+    {
+        const auto tuning = tab::tuningOf (*t);
+        for (size_t i = 0; i < tab::presets().size(); ++i)
+            if (tab::presets()[i].pitches == tuning)
+                id = (int) i + 1;
+    }
+    tuningBox.setSelectedId (id, juce::dontSendNotification);
+    if (id == 0)   // a tuning of a file that is not on the list: its notes
+        if (auto* t = owner())
+        {
+            juce::String names;
+            for (int p : tab::tuningOf (*t))
+                names << (names.isEmpty() ? "" : " ") << juce::MidiMessage::getMidiNoteName (p, true, true, 4);
+            tuningBox.setText (names, juce::dontSendNotification);
+        }
+}
+
+void PianoRoll::showNotation (int mode)
+{
+    const bool on = mode != 0;
+    score.setVisible (mode == 1);
+    tabView.setVisible (mode == 2);
+    tuningBox.setVisible (mode == 2);
+    for (juce::Component* c : { (juce::Component*) &grid, (juce::Component*) &poly, (juce::Component*) &quantize, (juce::Component*) &humanize,
+                                (juce::Component*) shapeButtons[0].get(), (juce::Component*) shapeButtons[1].get(), (juce::Component*) shapeButtons[2].get() })
+        c->setVisible (! on);
+    if (mode == 1)
+        score.setClip (clipId);
+    if (mode == 2)
+    {
+        tabView.setClip (clipId);
+        syncTuningBox();
+    }
+    resized();
+    repaint();
+}
+
 void PianoRoll::resized()
 {
+    score.setBounds (getLocalBounds().withTrimmedTop (toolbarHeight));
+    tabView.setBounds (getLocalBounds().withTrimmedTop (toolbarHeight));
     auto r = getLocalBounds().removeFromTop (toolbarHeight).reduced (8, 4);
+    scoreButton.setBounds (r.removeFromRight (64));
+    r.removeFromRight (6);
+    tabButton.setBounds (r.removeFromRight (56));
+    r.removeFromRight (8);
+    if (tuningBox.isVisible())
+    {
+        tuningBox.setBounds (r.removeFromRight (230));
+        r.removeFromRight (8);
+    }
     for (int i = 2; i >= 0; --i)
         shapeButtons[i]->setBounds (r.removeFromRight (28));
     r.removeFromRight (6);
@@ -367,6 +518,10 @@ void PianoRoll::timerCallback()
 {
     if (! isShowing() || clip() == nullptr)
         return;
+    if (score.isVisible())
+        score.followPlayhead();
+    if (tabView.isVisible())
+        tabView.followPlayhead();
     if (++namesTick >= 30)   // a kit loads in the background and can be changed at any time
     {
         namesTick = 0;
@@ -543,7 +698,7 @@ void PianoRoll::paint (juce::Graphics& g)
             g.fillRect (0, y + noteHeight - 1, keyWidth, 1);
             if (noteNames[note].isNotEmpty())
             {
-                g.setColour (theme::ink);
+                g.setColour (dark ? juce::Colour (0xff17191e) : theme::ink);   // the keys are light in both looks
                 g.setFont (font (11.0f));
                 g.drawText (noteNames[note], 6, y, keyWidth - 12, noteHeight, juce::Justification::centredLeft, true);
             }

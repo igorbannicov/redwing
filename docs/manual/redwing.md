@@ -131,6 +131,7 @@ Right-click a header for:
 - **New track for an instrument output**, for a multi-output instrument (see Plugins and VST3).
 - **Play an instrument output on this track**: this track, already there, receives one output of a multi-output instrument. Pick the ticked output again to take it away. A send from that instrument to this track is removed, because it would add the whole instrument on top.
 - **Detect chords** and **Remove chords** (see Chords).
+- **Duplicate track** (**Duplicate the chosen tracks** with several): copies the track with its clips, plugins, envelopes and routing right after it, named «… copy». On a folder it copies the tracks inside too. One undo step. Also **Track → Duplicate the selected tracks** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>).
 - **Delete track** (can be undone). On a folder, **Delete track with the tracks inside** removes the whole folder.
 
 A track that is **frozen** is tinted blue and marked FROZEN in its header.
@@ -149,6 +150,8 @@ The other two icons there close the bottom panel and move its view into a window
 **Drag a window into the bottom panel** by its header: a detached view. Drop it on the open panel, or at the bottom edge of the main window where a closed one would open (the place lights up). Redwing remembers the layout.
 
 When the mixer is too low for everything, its strips give up controls, the least used first: the plugin list folds into one **FX** button with their number (it opens the plugin chain), then output and sends go, then the dB value (it shows while you drag the fader), the pan knob and the plugin button. The name, the fader, the meter and **R**, **M**, **S** always stay.
+
+**The status line.** Right of the panel buttons at the bottom of the window is a line of text. It shows the hint of the control under the mouse, and otherwise the latest message (a new one is highlighted for a few seconds, then stays dim). Click it for the list of the recent messages with their times.
 
 ## Zoom, scroll and follow
 
@@ -174,6 +177,8 @@ Dropping a clip below the last track puts it on a new track.
 | Delete | <kbd>Delete</kbd> |
 | Undo / redo | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> |
 | Normalize | <kbd>Shift</kbd>+<kbd>N</kbd> |
+
+**Split at transients** (right-click an audio clip) cuts the selected audio clips just before each beginning of a sound: drum hits, plucked notes. Only clear beginnings count (a quarter of the strongest one), and none closer than 50 ms. With a time selection, only that part is cut. One undo step. Handy for moving a single hit, or for turning a drum loop into separate hits.
 
 ## Time selection and repeat
 
@@ -209,6 +214,7 @@ A clip can hold several **takes**: alternative recordings of the same part. Redw
 
 - **Recording over a clip.** If you record on a track where a clip already starts inside the new recording, the new pass becomes a take of that clip. It is the one that plays; the older sound moves to a take lane.
 - **Loop recording.** Turn the loop on, start recording inside it and keep playing. Every lap becomes a take of one clip; the last lap plays and the earlier ones are in the lanes. (MIDI tracks do not make laps.)
+- **Punch in/out.** Select a stretch of time on the ruler and press **Punch** on the transport bar (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>). Record from before the stretch: the project plays up to the punch-in, only the stretch is recorded, and the recording stops at the punch-out while the music goes on. The new piece replaces what was under it; the rest of the old take stays on both sides. The punch follows the time selection, like Repeat.
 - **Combine clips as takes.** Select several clips on a track, right-click → **Combine the selected clips as takes**. The first clip keeps the others as its takes.
 - **Reverse as a new take** and **Render as a new take** (below).
 
@@ -329,7 +335,9 @@ In the piano roll:
 - **Double-click** on an empty place to draw a note, **double-click on a note** to delete it, drag to move it, drag its edge to resize it. **Drag over an empty place** to select the notes inside the rectangle (hold <kbd>Shift</kbd> to add to the selection); the selected notes then move, resize and change velocity together.
 - The **velocity lane** edits how hard each note is played.
 - **Controller and pitch-bend lanes** draw and erase control changes.
-- **Quantize** snaps notes to the grid.
+- **Quantize** moves the notes toward the grid and opens a small box: **Strength** (100 % snaps onto the grid, less moves the notes only part of the way, so the playing keeps some of its life) and **Swing** (50 % is straight; 67 % delays the second note of each pair of grid steps to a triplet feel, up to 75 %). **Apply** acts on the chosen notes, or on all. With a second time signature on, the swing is not used.
+- **Score** (button at the right of the toolbar) shows the same notes as a score: a treble and a bass staff, bars in the time signature of the project (also 5/4, 7/8 and the like, counted in groups, and a change of signature or tempo inside the clip), the key signature found from the notes, note values and rests worked out for you (dotted notes, ties over bar lines, triplets, beamed eighths and sixteenths, accidentals once per bar). It is read only; a click moves the playhead, and the playhead follows while playing. Press **Score** again to go back to the roll. The rhythm is rounded to sixteenths, thirty-seconds and eighth-note triplets (each beat on its own), so a very loose performance may want Quantize first.
+- **Tab** (next to **Score**) shows the notes as a guitar tab: the strings of the track as lines, the fret numbers on them, the rhythm under them. The strings and frets are found for you, so that the hand moves as little as it can and a chord lies within a few frets; a note that no string reaches shows a **?**. The list over the button is the tuning of the track (standard guitar, drop D, half a step down, D standard, open G, DADGAD, 7 strings, 4 and 5 string bass, ukulele). A note that came from a Guitar Pro file keeps the string and fret it had.
 - The **grid** list above the notes has triplets too (**1/4T**, **1/8T**, **1/16T**, **1/32T**, and **1/2T**): notes are drawn, snapped and quantized to them.
 - Three **shape** buttons (rectangle, triangle, diamond) change how the selected notes are drawn, or how the next new notes will be: on a drum track they tell, say, an open hi-hat from a closed one. It is a look only (saved with the session), the sound does not change. The **velocity lane** is coloured by velocity, from blue (soft) through green and amber to red (hard).
 - **2nd time signature** (next to **grid**, and also in the transport bar) lays a second time signature over the first, at the same tempo: 4/4 over 7/8, for instance. Its bar lines are drawn in teal (its beats lighter), counted from the start of the song or tempo change, so the two meters drift apart and meet again. It is a project setting, saved with the session, and works on the timeline too. While it is on, notes and clips snap to the nearest line of either grid, and **Quantize** does too.
@@ -340,7 +348,15 @@ In the piano roll:
 - When the instrument names its notes (Drums does), the keyboard shows the names: kick, snare and so on.
 - <kbd>Shift</kbd> + wheel (or a sideways wheel) and the bar at the bottom scroll in time, the wheel scrolls up and down, <kbd>Ctrl</kbd> + wheel zooms.
 
+![The same notes as a tab.](img/piano-roll-tab.png)
+
+![The same notes as a score.](img/piano-roll-score.png)
+
 **Export to a .mid file** is in the right-click menu of a MIDI clip. Several clips are written as one track each, placed as in the project, with the tempo map.
+
+**Export the MIDI clips as a score (MusicXML)**, **Save the score as a PDF** and **Print the score** are in the same menu. MusicXML opens in MuseScore, Sibelius, Finale, Dorico and the like, one part for each clip, with the staves, key, ties, triplets and tempo as in the score view. The PDF has A4 pages of black notes on white (the first selected clip); **Print the score** sends the same pages to the default printer (it needs the `lp` command of CUPS). To bring a score in, drop a **.musicxml**, **.xml** or **.mxl** file on the timeline or use **Import**: each part becomes a MIDI track, laid on the project's bars from the place you chose (the tempo of the file is not taken over; a note is told when it differs from the project's).
+
+**Export the MIDI clips as a tab (Guitar Pro)**, **Save the tab as a PDF** and **Print the tab** are in the same menu. The file is a Guitar Pro 7/8 file (**.gp**): one track for each clip, with the tuning, strings and frets, ties, triplets, key, time signatures and tempo. Guitar Pro 7 and 8 and TuxGuitar read it; the effects are written too (bends, slides, hammer-ons and pull-offs, vibrato, palm mute, muted and ghost notes, harmonics, let ring, trills, accents, strokes); grace notes, tremolo picking and staccato are not (a grace note becomes a short note). A **.gp** file dropped on the timeline, or opened with **Import**, becomes a MIDI track for each track of the file, with the strings, frets and the tuning kept; A drum track of the file gets the **Drums** plugin and its sounds become General MIDI drum notes, so it plays at once; sounds that our kits do not have (most percussion) are left out. A tuning that is not on the list is shown by its notes. The older **.gp5**, **.gp4**, **.gp3** (also **.gtp** of those versions) and **.gpx** (Guitar Pro 6) are read too, found by what the file starts with; Guitar Pro 1 and 2 are not. Repeats and alternative endings are played out, bar by bar, as they sound; bends, slides, hammer-ons, vibrato, palm mute, muted and ghost notes, harmonics and the rest are kept; **Tab** draws their signs, and playing the track turns them into what MIDI can say: bends and slides as pitch bend (the instrument must bend two semitones, as ours do; a bend moves a whole chord with it), hammer-ons, pull-offs and legato slides as notes that overlap (the **Guitar** plugin plays its hammer-on then), muted notes short and soft, harmonics an octave or more up, tremolo picking and trills as repeated notes, strokes as notes a little apart. The MIDI export plays the same way. If the project is empty, it takes the tempo of the file; otherwise it keeps its own and a message names the tempo of the file.
 
 # Chords
 
@@ -1280,6 +1296,7 @@ These are the defaults. Every one can be changed in **File → Options → Short
 | Play / pause | <kbd>Space</kbd> |
 | Record | <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 | Repeat (loop) | <kbd>R</kbd> |
+| Punch in/out | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> |
 | Metronome | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> |
 | Insert a marker | <kbd>M</kbd> |
 | Insert a region from the time selection | <kbd>Shift</kbd>+<kbd>R</kbd> |
@@ -1310,6 +1327,7 @@ These are the defaults. Every one can be changed in **File → Options → Short
 |---|---|
 | New track | <kbd>Ctrl</kbd>+<kbd>T</kbd> |
 | Remove the selected track | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> |
+| Duplicate the selected tracks | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | New / open / save session | <kbd>Ctrl</kbd>+<kbd>N</kbd> / <kbd>O</kbd> / <kbd>S</kbd> |
 | Render the mix | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> |
 | Options | <kbd>Ctrl</kbd>+<kbd>P</kbd> or <kbd>Ctrl</kbd>+<kbd>,</kbd> |
@@ -1318,6 +1336,15 @@ These are the defaults. Every one can be changed in **File → Options → Short
 | Zoom to fit | <kbd>F</kbd> or <kbd>Ctrl</kbd>+<kbd>0</kbd> |
 
 Commands without a default key (Smart Tempo, Auto stretch markers, Reverse as a new take, the markers list and others) can be given one in the Shortcuts page.
+
+## MIDI controllers
+
+A MIDI controller (knobs, faders, pads, a foot pedal) can drive Redwing. Enable the device on **File → Options → Audio and MIDI** first.
+
+- **Any action.** Open **Options → Shortcuts**, select the action, press **MIDI learn** and move a knob or press a key or pad. The action now shows a second cap, for example *CC 64* or *Note 36*. A key or pad runs it when pressed; a knob or pedal runs it once each time it crosses the middle. **Remove MIDI** takes the binding away.
+- **Faders, pan, mute and solo.** Right-click a mixer strip (its name or the empty space) and choose **MIDI learn: volume**, **pan**, **mute** or **solo**, then move the control. A knob sets the value (the fader runs from −∞ to +12 dB, pan from left to right); a key or pad toggles mute and solo. The master strip has volume.
+- A control is tied to one thing: binding it again moves it. A binding made on one MIDI channel hears only that channel; learning from the controller ties it to the channel it sent on.
+- The bindings are saved with the program settings, not with the session. The remote control has `midi.control.*` methods for them.
 
 # Folders and files
 

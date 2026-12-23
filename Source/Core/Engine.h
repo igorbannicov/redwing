@@ -123,6 +123,7 @@ public:
         return renderToFile (out, startSec, endSec, tailSec, progress, RenderFormat());
     }
 
+    std::function<void (const juce::MidiMessage&)> onMidiMessage;   // any thread (the MIDI input thread): every message from the enabled inputs, for controlling the app
     std::function<void()> onRecordingFinished;   // message thread, after the new clips are in the project
 
     // Safety fuse: a track that gets louder than db (dBFS) is muted at once; past the same level the whole output goes
@@ -208,7 +209,7 @@ private:
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& details) override { if (details.latencyChanged) triggerAsyncUpdate(); }
     void handleAsyncUpdate() override;
     void connectAudio (const Node::Ptr& src, const Node::Ptr& dst, int dstChannel = 0);
-    void finishRecording();
+    void finishRecording (bool keepPlaying = false);   // keepPlaying: the punch-out, the music goes on
     PluginSlot* findSlot (const juce::String& slotId) const;
     void process (juce::AudioBuffer<float>& view, juce::int64 pos);
 
@@ -260,6 +261,9 @@ private:
     std::vector<MidiEvent> midiEvents;
     std::atomic<bool> recording { false };
     juce::int64 recordStart = 0;
+    juce::int64 countInEnd = 0;                      // the clicks stop here (the playhead when recording was pressed); the pre-roll of a punch plays from here to recordStart
+    std::atomic<juce::int64> recordEnd { 0 };       // the punch-out (0: record till stopped)
+    bool punched = false;                            // this recording is a punch: it replaces what is under it
     std::atomic<juce::int64> recLoopStart { 0 }, recLoopEnd { 0 };   // the loop the recording goes round (equal: none)
     double recordWallStart = 0.0;
     std::atomic<juce::int64> recordedSamples { 0 };

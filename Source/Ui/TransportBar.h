@@ -38,6 +38,7 @@ public:
 
     IconButton addButton { IconButton::Icon::plus, theme::blue, TRANS ("Add a track or import files") };
 
+    std::function<void (const juce::String&)> onMessage;   // where the messages go (the status line)
     void setMessage (const juce::String&);
 
     void paint (juce::Graphics&) override;
@@ -61,6 +62,7 @@ private:
     IconButton stop { IconButton::Icon::stop, theme::blue, TRANS ("Stop (press again to go to the start)") };
     IconButton record { IconButton::Icon::record, theme::red, TRANS ("Record on the armed tracks (Ctrl+R)") };
     IconButton loop { IconButton::Icon::loop, theme::blue, TRANS ("Repeat (R); Shift-drag on the ruler sets the region") };
+    IconButton punch { IconButton::Icon::punch, theme::red, TRANS ("Punch in/out: record only inside the time selection, the rest plays") };
     IconButton metronome { IconButton::Icon::metronome, theme::amber, TRANS ("Metronome (M)") };
     IconButton snap { IconButton::Icon::snap, theme::teal, TRANS ("Snap to grid (hold Alt to bypass)") };
     IconButton monitor { IconButton::Icon::monitor, theme::violet, TRANS ("Monitor the input of armed tracks") };
@@ -72,8 +74,6 @@ private:
     juce::ComboBox polyGrid;   // the second time signature, item id = beats * 100 + note value, 1 = off
     BpmSlider bpm { juce::Slider::IncDecButtons, juce::Slider::TextBoxLeft };
 
-    juce::String message, status;
-    juce::uint32 messageUntil = 0;
-    bool messageWasShown = false;
+    juce::String status;
 };
 }
