@@ -31,7 +31,7 @@
 - **Инструменты сведения**: микшер с посылами и граф маршрутизации, автоматизация (Trim / Read / Touch / Latch / Write), **Mix doctor** (измеряет громкость, пики, фазу и маскировку и предлагает обратимые исправления), авто-баланс, сравнение с референсом.
 - **Хостинг VST3**: эффекты и инструменты на любой дорожке, окно цепочки FX в стиле Reaper, состояние сохраняется в сессии.
 - **Аудио-интеллект, локально**: распознавание аккордов, аудио в MIDI (Basic Pitch), разделение на стемы (Demucs), Smart Tempo. Ничего не уходит с вашего компьютера.
-- **Собственные плагины**: 35 эффекта и инструмента в едином мягком стиле, работают в любом хосте VST3 (см. ниже).
+- **Собственные плагины**: 47 эффектов и инструментов в едином мягком стиле, работают в любом хосте VST3 (см. ниже).
 - **Удалённое управление**: `redwing --api` позволяет скрипту или ИИ-ассистенту управлять всем через локальный HTTP API с токеном ([docs/API.md](docs/API.md)).
 - **Светлая и тёмная темы**, стандартные сочетания клавиш Reaper (все переназначаются), сессии — обычные папки.
 
@@ -67,9 +67,9 @@
 |---|---|
 | **Инструменты** | Synth, Drums (многомикрофонный сэмплер со своим микшером), Bass, Guitar, Piano |
 | **Усилители и драйв** | Amp Sim (модели NAM), Tube Amp (четыре ламповые «головы» с моделированием схем), Cab Sim, Overdrive, Fuzz, Tuner |
-| **Динамика и эквалайзеры** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
+| **Динамика и эквалайзеры** | Noise Gate, Compressor, Multiband Comp, Clipper, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Vocal Rider, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
 | **Пространство и модуляция** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer, Pitch Correction |
-| **Прочее** | Mastering (эквалайзер, мультибенд, имиджер, лимитер, измерители громкости и ассистент), Saturator, Utility, Meter, Bit Crusher, Lo-Fi |
+| **Прочее** | Mastering (эквалайзер, мультибенд, имиджер, лимитер, измерители громкости и ассистент), Saturator, Utility, Imager, Meter, Bit Crusher, Lo-Fi |
 
 Сэмплы Guitar, Bass и Piano и модели усилителей и кабинетов в комплект не входят: плагины предложат скачать бесплатные наборы с открытыми лицензиями, либо укажите свою папку.
 

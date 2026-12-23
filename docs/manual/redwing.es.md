@@ -557,6 +557,25 @@ Sube despacio los pasajes suaves y baja los fuertes hacia un volumen objetivo, c
 !!! tip "Una cadena de voz"
     Para habla o canto ponga estos en una pista, en este orden: **High Pass**, **Denoiser**, **Noise Gate**, **De-Esser**, un EQ, **Leveler**, **Compressor**, **Saturator**, **Reverb** o **Delay**, **Limiter**.
 
+## Vocal Rider
+
+Mueve el fader de la voz por usted: la lleva a un nivel objetivo, sin salir del rango permitido. Por debajo de **Floor** (pausas, respiraciones) el fader se queda quieto. **Leveler** lo hace con un solo control; aquí ajusta cada parte. La barra **RIDE** muestra dónde está el fader ahora.
+
+![Vocal Rider.](img/fx-vocalrider.png)
+
+| Control | Rango | Por defecto |
+|---|---|---|
+| **Target** | -40 a -6 dB | -18 dB |
+| **Above Music** | -12 a 12 dB | 0 dB |
+| **Range** | 0 a 12 dB | 6 dB |
+| **Speed** | 0 a 100 % | 50 % |
+| **Floor** | -70 a -20 dB | -45 dB |
+| **Output** | -12 a 12 dB | 0 dB |
+
+**Follow music** mantiene la voz no en un nivel fijo, sino a **Above Music** del nivel de la música, así que sube con un estribillo fuerte. Envíe la música sin la voz a la entrada **sidechain** de la pista de voz. Si no hay nada en el sidechain, vale **Target**.
+
+Póngalo antes del compresor: así recibe una voz uniforme y trabaja menos.
+
 ## Overdrive
 
 Un overdrive al estilo TS808, con el recorte en el lazo de realimentación.
@@ -825,6 +844,21 @@ Un filtro paso banda resonante que sigue tu forma de tocar: cuanto más fuerte e
 | **Direction** | Up, Down | Up |
 | **Mix** | 0 a 100 % | 100 % |
 
+## Clipper
+
+Corta los picos en un techo al instante, sin ataque ni relajación. En un bus de batería quita las puntas de los golpes, y la batería suena más fuerte sin el bombeo de un limitador. **Softness** curva la señal antes del techo: 0 % es un recorte duro; más alto, más redondo y empieza antes.
+
+![Clipper.](img/fx-clipper.png)
+
+| Control | Rango | Por defecto |
+|---|---|---|
+| **Drive** | 0 a 24 dB | 0 dB |
+| **Ceiling** | -24 a 0 dB | -1 dB |
+| **Softness** | 0 a 100 % | 25 % |
+| **Output** | -12 a 12 dB | 0 dB |
+
+El clipper trabaja a cuatro veces la frecuencia de muestreo para sonar limpio. **CUT** muestra cuánto se recorta de los picos. **Match level** quita el drive de la salida, para comparar el sonido y no el volumen.
+
 ## Limiter
 
 Un limitador brick-wall con 1 ms de anticipación (lookahead).
@@ -953,6 +987,24 @@ Las tareas pequeñas en cualquier pista o bus.
 | **Invert L**, **Invert R** | invierten la fase de un lado | desactivado |
 
 La fase se invierte antes de Width y Mono, de modo que puede arreglar una grabación en contrafase y luego pasarla a mono.
+
+## Imager
+
+La anchura estéreo de graves, medios y agudos, cada una por separado. 0 % es mono, 100 % deja la banda como está, 200 % duplica la señal lateral. Un comienzo habitual: graves estrechos, agudos más anchos. La suma mono no cambia con ninguna anchura.
+
+![Imager.](img/fx-imager.png)
+
+| Control | Rango | Por defecto |
+|---|---|---|
+| **Low Width** | 0 a 200 % | 100 % |
+| **Mid Width** | 0 a 200 % | 100 % |
+| **High Width** | 0 a 200 % | 100 % |
+| **Low / Mid** | 40 a 800 Hz | 150 Hz |
+| **Mid / High** | 1000 a 12000 Hz | 4000 Hz |
+
+**Solo** bajo un control de anchura reproduce solo esa banda, lo que ayuda a ajustar las frecuencias de corte. Un segundo clic devuelve las demás.
+
+**CORRELATION** cerca de +1 es casi mono, 0 es muy ancho; por debajo de 0 gran parte del sonido desaparece al escuchar en mono. En una grabación mono no hay nada que ensanchar: use antes **Doubler**.
 
 ## Meter
 

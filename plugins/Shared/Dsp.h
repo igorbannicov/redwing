@@ -133,6 +133,13 @@ namespace dsp
             set (1.0 + alpha * A, c2, 1.0 - alpha * A, 1.0 + alpha / A, c2, 1.0 - alpha / A);
         }
 
+        void makeLowPass (double sr, double f, double q)
+        {
+            const auto omega = 2.0 * cx::pi * std::max (f, 2.0) / sr, c = std::cos (omega);
+            const auto alpha = std::sin (omega) / (q * 2.0);
+            set ((1.0 - c) / 2.0, 1.0 - c, (1.0 - c) / 2.0, 1.0 + alpha, -2.0 * c, 1.0 - alpha);
+        }
+
         void makeHighPass (double sr, double f, double q)
         {
             const auto omega = 2.0 * cx::pi * std::max (f, 2.0) / sr, c = std::cos (omega);

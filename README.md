@@ -31,7 +31,7 @@ Audio and MIDI tracks, a mixer, a piano roll, VST3 hosting, and a set of plugins
 - **Mixing tools**: a mixer with sends and routing graph, automation (Trim / Read / Touch / Latch / Write), a **Mix doctor** that measures loudness, peaks, phase and masking and offers fixes you can undo, auto-balance, reference matching.
 - **VST3 hosting**: effects and instruments on any track, a Reaper-style FX chain window, state saved with the session.
 - **Audio intelligence, locally**: chord detection, audio to MIDI (Basic Pitch), stem separation (Demucs), Smart Tempo. Nothing leaves your machine.
-- **Its own plugins**: 35 effects and instruments, in the same soft look, usable in any VST3 host (see below).
+- **Its own plugins**: 47 effects and instruments, in the same soft look, usable in any VST3 host (see below).
 - **Remote control**: `redwing --api` lets a script, or an AI assistant, drive everything over a local, token-protected HTTP API ([docs/API.md](docs/API.md)).
 - **Light and dark themes**, Reaper's default shortcuts (all rebindable), sessions that are plain folders.
 
@@ -67,9 +67,9 @@ Built with Redwing and installed with it, as ordinary VST3 (any other host loads
 |---|---|
 | **Instruments** | Synth, Drums (multi-mic sampler with its own mixer), Bass, Guitar, Piano |
 | **Amp and drive** | Amp Sim (NAM models), Tube Amp (four circuit-modelled high-gain heads), Cab Sim, Overdrive, Fuzz, Tuner |
-| **Dynamics and EQ** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Graphic EQ, Parametric EQ, Mid-Side EQ, Spectra EQ, High / Low / Band Pass |
+| **Dynamics and EQ** | Noise Gate, Compressor, Multiband Comp, Clipper, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Vocal Rider, Graphic EQ, Parametric EQ, Mid-Side EQ, Spectra EQ, High / Low / Band Pass |
 | **Space and modulation** | Delay, Reverb, Shimmer, Chorus, Flanger, Doubler, Phaser, Tremolo, Ring Mod, Auto-Wah, Harmonizer, Pitch Correction |
-| **Other** | Mastering (EQ, multiband, imager, limiter, loudness meters and an assistant), Saturator, Utility, Meter, Bit Crusher, Lo-Fi |
+| **Other** | Mastering (EQ, multiband, imager, limiter, loudness meters and an assistant), Saturator, Utility, Imager, Meter, Bit Crusher, Lo-Fi |
 
 The Guitar, Bass and Piano samples and the amp and cabinet models are not bundled: the plugins offer to download free, openly licensed sets, or you point them at your own folder.
 

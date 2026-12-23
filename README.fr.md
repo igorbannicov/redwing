@@ -31,7 +31,7 @@ Pistes audio et MIDI, console de mixage, piano roll, hébergement VST3 et un ens
 - **Outils de mixage** : console avec envois et graphe de routage, automation (Trim / Read / Touch / Latch / Write), un **Mix doctor** qui mesure le volume, les crêtes, la phase et le masquage et propose des corrections réversibles, équilibrage automatique, comparaison avec une référence.
 - **Hébergement VST3** : effets et instruments sur n'importe quelle piste, fenêtre de chaîne FX à la Reaper, état enregistré avec la session.
 - **Intelligence audio, en local** : détection d'accords, audio vers MIDI (Basic Pitch), séparation en stems (Demucs), Smart Tempo. Rien ne quitte votre machine.
-- **Ses propres plugins** : 35 effets et instruments dans le même style doux, utilisables dans n'importe quel hôte VST3 (voir ci-dessous).
+- **Ses propres plugins** : 47 effets et instruments dans le même style doux, utilisables dans n'importe quel hôte VST3 (voir ci-dessous).
 - **Contrôle à distance** : `redwing --api` permet à un script ou à un assistant IA de tout piloter via une API HTTP locale protégée par jeton ([docs/API.md](docs/API.md)).
 - **Thèmes clair et sombre**, les raccourcis par défaut de Reaper (tous reconfigurables), des sessions qui sont de simples dossiers.
 
@@ -67,9 +67,9 @@ Construits avec Redwing et installés avec lui, comme des VST3 ordinaires (tout 
 |---|---|
 | **Instruments** | Synth, Drums (sampler multi-micros avec sa propre console), Bass, Guitar, Piano |
 | **Amplis et saturation** | Amp Sim (modèles NAM), Tube Amp (quatre têtes high-gain à circuits modélisés), Cab Sim, Overdrive, Fuzz, Tuner |
-| **Dynamique et égaliseurs** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
+| **Dynamique et égaliseurs** | Noise Gate, Compressor, Multiband Comp, Clipper, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Vocal Rider, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
 | **Espace et modulation** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer, Pitch Correction |
-| **Autres** | Mastering (égaliseur, multibande, imageur, limiteur, mesures de sonie et un assistant), Saturator, Utility, Meter, Bit Crusher, Lo-Fi |
+| **Autres** | Mastering (égaliseur, multibande, imageur, limiteur, mesures de sonie et un assistant), Saturator, Utility, Imager, Meter, Bit Crusher, Lo-Fi |
 
 Les échantillons Guitar, Bass et Piano ainsi que les modèles d'ampli et de baffle ne sont pas inclus : les plugins proposent de télécharger des jeux gratuits sous licence ouverte, ou vous indiquez votre propre dossier.
 
