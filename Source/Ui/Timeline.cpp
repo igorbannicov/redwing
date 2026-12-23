@@ -1,4 +1,5 @@
 #include "Timeline.h"
+#include "PitchEditor.h"
 #include "PluginMenu.h"
 #include "ScorePrint.h"
 
@@ -2252,6 +2253,8 @@ void TimelineView::mouseDoubleClick (const juce::MouseEvent& e)
             editChord (clip->id, chord.start, chord.name);
         else if (clip->type == Clip::Type::midi && app.openPianoRoll)
             app.openPianoRoll (clip->id);
+        else if (clip->type == Clip::Type::audio)
+            PitchEditor::show (app, clip->id);
     }
     else if (idx >= 0)
         createMidiClip (*app.project.tracks[(size_t) idx], snapped (timeAtX ((float) e.x), false));
@@ -2385,6 +2388,7 @@ void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipI
     menu.addItem (32, TRANS ("Reverse item as new take"));
     menu.addItem (41, TRANS ("Render item as a new take"));
     menu.addItem (42, TRANS ("Audio to MIDI (notes on a new MIDI track)"));
+    menu.addItem (53, TRANS ("Pitch editor (move single notes)..."));
     menu.addItem (43, TRANS ("Separate stems: drums, bass, vocals, other"));
     menu.addItem (44, TRANS ("Separate stems: 6, with guitar and piano"));
     menu.addItem (38, TRANS ("Item properties (rate, pitch)..."));
@@ -2461,6 +2465,10 @@ void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipI
                     app.renderAsNewTake (id, -1);
                 break;
             case 42: app.audioToMidiSelected(); break;
+            case 53:
+                if (! app.selectedClips.empty())
+                    PitchEditor::show (app, app.selectedClips.front());
+                break;
             case 43: app.separateStemsSelected (false); break;
             case 44: app.separateStemsSelected (true); break;
             case 38: showItemProperties(); break;
