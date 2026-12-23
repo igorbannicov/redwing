@@ -485,9 +485,13 @@ Scoate zgomotul de fond dintr-o voce: șuierat, ventilatoare, bâzâit de calcul
 
 ## Compressor
 
-Un compresor în stilul Dyna Comp. **Sustain** coboară pragul și ridică raportul în același timp, cu gain de compensare automat. **Blend** amestecă sunetul uscat pentru compresie paralelă.
+Un compresor cu două moduri, comutate cu butoanele **Simple** și **Full** din antet. Simple este un compresor în stilul Dyna Comp cu patru butoane rotative. Full are toate comenzile, canale stereo legate și o intrare sidechain. Un Compressor nou sau unul dintr-o sesiune mai veche se deschide în Simple.
 
-![Compressor.](img/fx-compressor.png)
+### Simple
+
+**Sustain** coboară pragul și ridică raportul în același timp, cu gain de compensare automat. **Blend** amestecă sunetul uscat pentru compresie paralelă.
+
+![Compressor, modul Simple.](img/fx-compressor.png)
 
 | Comandă | Interval | Implicit |
 |---|---|---|
@@ -495,6 +499,36 @@ Un compresor în stilul Dyna Comp. **Sustain** coboară pragul și ridică rapor
 | **Attack** | 1 la 50 ms | 1 ms |
 | **Level** | -12 la 12 dB | 0 dB |
 | **Blend** | 0 la 100 % | 100 % |
+
+### Full
+
+Graficul din stânga este curba: nivelul de ieșire în funcție de cel de intrare. Cel din dreapta arată ultimele trei secunde: intrarea, ieșirea și reducerea, care atârnă de sus, cu valoarea ei maximă în dB.
+
+![Compressor, modul Full.](img/fx-compressor-full.png)
+
+| Comandă | Interval | Implicit | Ce face |
+|---|---|---|---|
+| **Threshold** | -60 la 0 dB | -24 dB | Nivelul de la care începe compresia. |
+| **Ratio** | 1:1 la ∞:1 | 4:1 | Cât se ia din nivelul de peste prag. ∞:1 nu îl lasă peste prag după ce a trecut **Attack**. |
+| **Attack** | 0,1 la 200 ms | 5 ms | Cât de repede scade nivelul. |
+| **Hold** | 0 la 500 ms | 20 ms | Cât se menține reducerea înainte de revenire. |
+| **Release** | 10 la 2000 ms | 150 ms | Cât de repede revine nivelul. |
+| **Knee** | 0 la 24 dB | 6 dB | Cât de treptat începe compresia în jurul pragului. |
+| **Range** | 0 la 60 dB | Fără limită | Cu cât poate scădea nivelul cel mult. La 6 dB nu scade niciodată cu mai mult de 6 dB. |
+| **Makeup** | -12 la 24 dB | 0 dB | Amplificarea de după compresie. |
+| **Auto Makeup** | Pornit/Oprit | Oprit | Calculează compensarea din Threshold, Ratio, Knee și Range. Cu **External** este 0 dB. |
+| **Auto Release** | Pornit/Oprit | Oprit | Revenirea urmează semnalul: vârfurile scurte revin în aproximativ 30 ms, o reducere care a durat (cam 12 dB timp de 400 ms) într-o secundă. **Release** nu se folosește atunci. |
+| **Mix** | 0 la 100 % | 100 % | Cât sunet comprimat se amestecă cu cel uscat. |
+| **Stereo Link** | 0 la 100 % | 100 % | La 100 % ambele canale scad împreună, iar imaginea stereo rămâne pe loc. La 0 % fiecare lucrează separat. |
+| **Detector** | Peak, RMS | Peak | Peak prinde loviturile izolate, RMS urmărește volumul mediu. |
+| **Sidechain** | Internal, External | Internal | Ce ascultă detectorul: pista însăși sau intrarea sidechain. |
+| **High-pass** | Oprit, 21 la 1000 Hz | Oprit | Scoate joasele din ce aude detectorul, ca să nu comande compresia. Sunetul în sine nu este filtrat. |
+| **Low-pass** | 1000 la 20000 Hz | Oprit | Scoate înaltele din ce aude detectorul; împreună cu **High-pass** rămâne o bandă. Sunetul în sine nu este filtrat. |
+| **Lookahead** | 0 la 10 ms | Oprit | Întârzie sunetul cu atât, ca reducerea să poată începe înainte să sosească un vârf, iar atacul să nu lase să treacă începutul lui. Pluginul raportează întârzierea gazdei, care aliniază după ea celelalte piste. Oprit: fără întârziere. Simple nu are lookahead. |
+| **Listen** | Pornit/Oprit | Oprit | Redă ce aude detectorul. |
+
+!!! tip "Cum cobori un bas sub tobă mare"
+    Puneți Compressor pe pista de bas, porniți-l și alegeți **Full** și **External**. Pe pista tobei mari adăugați o trimitere către intrarea **sidechain** a pistei de bas. Coborâți **Threshold** până când basul cedează la fiecare lovitură, stabiliți adâncimea cu **Range** și viteza revenirii cu **Release**.
 
 ## De-Esser
 
@@ -900,6 +934,8 @@ Unele efecte au o secțiune de **ducking** pentru folosirea cu o intrare de side
 | **Duck Release** | 10 la 1000 ms | Cât de repede revine. |
 
 Filtrele High Pass, Low Pass și Band Pass și EQ-urile Graphic, Parametric și Spectra au ducking.
+
+Și **Compressor** în modul Full are o intrare sidechain: acolo sidechain-ul dă sunetul mai încet, în loc să estompeze un efect. Vezi [Compressor](#compressor).
 
 ## Stereo
 
