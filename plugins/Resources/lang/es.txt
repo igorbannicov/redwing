@@ -982,3 +982,7 @@ countries: es mx ar
 "The file is too big: " = "El archivo es demasiado grande: "
 "This Guitar Pro version is not supported (3, 4, 5 and 7/8 are): " = "Esta versión de Guitar Pro no es compatible (3, 4, 5 y 7/8 sí): "
 "The file is damaged: " = "El archivo está dañado: "
+"SENSITIVITY" = "SENSIB."
+"BOTTOM" = "INFERIOR"
+"TOP" = "SUPERIOR"
+"DIRECTION" = "DIRECCIÓN"

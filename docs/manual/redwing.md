@@ -742,6 +742,23 @@ Multiplies the guitar with a carrier for metallic, bell-like sounds.
 | **Mix** | 0 to 100 % | 100 % |
 | **Level** | -12 to 12 dB | 0 dB |
 
+## Auto-Wah
+
+A resonant band-pass filter that follows your playing: the harder the pick attack, the further it moves, from **Bottom** towards **Top** (**Down** goes the other way). **Sensitivity** matches it to the level of your guitar.
+
+![Auto-Wah.](img/fx-autowah.png)
+
+| Control | Range | Default |
+|---|---|---|
+| **Sensitivity** | 0 to 100 % | 50 % |
+| **Attack** | 1 to 100 ms | 10 ms |
+| **Release** | 10 to 1000 ms | 150 ms |
+| **Bottom** | 100 to 800 Hz | 300 Hz |
+| **Top** | 800 to 5000 Hz | 2200 Hz |
+| **Resonance** | 1 to 12 | 4 |
+| **Direction** | Up, Down | Up |
+| **Mix** | 0 to 100 % | 100 % |
+
 ## Limiter
 
 A brick-wall limiter with a 1 ms lookahead.
