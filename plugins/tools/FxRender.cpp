@@ -23,6 +23,7 @@
 #include "../Modulation/ModDelay.h"
 #include "../Phaser/Phaser.h"
 #include "../Doubler/Doubler.h"
+#include "../AutoWah/AutoWah.h"
 #include "../Tremolo/Tremolo.h"
 #include "../RingMod/RingMod.h"
 #include "../Limiter/Limiter.h"
@@ -231,6 +232,34 @@ namespace
         const auto ok = at (left, 20.0) > 0.4 && at (right, 30.0) > 0.4 && at (left, 30.0) < 0.01 && at (right, 20.0) < 0.01;
         std::cout << (ok ? "ok    " : "FAIL  ") << "Doubler impulse: left at 20 ms " << cx::fixed (at (left, 20.0), 2) << ", right at 30 ms "
                   << cx::fixed (at (right, 30.0), 2) << ", left at 30 ms " << cx::fixed (at (left, 30.0), 2) << "\n";
+        return ok ? 0 : 1;
+    }
+
+    // Auto-Wah: a 2 kHz sine comes through far stronger played loud (the filter opens up to it) than played soft
+    int checkAutoWah()
+    {
+        AutoWahFx fx;
+        std::vector<float> v;
+        for (auto& p : fx.params)
+            v.push_back (p.def);
+        auto gain = [&] (float amplitude)
+        {
+            fx.prepare (rate, block);
+            const int length = (int) rate;
+            std::vector<float> left ((size_t) length), right ((size_t) length);
+            for (int i = 0; i < length; ++i)
+                left[(size_t) i] = amplitude * (float) std::sin (2.0 * cx::pi * 2000.0 * i / rate);
+            for (int pos = 0; pos < length; pos += block)
+                fx.process (left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+            double out = 0.0;
+            for (int i = length / 2; i < length; ++i)
+                out += (double) left[(size_t) i] * left[(size_t) i];
+            return 10.0 * std::log10 (out / (length / 2) / (0.5 * amplitude * amplitude));
+        };
+        const auto soft = gain (0.01f), loud = gain (0.5f);
+        const auto ok = loud - soft > 12.0;
+        std::cout << (ok ? "ok    " : "FAIL  ") << "Auto-Wah at 2 kHz: soft " << cx::fixed ((float) soft, 1) << " dB, loud "
+                  << cx::fixed ((float) loud, 1) << " dB\n";
         return ok ? 0 : 1;
     }
 
@@ -556,6 +585,7 @@ int main (int argc, char* argv[])
     effects.emplace_back ("Flanger", std::make_unique<ModDelayFx> (1));
     effects.emplace_back ("Phaser", std::make_unique<PhaserFx>());
     effects.emplace_back ("Doubler", std::make_unique<DoublerFx>());
+    effects.emplace_back ("Auto-Wah", std::make_unique<AutoWahFx>());
     effects.emplace_back ("Tremolo", std::make_unique<TremoloFx>());
     effects.emplace_back ("Ring Mod", std::make_unique<RingModFx>());
     effects.emplace_back ("Limiter", std::make_unique<LimiterFx>());
@@ -593,6 +623,7 @@ int main (int argc, char* argv[])
     failures += checkSpectra();
     failures += checkDuck();
     failures += checkDoubler();
+    failures += checkAutoWah();
     failures += checkStereoEffects();
     failures += checkDualEffects();
     failures += checkUtilityAndMeter();

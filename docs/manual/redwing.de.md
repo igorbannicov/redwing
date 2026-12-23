@@ -763,6 +763,23 @@ Multipliziert die Gitarre mit einem Träger für metallische, glockenartige Klä
 | **Mix** | 0 bis 100 % | 100 % |
 | **Level** | -12 bis 12 dB | 0 dB |
 
+## Auto-Wah
+
+Ein resonanter Bandpass, der dem Spiel folgt: Je härter der Anschlag, desto weiter wandert er von **Bottom** in Richtung **Top** (mit **Down** umgekehrt). **Sensitivity** passt ihn an den Pegel der Gitarre an.
+
+![Auto-Wah.](img/fx-autowah.png)
+
+| Regler | Bereich | Standard |
+|---|---|---|
+| **Sensitivity** | 0 bis 100 % | 50 % |
+| **Attack** | 1 bis 100 ms | 10 ms |
+| **Release** | 10 bis 1000 ms | 150 ms |
+| **Bottom** | 100 bis 800 Hz | 300 Hz |
+| **Top** | 800 bis 5000 Hz | 2200 Hz |
+| **Resonance** | 1 bis 12 | 4 |
+| **Direction** | Up, Down | Up |
+| **Mix** | 0 bis 100 % | 100 % |
+
 ## Limiter
 
 Ein Brickwall-Limiter mit 1 ms Lookahead.

@@ -763,6 +763,23 @@ Modulație de volum cu o undă sinusoidală, triunghiulară sau pătrată.
 | **Mix** | 0 la 100 % | 100 % |
 | **Level** | -12 la 12 dB | 0 dB |
 
+## Auto-Wah
+
+Un filtru trece-bandă rezonant care urmărește felul în care cânți: cu cât atacul e mai puternic, cu atât se deplasează mai mult de la **Bottom** spre **Top** (**Down** merge invers). **Sensitivity** îl potrivește cu nivelul chitarei.
+
+![Auto-Wah.](img/fx-autowah.png)
+
+| Comandă | Interval | Implicit |
+|---|---|---|
+| **Sensitivity** | 0 la 100 % | 50 % |
+| **Attack** | 1 la 100 ms | 10 ms |
+| **Release** | 10 la 1000 ms | 150 ms |
+| **Bottom** | 100 la 800 Hz | 300 Hz |
+| **Top** | 800 la 5000 Hz | 2200 Hz |
+| **Resonance** | 1 la 12 | 4 |
+| **Direction** | Up, Down | Up |
+| **Mix** | 0 la 100 % | 100 % |
+
 ## Limiter
 
 Un limitator brick-wall cu anticipare (lookahead) de 1 ms.

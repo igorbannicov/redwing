@@ -763,6 +763,23 @@ Multiplica la guitarra por una portadora para sonidos metálicos, como de campan
 | **Mix** | 0 a 100 % | 100 % |
 | **Level** | -12 a 12 dB | 0 dB |
 
+## Auto-Wah
+
+Un filtro paso banda resonante que sigue tu forma de tocar: cuanto más fuerte el ataque, más se desplaza de **Bottom** hacia **Top** (**Down** va al revés). **Sensitivity** lo ajusta al nivel de la guitarra.
+
+![Auto-Wah.](img/fx-autowah.png)
+
+| Control | Rango | Por defecto |
+|---|---|---|
+| **Sensitivity** | 0 a 100 % | 50 % |
+| **Attack** | 1 a 100 ms | 10 ms |
+| **Release** | 10 a 1000 ms | 150 ms |
+| **Bottom** | 100 a 800 Hz | 300 Hz |
+| **Top** | 800 a 5000 Hz | 2200 Hz |
+| **Resonance** | 1 a 12 | 4 |
+| **Direction** | Up, Down | Up |
+| **Mix** | 0 a 100 % | 100 % |
+
 ## Limiter
 
 Un limitador brick-wall con 1 ms de anticipación (lookahead).

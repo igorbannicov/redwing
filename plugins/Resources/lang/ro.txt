@@ -1034,3 +1034,7 @@ countries: ro md
 "This Guitar Pro version is not supported (3, 4, 5 and 7/8 are): " = "Această versiune Guitar Pro nu este acceptată (3, 4, 5 și 7/8 sunt): "
 "The file is damaged: " = "Fișierul este deteriorat: "
 "VARIATION" = "VARIAȚIE"
+"SENSITIVITY" = "SENSIB."
+"BOTTOM" = "JOS"
+"TOP" = "SUS"
+"DIRECTION" = "DIRECȚIE"
