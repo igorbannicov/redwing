@@ -309,6 +309,10 @@ int drumNote (int gp)
         case 30: return 49;                     // reverse cymbal
         case 31: case 33: return 37;            // sticks, metronome click: a side stick
         case 34: return 38;
+        // General MIDI sounds that our kits do not have; their numbers belong to other sounds of the kits (snare rest, splash, choked crash)
+        case 39: return 38;                     // hand clap: a snare
+        case 58: return 49;                     // vibraslap: a crash
+        case 75: return 37;                     // claves: a side stick
         case 94: case 95: case 96: return 49;   // crash (high, medium) variants
         case 97: return 56;                     // crash high, choked
         case 98: return 75;                     // crash medium, choked

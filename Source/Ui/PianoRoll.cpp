@@ -698,7 +698,7 @@ void PianoRoll::paint (juce::Graphics& g)
             g.fillRect (0, y + noteHeight - 1, keyWidth, 1);
             if (noteNames[note].isNotEmpty())
             {
-                g.setColour (theme::ink);
+                g.setColour (dark ? juce::Colour (0xff17191e) : theme::ink);   // the keys are light in both looks
                 g.setFont (font (11.0f));
                 g.drawText (noteNames[note], 6, y, keyWidth - 12, noteHeight, juce::Justification::centredLeft, true);
             }

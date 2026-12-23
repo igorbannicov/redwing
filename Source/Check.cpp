@@ -2372,6 +2372,8 @@ int runChecks (const juce::File& logFile)
                     drumOk = got.size() == 3 && (int) got[0]["note"] == 36 && (int) got[1]["note"] == 40 && (int) got[2]["note"] == 53;   // 113 (a tambourine) is left out
                 }
                 rep.check (drumOk, "guitar pro: a drum track's sounds become General MIDI drum notes (rim shot 91 -> 40, ride bell 127 -> 53)");
+                rep.check (gpif::drumNote (39) == 38 && gpif::drumNote (58) == 49 && gpif::drumNote (75) == 37 && gpif::drumNote (42) == 42,
+                           "guitar pro: a hand clap, a vibraslap and claves are played as a snare, a crash and a side stick");
 
                 // the same score as a .gpx (Guitar Pro 6): a file system of 4096-byte blocks, in a compressed stream (plain runs only here)
                 {
