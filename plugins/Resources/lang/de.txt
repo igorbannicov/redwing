@@ -982,6 +982,7 @@ countries: de at ch
 "The file is too big: " = "Die Datei ist zu groß: "
 "This Guitar Pro version is not supported (3, 4, 5 and 7/8 are): " = "Diese Guitar-Pro-Version wird nicht unterstützt (3, 4, 5 und 7/8 schon): "
 "The file is damaged: " = "Die Datei ist beschädigt: "
+"TYPE" = "TYP"
 "VARIATION" = "ABWEICHUNG"
 "SENSITIVITY" = "EMPFINDL."
 "BOTTOM" = "UNTEN"

@@ -645,14 +645,17 @@ Ein Fuzz im Stil des Big Muff mit zwei Begrenzerstufen (vierfach oversampelt).
 
 ## Saturator
 
-Ein paralleler Soft-Clipper, der Wärme und etwas harmonische Dichte hinzufügt, für Stimmen oder alles andere.
+Sättigung für Wärme und dichtere Obertöne, parallel beigemischt. **Type** wählt den Charakter: **Tube** (asymmetrisch, warm), **Tape** (weich, mit mehr Drive dumpfer) oder **Transistor** (sauber bis zu einer harten Kante). **Tone** kippt den gesättigten Klang dunkler oder heller. Der Pegel bleibt beim Drehen an **Drive** angeglichen, man hört also den Charakter und nicht die Lautstärke.
 
 ![Saturator.](img/fx-saturator.png)
 
 | Regler | Bereich | Standard |
 |---|---|---|
+| **Type** | Tube, Tape, Transistor | Tube |
 | **Drive** | 0 bis 100 % | 25 % |
+| **Tone** | -100 bis 100 % | 0 % |
 | **Mix** | 0 bis 100 % | 50 % |
+| **Output** | -12 bis 12 dB | 0 dB |
 
 ## Parametric EQ
 

@@ -640,14 +640,17 @@ A Big Muff style fuzz with two clipping stages (oversampled four times).
 
 ## Saturator
 
-A parallel soft clipper that adds warmth and a little harmonic density, for voices or anything else.
+Saturation that adds warmth and harmonic density, mixed in parallel. **Type** picks the character: **Tube** (asymmetric, warm), **Tape** (soft, duller as it is driven) or **Transistor** (clean until a hard edge). **Tone** tilts the saturated sound darker or brighter. The level stays matched as you turn **Drive**, so what you hear is the character, not the volume.
 
 ![Saturator.](img/fx-saturator.png)
 
 | Control | Range | Default |
 |---|---|---|
+| **Type** | Tube, Tape, Transistor | Tube |
 | **Drive** | 0 to 100 % | 25 % |
+| **Tone** | -100 to 100 % | 0 % |
 | **Mix** | 0 to 100 % | 50 % |
+| **Output** | -12 to 12 dB | 0 dB |
 
 ## Parametric EQ
 

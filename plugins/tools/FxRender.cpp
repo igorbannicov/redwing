@@ -213,6 +213,56 @@ namespace
         return failures;
     }
 
+    // Saturator: at full drive every type keeps the level of a -12 dB sine, and a 5 kHz one aliases little
+    // (its 7th harmonic, 35 kHz, would fold back to 13 kHz)
+    int checkSaturator()
+    {
+        int failures = 0;
+        const char* names[] { "Tube", "Tape", "Transistor" };
+        for (int type = 0; type < 3; ++type)
+        {
+            SaturatorFx fx;
+            std::vector<float> v;
+            for (auto& p : fx.params)
+                v.push_back (p.def);
+            v[SaturatorFx::drive] = v[SaturatorFx::mix] = 100.0f;
+            v[SaturatorFx::type] = (float) type;
+            const int length = (int) rate;
+            auto run = [&] (double hz)
+            {
+                fx.prepare (rate, block);
+                std::vector<float> left ((size_t) length), right ((size_t) length);
+                for (int i = 0; i < length; ++i)
+                    left[(size_t) i] = 0.25f * (float) std::sin (2.0 * cx::pi * hz * i / rate);
+                for (int pos = 0; pos < length; pos += block)
+                    fx.process (left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+                return left;
+            };
+            auto amplitude = [&] (const std::vector<float>& x, double hz)   // of one frequency, over the last half second
+            {
+                double re = 0.0, im = 0.0;
+                for (int i = length / 2; i < length; ++i)
+                {
+                    re += x[(size_t) i] * std::cos (2.0 * cx::pi * hz * i / rate);
+                    im += x[(size_t) i] * std::sin (2.0 * cx::pi * hz * i / rate);
+                }
+                return 4.0 * std::sqrt (re * re + im * im) / length;
+            };
+            const auto low = run (200.0);
+            double out = 0.0;
+            for (int i = length / 2; i < length; ++i)
+                out += (double) low[(size_t) i] * low[(size_t) i];
+            const auto gain = 10.0 * std::log10 (out / (length / 2) / (0.5 * 0.25 * 0.25));
+            const auto high = run (5000.0);
+            const auto alias = 20.0 * std::log10 (amplitude (high, 13000.0) / amplitude (high, 5000.0) + 1.0e-12);
+            const auto ok = std::abs (gain) < 1.0 && alias < -45.0;
+            failures += ok ? 0 : 1;
+            std::cout << (ok ? "ok    " : "FAIL  ") << "Saturator " << names[type] << " at full drive: level " << cx::fixed ((float) gain, 1)
+                      << " dB, alias " << cx::fixed ((float) alias, 1) << " dB\n";
+        }
+        return failures;
+    }
+
     // Doubler: with no variation an impulse comes back at 0.8 and 1.2 times the delay, the first only on the left and the second only on the right
     int checkDoubler()
     {
@@ -622,6 +672,7 @@ int main (int argc, char* argv[])
     }
     failures += checkSpectra();
     failures += checkDuck();
+    failures += checkSaturator();
     failures += checkDoubler();
     failures += checkAutoWah();
     failures += checkStereoEffects();
