@@ -883,6 +883,9 @@ juce::String readBinary (const juce::File& file, musicxml::Imported& out)
                 double at = 0.0;
                 for (size_t bar : order)
                 {
+                    total += inBar[bar].size();   // counted before the notes are copied
+                    if (total > 1000000 || at > maxQuarters)
+                        return TRANS ("The file is too big: ") + file.getFileName();
                     for (size_t k : inBar[bar])
                     {
                         auto n = tn.notes[k];
@@ -891,9 +894,6 @@ juce::String readBinary (const juce::File& file, musicxml::Imported& out)
                     }
                     at += lengths[bar];
                 }
-                total += unrolled.size();
-                if (total > 1000000)
-                    return TRANS ("The file is too big: ") + file.getFileName();
                 tn.notes = std::move (unrolled);
             }
         }

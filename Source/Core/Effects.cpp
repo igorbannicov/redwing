@@ -95,15 +95,22 @@ void realize (const std::vector<Note>& in, const std::function<double (double)>&
 
     Maker make { out, cc };
     const size_t count = notes.size();
+    constexpr size_t budget = 2000000;   // what is played may not be many times more than what is written
     for (size_t i = 0; i < count; ++i)
     {
+        if (out.size() + cc.size() > budget)   // over it: the rest are played as they are
+        {
+            for (size_t k = i; k < count; ++k)
+                out.push_back (notes[k]);
+            break;
+        }
         Note n = notes[i];
         const auto& fx = n.fx;
         const double nominalEnd = n.start + n.length;
 
         // the next note after this one on the same string (any string, when the note has none)
         const Note* next = nullptr;
-        for (size_t k = i + 1; k < count && next == nullptr; ++k)
+        for (size_t k = i + 1; k < count && k < i + 64 && next == nullptr; ++k)   // a few notes ahead are enough
             if (notes[k].start > n.start + 1.0e-4 && (n.string == 0 || notes[k].string == n.string))
                 next = &notes[k];
 

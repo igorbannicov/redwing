@@ -797,6 +797,8 @@ juce::String read (const juce::File& file, musicxml::Imported& out)
                                     auto note = notes.find (noteId);
                                     if (note == notes.end())
                                         continue;
+                                    if (totalNotes + part.notes.size() > maxNotes)
+                                        return TRANS ("The file is too big: ") + file.getFileName();
                                     auto* props = note->second->getChildByName ("Properties");
                                     if (part.drums)   // the number of the sound, not a string and a fret
                                     {
