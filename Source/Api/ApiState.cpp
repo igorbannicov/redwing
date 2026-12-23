@@ -856,6 +856,13 @@ void registerStateMethods (Api& api)
         return Api::ok();
     });
 
+    api.add ("ui.score", "The piano roll shows its notes as a score (on: true) or as a roll (on: false)", [self] (const juce::var& p)
+    {
+        if (self->app.showScore)
+            self->app.showScore (Api::flag (p, "on", true));
+        return Api::ok();
+    });
+
     api.add ("ui.zoom", "Zooms the timeline. params: action (\"in\", \"out\", \"fit\")", [self] (const juce::var& p)
     {
         const auto action = Api::str (p, "action");

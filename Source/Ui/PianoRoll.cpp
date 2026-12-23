@@ -172,6 +172,12 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
     app.project.listeners.add (this);
     app.selectionChanged.addChangeListener (this);
 
+    scoreButton.setClickingTogglesState (true);
+    scoreButton.setTooltip (TRANS ("Show the notes as a score: the rhythm is written out for you, in the time signature of the project"));
+    scoreButton.onClick = [this] { showScore (scoreButton.getToggleState()); };
+    addAndMakeVisible (scoreButton);
+    addChildComponent (score);
+
     title.setFont (font (14.0f, true));
     addAndMakeVisible (title);
 
@@ -363,6 +369,8 @@ void PianoRoll::update()
     }
     updateNoteNames();
     updateScrollBar();
+    if (score.isVisible())
+        score.setClip (clipId);
     repaint();
 }
 
@@ -409,9 +417,23 @@ void PianoRoll::setScroll (double sec, int top)
     repaint();
 }
 
+void PianoRoll::showScore (bool on)
+{
+    score.setVisible (on);
+    for (juce::Component* c : { (juce::Component*) &grid, (juce::Component*) &poly, (juce::Component*) &quantize, (juce::Component*) &humanize,
+                                (juce::Component*) shapeButtons[0].get(), (juce::Component*) shapeButtons[1].get(), (juce::Component*) shapeButtons[2].get() })
+        c->setVisible (! on);
+    if (on)
+        score.setClip (clipId);
+    repaint();
+}
+
 void PianoRoll::resized()
 {
+    score.setBounds (getLocalBounds().withTrimmedTop (toolbarHeight));
     auto r = getLocalBounds().removeFromTop (toolbarHeight).reduced (8, 4);
+    scoreButton.setBounds (r.removeFromRight (64));
+    r.removeFromRight (8);
     for (int i = 2; i >= 0; --i)
         shapeButtons[i]->setBounds (r.removeFromRight (28));
     r.removeFromRight (6);
@@ -432,6 +454,8 @@ void PianoRoll::timerCallback()
 {
     if (! isShowing() || clip() == nullptr)
         return;
+    if (score.isVisible())
+        score.followPlayhead();
     if (++namesTick >= 30)   // a kit loads in the background and can be changed at any time
     {
         namesTick = 0;

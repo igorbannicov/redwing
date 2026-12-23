@@ -336,6 +336,7 @@ In the piano roll:
 - The **velocity lane** edits how hard each note is played.
 - **Controller and pitch-bend lanes** draw and erase control changes.
 - **Quantize** moves the notes toward the grid and opens a small box: **Strength** (100 % snaps onto the grid, less moves the notes only part of the way, so the playing keeps some of its life) and **Swing** (50 % is straight; 67 % delays the second note of each pair of grid steps to a triplet feel, up to 75 %). **Apply** acts on the chosen notes, or on all. With a second time signature on, the swing is not used.
+- **Score** (button at the right of the toolbar) shows the same notes as a score: a treble and a bass staff, bars in the time signature of the project (also 5/4, 7/8 and the like, counted in groups, and a change of signature or tempo inside the clip), the key signature found from the notes, note values and rests worked out for you (dotted notes, ties over bar lines, triplets, beamed eighths and sixteenths, accidentals once per bar). It is read only; a click moves the playhead, and the playhead follows while playing. Press **Score** again to go back to the roll. The rhythm is rounded to sixteenths, thirty-seconds and eighth-note triplets (each beat on its own), so a very loose performance may want Quantize first.
 - The **grid** list above the notes has triplets too (**1/4T**, **1/8T**, **1/16T**, **1/32T**, and **1/2T**): notes are drawn, snapped and quantized to them.
 - Three **shape** buttons (rectangle, triangle, diamond) change how the selected notes are drawn, or how the next new notes will be: on a drum track they tell, say, an open hi-hat from a closed one. It is a look only (saved with the session), the sound does not change. The **velocity lane** is coloured by velocity, from blue (soft) through green and amber to red (hard).
 - **2nd time signature** (next to **grid**, and also in the transport bar) lays a second time signature over the first, at the same tempo: 4/4 over 7/8, for instance. Its bar lines are drawn in teal (its beats lighter), counted from the start of the song or tempo change, so the two meters drift apart and meet again. It is a project setting, saved with the session, and works on the timeline too. While it is on, notes and clips snap to the nearest line of either grid, and **Quantize** does too.
@@ -346,7 +347,11 @@ In the piano roll:
 - When the instrument names its notes (Drums does), the keyboard shows the names: kick, snare and so on.
 - <kbd>Shift</kbd> + wheel (or a sideways wheel) and the bar at the bottom scroll in time, the wheel scrolls up and down, <kbd>Ctrl</kbd> + wheel zooms.
 
+![The same notes as a score.](img/piano-roll-score.png)
+
 **Export to a .mid file** is in the right-click menu of a MIDI clip. Several clips are written as one track each, placed as in the project, with the tempo map.
+
+**Export the MIDI clips as a score (MusicXML)**, **Save the score as a PDF** and **Print the score** are in the same menu. MusicXML opens in MuseScore, Sibelius, Finale, Dorico and the like, one part for each clip, with the staves, key, ties, triplets and tempo as in the score view. The PDF has A4 pages of black notes on white (the first selected clip); **Print the score** sends the same pages to the default printer (it needs the `lp` command of CUPS). To bring a score in, drop a **.musicxml**, **.xml** or **.mxl** file on the timeline or use **Import**: each part becomes a MIDI track, laid on the project's bars from the place you chose (the tempo of the file is not taken over; a note is told when it differs from the project's).
 
 # Chords
 

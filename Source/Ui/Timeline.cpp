@@ -1,5 +1,6 @@
 #include "Timeline.h"
 #include "PluginMenu.h"
+#include "ScorePrint.h"
 
 namespace daw
 {
@@ -2390,6 +2391,9 @@ void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipI
     menu.addItem (33, TRANS ("Next take"));
     menu.addItem (39, TRANS ("Combine the selected clips as takes"));
     menu.addItem (40, TRANS ("Export the MIDI clips to a .mid file..."));
+    menu.addItem (47, TRANS ("Export the MIDI clips as a score (MusicXML)..."));
+    menu.addItem (48, TRANS ("Save the score as a PDF..."));
+    menu.addItem (49, TRANS ("Print the score"));
     juce::PopupMenu gain;
     gain.addItem (6, TRANS ("-3 dB"));
     gain.addItem (7, TRANS ("+3 dB"));
@@ -2470,6 +2474,43 @@ void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipI
                     if (app.notify)
                         app.notify (error.isEmpty() ? TRANS ("Exported ") + c.getResult().getFileName() : error);
                 });
+                break;
+            }
+            case 47:
+            {
+                auto chooser = std::make_shared<juce::FileChooser> (TRANS ("Export MusicXML"), juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile ("score.musicxml"), "*.musicxml");
+                chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                                      [this, chooser] (const juce::FileChooser& c)
+                {
+                    if (c.getResult() == juce::File())
+                        return;
+                    const auto error = app.exportMusicXml (c.getResult().withFileExtension ("musicxml"), app.selectedClips);
+                    if (app.notify)
+                        app.notify (error.isEmpty() ? TRANS ("Exported ") + c.getResult().getFileName() : error);
+                });
+                break;
+            }
+            case 48:
+            {
+                auto chooser = std::make_shared<juce::FileChooser> (TRANS ("Save the score as a PDF"), juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile ("score.pdf"), "*.pdf");
+                chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                                      [this, chooser] (const juce::FileChooser& c)
+                {
+                    if (c.getResult() == juce::File() || app.selectedClips.empty())
+                        return;
+                    const auto error = writeScorePdf (app, app.selectedClips.front(), c.getResult().withFileExtension ("pdf"));
+                    if (app.notify)
+                        app.notify (error.isEmpty() ? TRANS ("Saved ") + c.getResult().getFileName() : error);
+                });
+                break;
+            }
+            case 49:
+            {
+                if (app.selectedClips.empty())
+                    break;
+                const auto error = printScore (app, app.selectedClips.front());
+                if (app.notify)
+                    app.notify (error.isEmpty() ? TRANS ("Sent to the printer") : error);
                 break;
             }
             case 33: app.nextTakeSelected(); break;
@@ -2664,6 +2705,12 @@ void TimelineView::filesDropped (const juce::StringArray& files, int x, int y)
     for (auto& path : files)
     {
         const juce::File f (path);
+        if (f.hasFileExtension ("musicxml;xml;mxl"))
+        {
+            if (auto error = app.importMusicXml (f, at); error.isNotEmpty() && app.notify)
+                app.notify (error);
+            continue;
+        }
         if (f.hasFileExtension ("mid;midi"))
         {
             app.importMidiFile (f, at);

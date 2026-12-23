@@ -1,4 +1,5 @@
 #include "AppState.h"
+#include "Core/MusicXml.h"
 #include "Core/TroubleSpot.h"
 
 namespace daw
@@ -1489,6 +1490,80 @@ void AppState::setItemProperties (double rate, double pitch)
                 c->pitch = juce::jlimit (-24.0, 24.0, pitch);
         }
     project.sendClips();
+}
+
+juce::String AppState::exportMusicXml (const juce::File& dest, const std::vector<juce::Uuid>& clips)
+{
+    std::vector<musicxml::PartScore> parts;
+    for (auto& t : project.tracks)
+        for (auto& c : t->clips)
+            if (c.type == Clip::Type::midi && std::find (clips.begin(), clips.end(), c.id) != clips.end())
+                if (auto score = notation::build (project, c); ! score.bars.empty())
+                    parts.push_back ({ t->name, std::move (score) });
+    if (parts.empty())
+        return TRANS ("Select a MIDI clip with notes first");
+    const auto xml = musicxml::write (dest.getFileNameWithoutExtension(), parts);
+    if (! dest.replaceWithText (xml))
+        return TRANS ("Cannot write ") + dest.getFileName();
+    return {};
+}
+
+juce::String AppState::importMusicXml (const juce::File& file, double atTime, std::vector<Track*>* created)
+{
+    musicxml::Imported in;
+    if (auto error = musicxml::read (file, in); error.isNotEmpty())
+        return error;
+    const auto segs = project.tempoSegments();
+    auto quartersAt = [&segs] (double t)   // seconds -> quarter notes through the tempo map
+    {
+        double q = 0.0;
+        for (auto& s : segs)
+        {
+            if (t <= s.start)
+                break;
+            q += (juce::jmin (t, s.end) - s.start) * s.bpm / 60.0;
+        }
+        return q;
+    };
+    auto secondsAt = [&segs] (double q)
+    {
+        double t = 0.0;
+        for (auto& s : segs)
+        {
+            const double span = (s.end - s.start) * s.bpm / 60.0;
+            if (q <= span || &s == &segs.back())
+                return s.start + q * 60.0 / s.bpm;
+            q -= span;
+        }
+        return t;
+    };
+    const double start = juce::jmax (0.0, atTime), q0 = quartersAt (start);
+    project.checkpoint();
+    for (auto& part : in.parts)
+    {
+        Clip c;
+        c.type = Clip::Type::midi;
+        c.name = part.name.isNotEmpty() ? part.name : file.getFileNameWithoutExtension();
+        c.start = start;
+        double end = 0.0;
+        for (auto& n : part.notes)
+        {
+            const double s = secondsAt (q0 + n.start) - start, e = secondsAt (q0 + n.start + n.length) - start;
+            c.notes.push_back ({ s, juce::jmax (0.01, e - s), n.note, 96 });
+            end = juce::jmax (end, e);
+        }
+        c.length = end;
+        auto& t = project.addTrack();
+        t.name = c.name;
+        t.input = Track::Input::midi;
+        t.clips.push_back (std::move (c));
+        if (created != nullptr)
+            created->push_back (&t);
+    }
+    project.sendClips();
+    if (notify && in.bpm > 0.0 && std::abs (in.bpm - project.bpm) > 0.5)
+        notify (TRANS ("The file is at ") + juce::String (in.bpm, 0) + TRANS (" bpm; the project stays at ") + juce::String (project.bpm, 0));
+    return {};
 }
 
 juce::String AppState::exportMidi (const juce::File& dest)

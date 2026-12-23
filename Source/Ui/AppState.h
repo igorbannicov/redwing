@@ -62,6 +62,7 @@ public:
 
     // Callbacks the main window fills in
     std::function<void (const juce::Uuid& clipId)> openPianoRoll;
+    std::function<void (bool)> showScore;   // the piano roll shows its notes as a score, or as a roll
     std::function<void (const juce::Uuid& trackId, const juce::Uuid& slotId)> openPluginEditor;
     std::function<void (const juce::Uuid& slotId)> releasePluginEditor;   // before a plugin goes to another chain
     std::function<void (const juce::Uuid& trackId)> closePluginWindows;   // null id = all
@@ -81,6 +82,8 @@ public:
     // Editing helpers (all create an undo step)
     Clip* importAudio (const juce::File& file, Track& track, double atTime);
     Track* importMidiFile (const juce::File& file, double atTime);
+    // A MusicXML file (.musicxml, .xml, .mxl): a new MIDI track for each part, laid on the project's bars from atTime. Returns an error text, empty if it worked
+    juce::String importMusicXml (const juce::File& file, double atTime, std::vector<Track*>* created = nullptr);
     void splitAt (double time);
     void splitAtTransients (double threshold = 0.25);   // cuts the selected audio clips (or the part under a time selection) where sounds begin; one undo step
     void deleteSelected();
@@ -117,6 +120,8 @@ public:
     void setItemProperties (double rateFactor, double pitchSemitones);
     // Writes the selected MIDI clips to a .mid file (one track each, placed as in the project, with the tempo map)
     juce::String exportMidi (const juce::File& dest);
+    // Writes the given MIDI clips as the score of a MusicXML file (one part each; see Core/Notation.h)
+    juce::String exportMusicXml (const juce::File& dest, const std::vector<juce::Uuid>& clips);
     void freezeTrack (const juce::Uuid& track);     // renders the track (clips and plugins, before the fader) to a file; it plays that from then on
     void unfreezeTrack (const juce::Uuid& track);
     void stackTrack (const juce::Uuid& track);   // a summing stack: a new folder track where the track is, with the track inside it

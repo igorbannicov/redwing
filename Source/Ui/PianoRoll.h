@@ -2,6 +2,7 @@
 
 #include "AppState.h"
 #include "PictureButton.h"
+#include "ScoreView.h"
 #include "Theme.h"
 #include <set>
 
@@ -20,6 +21,8 @@ public:
 
     void setClip (const juce::Uuid& clipId);
     juce::Uuid getClip() const { return clipId; }
+    bool scoreShown() const { return score.isVisible(); }
+    void setScoreShown (bool on) { scoreButton.setToggleState (on, juce::dontSendNotification); showScore (on); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -69,6 +72,9 @@ private:
     juce::Uuid clipId;
     juce::Label title;
     juce::ComboBox grid;
+    ScoreView score { app };   // the same notes as a score, over the notes and the velocity lane
+    juce::TextButton scoreButton { TRANS ("Score") };
+    void showScore (bool on);
     juce::ComboBox poly;   // the project's second time signature (item id = beats * 100 + note value, 1 = off)
     PictureButton quantize { PictureButton::quantize }, humanize { PictureButton::humanize };
     std::unique_ptr<juce::Button> shapeButtons[3];   // rectangle, triangle, diamond: the look of the selected notes, and of the next new ones

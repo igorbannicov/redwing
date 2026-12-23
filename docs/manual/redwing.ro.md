@@ -342,6 +342,7 @@ O pistă MIDI conține clipuri MIDI și un plugin instrument. Armați-o și înr
 - **Banda de velocitate** editează cât de tare se cântă fiecare notă.
 - **Benzile de controler și de pitch bend** desenează și șterg schimbări de control.
 - **Quantize** apropie notele de grilă și deschide o căsuță mică: **Strength** (100 % le aliniază exact, mai puțin le mută doar o parte, iar interpretarea rămâne vie) și **Swing** (50 % e drept; 67 % întârzie a doua notă din fiecare pereche de pași spre un aer de triolet, până la 75 %). **Apply** acționează asupra notelor alese sau asupra tuturor. Cu a doua măsură pornită, swing-ul nu se folosește.
+- **Score** (butonul din dreapta barei de instrumente) arată aceleași note ca partitură: cheie sol și fa, măsuri în măsura proiectului (și 5/4, 7/8 și altele asemenea, numărate pe grupe, și o schimbare de măsură sau tempo în interiorul clipului), armura dedusă din note, valorile și pauzele calculate pentru dumneavoastră (puncte, legături peste bara de măsură, triolete, optimi și șaisprezecimi grupate, alterații o dată pe măsură). Doar pentru citire; un clic mută cursorul de redare, care urmărește notele în timpul redării. Apăsați din nou **Score** ca să reveniți la piano roll. Ritmul se rotunjește la șaisprezecimi, treizecișidoimi și triolete de optimi (fiecare timp separat), așa că o interpretare foarte liberă merită trecută mai întâi prin Quantize.
 - Lista **grid** de deasupra notelor are și triolete (**1/4T**, **1/8T**, **1/16T**, **1/32T** și **1/2T**): notele se desenează, se aliniază și se cuantizează la ele.
 - Trei butoane de **formă** (dreptunghi, triunghi, romb) schimbă cum sunt desenate notele selectate, sau cum vor fi desenate următoarele note noi: pe o pistă de tobe ele deosebesc, de exemplu, un hi-hat deschis de unul închis. Este doar un aspect (salvat cu sesiunea), sunetul nu se schimbă. **Banda de velocitate** este colorată după velocitate, de la albastru (încet) prin verde și chihlimbar până la roșu (tare).
 - **2nd time signature** (lângă **grid**, și în bara de transport) așază o a doua măsură peste prima, în același tempo: de exemplu 4/4 peste 7/8. Liniile ei de măsură sunt desenate în verde-albastru (timpii ei mai deschiși), numărate de la începutul piesei sau al schimbării de tempo, așa că cele două metrice se îndepărtează și se întâlnesc din nou. Este o setare a proiectului, salvată cu sesiunea, și funcționează și pe cronologie. Cât timp este pornită, notele și clipurile se aliniază la cea mai apropiată linie din oricare grilă, iar **Quantize** la fel.
@@ -352,7 +353,11 @@ O pistă MIDI conține clipuri MIDI și un plugin instrument. Armați-o și înr
 - Când instrumentul își numește notele (Drums o face), claviatura arată numele: toba mare, toba mică și așa mai departe.
 - <kbd>Shift</kbd> + rotița (sau o rotiță laterală) și bara de jos derulează în timp, rotița derulează în sus și în jos, <kbd>Ctrl</kbd> + rotița face zoom.
 
+![Aceleași note ca partitură.](img/piano-roll-score.png)
+
 **Export to a .mid file** este în meniul clic dreapta al unui clip MIDI. Mai multe clipuri se scriu câte o pistă fiecare, plasate ca în proiect, cu harta de tempo.
+
+**Export the MIDI clips as a score (MusicXML)**, **Save the score as a PDF** și **Print the score** sunt în același meniu. MusicXML se deschide în MuseScore, Sibelius, Finale, Dorico și altele: o partidă pentru fiecare clip, cu portative, armură, legături, triolete și tempo ca în vederea de partitură. PDF-ul are pagini A4 cu note negre pe alb (primul clip ales); **Print the score** trimite aceleași pagini la imprimanta implicită (e nevoie de comanda `lp` din CUPS). Ca să aduceți o partitură, trageți un fișier **.musicxml**, **.xml** sau **.mxl** pe timeline sau folosiți **Import**: fiecare partidă devine o pistă MIDI, pusă pe măsurile proiectului din locul ales (tempoul fișierului nu se preia; dacă diferă, se anunță).
 
 # Acorduri
 

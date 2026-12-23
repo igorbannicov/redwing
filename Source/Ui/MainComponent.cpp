@@ -139,6 +139,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
         return on && api == nullptr ? TRANS ("Could not start the remote control") : juce::String();
     };
     app.remoteControlPort = [this] { return api != nullptr ? api->serverPort() : 0; };
+    app.showScore = [this] (bool on) { roll.setScoreShown (on); };
     app.openPianoRoll = [this] (const juce::Uuid& id)
     {
         roll.setClip (id);
@@ -969,13 +970,19 @@ void MainComponent::toggleRecord()
 void MainComponent::importFiles()
 {
     chooser = std::make_shared<juce::FileChooser> (TRANS ("Import audio or MIDI"), juce::File::getSpecialLocation (juce::File::userMusicDirectory),
-                                                   "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.mid;*.midi");
+                                                   "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.mid;*.midi;*.musicxml;*.xml;*.mxl");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectMultipleItems | juce::FileBrowserComponent::canSelectFiles,
                           [this] (const juce::FileChooser& c)
     {
         const double at = app.engine->getPositionSeconds();
         for (auto& f : c.getResults())
         {
+            if (f.hasFileExtension ("musicxml;xml;mxl"))
+            {
+                if (auto error = app.importMusicXml (f, at); error.isNotEmpty() && app.notify)
+                    app.notify (error);
+                continue;
+            }
             if (f.hasFileExtension ("mid;midi"))
             {
                 app.importMidiFile (f, at);

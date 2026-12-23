@@ -1,5 +1,6 @@
 #include "Api.h"
 
+#include "Ui/ScorePrint.h"
 namespace daw
 {
 using apijson::Obj;
@@ -684,6 +685,41 @@ void registerEditMethods (Api& api)
         if (t == nullptr)
             throw ApiError ("Cannot read " + f.getFileName() + " (no notes?)");
         return oneTrack (*self, *t);
+    });
+
+    api.add ("clip.importMusicXml", "A MusicXML file (.musicxml, .xml, .mxl) as a MIDI track for each part. params: file, at (seconds, default 0). Returns the tracks", [self] (const juce::var& p)
+    {
+        const auto f = self->file (p);
+        if (! f.existsAsFile())
+            throw ApiError ("No such file: " + f.getFullPathName());
+        std::vector<Track*> tracks;
+        if (auto error = self->app.importMusicXml (f, Api::num (p, "at", 0.0), &tracks); error.isNotEmpty())
+            throw ApiError (error);
+        juce::Array<juce::var> list;
+        for (auto* t : tracks)
+            list.add (oneTrack (*self, *t));
+        return juce::var (list);
+    });
+
+    api.add ("clip.exportMusicXml", "Writes MIDI clips as the score of a MusicXML file. params: file, clips (ids; default the selected ones)", [self] (const juce::var& p)
+    {
+        std::vector<juce::Uuid> ids;
+        if (auto* a = p.getProperty ("clips", {}).getArray())
+            for (auto& v : *a)
+                ids.push_back (juce::Uuid (v.toString()));
+        else
+            ids = self->app.selectedClips;
+        if (auto error = self->app.exportMusicXml (self->file (p), ids); error.isNotEmpty())
+            throw ApiError (error);
+        return Api::ok();
+    });
+
+    api.add ("clip.scorePdf", "Writes the score of a MIDI clip as PDF pages for printing. params: clip, file", [self] (const juce::var& p)
+    {
+        auto& c = self->clip (p);
+        if (auto error = writeScorePdf (self->app, c.id, self->file (p)); error.isNotEmpty())
+            throw ApiError (error);
+        return Api::ok();
     });
 
     api.add ("midi.addClip", "A new MIDI clip with notes. params: track, start (seconds), length (default: as long as the notes need, at least a bar), name, notes: [{start, length, note, velocity}] (start and length in seconds from the clip's start; note is 0..127 or a name like C4). Returns the clip",

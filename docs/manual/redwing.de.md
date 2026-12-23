@@ -342,6 +342,7 @@ In der Piano Roll:
 - Die **Velocity-Spur** bearbeitet, wie hart jede Note gespielt wird.
 - **Controller- und Pitch-Bend-Spuren** zeichnen und löschen Control Changes.
 - **Quantize** bewegt die Noten zum Raster und öffnet ein kleines Fenster: **Strength** (100 % rastet exakt ein, weniger bewegt die Noten nur ein Stück, das Spiel bleibt lebendig) und **Swing** (50 % ist gerade; 67 % verschiebt die zweite Note jedes Rasterschritt-Paares auf ein Triolengefühl, bis 75 %). **Apply** wirkt auf die gewählten Noten oder auf alle. Bei eingeschalteter zweiter Taktart wird der Swing nicht verwendet.
+- **Score** (Knopf rechts in der Werkzeugleiste) zeigt dieselben Noten als Partitur: Violin- und Bassschlüssel, Takte in der Taktart des Projekts (auch 5/4, 7/8 und ähnliche, in Gruppen gezählt, und ein Wechsel von Taktart oder Tempo im Clip), die Tonart aus den Noten, Notenwerte und Pausen werden für Sie berechnet (Punktierungen, Haltebögen über Taktstriche, Triolen, gebalkte Achtel und Sechzehntel, Vorzeichen einmal pro Takt). Nur zum Ansehen; ein Klick bewegt den Abspielkopf, beim Spielen folgt er den Noten. **Score** noch einmal drücken führt zur Pianorolle zurück. Der Rhythmus wird auf Sechzehntel, Zweiunddreißigstel und Achteltriolen gerundet (jeder Schlag für sich), ein sehr freies Spiel sollte daher zuerst durch Quantize.
 - Die Liste **grid** über den Noten hat auch Triolen (**1/4T**, **1/8T**, **1/16T**, **1/32T** und **1/2T**): Noten werden danach gezeichnet, eingerastet und quantisiert.
 - Drei Schaltflächen für die **Form** (Rechteck, Dreieck, Raute) ändern, wie die gewählten Noten gezeichnet werden oder wie die nächsten neuen Noten gezeichnet werden: Auf einer Drum-Spur unterscheiden sie zum Beispiel eine offene von einer geschlossenen Hi-Hat. Das ist nur eine Darstellung (mit der Session gespeichert), der Klang ändert sich nicht. Die **Velocity-Spur** ist nach Velocity eingefärbt, von Blau (leise) über Grün und Bernstein bis Rot (hart).
 - **2nd time signature** (neben **grid** und auch in der Transportleiste) legt eine zweite Taktart über die erste, im selben Tempo: zum Beispiel 4/4 über 7/8. Ihre Taktstriche werden in Türkis gezeichnet (ihre Zählzeiten heller), gezählt vom Anfang des Stücks oder der Tempoänderung, sodass die beiden Metren auseinanderdriften und sich wieder treffen. Es ist eine Projekteinstellung, mit der Session gespeichert, und funktioniert auch auf der Zeitleiste. Solange sie an ist, rasten Noten und Clips an der nächsten Linie eines der beiden Raster ein, und **Quantize** tut das auch.
@@ -352,7 +353,11 @@ In der Piano Roll:
 - Wenn das Instrument seine Noten benennt (Drums tut das), zeigt das Keyboard die Namen: Kick, Snare und so weiter.
 - <kbd>Shift</kbd> + Rad (oder ein seitliches Rad) und die Leiste unten scrollen in der Zeit, das Rad scrollt nach oben und unten, <kbd>Ctrl</kbd> + Rad zoomt.
 
+![Dieselben Noten als Partitur.](img/piano-roll-score.png)
+
 **Export to a .mid file** steht im Rechtsklick-Menü eines MIDI-Clips. Mehrere Clips werden als je eine Spur geschrieben, platziert wie im Projekt, mit der Tempo-Map.
+
+**Export the MIDI clips as a score (MusicXML)**, **Save the score as a PDF** und **Print the score** stehen im selben Menü. MusicXML öffnet sich in MuseScore, Sibelius, Finale, Dorico und ähnlichen: ein Part je Clip, mit Systemen, Tonart, Haltebögen, Triolen und Tempo wie in der Notenansicht. Das PDF hat A4-Seiten mit schwarzen Noten auf Weiß (der erste gewählte Clip); **Print the score** schickt dieselben Seiten an den Standarddrucker (dazu braucht es den Befehl `lp` von CUPS). Zum Einlesen eine Datei **.musicxml**, **.xml** oder **.mxl** auf die Timeline ziehen oder **Import** benutzen: jeder Part wird eine MIDI-Spur, auf die Takte des Projekts gelegt, ab der gewählten Stelle (das Tempo der Datei wird nicht übernommen; weicht es ab, wird das gemeldet).
 
 # Akkorde
 
