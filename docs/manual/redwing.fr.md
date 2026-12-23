@@ -1,7 +1,7 @@
 ---
 title: Redwing
 subtitle: Un studio d'enregistrement multipiste avec ses propres effets et instruments : audio, MIDI et plugins VST3 dans une seule fenêtre douce et sobre.
-version: 0.12.0-beta
+version: 0.14.0-beta
 accent: #9a1713
 cover: img/main.png
 kind: Manuel de l'utilisateur
