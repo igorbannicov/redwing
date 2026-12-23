@@ -706,6 +706,14 @@ Vier Bänder: ein Low Shelf, zwei Glockenbänder und ein High Shelf, mit Frequen
 
 Jedes Band hat **Gain** (−15 bis +15 dB), **Freq** und **Q** (0,2 bis 8). **Level** (−12 bis +12 dB) stellt den Ausgang ein.
 
+## Mid-Side EQ
+
+Teilt einen Stereoklang in **Mid** (was beide Kanäle gemeinsam haben: Gesang, Bassdrum, Bass) und **Side** (was sie unterscheidet: Breite von Gitarren, Hall, Becken), entzerrt jeden Teil für sich und setzt sie wieder zusammen. Die Tiefen der Side absenken hält den Bass in der Mitte, die Höhen der Side anheben öffnet eine Gitarrenwand, die Mid dort absenken schafft dem Gesang Platz. Ein Mono-Eingang hat keine Side und kommt als Mid heraus.
+
+![Mid-Side EQ.](img/fx-midsideeq.png)
+
+Jeder der beiden Pfade, **Mid** und **Side**, hat ein Low-Shelf, ein Peak und ein High-Shelf, jeweils mit **Gain** (−15 bis +15 dB) und **Freq**, der Peak zusätzlich mit **Q** (0,2 bis 8), und einen **Level** (−12 bis +12 dB). **Side Level** nach unten macht den Klang schmaler, nach oben breiter. **Mono Below** (20 bis 400 Hz, bei 20 aus) nimmt alles unterhalb dieser Frequenz aus der Side, sodass der Bass in der Mitte bleibt; das Low-Shelf der Side wirkt darüber.
+
 ## Spectra EQ
 
 Ein dynamischer 24-Band-EQ auf einer interaktiven Kurve, mit einem Spektrum dahinter. Fügen Sie Bänder auf der Kurve hinzu, ziehen Sie sie und wählen Sie ihren Typ.

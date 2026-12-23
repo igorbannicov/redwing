@@ -701,6 +701,14 @@ Four bands: a low shelf, two peaking bands and a high shelf, with a response cur
 
 Each band has **Gain** (−15 to +15 dB), **Freq** and **Q** (0.2 to 8). **Level** (−12 to +12 dB) sets the output.
 
+## Mid-Side EQ
+
+Splits a stereo sound into the **mid** (what both channels share: vocals, kick, bass) and the **side** (what sets them apart: the width of guitars, reverb, cymbals), equalises each on its own and puts them back together. Cut the lows of the side to keep the bass in the middle, lift the highs of the side to open a guitar wall, or dip the mid where the vocal needs room. A mono input has no side and comes out as the mid.
+
+![Mid-Side EQ.](img/fx-midsideeq.png)
+
+Each of the two paths, **Mid** and **Side**, has a low shelf, a peak and a high shelf, each with **Gain** (−15 to +15 dB) and **Freq**, the peak with **Q** (0.2 to 8) too, and a **Level** (−12 to +12 dB). **Side Level** at the bottom narrows the sound, at the top widens it. **Mono Below** (20 to 400 Hz, off at 20) takes everything under that frequency out of the side, so the bass stays in the middle; the side's own low shelf then works above it.
+
 ## Spectra EQ
 
 A 24-band dynamic EQ on an interactive curve, with a spectrum behind it. Add bands on the curve, drag them, and choose their type.
