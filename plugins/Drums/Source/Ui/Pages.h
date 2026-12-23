@@ -613,7 +613,7 @@ public:
 
         caption (rowY (0), tr ("LANGUAGE"));
         const auto language = Lang::code();
-        static const char* names[] = { "English", u8"\u0420\u0443\u0441\u0441\u043a\u0438\u0439", u8"Rom\u00e2n\u0103", "Deutsch", u8"Espa\u00f1ol", u8"Fran\u00e7ais" };
+        static const char* names[] = { "English", (const char*) u8"\u0420\u0443\u0441\u0441\u043a\u0438\u0439", (const char*) u8"Rom\u00e2n\u0103", "Deutsch", (const char*) u8"Espa\u00f1ol", (const char*) u8"Fran\u00e7ais" };
         static const char* languages[] = { "en", "ru", "ro", "de", "es", "fr" };
         for (int i = 0; i < 6; ++i)
             button (languageRect (i), names[i], language == languages[i]);

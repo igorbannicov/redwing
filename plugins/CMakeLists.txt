@@ -32,7 +32,8 @@ set(DAW_FX_JUCE_DEFINITIONS
     JUCE_MODAL_LOOPS_PERMITTED=1
     JUCE_STRICT_REFCOUNTEDPOINTER=1
     JUCE_DISPLAY_SPLASH_SCREEN=0
-    JUCE_REPORT_APP_USAGE=0)
+    JUCE_REPORT_APP_USAGE=0
+    JUCE_USE_MP3AUDIOFORMAT=1)   # Mastering reads mp3 references
 # JUCE's modules compiled once, for every effect and small plugin (each target used to compile its own copy, some 180 times):
 # FxJuce, a static library in a folder of its own, is the one place that does. The other targets link it, and their copies of
 # the modules' sources (JUCE adds them to every target that links a module) are marked as not to be compiled, per folder:
