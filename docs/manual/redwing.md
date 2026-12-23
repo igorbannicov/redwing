@@ -703,6 +703,22 @@ A swaying delay line with a stereo wet signal. The Flanger has a short delay and
 | **Feedback** | −90 to +90 % (0 %) | −90 to +90 % (50 %) |
 | **Mix** | 0 to 100 % (50 %) | 0 to 100 % (50 %) |
 
+## Doubler
+
+A double of the take for vocals and guitars: two copies of the sound, one to each side, each a little late and with its timing wandering the way a second performance would. They sit under the original, which stays in the middle. Both copies are always late, so there is no latency.
+
+![Doubler.](img/fx-doubler.png)
+
+| Control | Range | Default |
+|---|---|---|
+| **Delay** | 10 to 60 ms | 25 ms |
+| **Variation** | 0 to 100 % | 50 % |
+| **Speed** | 0.1 to 3 Hz | 0.6 Hz |
+| **Width** | 0 to 100 % | 100 % |
+| **Mix** | 0 to 100 % | 50 % |
+
+**Variation** is how far each copy's timing wanders, **Speed** how fast; at 0 the copies are plain echoes. **Width** 0 puts both copies in the middle.
+
 ## Phaser
 
 Four to twelve all-pass stages.

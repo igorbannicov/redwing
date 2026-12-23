@@ -708,6 +708,22 @@ O linie de întârziere oscilantă cu semnal procesat stereo. Flanger are o înt
 | **Feedback** | −90 la +90 % (0 %) | −90 la +90 % (50 %) |
 | **Mix** | 0 la 100 % (50 %) | 0 la 100 % (50 %) |
 
+## Doubler
+
+Un dublaj al înregistrării pentru voce și chitare: două copii ale sunetului, câte una în fiecare parte, fiecare puțin întârziată și cu timpul oscilant, ca la a doua interpretare. Ele stau sub original, care rămâne în centru. Ambele copii sunt mereu întârziate, deci nu există latență.
+
+![Doubler.](img/fx-doubler.png)
+
+| Comandă | Interval | Implicit |
+|---|---|---|
+| **Delay** | 10 la 60 ms | 25 ms |
+| **Variation** | 0 la 100 % | 50 % |
+| **Speed** | 0.1 la 3 Hz | 0.6 Hz |
+| **Width** | 0 la 100 % | 100 % |
+| **Mix** | 0 la 100 % | 50 % |
+
+**Variation** este cât de mult oscilează timpul fiecărei copii, **Speed** cât de repede; la 0 copiile sunt simple ecouri. **Width** 0 pune ambele copii în centru.
+
 ## Phaser
 
 De la patru la douăsprezece trepte all-pass.

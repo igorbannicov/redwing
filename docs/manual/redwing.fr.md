@@ -708,6 +708,22 @@ Une ligne à retard oscillante avec un signal traité stéréo. Le Flanger a un 
 | **Feedback** | −90 à +90 % (0 %) | −90 à +90 % (50 %) |
 | **Mix** | 0 à 100 % (50 %) | 0 à 100 % (50 %) |
 
+## Doubler
+
+Un doublage de la prise pour les voix et les guitares : deux copies du son, une de chaque côté, chacune un peu en retard et dont le timing fluctue comme dans une seconde interprétation. Elles se placent sous l’original, qui reste au centre. Les deux copies sont toujours en retard, il n’y a donc pas de latence.
+
+![Doubler.](img/fx-doubler.png)
+
+| Commande | Plage | Par défaut |
+|---|---|---|
+| **Delay** | 10 à 60 ms | 25 ms |
+| **Variation** | 0 à 100 % | 50 % |
+| **Speed** | 0.1 à 3 Hz | 0.6 Hz |
+| **Width** | 0 à 100 % | 100 % |
+| **Mix** | 0 à 100 % | 50 % |
+
+**Variation** règle l’ampleur des fluctuations du timing de chaque copie, **Speed** leur rapidité ; à 0, les copies sont de simples échos. **Width** à 0 place les deux copies au centre.
+
 ## Phaser
 
 De quatre à douze étages passe-tout.

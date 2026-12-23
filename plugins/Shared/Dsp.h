@@ -93,6 +93,17 @@ namespace dsp
         Smoothed gain;
     };
 
+    // The ring `line`, whose next write is at `writePos`, `delaySamples` back, between two samples
+    inline float tapBetween (const std::vector<float>& line, int writePos, float delaySamples)
+    {
+        const auto size = (int) line.size();
+        const auto d = cx::clamp (1.0f, (float) size - 3.0f, delaySamples);
+        const auto whole = (int) d;
+        const auto frac = d - (float) whole;
+        auto read = [&] (int back) { return line[(size_t) ((writePos - back + 2 * size) % size)]; };
+        return read (whole) * (1.0f - frac) + read (whole + 1) * frac;
+    }
+
     // Biquad in transposed direct form II with the JUCE (RBJ cookbook) coefficient recipes
     struct Biquad
     {

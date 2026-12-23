@@ -22,6 +22,7 @@
 #include "../ParametricEQ/ParametricEQ.h"
 #include "../Modulation/ModDelay.h"
 #include "../Phaser/Phaser.h"
+#include "../Doubler/Doubler.h"
 #include "../AutoWah/AutoWah.h"
 #include "../Tremolo/Tremolo.h"
 #include "../RingMod/RingMod.h"
@@ -210,6 +211,28 @@ namespace
                       << " dB, other channel " << (dark == 0.0 ? "silent" : "NOT silent") << "\n";
         }
         return failures;
+    }
+
+    // Doubler: with no variation an impulse comes back at 0.8 and 1.2 times the delay, the first only on the left and the second only on the right
+    int checkDoubler()
+    {
+        DoublerFx fx;
+        std::vector<float> v;
+        for (auto& p : fx.params)
+            v.push_back (p.def);
+        v[(size_t) DoublerFx::variation] = 0.0f;
+        v[(size_t) DoublerFx::mix] = 100.0f;
+        fx.prepare (rate, block);
+        const int length = (int) (0.1 * rate);
+        std::vector<float> left ((size_t) length, 0.0f), right ((size_t) length, 0.0f);
+        left[0] = 1.0f;
+        for (int pos = 0; pos < length; pos += block)
+            fx.process (left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+        const auto at = [&] (const std::vector<float>& s, double ms) { return std::abs (s[(size_t) std::lround (ms * rate / 1000.0)]); };
+        const auto ok = at (left, 20.0) > 0.4 && at (right, 30.0) > 0.4 && at (left, 30.0) < 0.01 && at (right, 20.0) < 0.01;
+        std::cout << (ok ? "ok    " : "FAIL  ") << "Doubler impulse: left at 20 ms " << cx::fixed (at (left, 20.0), 2) << ", right at 30 ms "
+                  << cx::fixed (at (right, 30.0), 2) << ", left at 30 ms " << cx::fixed (at (left, 30.0), 2) << "\n";
+        return ok ? 0 : 1;
     }
 
     // Auto-Wah: a 2 kHz sine comes through far stronger played loud (the filter opens up to it) than played soft
@@ -561,6 +584,7 @@ int main (int argc, char* argv[])
     effects.emplace_back ("Chorus", std::make_unique<ModDelayFx> (0));
     effects.emplace_back ("Flanger", std::make_unique<ModDelayFx> (1));
     effects.emplace_back ("Phaser", std::make_unique<PhaserFx>());
+    effects.emplace_back ("Doubler", std::make_unique<DoublerFx>());
     effects.emplace_back ("Auto-Wah", std::make_unique<AutoWahFx>());
     effects.emplace_back ("Tremolo", std::make_unique<TremoloFx>());
     effects.emplace_back ("Ring Mod", std::make_unique<RingModFx>());
@@ -598,6 +622,7 @@ int main (int argc, char* argv[])
     }
     failures += checkSpectra();
     failures += checkDuck();
+    failures += checkDoubler();
     failures += checkAutoWah();
     failures += checkStereoEffects();
     failures += checkDualEffects();
