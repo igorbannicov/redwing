@@ -57,7 +57,8 @@ juce::var notesJson (const std::vector<Note>& notes)
     juce::Array<juce::var> list;
     for (size_t i = 0; i < notes.size(); ++i)
         list.add (juce::var (Obj().set ("index", (int) i).set ("start", notes[i].start).set ("length", notes[i].length)
-                                 .set ("note", notes[i].note).set ("velocity", notes[i].velocity).set ("shape", notes[i].shape)));
+                                 .set ("note", notes[i].note).set ("velocity", notes[i].velocity).set ("shape", notes[i].shape)
+                                 .set ("string", notes[i].string).set ("fret", notes[i].fret).set ("fx", (int) notes[i].fx.flags)));
     return juce::var (list);
 }
 
@@ -1195,7 +1196,7 @@ void registerEditMethods (Api& api)
 
     // ---------------------------------------------------------------- MIDI
 
-    api.add ("midi.notes.get", "The notes of a MIDI clip. params: clip", [self] (const juce::var& p)
+    api.add ("midi.notes.get", "The notes of a MIDI clip (from a tab file also string, fret and fx: the effect flags, see NoteFx in Core/Model.h). params: clip", [self] (const juce::var& p)
     {
         return notesJson (midiClip (*self, p).notes);
     });

@@ -75,6 +75,7 @@ private:
     float tabBottom() const { return tabLineY (0); }
     void drawTabHeader (juce::Graphics&) const;
     void drawTabBar (juce::Graphics&, size_t) const;
+    void drawTabEffects (juce::Graphics&, size_t barIndex, size_t k, const notation::Head&, float cx, float y, float w, float topY, float bottomY, const notation::Event* before) const;
     void drawTabTies (juce::Graphics&) const;
 
     AppState& app;

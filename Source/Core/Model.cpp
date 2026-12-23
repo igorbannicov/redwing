@@ -46,12 +46,20 @@ juce::var noteToVar (const Note& n)
     a.add (n.length);
     a.add (n.note);
     a.add (n.velocity);
-    if (n.shape != 0 || n.string != 0)
+    if (n.shape != 0 || n.string != 0 || n.fx.any())
         a.add (n.shape);
-    if (n.string != 0)
+    if (n.string != 0 || n.fx.any())
     {
         a.add (n.string);
         a.add (n.fret);
+    }
+    if (n.fx.any())   // flags, harmonic kind, speed, stroke speed, trill fret, then the bend as position and value pairs
+    {
+        juce::String s;
+        s << (int) n.fx.flags << ' ' << (int) n.fx.harmonicKind << ' ' << (int) n.fx.speed << ' ' << (int) n.fx.strokeSpeed << ' ' << (int) n.fx.trillFret;
+        for (int i = 0; i < n.fx.bendCount; ++i)
+            s << ' ' << (int) n.fx.bendPos[i] << ' ' << (int) n.fx.bendVal[i];
+        a.add (s);
     }
     return a;
 }
@@ -60,14 +68,32 @@ juce::var noteToVar (const Note& n)
 bool noteFromVar (const juce::var& v, Note& note)
 {
     auto* a = v.getArray();
-    if (a == nullptr || (a->size() != 4 && a->size() != 5 && a->size() != 7))
+    if (a == nullptr || (a->size() != 4 && a->size() != 5 && a->size() != 7 && a->size() != 8))
         return false;
     note = { juce::jmax (0.0, (double) (*a)[0]), juce::jmax (0.001, (double) (*a)[1]), juce::jlimit (0, 127, (int) (*a)[2]),
              juce::jlimit (1, 127, (int) (*a)[3]), a->size() >= 5 ? juce::jlimit (0, 2, (int) (*a)[4]) : 0 };
-    if (a->size() == 7)
+    if (a->size() >= 7)
     {
         note.string = juce::jlimit (0, 12, (int) (*a)[5]);
         note.fret = juce::jlimit (0, 36, (int) (*a)[6]);
+    }
+    if (a->size() == 8)
+    {
+        const auto t = juce::StringArray::fromTokens ((*a)[7].toString(), " ", "");
+        if (t.size() >= 5)
+        {
+            note.fx.flags = (uint32_t) t[0].getLargeIntValue() & 0x3FFFFFFu;
+            note.fx.harmonicKind = (uint8_t) juce::jlimit (0, 5, t[1].getIntValue());
+            note.fx.speed = (uint8_t) juce::jlimit (0, 128, t[2].getIntValue());
+            note.fx.strokeSpeed = (uint8_t) juce::jlimit (0, 128, t[3].getIntValue());
+            note.fx.trillFret = (int8_t) juce::jlimit (-36, 36, t[4].getIntValue());
+            for (int i = 5; i + 1 < t.size() && note.fx.bendCount < 6; i += 2)
+            {
+                note.fx.bendPos[note.fx.bendCount] = (int8_t) juce::jlimit (0, 12, t[i].getIntValue());
+                note.fx.bendVal[note.fx.bendCount] = (int8_t) juce::jlimit (-48, 48, t[i + 1].getIntValue());
+                ++note.fx.bendCount;
+            }
+        }
     }
     return true;
 }

@@ -970,7 +970,7 @@ void MainComponent::toggleRecord()
 void MainComponent::importFiles()
 {
     chooser = std::make_shared<juce::FileChooser> (TRANS ("Import audio or MIDI"), juce::File::getSpecialLocation (juce::File::userMusicDirectory),
-                                                   "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.mid;*.midi;*.musicxml;*.xml;*.mxl;*.gp;*.gp3;*.gp4;*.gp5;*.gtp");
+                                                   "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.mid;*.midi;*.musicxml;*.xml;*.mxl;*.gp;*.gp3;*.gp4;*.gp5;*.gtp;*.gpx");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectMultipleItems | juce::FileBrowserComponent::canSelectFiles,
                           [this] (const juce::FileChooser& c)
     {
@@ -983,7 +983,7 @@ void MainComponent::importFiles()
                     app.notify (error);
                 continue;
             }
-            if (f.hasFileExtension ("gp;gp3;gp4;gp5;gtp"))
+            if (f.hasFileExtension ("gp;gp3;gp4;gp5;gtp;gpx"))
             {
                 if (auto error = app.importGuitarPro (f, at); error.isNotEmpty() && app.notify)
                     app.notify (error);

@@ -1047,3 +1047,7 @@ countries: ru md
 "Bass, 5 strings (B E A D G)" = "Бас, 5 струн (B E A D G)"
 "Ukulele (G C E A)" = "Укулеле (G C E A)"
 "The Drums plugin was not found: the drum tracks have no instrument" = "Не найден плагин Drums: у ударных дорожек нет инструмента"
+"Not a Guitar Pro file: " = "Это не файл Guitar Pro: "
+"The file is too big: " = "Файл слишком большой: "
+"This Guitar Pro version is not supported (3, 4, 5 and 7/8 are): " = "Эта версия Guitar Pro не поддерживается (поддерживаются 3, 4, 5 и 7/8): "
+"The file is damaged: " = "Файл повреждён: "

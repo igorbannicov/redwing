@@ -1029,3 +1029,7 @@ countries: ro md
 "Bass, 5 strings (B E A D G)" = "Bas, 5 corzi (B E A D G)"
 "Ukulele (G C E A)" = "Ukulele (G C E A)"
 "The Drums plugin was not found: the drum tracks have no instrument" = "Pluginul Drums nu a fost găsit: pistele de baterie nu au instrument"
+"Not a Guitar Pro file: " = "Nu este un fișier Guitar Pro: "
+"The file is too big: " = "Fișierul este prea mare: "
+"This Guitar Pro version is not supported (3, 4, 5 and 7/8 are): " = "Această versiune Guitar Pro nu este acceptată (3, 4, 5 și 7/8 sunt): "
+"The file is damaged: " = "Fișierul este deteriorat: "

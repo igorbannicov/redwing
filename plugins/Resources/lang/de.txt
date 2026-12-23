@@ -978,3 +978,7 @@ countries: de at ch
 "Bass, 5 strings (B E A D G)" = "Bass, 5 Saiten (B E A D G)"
 "Ukulele (G C E A)" = "Ukulele (G C E A)"
 "The Drums plugin was not found: the drum tracks have no instrument" = "Das Plugin Drums wurde nicht gefunden: die Schlagzeugspuren haben kein Instrument"
+"Not a Guitar Pro file: " = "Keine Guitar-Pro-Datei: "
+"The file is too big: " = "Die Datei ist zu groß: "
+"This Guitar Pro version is not supported (3, 4, 5 and 7/8 are): " = "Diese Guitar-Pro-Version wird nicht unterstützt (3, 4, 5 und 7/8 schon): "
+"The file is damaged: " = "Die Datei ist beschädigt: "

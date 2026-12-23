@@ -1,5 +1,7 @@
 #include "Engine.h"
 
+#include "Effects.h"
+
 namespace daw
 {
 namespace
@@ -850,6 +852,7 @@ std::shared_ptr<TrackRT> Engine::buildTrackRT (const std::vector<Clip>& clips)
         const auto half = (r.end - r.start) / 2;
         r.fadeIn = juce::jmin (half, (juce::int64) std::llround (c.fadeIn * sr));
         r.fadeOut = juce::jmin (half, (juce::int64) std::llround (c.fadeOut * sr));
+        std::vector<CcEvent> effectsCc;   // the pitch bend that a tab's effects make
         if (c.type == Clip::Type::audio)
         {
             const auto stretched = ! c.processed() ? juce::File() : project.stretchFile (c);   // made in the background after an edit
@@ -868,9 +871,26 @@ std::shared_ptr<TrackRT> Engine::buildTrackRT (const std::vector<Clip>& clips)
                 const auto off = juce::jmin (r.end, on + juce::jmax<juce::int64> (1, (juce::int64) std::llround (n.length * sr)));
                 r.notes.push_back ({ on, off, n.note, n.velocity });
             };
-            for (auto& n : c.notes)
-                addNote (n);
+            auto played = c.notes;
             for (auto& n : c.repeatedNotes())   // a clip pulled out past its pattern repeats it
+                played.push_back (n);
+            if (effects::anyEffects (played))   // a tab: bends, slides, hammer-ons ... become what MIDI can say
+            {
+                const auto segs = project.tempoSegments();
+                const double clipStart = c.start;
+                auto spq = [&segs, clipStart] (double t)
+                {
+                    const double at = clipStart + t;
+                    for (auto& s : segs)
+                        if (at < s.end)
+                            return 60.0 / s.bpm;
+                    return segs.empty() ? 0.5 : 60.0 / segs.back().bpm;
+                };
+                std::vector<Note> realized;
+                effects::realize (played, spq, realized, effectsCc);
+                played = std::move (realized);
+            }
+            for (auto& n : played)
                 addNote (n);
         }
         if (c.type == Clip::Type::midi)
@@ -884,6 +904,8 @@ std::shared_ptr<TrackRT> Engine::buildTrackRT (const std::vector<Clip>& clips)
             for (auto& e : c.cc)
                 addCc (e);
             for (auto& e : c.repeatedCc())
+                addCc (e);
+            for (auto& e : effectsCc)
                 addCc (e);
         }
         rtTrack->clips.push_back (std::move (r));

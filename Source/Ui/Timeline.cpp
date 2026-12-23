@@ -2751,7 +2751,7 @@ void TimelineView::filesDropped (const juce::StringArray& files, int x, int y)
                 app.notify (error);
             continue;
         }
-        if (f.hasFileExtension ("gp;gp3;gp4;gp5;gtp"))
+        if (f.hasFileExtension ("gp;gp3;gp4;gp5;gtp;gpx"))
         {
             if (auto error = app.importGuitarPro (f, at); error.isNotEmpty() && app.notify)
                 app.notify (error);

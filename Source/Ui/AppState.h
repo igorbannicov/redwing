@@ -8,6 +8,7 @@
 #include "Core/MixAnalysis.h"
 #include "Core/StemSeparation.h"
 #include "Core/Model.h"
+#include "Core/Effects.h"
 #include "Core/MusicXml.h"
 #include "Core/Mp3.h"
 #include "Core/Stretch.h"

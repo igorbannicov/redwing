@@ -794,6 +794,155 @@ void ScoreView::drawTabHeader (juce::Graphics& g) const
     }
 }
 
+// The signs of how a note is played: a bend's arrow, a slide's slash, a slur for a hammer-on and a pull-off, the words above the staff
+void ScoreView::drawTabEffects (juce::Graphics& g, size_t barIndex, size_t k, const notation::Head& h, float cx, float y, float w, float topY, float bottomY, const notation::Event* before) const
+{
+    const float s = staffSpace();
+    const auto& events = notes.bars[barIndex].staff[0];
+    const auto& fx = h.fx;
+    juce::Font small { juce::FontOptions (font (1.0f, true).getTypefacePtr()) };
+    small.setHeight (1.3f * s);
+    g.setFont (small);
+    g.setColour (ink);
+    auto word = [&] (const juce::String& t, float x, float width)
+    {
+        g.drawText (t, juce::Rectangle<float> (x, topY - 2.9f * s, width, 1.4f * s), juce::Justification::centredLeft, false);
+    };
+    auto runStarts = [&] (uint32_t flag)   // the word is written where a run of notes with the sign begins
+    {
+        if (before == nullptr || before->rest)
+            return true;
+        for (auto& p : before->heads)
+            if (p.fx.has (flag))
+                return false;
+        return true;
+    };
+    // the next note on the same string, if it is in this bar
+    const notation::Head* next = nullptr;
+    float nextX = cx + 3.0f * s;
+    for (size_t j = k + 1; j < events.size() && next == nullptr; ++j)
+        if (! events[j].rest)
+            for (auto& p : events[j].heads)
+                if (p.string == h.string)
+                {
+                    next = &p;
+                    nextX = xOfEvent (barIndex, events[j].onset);
+                    break;
+                }
+    if (fx.has (NoteFx::palmMute) && runStarts (NoteFx::palmMute))
+        word ("P.M.", cx - 0.8f * s, 3.5f * s);
+    if (fx.has (NoteFx::letRing) && runStarts (NoteFx::letRing))
+        word ("let ring", cx - 0.8f * s, 5.0f * s);
+    if (fx.has (NoteFx::trill))
+        word ("tr", cx - 0.5f * s, 2.0f * s);
+    if (fx.has (NoteFx::tapped))
+        word ("T", cx - 0.5f * s, 1.5f * s);
+    if (fx.has (NoteFx::slap))
+        word ("S", cx - 0.5f * s, 1.5f * s);
+    if (fx.has (NoteFx::pop))
+        word ("P", cx - 0.5f * s, 1.5f * s);
+    if (fx.has (NoteFx::accent))
+        word (">", cx - 0.4f * s, 1.5f * s);
+    if (fx.has (NoteFx::heavyAccent))
+        word ("^", cx - 0.4f * s, 1.5f * s);
+    if (fx.has (NoteFx::staccato))
+        g.fillEllipse (cx - 0.25f * s, topY - 1.5f * s, 0.5f * s, 0.5f * s);
+    if (fx.has (NoteFx::vibrato | NoteFx::wideVibrato))
+    {
+        juce::Path wave;
+        const float amp = fx.has (NoteFx::wideVibrato) ? 0.55f * s : 0.35f * s, len = 3.2f * s;
+        wave.startNewSubPath (cx - 0.4f * s, y - 1.0f * s);
+        for (float x = 0.0f; x < len; x += 0.25f * s)
+            wave.lineTo (cx - 0.4f * s + x, y - 1.0f * s - amp * std::sin (x / s * 4.0f));
+        g.strokePath (wave, juce::PathStrokeType (1.0f));
+    }
+    if (fx.has (NoteFx::tremoloPicking))
+        for (int d = 0; d < (fx.speed >= 32 ? 3 : fx.speed >= 16 ? 2 : 1); ++d)
+        {
+            const float ty = bottomY + 1.2f * s + (float) d * 0.5f * s;
+            g.drawLine (cx - 0.7f * s, ty + 0.4f * s, cx + 0.7f * s, ty - 0.4f * s, 1.3f);
+        }
+    if (fx.has (NoteFx::hopo) && next != nullptr)   // a slur to the next note: H when it goes up, P when down
+    {
+        juce::Path arc;
+        const float x0 = cx + 0.2f * s, x1 = nextX - 0.2f * s, top = y - 1.3f * s;
+        arc.startNewSubPath (x0, y - 0.9f * s);
+        arc.quadraticTo ((x0 + x1) * 0.5f, top - 0.9f * s, x1, y - 0.9f * s);
+        g.strokePath (arc, juce::PathStrokeType (1.0f));
+        g.drawText (next->fret >= h.fret ? "H" : "P", juce::Rectangle<float> ((x0 + x1) * 0.5f - s, top - 2.0f * s, 2.0f * s, 1.3f * s), juce::Justification::centred, false);
+    }
+    // slides: a slash from this note towards the next (or just a short one)
+    auto slash = [&] (float x0, float y0, float x1, float y1) { g.drawLine (x0, y0, x1, y1, 1.2f); };
+    if (fx.has (NoteFx::slideShift | NoteFx::slideLegato))
+    {
+        const float rise = (next == nullptr || next->fret >= h.fret) ? 0.8f * s : -0.8f * s;   // up to a higher fret
+        slash (cx + w * 0.5f + 0.1f * s, y + rise, std::max (cx + w * 0.5f + 1.2f * s, nextX - w * 0.5f - 0.1f * s), y - rise);
+        if (fx.has (NoteFx::slideLegato) && next != nullptr)
+        {
+            juce::Path arc;
+            arc.startNewSubPath (cx + 0.2f * s, y + 1.0f * s);
+            arc.quadraticTo ((cx + nextX) * 0.5f, y + 2.2f * s, nextX - 0.2f * s, y + 1.0f * s);
+            g.strokePath (arc, juce::PathStrokeType (1.0f));
+        }
+    }
+    if (fx.has (NoteFx::slideOutDown))
+        slash (cx + w * 0.5f, y - 0.7f * s, cx + w * 0.5f + 1.6f * s, y + 0.7f * s);
+    if (fx.has (NoteFx::slideOutUp))
+        slash (cx + w * 0.5f, y + 0.7f * s, cx + w * 0.5f + 1.6f * s, y - 0.7f * s);
+    if (fx.has (NoteFx::slideInBelow))
+        slash (cx - w * 0.5f - 1.6f * s, y + 0.7f * s, cx - w * 0.5f, y - 0.7f * s);
+    if (fx.has (NoteFx::slideInAbove))
+        slash (cx - w * 0.5f - 1.6f * s, y - 0.7f * s, cx - w * 0.5f, y + 0.7f * s);
+    // a bend: an arrow that goes up to the highest point, with how far
+    if (fx.bendCount > 0)
+    {
+        int peak = 0, last = 0;
+        for (int p = 0; p < fx.bendCount; ++p)
+            peak = std::max (peak, (int) fx.bendVal[p]);
+        last = fx.bendVal[fx.bendCount - 1];
+        const float x0 = cx + w * 0.5f + 0.2f * s, x1 = x0 + 2.6f * s;
+        const float rise = std::min (4.0f, 1.0f + (float) peak * 0.6f) * 0.7f * s;
+        if (peak > 0)
+        {
+            juce::Path p;
+            p.startNewSubPath (x0, y);
+            p.quadraticTo (x1 - 0.8f * s, y, x1, y - rise);
+            g.strokePath (p, juce::PathStrokeType (1.1f));
+            juce::Path head;
+            head.addTriangle (x1, y - rise - 0.5f * s, x1 - 0.35f * s, y - rise + 0.3f * s, x1 + 0.35f * s, y - rise + 0.3f * s);
+            g.fillPath (head);
+            const juce::String label = peak == 4 ? "full" : peak == 2 ? "1/2" : peak == 1 ? "1/4" : peak == 3 ? "3/4" : peak == 6 ? "1 1/2" : peak == 8 ? "2" : juce::String (peak / 4.0f, 2);
+            g.drawText (label, juce::Rectangle<float> (x1 - 1.6f * s, y - rise - 2.0f * s, 3.2f * s, 1.4f * s), juce::Justification::centred, false);
+        }
+        else
+        {
+            g.drawText ("dive", juce::Rectangle<float> (x0, y - 2.0f * s, 3.0f * s, 1.4f * s), juce::Justification::centredLeft, false);
+        }
+        juce::ignoreUnused (last);
+    }
+    // a stroke: an arrow beside the chord
+    if (fx.has (NoteFx::strokeUp | NoteFx::strokeDown))
+    {
+        const auto& heads = events[k].heads;
+        if (heads.size() >= 2 && &h == &heads.front())
+        {
+            float lo = 1.0e9f, hi = -1.0e9f;
+            for (auto& p : heads)
+                if (p.string > 0)
+                {
+                    lo = std::min (lo, tabLineY (p.string - 1));
+                    hi = std::max (hi, tabLineY (p.string - 1));
+                }
+            const float x = cx - w * 0.5f - 0.9f * s;
+            g.drawLine (x, lo, x, hi, 1.0f);
+            const bool up = fx.has (NoteFx::strokeUp);
+            const float tipY = up ? lo : hi, dy = up ? 0.8f * s : -0.8f * s;
+            g.drawLine (x, tipY, x - 0.4f * s, tipY + dy, 1.0f);
+            g.drawLine (x, tipY, x + 0.4f * s, tipY + dy, 1.0f);
+        }
+    }
+}
+
 void ScoreView::drawTabBar (juce::Graphics& g, size_t i) const
 {
     const float s = staffSpace();
@@ -856,13 +1005,21 @@ void ScoreView::drawTabBar (juce::Graphics& g, size_t i) const
                     tiedIn = tiedIn || (p.tie && p.midi == h.midi);
             if (tiedIn)
                 continue;
-            const juce::String text = h.string > 0 ? juce::String (h.fret) : juce::String ("?");
+            juce::String text = h.string > 0 ? juce::String (h.fret) : juce::String ("?");
+            if (h.fx.has (NoteFx::dead))
+                text = "x";
+            if (h.fx.has (NoteFx::ghost))
+                text = "(" + text + ")";
+            if (h.fx.has (NoteFx::harmonic))
+                text = "<" + text + ">";
             const float y = h.string > 0 ? tabLineY (h.string - 1) : topY;
             const float w = 0.9f * s * (float) text.length() + 0.6f * s;
             g.setColour (printing ? juce::Colours::white : bodyTop);   // breaks the line behind the number
             g.fillRect (cx - w * 0.5f, y - 0.8f * s, w, 1.6f * s);
             g.setColour (h.string > 0 ? ink : inkDim);
             g.drawText (text, juce::Rectangle<float> (cx - w * 0.5f, y - 0.8f * s, w, 1.6f * s), juce::Justification::centred, false);
+            if (h.fx.any() || h.fx.has (NoteFx::grace))
+                drawTabEffects (g, i, k, h, cx, y, w, topY, bottomY, before);
         }
         g.setColour (ink);
         if (e.type >= 1)

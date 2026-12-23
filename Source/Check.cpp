@@ -2109,6 +2109,44 @@ int runChecks (const juce::File& logFile)
                     }
                 }
                 rep.check (gpSame, "guitar pro: the notes come back with the same pitch, start and length");
+                {
+                    // the effects out and in again
+                    auto* riffPtr = state.project.findClip (juce::Uuid (riffClip["id"].toString()));
+                    for (auto& n : riffPtr->notes)
+                    {
+                        if (n.note == 40)
+                        {
+                            n.fx.flags = NoteFx::vibrato;
+                            n.fx.bendCount = 3;
+                            n.fx.bendPos[1] = 6;
+                            n.fx.bendVal[1] = 4;
+                            n.fx.bendPos[2] = 12;
+                        }
+                        if (n.note == 64)
+                            n.fx.flags = NoteFx::slideShift | NoteFx::letRing;
+                        if (n.note == 59 && n.start < 3.0)
+                            n.fx.flags = NoteFx::palmMute | NoteFx::accent;
+                        if (n.note == 47)
+                            n.fx.flags = NoteFx::dead;
+                        if (n.note == 79)
+                            n.fx.flags = NoteFx::ghost | NoteFx::harmonic;
+                        if (n.note == 79)
+                            n.fx.harmonicKind = NoteFx::natural;
+                    }
+                    const auto fxFile = dir.getChildFile ("riff-fx.gp");
+                    call ("clip.exportGuitarPro", Obj().set ("file", fxFile.getFullPathName()).set ("clips", juce::Array<juce::var> { riffClip["id"] }));
+                    const auto fxBack = call ("clip.importGuitarPro", Obj().set ("file", fxFile.getFullPathName()).set ("at", 200.0));
+                    bool fxOk = fxBack.size() == 1;
+                    if (fxOk)
+                    {
+                        auto* c = state.project.findClip (juce::Uuid (fxBack[0]["clips"][0]["id"].toString()));
+                        auto of = [&] (int note) -> const NoteFx* { for (auto& n : c->notes) if (n.note == note) return &n.fx; return nullptr; };
+                        auto f40 = of (40), f64 = of (64), f47 = of (47), f79 = of (79);
+                        fxOk = f40 && f64 && f47 && f79 && f40->has (NoteFx::vibrato) && f40->bendCount == 3 && f40->bendVal[1] == 4 && f64->has (NoteFx::slideShift | NoteFx::letRing)
+                               && f47->has (NoteFx::dead) && f79->has (NoteFx::ghost | NoteFx::harmonic) && f79->harmonicKind == NoteFx::natural;
+                    }
+                    rep.check (fxOk, "guitar pro: bends, slides, vibrato, muted and ghost notes and harmonics are written and read back");
+                }
 
                 // the fingering: open strings where they are, a low note on the low strings, a chord in a small span, a note kept from a file
                 const auto shown = notation::build (state.project, *state.project.findClip (juce::Uuid (riffClip["id"].toString())), true);
@@ -2161,7 +2199,7 @@ int runChecks (const juce::File& logFile)
                 auto b = [&] (int v) { gp.writeByte ((char) v); };
                 auto str = [&] (const juce::String& t) { i32 (t.length() + 1); b (t.length()); gp.write (t.toRawUTF8(), (size_t) t.length()); };
                 auto fixed = [&] (const char* t, int size) { const int len = (int) std::strlen (t); b (len); gp.write (t, (size_t) len); for (int k = len; k < size; ++k) b (0); };
-                struct Hit { int string, type, fret; };
+                struct Hit { int string, type, fret; std::function<void()> effects = {}; };
                 auto beat = [&] (int code, std::vector<Hit> hits, bool isRest = false)
                 {
                     b (isRest ? 64 : 0);
@@ -2172,12 +2210,14 @@ int runChecks (const juce::File& logFile)
                     for (auto& h : hits)
                         strings |= 1 << (7 - h.string);
                     b (strings);
-                    for (auto& h : hits)   // flags: type and fret (32), velocity (16)
+                    for (auto& h : hits)   // flags: type and fret (32), velocity (16), effects (8)
                     {
-                        b (32 | 16);
+                        b (32 | 16 | (h.effects ? 8 : 0));
                         b (h.type);
                         b (6);
                         b (h.fret);
+                        if (h.effects)
+                            h.effects();
                     }
                 };
                 fixed ("FICHIER GUITAR PRO v3.00", 30);
@@ -2214,11 +2254,60 @@ int runChecks (const juce::File& logFile)
                 beat (1, {}, true);                         // eighth rest
                 beat (-1, {}, true);                        // half rest
                 i32 (2);                                    // measure 2: 2 beats
-                beat (-1, { { 1, 1, 5 } });                 // half note: A4
+                beat (-1, { { 1, 1, 5, [&] { b (1 | 2); b (0); i32 (100); i32 (2); i32 (0); i32 (0); b (0); i32 (60); i32 (100); b (0); } } });   // half note: A4, hammer-on and a bend of a whole tone
                 beat (-1, { { 1, 2, 0 } });                 // half note tied to it
                 gp.flush();
                 const auto gpFile = dir.getChildFile ("hand.gp3");
                 gpFile.replaceWithData (gp.getData(), gp.getDataSize());
+                {
+                    // what the effects become when played
+                    std::vector<Note> in, out;
+                    std::vector<CcEvent> cc;
+                    auto spq = [] (double) { return 0.5; };
+                    Note bent { 0.0, 1.0, 62, 100 };
+                    bent.fx.bendCount = 2;
+                    bent.fx.bendPos[1] = 12;
+                    bent.fx.bendVal[1] = 4;   // a whole tone up by the end
+                    in.push_back (bent);
+                    effects::realize (in, spq, out, cc);
+                    int peak = 0;
+                    for (auto& e : cc)
+                        peak = juce::jmax (peak, e.value);
+                    rep.check (peak > 16000 && cc.back().value == 8192 && out.size() == 1, "effects: a bend of a whole tone reaches the top of the pitch wheel and returns");
+                    in.clear();
+                    out.clear();
+                    cc.clear();
+                    Note first { 0.0, 0.5, 60, 100 }, second { 0.5, 0.5, 62, 100 };
+                    first.string = second.string = 3;
+                    first.fx.flags = NoteFx::hopo;
+                    in = { first, second };
+                    effects::realize (in, spq, out, cc);
+                    rep.check (out.size() == 2 && out[0].start + out[0].length > out[1].start, "effects: a hammer-on overlaps the note it goes to");
+                    Note dead { 0.0, 1.0, 50, 100 }, harmonic { 1.0, 1.0, 52, 100 }, rolled1 { 2.0, 1.0, 40, 100 }, rolled2 { 2.0, 1.0, 55, 100 }, picked { 3.0, 1.0, 45, 100 };
+                    dead.fx.flags = NoteFx::dead;
+                    harmonic.fx.flags = NoteFx::harmonic;
+                    harmonic.fx.harmonicKind = NoteFx::natural;
+                    harmonic.fret = 12;
+                    harmonic.note = 52;
+                    rolled1.fx.flags = NoteFx::strokeDown;
+                    rolled1.fx.strokeSpeed = 16;
+                    picked.fx.flags = NoteFx::tremoloPicking;
+                    picked.fx.speed = 16;
+                    in = { dead, harmonic, rolled1, rolled2, picked };
+                    out.clear();
+                    cc.clear();
+                    effects::realize (in, spq, out, cc);
+                    int deadLength = 0, picks = 0, harmonicNote = 0, gap = 0;
+                    for (auto& n : out)
+                    {
+                        deadLength += n.note == 50 && n.length < 0.1;
+                        picks += n.note == 45;
+                        harmonicNote = n.start == 1.0 ? n.note : harmonicNote;
+                        gap += n.note == 55 && n.start > 2.0;
+                    }
+                    rep.check (deadLength == 1 && picks > 4 && harmonicNote == 52 && gap == 1,
+                               "effects: a dead note is short, tremolo picking repeats, a natural harmonic sounds an octave up, a stroke spreads the chord");
+                }
                 const auto gpTracks = call ("clip.importGuitarPro", Obj().set ("file", gpFile.getFullPathName()));
                 bool gpOk = gpTracks.size() == 1 && gpTracks[0]["name"].toString() == juce::String::fromUTF8 ("Лид");
                 if (gpOk)
@@ -2232,8 +2321,25 @@ int runChecks (const juce::File& logFile)
                         return false;
                     };
                     gpOk = got.size() == 4 && has (67, 0, 1) && has (55, 1, 0.5) && has (47, 1, 0.5) && has (69, 4, 4);
+                    bool marked = false;
+                    for (int i = 0; i < got.size(); ++i)
+                        marked = marked || ((int) got[i]["note"] == 69 && ((int) got[i]["fx"] & (int) NoteFx::hopo) != 0);
+                    rep.check (marked, "guitar pro 3: a hammer-on and a bend of a note effect are read (and the data after them is not lost)");
                 }
                 rep.check (gpOk, "guitar pro 3: notes, a chord, rests and a tie read from the binary format; a Windows-1251 name is read as Russian");
+                {
+                    AppState fresh;
+                    Api freshApi (fresh, {});
+                    freshApi.call ("clip.importGuitarPro", Obj().set ("file", gpFile.getFullPathName()));
+                    rep.check (std::abs (fresh.project.bpm - 100.0) < 0.01, "guitar pro: an empty project takes the tempo of the file");
+                }
+                {
+                    using R = gpif::RepeatBar;
+                    const auto same = [] (const std::vector<size_t>& a, std::initializer_list<size_t> b) { return a == std::vector<size_t> (b); };
+                    rep.check (same (gpif::playOrder ({ R {}, R { true, 0, 0 }, R { false, 1, 0 }, R {} }), { 0, 1, 2, 1, 2, 3 })
+                                   && same (gpif::playOrder ({ R { true, 0, 0 }, R { false, 1, 1 }, R { false, 0, 2 }, R {} }), { 0, 1, 0, 2, 3 }),
+                               "guitar pro: repeats and alternative endings are played out");
+                }
             }
 
             // a drum track of a Guitar Pro file: its own numbers become General MIDI notes, the rest of the sounds are dropped
@@ -2266,6 +2372,44 @@ int runChecks (const juce::File& logFile)
                     drumOk = got.size() == 3 && (int) got[0]["note"] == 36 && (int) got[1]["note"] == 40 && (int) got[2]["note"] == 53;   // 113 (a tambourine) is left out
                 }
                 rep.check (drumOk, "guitar pro: a drum track's sounds become General MIDI drum notes (rim shot 91 -> 40, ride bell 127 -> 53)");
+
+                // the same score as a .gpx (Guitar Pro 6): a file system of 4096-byte blocks, in a compressed stream (plain runs only here)
+                {
+                    const auto xmlText = drumGp.loadFileAsString();
+                    const auto xml = xmlText.toUTF8();
+                    const int size = (int) std::strlen (xml.getAddress());
+                    std::vector<unsigned char> fs (4 + 0x3000 + 0x1000, 0);
+                    std::memcpy (fs.data(), "BCFS", 4);
+                    auto put32 = [&] (size_t at, int v) { for (int k = 0; k < 4; ++k) fs[at + (size_t) k] = (unsigned char) ((unsigned) v >> (8 * k)); };
+                    put32 (4 + 0x1000, 2);                     // an entry for a file: the name, the size, the blocks
+                    std::memcpy (fs.data() + 4 + 0x1000 + 4, "score.gpif", 10);
+                    put32 (4 + 0x1000 + 0x8C, size);
+                    put32 (4 + 0x1000 + 0x94, 2);
+                    put32 (4 + 0x1000 + 0x98, 0);
+                    std::memcpy (fs.data() + 4 + 2 * 0x1000, xml.getAddress(), (size_t) size);
+                    std::vector<unsigned char> packed { 'B', 'C', 'F', 'Z' };
+                    for (int k = 0; k < 4; ++k)
+                        packed.push_back ((unsigned char) ((unsigned) fs.size() >> (8 * k)));
+                    unsigned char cur = 0;
+                    int used = 0;
+                    auto bit = [&] (int v) { cur = (unsigned char) ((cur << 1) | v); if (++used == 8) { packed.push_back (cur); cur = 0; used = 0; } };
+                    for (size_t at = 0; at < fs.size(); at += 3)
+                    {
+                        const int n = (int) juce::jmin ((size_t) 3, fs.size() - at);
+                        bit (0);
+                        bit (n & 1);   // the size, lowest bit first
+                        bit (n >> 1);
+                        for (int k = 0; k < n; ++k)
+                            for (int b = 7; b >= 0; --b)
+                                bit ((fs[at + (size_t) k] >> b) & 1);
+                    }
+                    while (used != 0)
+                        bit (0);
+                    const auto gpxFile = dir.getChildFile ("drums.gpx");
+                    gpxFile.replaceWithData (packed.data(), packed.size());
+                    const auto gpxTracks = call ("clip.importGuitarPro", Obj().set ("file", gpxFile.getFullPathName()));
+                    rep.check (gpxTracks.size() == 1 && call ("midi.notes.get", Obj().set ("clip", gpxTracks[0]["clips"][0]["id"])).size() == 3, "guitar pro: a .gpx (Guitar Pro 6) is unpacked and read");
+                }
             }
 
             // a score out as MusicXML and in again, as a PDF, and a file written by hand

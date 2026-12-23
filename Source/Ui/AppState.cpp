@@ -1545,6 +1545,20 @@ juce::String AppState::exportTab (const juce::File& dest, const std::vector<juce
 
 juce::String AppState::importScore (const musicxml::Imported& in, const juce::String& fallbackName, double atTime, std::vector<Track*>* created)
 {
+    project.checkpoint();
+    bool tempoTaken = false;   // an empty project takes the tempo of the file; one with music keeps its own
+    if (in.bpm >= 20.0 && in.bpm <= 400.0 && project.tempoMarkers.empty())
+    {
+        bool empty = true;
+        for (auto& t : project.tracks)
+            empty = empty && t->clips.empty();
+        if (empty)
+        {
+            project.bpm = std::round (in.bpm * 100.0) / 100.0;
+            project.sendSettings();
+            tempoTaken = true;
+        }
+    }
     const auto segs = project.tempoSegments();
     auto quartersAt = [&segs] (double t)   // seconds -> quarter notes through the tempo map
     {
@@ -1571,7 +1585,6 @@ juce::String AppState::importScore (const musicxml::Imported& in, const juce::St
     };
     const double start = juce::jmax (0.0, atTime), q0 = quartersAt (start);
     std::vector<juce::Uuid> drumTracks;
-    project.checkpoint();
     for (auto& part : in.parts)
     {
         Clip c;
@@ -1585,6 +1598,7 @@ juce::String AppState::importScore (const musicxml::Imported& in, const juce::St
             Note note { s, juce::jmax (0.01, e - s), n.note, 96 };
             note.string = n.string;
             note.fret = n.fret;
+            note.fx = n.fx;
             c.notes.push_back (note);
             end = juce::jmax (end, e);
         }
@@ -1614,7 +1628,7 @@ juce::String AppState::importScore (const musicxml::Imported& in, const juce::St
         else if (notify)
             notify (TRANS ("The Drums plugin was not found: the drum tracks have no instrument"));
     }
-    if (notify && in.bpm > 0.0 && std::abs (in.bpm - project.bpm) > 0.5)
+    if (notify && ! tempoTaken && in.bpm > 0.0 && std::abs (in.bpm - project.bpm) > 0.5)
         notify (TRANS ("The file is at ") + juce::String (in.bpm, 0) + TRANS (" bpm; the project stays at ") + juce::String (project.bpm, 0));
     return {};
 }
@@ -1657,7 +1671,25 @@ juce::String AppState::exportMidi (const juce::File& dest)
             {
                 juce::MidiMessageSequence seq;
                 seq.addEvent (juce::MidiMessage::textMetaEvent (3, t->name));
-                for (auto& n : c.notes)
+                auto notes = c.notes;
+                auto ccs = c.cc;
+                if (effects::anyEffects (notes))   // a tab: the MIDI file plays as the project does
+                {
+                    const auto clipStart = c.start;
+                    std::vector<Note> realized;
+                    std::vector<CcEvent> made;
+                    effects::realize (notes, [&] (double t)
+                                      {
+                                          const double at = clipStart + t;
+                                          for (auto& s : segs)
+                                              if (at < s.end)
+                                                  return 60.0 / s.bpm;
+                                          return 60.0 / segs.back().bpm;
+                                      }, realized, made);
+                    notes = std::move(realized);
+                    ccs.insert (ccs.end(), made.begin(), made.end());
+                }
+                for (auto& n : notes)
                 {
                     auto on = juce::MidiMessage::noteOn (1, n.note, (juce::uint8) n.velocity);
                     on.setTimeStamp (quarters (c.start + n.start) * ticksPerQuarter);
@@ -1666,7 +1698,7 @@ juce::String AppState::exportMidi (const juce::File& dest)
                     seq.addEvent (on);
                     seq.addEvent (off);
                 }
-                for (auto& e : c.cc)
+                for (auto& e : ccs)
                 {
                     auto m = e.controller == CcEvent::pitchBend ? juce::MidiMessage::pitchWheel (1, e.value) : juce::MidiMessage::controllerEvent (1, e.controller, e.value);
                     m.setTimeStamp (quarters (c.start + e.time) * ticksPerQuarter);

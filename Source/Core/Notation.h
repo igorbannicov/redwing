@@ -15,6 +15,7 @@ struct Head
     int step = 0;            // diatonic steps above C0 (C4 = 28): where the head sits on the staff
     int accidental = 0;      // drawn before the head: 0 none, -2..2 flats and sharps, 9 natural
     bool tie = false;        // tied to the same note in the next event
+    NoteFx fx;               // how it is played (bends, slides ...), drawn in the tab
     int string = 0, fret = 0; // where it is played (see Core/Tab.h): string 1 is the lowest; 0 until the tab has found one. A fingering that came with the notes (Note::string) is kept
 };
 

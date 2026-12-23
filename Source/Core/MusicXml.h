@@ -19,6 +19,7 @@ struct ImportedNote
     double start = 0.0, length = 0.0;
     int note = 60;
     int string = 0, fret = 0;   // from a tab file
+    NoteFx fx;                  // and how it is played
 };
 
 struct ImportedPart

@@ -93,7 +93,7 @@ struct Reader
     }
 };
 
-struct Header { int num = 4, den = 4; };
+struct Header { int num = 4, den = 4; gpif::RepeatBar repeat; };
 
 struct Gtp
 {
@@ -145,16 +145,19 @@ struct Gtp
                 r.skip (1);
             const int flags = r.u8();
             Header h = headers.empty() ? Header() : headers.back();
+            h.repeat = {};
+            int closeValue = 0, alternative = 0;
+            h.repeat.opens = (flags & 4) != 0;
             if (flags & 1)
                 h.num = r.i8();
             if (flags & 2)
                 h.den = r.i8();
             if (flags & 8)
-                r.i8();   // repeat close
+                closeValue = r.i8();
             if (! v5())
             {
                 if (flags & 16)
-                    r.u8();   // alternative ending
+                    alternative = r.u8();
                 if (flags & 32)
                 {
                     r.intByteSizeString();
@@ -173,7 +176,7 @@ struct Gtp
                 if (flags & 64)
                     r.skip (2);
                 if (flags & 16)
-                    r.u8();
+                    alternative = r.u8();
                 if (flags & 3)
                     r.skip (4);
                 if (! (flags & 16))
@@ -182,6 +185,22 @@ struct Gtp
             }
             if (h.num < 1 || h.num > 64 || h.den < 1 || h.den > 64)
                 r.bad = true;
+            h.repeat.closes = closeValue > 0 ? closeValue - (v5() ? 1 : 0) : 0;
+            if (alternative > 0 && v5())   // Guitar Pro 5 writes the endings as bits
+                h.repeat.endings = (unsigned) alternative & 0xFF;
+            else if (alternative > 0)   // before: how many endings there are, counted from the first one no bar of this repeat has taken
+            {
+                unsigned taken = 0;
+                for (size_t k = headers.size(); k-- > 0;)
+                {
+                    taken |= headers[k].repeat.endings;
+                    if (headers[k].repeat.opens)
+                        break;
+                }
+                for (int e = 0; e < 8; ++e)
+                    if (alternative > e && ! (taken & (1u << e)))
+                        h.repeat.endings |= 1u << e;
+            }
             headers.push_back (h);
             first = false;
         }
@@ -235,16 +254,57 @@ struct Gtp
             r.skip (exactly50() ? 2 : 1);
     }
 
-    void bend()
+    // A bend: type, value, then the points: the position (60 to the whole note), the value (25 to a quarter tone) and whether it vibrates
+    void bend (NoteFx& fx)
     {
         r.i8();
         r.i32();
         const int points = r.i32();
+        fx.bendCount = 0;
         for (int i = 0; i < points && ! r.bad; ++i)
         {
-            r.i32();
-            r.i32();
+            const int pos = r.i32(), value = r.i32();
             r.boolean();
+            if (fx.bendCount < 6)
+            {
+                fx.bendPos[fx.bendCount] = (int8_t) juce::jlimit (0, 12, (int) std::lround (pos * 12.0 / 60.0));
+                fx.bendVal[fx.bendCount] = (int8_t) juce::jlimit (-48, 48, (int) std::lround (value / 25.0));
+                ++fx.bendCount;
+            }
+        }
+    }
+
+    void tremoloBar (NoteFx& fx, int value)   // Guitar Pro 3: a dip, down and back
+    {
+        fx.bendCount = 3;
+        fx.bendPos[0] = 0;
+        fx.bendVal[0] = 0;
+        fx.bendPos[1] = 6;
+        fx.bendVal[1] = (int8_t) juce::jlimit (-48, 48, (int) std::lround (-value / 25.0));
+        fx.bendPos[2] = 12;
+        fx.bendVal[2] = 0;
+    }
+
+    static int strokeSpeed (int v)   // the note value that the gap between strings of a stroke is, as a denominator
+    {
+        static const int d[] = { 0, 128, 64, 32, 16, 8, 4 };
+        return v >= 1 && v <= 6 ? d[v] : 0;
+    }
+
+    void stroke (NoteFx& fx)
+    {
+        const int down = r.i8(), up = r.i8();
+        // Guitar Pro 5 has the two the other way round
+        const bool swap = v5();
+        if (up > 0)
+        {
+            fx.flags |= swap ? NoteFx::strokeDown : NoteFx::strokeUp;
+            fx.strokeSpeed = (uint8_t) strokeSpeed (up);
+        }
+        else if (down > 0)
+        {
+            fx.flags |= swap ? NoteFx::strokeUp : NoteFx::strokeDown;
+            fx.strokeSpeed = (uint8_t) strokeSpeed (down);
         }
     }
 
@@ -315,27 +375,56 @@ struct Gtp
         }
     }
 
-    void beatEffects()
+    // The effects of the whole beat; they go to each of its notes
+    void beatEffects (NoteFx& fx)
     {
+        auto slap = [&fx] (int kind)
+        {
+            fx.flags |= kind == 1 ? NoteFx::tapped : kind == 2 ? NoteFx::slap : kind == 3 ? NoteFx::pop : 0u;
+        };
         if (major == 3)
         {
             const int f1 = r.u8();
+            if (f1 & 1)
+                fx.flags |= NoteFx::vibrato;
+            if (f1 & 2)
+                fx.flags |= NoteFx::vibrato;
+            if (f1 & 16)
+                fx.flags |= NoteFx::fadeIn;
+            if (f1 & 4)
+            {
+                fx.flags |= NoteFx::harmonic;
+                fx.harmonicKind = NoteFx::natural;
+            }
+            if (f1 & 8)
+            {
+                fx.flags |= NoteFx::harmonic;
+                fx.harmonicKind = NoteFx::artificial;
+            }
             if (f1 & 32)
             {
-                r.u8();
-                r.i32();
+                const int kind = r.u8();
+                const int value = r.i32();
+                if (kind == 0)
+                    tremoloBar (fx, value);
+                else
+                    slap (kind);
             }
             if (f1 & 64)
-                r.skip (2);
+                stroke (fx);
             return;
         }
         const int f1 = r.i8(), f2 = r.i8();
+        if (f1 & 2)
+            fx.flags |= NoteFx::vibrato;
+        if (f1 & 16)
+            fx.flags |= NoteFx::fadeIn;
         if (f1 & 32)
-            r.i8();
+            slap (r.i8());
         if (f2 & 4)
-            bend();
+            bend (fx);
         if (f1 & 64)
-            r.skip (2);
+            stroke (fx);
         if (f2 & 2)
             r.i8();
     }
@@ -391,48 +480,131 @@ struct Gtp
         }
     }
 
-    void grace()
+    struct Grace
     {
+        bool has = false, dead = false, onBeat = false;
+        int fret = 0, denominator = 16;
+    };
+
+    void grace (Grace& g)
+    {
+        g.has = true;
         if (v5())
-            r.skip (5);
+        {
+            g.fret = r.u8();
+            r.u8();   // velocity
+            r.u8();   // transition
+            const int d = r.u8();
+            g.denominator = d >= 0 && d < 8 ? 1 << (7 - d) : 16;
+            const int fl = r.u8();
+            g.dead = (fl & 1) != 0;
+            g.onBeat = (fl & 2) != 0;
+        }
         else
-            r.skip (4);
+        {
+            g.fret = r.i8();
+            r.u8();
+            const int d = r.u8();
+            g.denominator = d >= 0 && d < 8 ? 1 << (7 - d) : 16;
+            r.i8();
+            g.dead = g.fret == -1;
+            g.fret = juce::jmax (0, g.fret);
+        }
     }
 
-    void noteEffects()
+    void noteEffects (NoteFx& fx, Grace& g)
     {
         if (major == 3)
         {
             const int f = r.u8();
+            if (f & 2)
+                fx.flags |= NoteFx::hopo;
+            if (f & 8)
+                fx.flags |= NoteFx::letRing;
+            if (f & 4)
+                fx.flags |= NoteFx::slideShift;
             if (f & 1)
-                bend();
+                bend (fx);
             if (f & 16)
-                grace();
+                grace (g);
             return;
         }
         const int f1 = r.i8(), f2 = r.i8();
+        if (f1 & 2)
+            fx.flags |= NoteFx::hopo;
+        if (f1 & 8)
+            fx.flags |= NoteFx::letRing;
+        if (f2 & 1)
+            fx.flags |= NoteFx::staccato;
+        if (f2 & 2)
+            fx.flags |= NoteFx::palmMute;
+        if (f2 & 64)
+            fx.flags |= NoteFx::vibrato;
         if (f1 & 1)
-            bend();
+            bend (fx);
         if (f1 & 16)
-            grace();
+            grace (g);
         if (f2 & 4)
-            r.i8();
+        {
+            const int v = r.i8();
+            fx.flags |= NoteFx::tremoloPicking;
+            fx.speed = (uint8_t) (v == 1 ? 8 : v == 2 ? 16 : 32);
+        }
         if (f2 & 8)
-            r.i8();
-        if (f2 & 16)
         {
             if (! v5())
-                r.i8();
-            else
+            {
                 switch (r.i8())
                 {
-                    case 2: r.skip (3); break;
-                    case 3: r.u8(); break;
+                    case 1: fx.flags |= NoteFx::slideShift; break;
+                    case 2: fx.flags |= NoteFx::slideLegato; break;
+                    case 3: fx.flags |= NoteFx::slideOutDown; break;
+                    case 4: fx.flags |= NoteFx::slideOutUp; break;
+                    case -1: fx.flags |= NoteFx::slideInBelow; break;
+                    case -2: fx.flags |= NoteFx::slideInAbove; break;
                     default: break;
                 }
+            }
+            else
+            {
+                const int k = r.u8();
+                if (k & 1) fx.flags |= NoteFx::slideShift;
+                if (k & 2) fx.flags |= NoteFx::slideLegato;
+                if (k & 4) fx.flags |= NoteFx::slideOutDown;
+                if (k & 8) fx.flags |= NoteFx::slideOutUp;
+                if (k & 16) fx.flags |= NoteFx::slideInBelow;
+                if (k & 32) fx.flags |= NoteFx::slideInAbove;
+            }
+        }
+        if (f2 & 16)
+        {
+            const int kind = r.i8();
+            fx.flags |= NoteFx::harmonic;
+            if (kind == 1)
+                fx.harmonicKind = NoteFx::natural;
+            else if (kind == 3)
+                fx.harmonicKind = NoteFx::tappedH;
+            else if (kind == 4)
+                fx.harmonicKind = NoteFx::pinch;
+            else if (kind == 5)
+                fx.harmonicKind = NoteFx::semi;
+            else
+                fx.harmonicKind = NoteFx::artificial;
+            if (v5())
+            {
+                if (kind == 2)
+                    r.skip (3);
+                else if (kind == 3)
+                    r.u8();
+            }
         }
         if (f2 & 32)
-            r.skip (2);
+        {
+            fx.flags |= NoteFx::trill;
+            fx.trillFret = (int8_t) r.i8();
+            const int p = r.i8();
+            fx.speed = (uint8_t) (p == 1 ? 16 : p == 2 ? 32 : 64);
+        }
     }
 
     // The notes of one track, in quarter notes from the start of the file
@@ -467,8 +639,9 @@ struct Gtp
             chord ((int) info.tuning.size());
         if (flags & 4)
             r.intByteSizeString();
+        NoteFx beatFx;
         if (flags & 8)
-            beatEffects();
+            beatEffects (beatFx);
         if (flags & 16)
             mixTableChange();
 
@@ -479,6 +652,14 @@ struct Gtp
             if (! (stringFlags & (1 << (7 - s))))
                 continue;
             const int nf = r.u8();
+            NoteFx fx;
+            Grace g;
+            if (nf & 4)
+                fx.flags |= NoteFx::ghost;
+            if (nf & 64)
+                fx.flags |= NoteFx::accent;
+            if (v5() && (nf & 2))
+                fx.flags |= NoteFx::heavyAccent;
             int type = 1;
             if (nf & 32)
                 type = r.u8();
@@ -498,7 +679,20 @@ struct Gtp
                 r.u8();
             }
             if (nf & 8)
-                noteEffects();
+                noteEffects (fx, g);
+            if (type == 3)
+                fx.flags |= NoteFx::dead;
+            fx.flags |= beatFx.flags;
+            if (fx.bendCount == 0 && beatFx.bendCount > 0)
+            {
+                fx.bendCount = beatFx.bendCount;
+                std::copy (beatFx.bendPos, beatFx.bendPos + 6, fx.bendPos);
+                std::copy (beatFx.bendVal, beatFx.bendVal + 6, fx.bendVal);
+            }
+            if (fx.strokeSpeed == 0)
+                fx.strokeSpeed = beatFx.strokeSpeed;
+            if (beatFx.harmonicKind != 0 && fx.harmonicKind == 0)
+                fx.harmonicKind = beatFx.harmonicKind;
             if (r.bad)
                 break;
             if (status == 2 || type == 0)
@@ -516,11 +710,32 @@ struct Gtp
             if (type == 2)   // a tie: the note goes on
             {
                 if (pending != out.pending.end() && std::abs (out.notes[pending->second].start + out.notes[pending->second].length - start) < 1.0e-4)
+                {
                     out.notes[pending->second].length += length;
+                    out.notes[pending->second].fx.flags |= fx.flags & (NoteFx::vibrato | NoteFx::wideVibrato | NoteFx::letRing);
+                }
                 continue;
             }
             fret = juce::jlimit (0, 99, fret);
-            out.notes.push_back ({ start, length, juce::jlimit (0, 127, info.tuning[(size_t) s - 1] + fret + info.offset), string, fret });
+            const int pitch = juce::jlimit (0, 127, info.tuning[(size_t) s - 1] + fret + info.offset);
+            musicxml::ImportedNote note { start, length, pitch, string, fret };
+            note.fx = fx;
+            if (g.has)   // a grace note: a short one just before the beat (or taking its time from the note, on the beat)
+            {
+                const double gl = juce::jmin (4.0 / (double) g.denominator, length * 0.5);
+                NoteFx gfx;
+                gfx.flags = NoteFx::grace | (g.dead ? NoteFx::dead : 0u);
+                const int gpitch = juce::jlimit (0, 127, info.tuning[(size_t) s - 1] + g.fret + info.offset);
+                if (g.onBeat)
+                {
+                    out.notes.push_back ({ start, gl, gpitch, string, g.fret, gfx });
+                    note.start += gl;
+                    note.length -= gl;
+                }
+                else
+                    out.notes.push_back ({ juce::jmax (0.0, start - gl), gl, gpitch, string, g.fret, gfx });
+            }
+            out.notes.push_back (note);
             out.pending[string] = out.notes.size() - 1;
         }
         if (v5())
@@ -537,7 +752,7 @@ struct Gtp
 juce::String readBinary (const juce::File& file, musicxml::Imported& out)
 {
     juce::MemoryBlock block;
-    if (! file.loadFileAsData (block) || block.getSize() > 64 * 1024 * 1024)
+    if (file.getSize() > 64 * 1024 * 1024 || ! file.loadFileAsData (block))
         return TRANS ("Cannot read ") + file.getFileName();
     Gtp g { { (const unsigned char*) block.getData(), block.getSize() } };
     const auto version = g.r.byteSizeString (30);
@@ -612,10 +827,12 @@ juce::String readBinary (const juce::File& file, musicxml::Imported& out)
     std::vector<Gtp::TrackNotes> notes (g.tracks.size());
     double barStart = 0.0;
     constexpr double maxQuarters = 40000.0;
+    std::vector<double> starts;   // where each bar of the file begins, repeats not unrolled
     for (size_t m = 0; m < g.headers.size() && ! r.bad && barStart < maxQuarters; ++m)
     {
         const auto& h = g.headers[m];
         const double barLength = 4.0 * h.num / h.den;
+        starts.push_back (barStart);
         for (size_t t = 0; t < g.tracks.size() && ! r.bad; ++t)
         {
             for (int voice = 0; voice < (g.v5() ? 2 : 1) && ! r.bad; ++voice)
@@ -637,6 +854,50 @@ juce::String readBinary (const juce::File& file, musicxml::Imported& out)
     }
     if (r.bad && out.parts.empty() && barStart <= 0.0)
         return TRANS ("The file is damaged: ") + file.getFileName();
+
+    // the repeats: the notes of a bar are copied to each time it is played
+    {
+        std::vector<gpif::RepeatBar> repeats;
+        for (size_t m = 0; m < starts.size(); ++m)
+            repeats.push_back (g.headers[m].repeat);
+        const auto order = gpif::playOrder (repeats);
+        bool plain = order.size() == starts.size();
+        for (size_t k = 0; plain && k < order.size(); ++k)
+            plain = order[k] == k;
+        if (! plain)
+        {
+            std::vector<double> lengths (starts.size());
+            for (size_t m = 0; m < starts.size(); ++m)
+                lengths[m] = 4.0 * g.headers[m].num / g.headers[m].den;
+            size_t total = 0;
+            for (auto& tn : notes)
+            {
+                std::vector<std::vector<size_t>> inBar (starts.size());
+                for (size_t k = 0; k < tn.notes.size(); ++k)
+                {
+                    const auto it = std::upper_bound (starts.begin(), starts.end(), tn.notes[k].start + 1.0e-6);
+                    if (it != starts.begin())
+                        inBar[(size_t) (it - starts.begin()) - 1].push_back (k);
+                }
+                std::vector<musicxml::ImportedNote> unrolled;
+                double at = 0.0;
+                for (size_t bar : order)
+                {
+                    for (size_t k : inBar[bar])
+                    {
+                        auto n = tn.notes[k];
+                        n.start += at - starts[bar];
+                        unrolled.push_back (n);
+                    }
+                    at += lengths[bar];
+                }
+                total += unrolled.size();
+                if (total > 1000000)
+                    return TRANS ("The file is too big: ") + file.getFileName();
+                tn.notes = std::move (unrolled);
+            }
+        }
+    }
 
     out.title = {};
     out.bpm = tempo > 0 && tempo < 1000 ? tempo : 0.0;
@@ -664,10 +925,8 @@ juce::String readAny (const juce::File& file, musicxml::Imported& out)
     char head[4] {};
     if (! in.openedOk() || in.read (head, 4) != 4)
         return TRANS ("Cannot read ") + file.getFileName();
-    if (head[0] == 'P' && head[1] == 'K')
+    if ((head[0] == 'P' && head[1] == 'K') || (head[0] == 'B' && head[1] == 'C' && head[2] == 'F'))
         return gpif::read (file, out);
-    if (head[0] == 'B' && head[1] == 'C' && head[2] == 'F')
-        return TRANS ("The older .gpx (Guitar Pro 6) is not read; Guitar Pro 3, 4, 5 and 7/8 are");
     return readBinary (file, out);
 }
 }
