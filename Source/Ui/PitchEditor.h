@@ -33,7 +33,8 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
-    static constexpr int toolbarHeight = 34, keyWidth = 44, rowHeight = 14;
+    static constexpr int toolbarHeight = 34, keyWidth = 44;
+    float rowHeight = 14.0f;   // pixels per semitone
 
     void clipsChanged() override { repaint(); }
     void timerCallback() override;
@@ -63,6 +64,10 @@ private:
     double from = 0.0, to = 1.0;    // the part of the file shown, seconds
     double scrollSec = 0.0, pps = 100.0;
     double topMidi = 84.0;
+
+    bool panning = false;
+    juce::Point<float> panFrom;
+    double panScroll = 0.0, panTop = 0.0;
 
     int dragNote = -1;
     double dragShift = 0.0, dragStartShift = 0.0;

@@ -151,7 +151,7 @@ void PitchEditor::analyse()
             notes = std::move (split);
             analysed = true;
             info.setText (notes.empty() ? TRANS ("No single-voice notes found: this works on one voice or instrument at a time")
-                                        : juce::String (notes.size()) + TRANS (" notes. Drag a note up or down; double-click puts it back"),
+                                        : juce::String (notes.size()) + TRANS (" notes. Drag a note up or down; double-click snaps it to the nearest note or puts it back. Wheel: pitch, Shift: time, Ctrl: zoom time, Alt: zoom pitch, middle button: drag the view"),
                           juce::dontSendNotification);
             fit();
             repaint();
@@ -194,7 +194,7 @@ void PitchEditor::fit()
         lo = 55.0f;
         hi = 75.0f;
     }
-    const int rows = juce::jmax (8, (getHeight() - toolbarHeight) / rowHeight);
+    const int rows = juce::jmax (8, (int) ((float) (getHeight() - toolbarHeight) / rowHeight));
     topMidi = std::ceil (juce::jmin (127.0f, (hi + lo) * 0.5f + (float) rows * 0.5f));
     scrollSec = from;
     pps = juce::jmax (10.0, (double) (getWidth() - keyWidth - 10) / (to - from));
@@ -268,7 +268,7 @@ void PitchEditor::paint (juce::Graphics& g)
     {
         juce::Graphics::ScopedSaveState s (g);
         g.reduceClipRegion (area);
-        const int rows = area.getHeight() / rowHeight + 2;
+        const int rows = (int) ((float) area.getHeight() / rowHeight) + 2;
         for (int i = 0; i < rows; ++i)
         {
             const int note = (int) topMidi - i;
@@ -333,7 +333,7 @@ void PitchEditor::paint (juce::Graphics& g)
     // the keys
     g.setColour (cardBottom);
     g.fillRect (area.withWidth (keyWidth));
-    for (int i = 0; i < area.getHeight() / rowHeight + 2; ++i)
+    for (int i = 0; i < (int) ((float) area.getHeight() / rowHeight) + 2; ++i)
     {
         const int note = (int) topMidi - i;
         const float y = yAtMidi (note + 0.5);
@@ -343,7 +343,7 @@ void PitchEditor::paint (juce::Graphics& g)
         {
             g.setColour (ink);
             g.setFont (font (10.0f));
-            g.drawText (noteName (note), 4, (int) y, keyWidth - 6, rowHeight, juce::Justification::centredRight);
+            g.drawText (noteName (note), 4, (int) y, keyWidth - 6, (int) rowHeight, juce::Justification::centredRight);
         }
     }
 }
@@ -352,6 +352,15 @@ void PitchEditor::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
     dragNote = -1;
+    panning = e.mods.isMiddleButtonDown();
+    if (panning)   // the middle button drags the whole picture
+    {
+        panFrom = e.position;
+        panScroll = scrollSec;
+        panTop = topMidi;
+        setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+        return;
+    }
     checkpointed = false;
     const int hit = hitNote (e.getPosition());
     if (hit < 0)   // on empty ground: the cursor goes there
@@ -367,6 +376,13 @@ void PitchEditor::mouseDown (const juce::MouseEvent& e)
 
 void PitchEditor::mouseDrag (const juce::MouseEvent& e)
 {
+    if (panning)
+    {
+        scrollSec = juce::jlimit (from - 1.0, juce::jmax (from, to - 1.0), panScroll - (double) (e.position.x - panFrom.x) / pps);
+        topMidi = juce::jlimit (12.0, 127.0, panTop + (double) (e.position.y - panFrom.y) / rowHeight);
+        repaint();
+        return;
+    }
     if (dragNote < 0)
         return;
     double s = dragStartShift - (double) (e.y - dragY0) / rowHeight;
@@ -378,6 +394,12 @@ void PitchEditor::mouseDrag (const juce::MouseEvent& e)
 
 void PitchEditor::mouseUp (const juce::MouseEvent&)
 {
+    if (panning)
+    {
+        panning = false;
+        setMouseCursor (juce::MouseCursor::NormalCursor);
+        return;
+    }
     if (dragNote < 0)
         return;
     const auto i = (size_t) dragNote;
@@ -394,10 +416,16 @@ void PitchEditor::mouseUp (const juce::MouseEvent&)
 void PitchEditor::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const int hit = hitNote (e.getPosition());
-    if (hit < 0 || std::abs (shiftOf ((size_t) hit)) < 1.0e-6)
+    if (hit < 0)
+        return;
+    const auto i = (size_t) hit;
+    const double now = shiftOf (i);
+    // a moved note goes back; a note that is as it was is moved to the nearest note of the keyboard
+    const double target = std::abs (now) > 1.0e-6 ? 0.0 : std::round ((double) notes[i].midi) - (double) notes[i].midi;
+    if (std::abs (target - now) < 1.0e-6)
         return;
     app.project.checkpoint();
-    setShift ((size_t) hit, 0.0);
+    setShift (i, target);
     app.project.sendClips();
 }
 
@@ -408,6 +436,12 @@ void PitchEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
         const double at = timeAtX ((float) e.x);
         pps = juce::jlimit (10.0, 4000.0, pps * (w.deltaY > 0 ? 1.15 : 1.0 / 1.15));
         scrollSec = at - (e.x - keyWidth) / pps;
+    }
+    else if (e.mods.isAltDown())   // the height of the rows, around the pointer
+    {
+        const double at = topMidi - (double) (e.y - toolbarHeight) / rowHeight;
+        rowHeight = juce::jlimit (6.0f, 60.0f, rowHeight * (w.deltaY > 0 ? 1.15f : 1.0f / 1.15f));
+        topMidi = juce::jlimit (12.0, 127.0, at + (double) (e.y - toolbarHeight) / rowHeight);
     }
     else if (e.mods.isShiftDown())
         scrollSec -= (double) (w.deltaY + w.deltaX) * 300.0 / pps;
