@@ -747,6 +747,23 @@ Multiplie la guitare par une porteuse pour des sons métalliques, semblables à 
 | **Mix** | 0 à 100 % | 100 % |
 | **Level** | -12 à 12 dB | 0 dB |
 
+## Auto-Wah
+
+Un filtre passe-bande résonant qui suit votre jeu : plus l’attaque est forte, plus il va loin de **Bottom** vers **Top** (**Down** fait l’inverse). **Sensitivity** l’adapte au niveau de la guitare.
+
+![Auto-Wah.](img/fx-autowah.png)
+
+| Commande | Plage | Par défaut |
+|---|---|---|
+| **Sensitivity** | 0 à 100 % | 50 % |
+| **Attack** | 1 à 100 ms | 10 ms |
+| **Release** | 10 à 1000 ms | 150 ms |
+| **Bottom** | 100 à 800 Hz | 300 Hz |
+| **Top** | 800 à 5000 Hz | 2200 Hz |
+| **Resonance** | 1 à 12 | 4 |
+| **Direction** | Up, Down | Up |
+| **Mix** | 0 à 100 % | 100 % |
+
 ## Limiter
 
 Un limiteur brick-wall avec 1 ms d'anticipation (lookahead).
