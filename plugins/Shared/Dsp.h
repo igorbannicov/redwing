@@ -207,6 +207,77 @@ namespace dsp
         float cutoff = 1000.0f, resonance = 0.707f, g = 0, R2 = 0, h = 0, s1 = 0, s2 = 0;
     };
 
+    // A delay of up to `maxDelay` samples for one channel; nothing is allocated after prepare(). A delay of 0 passes the sound
+    // through. A new length empties the line, unless `clear` is false: then what is in it stays and the sound jumps.
+    // For lookahead (delay the sound, look at its future in the undelayed copy) and for lining the dry sound up with a latency.
+    struct DelayLine
+    {
+        void prepare (int maxDelay) { buffer.assign ((size_t) maxDelay + 1, 0.0f); samples = write = 0; }
+        int length() const { return samples; }
+        void setLength (int length, bool clear = true)
+        {
+            samples = cx::clamp (0, (int) buffer.size() - 1, length);
+            if (clear)
+            {
+                std::fill (buffer.begin(), buffer.end(), 0.0f);
+                write = 0;
+            }
+        }
+        float process (float x)
+        {
+            if (samples == 0)
+                return x;
+            const auto size = (int) buffer.size();
+            buffer[(size_t) write] = x;
+            const auto read = write >= samples ? write - samples : write - samples + size;
+            write = write + 1 < size ? write + 1 : 0;
+            return buffer[(size_t) read];
+        }
+        void process (float* x, int n) { for (int i = 0; i < n; ++i) x[i] = process (x[i]); }
+
+    private:
+        std::vector<float> buffer;
+        int samples = 0, write = 0;
+    };
+
+    // The largest of the last `window` values (the current one too), one value in, one out, constant time per value
+    // (a queue that keeps only the values that can still become the largest). Nothing is allocated after prepare().
+    struct SlidingMax
+    {
+        void prepare (int maxWindow)
+        {
+            values.assign ((size_t) maxWindow + 2, 0.0f);
+            times.assign (values.size(), 0);
+            window = 1;
+            reset();
+        }
+        void setWindow (int samples) { window = cx::clamp (1, (int) values.size() - 2, samples); }
+        void reset() { front = count = 0; now = 0; }
+        float process (float x)
+        {
+            const auto size = (int) values.size();
+            while (count > 0 && values[(size_t) ((front + count - 1) % size)] <= x)
+                --count;
+            const auto slot = (size_t) ((front + count) % size);
+            values[slot] = x;
+            times[slot] = now;
+            ++count;
+            while (times[(size_t) front] <= now - window)
+            {
+                front = (front + 1) % size;
+                --count;
+            }
+            ++now;
+            return values[(size_t) front];
+        }
+
+    private:
+        std::vector<float> values;
+        std::vector<std::int64_t> times;
+        int window = 1, front = 0, count = 0;
+        std::int64_t now = 0;
+    };
+
     // Envelope follower with attack and release (like juce::dsp::BallisticsFilter), peak or RMS
     struct Ballistics
     {

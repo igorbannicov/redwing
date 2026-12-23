@@ -130,7 +130,7 @@ public:
     const float* sidechain = nullptr;   // the sidechain of the block being processed (set by the plugin), or none
 
     // Stereo: an effect that supportsStereo() gets both channels in left and right (in place) when the plugin's input is
-    // stereo; otherwise left is the guitar and right is only written. Such an effect has no latency.
+    // stereo; otherwise left is the guitar and right is only written. The latency of such an effect delays both channels of the dry sound.
     bool stereoInput = false;           // set by the plugin before each block
     virtual bool supportsStereo() const { return false; }
     // A stereo input to a mono effect with no files and a dry-in-wet-out shape: DualMono runs one instance per channel.
@@ -171,9 +171,11 @@ public:
         dry.assign ((size_t) maxBlock, 0.0f);
         gains.assign ((size_t) maxBlock, 0.0f);
         tail = false;
-        dryDelay.reserve (1 << 15);
-        dryDelay.assign ((size_t) latency(), 0.0f);
-        dryPos = 0;
+        for (auto& line : dryDelay)
+        {
+            line.prepare (1 << 15);
+            line.setLength (latency());
+        }
         poweredValues.resize (params.size());
         duck = indexOf ("duck");
         duckDry.assign ((size_t) maxBlock, 0.0f);
@@ -187,11 +189,9 @@ public:
         const dsp::NoDenormals noDenormals;
         const auto in = ScopeTap::peak (left, n);
         settle (v);
-        if (const auto late = (size_t) latency(); late != dryDelay.size())
-        {
-            dryDelay.assign (late, 0.0f);   // within what prepare() reserved: nothing is allocated here
-            dryPos = 0;
-        }
+        if (const auto late = latency(); late != dryDelay[0].length())
+            for (auto& line : dryDelay)
+                line.setLength (late);   // within what prepare() reserved: nothing is allocated here
         stereoBlock = stereoInput && supportsStereo();
         const auto ducking = duck >= 0 && sidechain != nullptr && v[duck] > 0.0f && n <= (int) duckDry.size();
         if (ducking)
@@ -315,9 +315,9 @@ private:
         std::copy (left, left + n, dry.data());
         if (stereoBlock)
             std::copy (right, right + n, dryRight.data());
-        if (const auto d = (int) dryDelay.size(); d > 0)
-            for (int i = 0; i < n; ++i, dryPos = dryPos + 1 < d ? dryPos + 1 : 0)
-                std::swap (dry[(size_t) i], dryDelay[(size_t) dryPos]);
+        dryDelay[0].process (dry.data(), n);
+        if (stereoBlock)
+            dryDelay[1].process (dryRight.data(), n);
 
         std::copy (v, v + params.size(), poweredValues.data());
         poweredValues[(size_t) power] = 1.0f;
@@ -367,14 +367,15 @@ private:
 
     mutable std::mutex fileLock;
     fs::path currentFiles[maxFiles];
-    int power = -1, dryPos = 0, duck = -1, sidechainOffset = 0;
+    int power = -1, duck = -1, sidechainOffset = 0;
     float duckAttack = -1.0f, duckRelease = -1.0f;
     dsp::Ballistics duckEnv;
     std::vector<float> duckDry;
     float powerGain = -1.0f, powerStep = 0.0f;   // powerGain: 1 on, 0 off, between: fading; < 0 not started
     bool tail = false;                            // trails: switched off, the tail still rings
     bool stereoBlock = false;
-    std::vector<float> dry, dryRight, dryDelay, poweredValues, gains, duckDryRight;
+    std::vector<float> dry, dryRight, poweredValues, gains, duckDryRight;
+    dsp::DelayLine dryDelay[2];   // the dry sound of each channel, as late as the effect
 };
 
 // A stereo input to an effect that dualMono(): the effect and a second instance of it, each playing one channel with the same

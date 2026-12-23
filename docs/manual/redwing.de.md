@@ -485,9 +485,13 @@ Entfernt Hintergrundgeräusche aus einer Stimme: Rauschen, Lüfter, Rechnerbrumm
 
 ## Compressor
 
-Ein Kompressor im Stil des Dyna Comp. **Sustain** senkt den Schwellwert und hebt das Verhältnis gleichzeitig, mit automatischem Makeup-Gain. **Blend** mischt den trockenen Klang für parallele Kompression dazu.
+Ein Kompressor mit zwei Modi, umgeschaltet mit den Tasten **Simple** und **Full** in der Kopfzeile. Simple ist ein Kompressor im Stil des Dyna Comp mit vier Reglern. Full hat alle Regler, gekoppelte Stereokanäle und einen Sidechain-Eingang. Ein neuer Compressor und einer aus einer älteren Session öffnen in Simple.
 
-![Compressor.](img/fx-compressor.png)
+### Simple
+
+**Sustain** senkt den Schwellwert und hebt das Verhältnis gleichzeitig, mit automatischem Makeup-Gain. **Blend** mischt den trockenen Klang für parallele Kompression dazu.
+
+![Compressor, Modus Simple.](img/fx-compressor.png)
 
 | Regler | Bereich | Standard |
 |---|---|---|
@@ -495,6 +499,36 @@ Ein Kompressor im Stil des Dyna Comp. **Sustain** senkt den Schwellwert und hebt
 | **Attack** | 1 bis 50 ms | 1 ms |
 | **Level** | -12 bis 12 dB | 0 dB |
 | **Blend** | 0 bis 100 % | 100 % |
+
+### Full
+
+Der linke Graph ist die Kennlinie: der Ausgangspegel über dem Eingangspegel. Der rechte zeigt die letzten drei Sekunden: Eingang, Ausgang und die von oben hängende Reduktion mit ihrem größten Wert in dB.
+
+![Compressor, Modus Full.](img/fx-compressor-full.png)
+
+| Regler | Bereich | Standard | Was er tut |
+|---|---|---|---|
+| **Threshold** | -60 bis 0 dB | -24 dB | Der Pegel, ab dem komprimiert wird. |
+| **Ratio** | 1:1 bis ∞:1 | 4:1 | Wie viel vom Pegel über dem Schwellwert weggenommen wird. ∞:1 lässt ihn nach Ablauf von **Attack** nicht darüber. |
+| **Attack** | 0,1 bis 200 ms | 5 ms | Wie schnell der Pegel sinkt. |
+| **Hold** | 0 bis 500 ms | 20 ms | Wie lange die Reduktion vor dem Release bleibt. |
+| **Release** | 10 bis 2000 ms | 150 ms | Wie schnell der Pegel zurückkommt. |
+| **Knee** | 0 bis 24 dB | 6 dB | Wie allmählich die Kompression um den Schwellwert einsetzt. |
+| **Range** | 0 bis 60 dB | Kein Limit | Wie weit der Pegel höchstens sinkt. Bei 6 dB nie um mehr als 6 dB. |
+| **Makeup** | -12 bis 24 dB | 0 dB | Verstärkung nach der Kompression. |
+| **Auto Makeup** | Ein/Aus | Aus | Bestimmt das Makeup aus Threshold, Ratio, Knee und Range. Bei **External** ist es 0 dB. |
+| **Auto Release** | Ein/Aus | Aus | Der Release folgt dem Signal: kurze Spitzen kommen in etwa 30 ms zurück, eine länger anhaltende Reduktion (etwa 12 dB über 400 ms) in einer Sekunde. **Release** wird dann nicht benutzt. |
+| **Mix** | 0 bis 100 % | 100 % | Wie viel komprimierter Klang mit dem trockenen gemischt wird. |
+| **Stereo Link** | 0 bis 100 % | 100 % | Bei 100 % sinken beide Kanäle gemeinsam, und das Stereobild bleibt stehen. Bei 0 % arbeitet jeder für sich. |
+| **Detector** | Peak, RMS | Peak | Peak erfasst einzelne Schläge, RMS folgt der mittleren Lautheit. |
+| **Sidechain** | Internal, External | Internal | Worauf der Detektor hört: auf die Spur selbst oder den Sidechain-Eingang. |
+| **High-pass** | Aus, 21 bis 1000 Hz | Aus | Nimmt die Tiefen aus dem, was der Detektor hört, damit sie die Kompression nicht steuern. Der Klang selbst wird nicht gefiltert. |
+| **Low-pass** | 1000 bis 20000 Hz | Aus | Nimmt die Höhen aus dem, was der Detektor hört; zusammen mit **High-pass** bleibt ein Band. Der Klang selbst wird nicht gefiltert. |
+| **Lookahead** | 0 bis 10 ms | Aus | Verzögert den Klang um so viel, damit die Reduktion vor einer Spitze beginnen kann und der Attack deren Anfang nicht durchlässt. Das Plugin meldet die Verzögerung dem Host, der die anderen Spuren daran ausrichtet. Aus: keine Verzögerung. Simple hat kein Lookahead. |
+| **Listen** | Ein/Aus | Aus | Spielt, was der Detektor hört. |
+
+!!! tip "Einen Bass unter der Kick absenken"
+    Setzen Sie den Compressor auf die Bassspur, schalten Sie ihn ein und wählen Sie **Full** und **External**. Fügen Sie auf der Kickspur einen Send zum **Sidechain**-Eingang der Bassspur hinzu. Senken Sie **Threshold**, bis der Bass mit jeder Kick leiser wird; die Tiefe bestimmt **Range**, die Rückkehr **Release**.
 
 ## De-Esser
 
@@ -936,6 +970,8 @@ Manche Effekte haben einen Bereich **Ducking** zur Verwendung mit einem Sidechai
 | **Duck Release** | 10 bis 1000 ms | Wie schnell es zurückkommt. |
 
 Die Filter High Pass, Low Pass und Band Pass und die EQs Graphic, Parametric und Spectra haben Ducking.
+
+Auch der **Compressor** im Modus Full hat einen Sidechain-Eingang: Dort macht der Sidechain den Klang leiser, statt einen Effekt auszublenden. Siehe [Compressor](#compressor).
 
 ## Stereo
 

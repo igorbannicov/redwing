@@ -480,9 +480,13 @@ Removes background noise from a voice: hiss, fans, computer hum and room tone.
 
 ## Compressor
 
-A Dyna Comp style compressor. **Sustain** lowers the threshold and raises the ratio together, with automatic makeup gain. **Blend** mixes in the dry sound for parallel compression.
+A compressor with two modes; the **Simple** and **Full** buttons in the header switch between them. Simple is a Dyna Comp style compressor with four knobs. Full has every control, linked stereo channels and a sidechain input. A new Compressor, and one from an older session, opens in Simple.
 
-![Compressor.](img/fx-compressor.png)
+### Simple
+
+**Sustain** lowers the threshold and raises the ratio together, with automatic makeup gain. **Blend** mixes in the dry sound for parallel compression.
+
+![Compressor, Simple mode.](img/fx-compressor.png)
 
 | Control | Range | Default |
 |---|---|---|
@@ -490,6 +494,36 @@ A Dyna Comp style compressor. **Sustain** lowers the threshold and raises the ra
 | **Attack** | 1 to 50 ms | 1 ms |
 | **Level** | -12 to 12 dB | 0 dB |
 | **Blend** | 0 to 100 % | 100 % |
+
+### Full
+
+The left graph is the curve: the output level against the input level. The right graph shows the last three seconds: the input, the output, and the reduction hanging from the top, with its largest value in dB.
+
+![Compressor, Full mode.](img/fx-compressor-full.png)
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| **Threshold** | -60 to 0 dB | -24 dB | The level where compression starts. |
+| **Ratio** | 1:1 to ∞:1 | 4:1 | How much of the level above the threshold is taken away. ∞:1 does not let it past the threshold once **Attack** has passed. |
+| **Attack** | 0.1 to 200 ms | 5 ms | How fast the level goes down. |
+| **Hold** | 0 to 500 ms | 20 ms | How long the reduction stays before the release. |
+| **Release** | 10 to 2000 ms | 150 ms | How fast the level comes back. |
+| **Knee** | 0 to 24 dB | 6 dB | How gradually compression sets in around the threshold. |
+| **Range** | 0 to 60 dB | No limit | The most the level may go down. At 6 dB it never drops by more than 6 dB. |
+| **Makeup** | -12 to 24 dB | 0 dB | Gain after the compression. |
+| **Auto Makeup** | On/Off | Off | Sets the makeup from the threshold, ratio, knee and range. With **External** it is 0 dB. |
+| **Auto Release** | On/Off | Off | Makes the release follow the signal: short peaks come back in about 30 ms, a reduction that has lasted a while (about 12 dB for 400 ms) in a second. **Release** is not used then. |
+| **Mix** | 0 to 100 % | 100 % | How much of the compressed sound is mixed with the dry one. |
+| **Stereo Link** | 0 to 100 % | 100 % | At 100 % both channels go down together and the stereo picture stays in place. At 0 % each works on its own. |
+| **Detector** | Peak, RMS | Peak | Peak catches single hits, RMS follows the average loudness. |
+| **Sidechain** | Internal, External | Internal | What the detector listens to: the track itself or the sidechain input. |
+| **High-pass** | Off, 21 to 1000 Hz | Off | Takes the lows out of what the detector hears, so that they do not drive the compression. The sound itself is not filtered. |
+| **Low-pass** | 1000 to 20000 Hz | Off | Takes the highs out of what the detector hears, together with **High-pass** it leaves a band. The sound itself is not filtered. |
+| **Lookahead** | 0 to 10 ms | Off | Delays the sound by this much, so that the reduction can start before a peak arrives and the attack does not let its first part through. The plugin reports the delay to the host, which lines the other tracks up with it. Off: no delay. Simple has no lookahead. |
+| **Listen** | On/Off | Off | Plays what the detector hears. |
+
+!!! tip "To duck a bass under a kick"
+    Put the Compressor on the bass track, switch it on and choose **Full** and **External**. On the kick track add a send to the **sidechain** input of the bass track. Lower **Threshold** until the bass goes down with every kick, set how deep with **Range** and how fast it comes back with **Release**.
 
 ## De-Esser
 
@@ -931,6 +965,8 @@ Some effects have a **ducking** section for use with a sidechain input (when the
 | **Duck Release** | 10 to 1000 ms | How fast it comes back. |
 
 The High Pass, Low Pass and Band Pass filters and the Graphic, Parametric and Spectra EQs have ducking.
+
+The **Compressor** in Full mode has a sidechain input too: there the sidechain turns the sound down instead of fading an effect. See [Compressor](#compressor).
 
 ## Stereo
 

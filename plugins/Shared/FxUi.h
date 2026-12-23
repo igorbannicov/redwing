@@ -17,6 +17,13 @@ public:
     ~FxEditor() override { stopTimer(); }
     bool keyPressed (const juce::KeyPress& k) override { return forwardKeyToHost (k); }
 
+    // A plugin with several layouts changes the window's size (the background goes along)
+    void setWindow (int width, int height)
+    {
+        static_cast<CControl&> (*controls.front()).SetTargetAndDrawRECTs ({ 0.0f, 0.0f, (float) width, (float) height });
+        setSize (width, height);
+    }
+
     template <typename T>
     T& own (T* control)
     {

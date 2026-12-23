@@ -485,9 +485,13 @@ Quita el ruido de fondo de una voz: siseo, ventiladores, zumbido del ordenador y
 
 ## Compressor
 
-Un compresor al estilo Dyna Comp. **Sustain** baja el umbral y sube la relación a la vez, con ganancia de compensación automática. **Blend** mezcla el sonido seco para compresión paralela.
+Un compresor con dos modos, que se cambian con los botones **Simple** y **Full** de la cabecera. Simple es un compresor al estilo Dyna Comp con cuatro controles. Full tiene todos los controles, canales estéreo enlazados y una entrada sidechain. Un Compressor nuevo, o uno de una sesión antigua, se abre en Simple.
 
-![Compressor.](img/fx-compressor.png)
+### Simple
+
+**Sustain** baja el umbral y sube la relación a la vez, con ganancia de compensación automática. **Blend** mezcla el sonido seco para compresión paralela.
+
+![Compressor, modo Simple.](img/fx-compressor.png)
 
 | Control | Rango | Por defecto |
 |---|---|---|
@@ -495,6 +499,36 @@ Un compresor al estilo Dyna Comp. **Sustain** baja el umbral y sube la relación
 | **Attack** | 1 a 50 ms | 1 ms |
 | **Level** | -12 a 12 dB | 0 dB |
 | **Blend** | 0 a 100 % | 100 % |
+
+### Full
+
+El gráfico izquierdo es la curva: el nivel de salida según el nivel de entrada. El derecho muestra los últimos tres segundos: la entrada, la salida y la reducción, que cuelga desde arriba, con su valor máximo en dB.
+
+![Compressor, modo Full.](img/fx-compressor-full.png)
+
+| Control | Rango | Por defecto | Qué hace |
+|---|---|---|---|
+| **Threshold** | -60 a 0 dB | -24 dB | El nivel a partir del cual se comprime. |
+| **Ratio** | 1:1 a ∞:1 | 4:1 | Cuánto se quita del nivel por encima del umbral. ∞:1 no lo deja pasar del umbral una vez transcurrido **Attack**. |
+| **Attack** | 0,1 a 200 ms | 5 ms | Con qué rapidez baja el nivel. |
+| **Hold** | 0 a 500 ms | 20 ms | Cuánto se mantiene la reducción antes de la liberación. |
+| **Release** | 10 a 2000 ms | 150 ms | Con qué rapidez vuelve el nivel. |
+| **Knee** | 0 a 24 dB | 6 dB | Con qué suavidad empieza la compresión alrededor del umbral. |
+| **Range** | 0 a 60 dB | Sin límite | Lo máximo que puede bajar el nivel. Con 6 dB nunca baja más de 6 dB. |
+| **Makeup** | -12 a 24 dB | 0 dB | Ganancia después de la compresión. |
+| **Auto Makeup** | Sí/No | No | Calcula la compensación a partir de Threshold, Ratio, Knee y Range. Con **External** es 0 dB. |
+| **Auto Release** | Sí/No | No | La liberación sigue a la señal: los picos cortos vuelven en unos 30 ms, una reducción que ha durado (unos 12 dB durante 400 ms) en un segundo. **Release** no se usa entonces. |
+| **Mix** | 0 a 100 % | 100 % | Cuánto sonido comprimido se mezcla con el seco. |
+| **Stereo Link** | 0 a 100 % | 100 % | Con 100 % los dos canales bajan juntos y la imagen estéreo no se mueve. Con 0 % cada uno va por su cuenta. |
+| **Detector** | Peak, RMS | Peak | Peak capta golpes sueltos, RMS sigue el volumen medio. |
+| **Sidechain** | Internal, External | Internal | Qué escucha el detector: la propia pista o la entrada sidechain. |
+| **High-pass** | No, 21 a 1000 Hz | No | Quita los graves de lo que oye el detector para que no gobiernen la compresión. El sonido en sí no se filtra. |
+| **Low-pass** | 1000 a 20000 Hz | No | Quita los agudos de lo que oye el detector; junto con **High-pass** queda una banda. El sonido en sí no se filtra. |
+| **Lookahead** | 0 a 10 ms | No | Retrasa el sonido esta cantidad, para que la reducción pueda empezar antes de que llegue un pico y el ataque no deje pasar su comienzo. El plugin informa del retraso al host, que alinea con él las demás pistas. No: sin retraso. Simple no tiene lookahead. |
+| **Listen** | Sí/No | No | Reproduce lo que oye el detector. |
+
+!!! tip "Bajar un bajo con cada bombo"
+    Ponga el Compressor en la pista del bajo, enciéndalo y elija **Full** y **External**. En la pista del bombo añada un envío a la entrada **sidechain** de la pista del bajo. Baje **Threshold** hasta que el bajo ceda con cada golpe, fije la profundidad con **Range** y la rapidez de la vuelta con **Release**.
 
 ## De-Esser
 
@@ -936,6 +970,8 @@ Algunos efectos tienen una sección de **ducking** para usar con una entrada de 
 | **Duck Release** | 10 a 1000 ms | Lo rápido que vuelve. |
 
 Los filtros High Pass, Low Pass y Band Pass y los EQ Graphic, Parametric y Spectra tienen ducking.
+
+El **Compressor** en modo Full también tiene entrada sidechain: allí el sidechain baja el sonido en lugar de desvanecer un efecto. Véase [Compressor](#compressor).
 
 ## Estéreo
 

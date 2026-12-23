@@ -1,1 +1,1 @@
-daw_fx(Compressor "Compressor" Cmp1 520 580 SOURCES Ui.cpp Compressor.h)
+daw_fx(Compressor "Compressor" Cmp1 760 744 SIDECHAIN SOURCES Ui.cpp Compressor.h)
