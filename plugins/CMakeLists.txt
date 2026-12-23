@@ -33,11 +33,14 @@ set(DAW_FX_JUCE_DEFINITIONS
     JUCE_STRICT_REFCOUNTEDPOINTER=1
     JUCE_DISPLAY_SPLASH_SCREEN=0
     JUCE_REPORT_APP_USAGE=0)
-set(DAW_FX_JUCE_LIBRARIES
-    juce::juce_audio_utils
-    juce::juce_audio_processors
-    juce::juce_gui_extra
-    juce::juce_recommended_config_flags)
+# JUCE's modules compiled once, for every effect and small plugin (each target used to compile its own copy, some 180 times):
+# FxJuce, a static library in a folder of its own, is the one place that does. The other targets link it, and their copies of
+# the modules' sources (JUCE adds them to every target that links a module) are marked as not to be compiled, per folder:
+# daw_fx does it in its caller's folder, the small plugins below in this one.
+add_subdirectory(FxJuce)
+file(GLOB DAW_JUCE_MODULE_SOURCES "${CMAKE_SOURCE_DIR}/libs/JUCE/modules/juce_*/juce_*.cpp")
+list(FILTER DAW_JUCE_MODULE_SOURCES EXCLUDE REGEX "/juce_audio_plugin_client/")   # the plugin wrapper is compiled per plugin
+set(DAW_FX_JUCE_LIBRARIES FxJuce)
 
 
 # Files compiled into the binaries: the knob frames and the translations
@@ -126,6 +129,7 @@ function(daw_fx target name code width height)
     # Strict warnings for our sources only (the target also compiles JUCE's)
     set_source_files_properties("${DAW_PLUGINS}/Shared/FxPlugin.cpp" Ui.cpp TARGET_DIRECTORY ${target} PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/W4;/wd4100>")
 
+    set_source_files_properties(${DAW_JUCE_MODULE_SOURCES} PROPERTIES HEADER_FILE_ONLY ON)   # FxJuce has them
     daw_bundle(${target} "${name}")
     block()   # <target>Shot: the editor drawn into a PNG (the manual's pictures); built on request only
         add_executable(${target}Shot EXCLUDE_FROM_ALL "${DAW_PLUGINS}/Shared/FxShot.cpp" "${DAW_PLUGINS}/Shared/FxPlugin.cpp" ${FX_SOURCES})
@@ -154,7 +158,7 @@ function(daw_simple folder name code synth)
     target_compile_features(${folder}Core PUBLIC cxx_std_20)
     target_compile_definitions(${folder}Core PUBLIC ${DAW_FX_JUCE_DEFINITIONS} DB_VERSION="${REDWING_VERSION}" DG_VERSION="${REDWING_VERSION}")
     target_compile_options(${folder}Core PUBLIC $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
-    target_link_libraries(${folder}Core PUBLIC ${DAW_FX_JUCE_LIBRARIES} juce::juce_audio_formats juce::juce_dsp)
+    target_link_libraries(${folder}Core PUBLIC ${DAW_FX_JUCE_LIBRARIES})
     juce_add_plugin(${folder}
         PRODUCT_NAME "${name}"
         COMPANY_NAME "DarkRooms"
@@ -184,6 +188,7 @@ function(daw_simple folder name code synth)
     endif()
 endfunction()
 
+set_source_files_properties(${DAW_JUCE_MODULE_SOURCES} PROPERTIES HEADER_FILE_ONLY ON)   # FxJuce has them (the small plugins are made in this folder)
 daw_simple(Bass "Bass" Bas1 TRUE Instrument Sampler)
 daw_simple(Guitar "Guitar" Gtr1 TRUE Instrument Sampler)
 daw_simple(Piano "Piano" Pno1 TRUE Instrument Sampler)
