@@ -557,6 +557,25 @@ Ridică încet pasajele line și coboară pe cele tari spre un volum țintă, a�
 !!! tip "Un lanț pentru voce"
     Pentru vorbire sau cântat, puneți-le pe o pistă, în această ordine: **High Pass**, **Denoiser**, **Noise Gate**, **De-Esser**, un EQ, **Leveler**, **Compressor**, **Saturator**, **Reverb** sau **Delay**, **Limiter**.
 
+## Vocal Rider
+
+Mișcă faderul vocii în locul dumneavoastră: aduce vocea la un nivel țintă, dar nu mai departe decât intervalul permis. Sub **Floor** (pauze, respirații) faderul stă pe loc. **Leveler** face asta cu un singur buton; aici reglați fiecare parte. Bara **RIDE** arată unde este faderul acum.
+
+![Vocal Rider.](img/fx-vocalrider.png)
+
+| Comandă | Interval | Implicit |
+|---|---|---|
+| **Target** | -40 la -6 dB | -18 dB |
+| **Above Music** | -12 la 12 dB | 0 dB |
+| **Range** | 0 la 12 dB | 6 dB |
+| **Speed** | 0 la 100 % | 50 % |
+| **Floor** | -70 la -20 dB | -45 dB |
+| **Output** | -12 la 12 dB | 0 dB |
+
+**Follow music** ține vocea nu la un nivel fix, ci la **Above Music** față de nivelul muzicii, așa că urcă odată cu un refren puternic. Trimiteți muzica fără voce la intrarea **sidechain** a pistei de voce. Dacă pe sidechain nu este nimic, se aplică **Target**.
+
+Puneți-l înaintea compresorului: acesta primește o voce uniformă și lucrează mai puțin.
+
 ## Overdrive
 
 Un overdrive în stilul TS808, cu clipping-ul în bucla de reacție.
@@ -825,6 +844,21 @@ Un filtru trece-bandă rezonant care urmărește felul în care cânți: cu cât
 | **Direction** | Up, Down | Up |
 | **Mix** | 0 la 100 % | 100 % |
 
+## Clipper
+
+Taie vârfurile la un plafon, instantaneu, fără atac sau revenire. Pe un bus de tobe ia vârful loviturilor, iar tobele devin mai tari fără pompajul unui limiter. **Softness** curbează semnalul înainte de plafon: 0 % este o tăiere dură, mai sus este mai rotund și începe mai devreme.
+
+![Clipper.](img/fx-clipper.png)
+
+| Comandă | Interval | Implicit |
+|---|---|---|
+| **Drive** | 0 la 24 dB | 0 dB |
+| **Ceiling** | -24 la 0 dB | -1 dB |
+| **Softness** | 0 la 100 % | 25 % |
+| **Output** | -12 la 12 dB | 0 dB |
+
+Clipperul lucrează la de patru ori frecvența de eșantionare ca să rămână curat. **CUT** arată cât se taie din vârfuri. **Match level** scoate drive-ul de la ieșire, ca să comparați sunetul, nu volumul.
+
 ## Limiter
 
 Un limitator brick-wall cu anticipare (lookahead) de 1 ms.
@@ -953,6 +987,24 @@ Treburile mici pe orice pistă sau bus.
 | **Invert L**, **Invert R** | inversează faza unei părți | oprit |
 
 Faza este inversată înainte de Width și Mono, așa că puteți repara o înregistrare în antifază și apoi o puteți aduce la mono.
+
+## Imager
+
+Lățimea stereo a joaselor, mediilor și înaltelor, fiecare separat. 0 % este mono, 100 % lasă banda așa cum este, 200 % dublează semnalul lateral. Un început obișnuit: joase înguste, înalte mai late. Suma mono nu se schimbă la nicio lățime.
+
+![Imager.](img/fx-imager.png)
+
+| Comandă | Interval | Implicit |
+|---|---|---|
+| **Low Width** | 0 la 200 % | 100 % |
+| **Mid Width** | 0 la 200 % | 100 % |
+| **High Width** | 0 la 200 % | 100 % |
+| **Low / Mid** | 40 la 800 Hz | 150 Hz |
+| **Mid / High** | 1000 la 12000 Hz | 4000 Hz |
+
+**Solo** sub un buton de lățime redă doar acea bandă, ceea ce ajută la reglarea frecvențelor de separare. Al doilea clic le aduce înapoi pe celelalte.
+
+**CORRELATION** aproape de +1 este aproape mono, 0 este foarte lat; sub 0 o mare parte din sunet dispare la redarea în mono. La o înregistrare mono nu este nimic de lărgit: folosiți întâi **Doubler**.
 
 ## Meter
 

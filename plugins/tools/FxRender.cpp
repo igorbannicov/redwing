@@ -32,6 +32,9 @@
 #include "../DeEsser/DeEsser.h"
 #include "../Leveler/Leveler.h"
 #include "../Saturator/Saturator.h"
+#include "../Clipper/Clipper.h"
+#include "../VocalRider/VocalRider.h"
+#include "../Imager/Imager.h"
 #include "../Utility/Utility.h"
 #include "../Meter/Meter.h"
 #include "../PitchCorrection/PitchCorrection.h"
@@ -260,6 +263,201 @@ namespace
             failures += ok ? 0 : 1;
             std::cout << (ok ? "ok    " : "FAIL  ") << "Saturator " << names[type] << " at full drive: level " << cx::fixed ((float) gain, 1)
                       << " dB, alias " << cx::fixed ((float) alias, 1) << " dB\n";
+        }
+        return failures;
+    }
+
+    // A stereo sound through an effect at its defaults but for `settings`
+    struct Pair { std::vector<float> left, right; };
+    template <typename Fx>
+    Pair playPair (std::initializer_list<std::pair<int, float>> settings, Pair sound, const std::vector<float>* key = nullptr, float* cut = nullptr)
+    {
+        Fx fx;
+        std::vector<float> v;
+        for (auto& p : fx.params)
+            v.push_back (p.def);
+        for (auto& [i, value] : settings)
+            v[(size_t) i] = value;
+        fx.prepare (rate, block);
+        fx.settle (v.data());
+        fx.stereoInput = fx.supportsStereo();
+        const int length = (int) sound.left.size();
+        for (int pos = 0; pos < length; pos += block)
+        {
+            fx.sidechain = key != nullptr ? key->data() + pos : nullptr;
+            fx.process (sound.left.data() + pos, sound.right.data() + pos, std::min (block, length - pos), v.data());
+        }
+        if constexpr (std::is_same_v<Fx, ClipperFx>)
+            if (cut != nullptr)
+                *cut = fx.cut();
+        return sound;
+    }
+
+    std::vector<float> tone (double hz, float amplitude, double seconds)
+    {
+        std::vector<float> x ((size_t) (seconds * rate));
+        for (size_t i = 0; i < x.size(); ++i)
+            x[i] = amplitude * (float) std::sin (2.0 * cx::pi * hz * (double) i / rate);
+        return x;
+    }
+
+    // RMS in dB between two times
+    double levelDb (const std::vector<float>& x, double from, double to)
+    {
+        double sum = 0.0;
+        const auto first = (size_t) (from * rate), last = (size_t) (to * rate);
+        for (auto i = first; i < last; ++i)
+            sum += (double) x[i] * x[i];
+        return 10.0 * std::log10 (sum / (double) (last - first) + 1.0e-20);
+    }
+
+    // The amplitude of one frequency over the last half
+    double amplitudeAt (const std::vector<float>& x, double hz)
+    {
+        double re = 0.0, im = 0.0;
+        for (auto i = x.size() / 2; i < x.size(); ++i)
+        {
+            re += x[i] * std::cos (2.0 * cx::pi * hz * (double) i / rate);
+            im += x[i] * std::sin (2.0 * cx::pi * hz * (double) i / rate);
+        }
+        return 4.0 * std::sqrt (re * re + im * im) / (double) x.size();
+    }
+
+    int report (bool ok, const std::string& what)
+    {
+        std::cout << (ok ? "ok    " : "FAIL  ") << what << "\n";
+        return ok ? 0 : 1;
+    }
+
+    std::string decibels (double x) { return cx::fixed ((float) x, 1) + " dB"; }
+
+    // Clipper: hard and soft, no peak passes the ceiling, not even in white noise, what stays under the bend is untouched, a hot 5 kHz sine aliases little
+    int checkClipper()
+    {
+        using Fx = ClipperFx;
+        int failures = 0;
+        // Hits: noise bursts, the hardest case (everything up to the highest frequencies at once)
+        Pair hits { std::vector<float> ((size_t) rate), {} };
+        cx::Random random (7);
+        for (size_t i = 0; i < hits.left.size(); ++i)
+            hits.left[i] = std::exp (-(float) (i % 12000) / 1500.0f) * (2.0f * (float) (random.next() / 4294967296.0) - 1.0f);
+        hits.right = hits.left;
+        for (const auto soft : { 0.0f, 50.0f, 100.0f })
+        {
+            const auto drums = playPair<Fx> ({ { Fx::drive, 6.0f }, { Fx::ceiling, -6.0f }, { Fx::softness, soft } }, hits).left;
+            const auto over = 20.0 * std::log10 (*std::max_element (drums.begin(), drums.end())) + 6.0;
+            const auto hot = playPair<Fx> ({ { Fx::drive, 12.0f }, { Fx::ceiling, -6.0f }, { Fx::softness, soft } }, { tone (200.0, 0.9f, 1.0), tone (200.0, 0.9f, 1.0) }).left;
+            const auto peak = 20.0 * std::log10 (*std::max_element (hot.begin(), hot.end()));
+            const auto high = playPair<Fx> ({ { Fx::drive, 12.0f }, { Fx::ceiling, -6.0f }, { Fx::softness, soft } }, { tone (5000.0, 0.5f, 1.0), tone (5000.0, 0.5f, 1.0) }).left;
+            const auto alias = 20.0 * std::log10 (amplitudeAt (high, 13000.0) / amplitudeAt (high, 5000.0) + 1.0e-12);
+            failures += report (peak < -5.99 && peak > -7.0 && alias < -50.0 && over < 0.01, "Clipper, softness " + std::to_string ((int) soft) + " %: ceiling -6 dB, peak " + decibels (peak) + ", over it on noise bursts " + decibels (over) + ", alias " + decibels (alias));
+        }
+        const auto driven = playPair<Fx> ({ { Fx::drive, 6.0f }, { Fx::ceiling, -6.0f }, { Fx::softness, 0.0f } }, hits).left;
+        std::cout << "      Clipper: noise bursts, RMS " << decibels (levelDb (driven, 0.0, 1.0)) << "\n";
+        float cut = 0.0f;
+        const auto level = tone (200.0, 0.5f, 1.0);
+        playPair<Fx> ({ { Fx::drive, 6.0f }, { Fx::ceiling, -6.0f }, { Fx::softness, 0.0f } }, { level, level }, nullptr, &cut);
+        failures += report (std::abs (cut + 5.98f) < 0.1f, "Clipper: peaks 6 dB over the ceiling, the cut shows " + decibels (cut));
+        const auto matched = playPair<Fx> ({ { Fx::drive, 6.0f }, { Fx::ceiling, 0.0f }, { Fx::matchLevel, 1.0f } }, { tone (200.0, 0.2f, 1.0), tone (200.0, 0.2f, 1.0) }).left;
+        failures += report (std::abs (levelDb (matched, 0.5, 1.0) - levelDb (tone (200.0, 0.2f, 1.0), 0.5, 1.0)) < 0.05, "Clipper, Match Level: 6 dB of drive under the ceiling leave the loudness as it was");
+        const auto quiet = playPair<Fx> ({ { Fx::ceiling, -6.0f }, { Fx::softness, 50.0f } }, { tone (200.0, 0.2f, 1.0), tone (200.0, 0.2f, 1.0) }).left;
+        const auto change = levelDb (quiet, 0.5, 1.0) - levelDb (tone (200.0, 0.2f, 1.0), 0.5, 1.0);
+        const auto third = 20.0 * std::log10 (amplitudeAt (quiet, 600.0) / amplitudeAt (quiet, 200.0) + 1.0e-12);
+        return failures + report (std::abs (change) < 0.05 && third < -90.0, "Clipper, under the bend: level " + decibels (change) + ", third harmonic " + decibels (third));
+    }
+
+    // Vocal Rider: a quiet and a loud passage meet at the target, the range limits it, a pause holds the gain, the stereo picture stays
+    int checkVocalRider()
+    {
+        using Fx = VocalRiderFx;
+        auto passages = [] (float first, float second)   // 4 s each, the right channel 6 dB down
+        {
+            Pair s { tone (300.0, first, 4.0), {} };
+            const auto rest = tone (300.0, second, 4.0);
+            s.left.insert (s.left.end(), rest.begin(), rest.end());
+            for (auto x : s.left)
+                s.right.push_back (0.5f * x);
+            return s;
+        };
+        auto gains = [] (const Pair& in, const Pair& out) { return std::pair { levelDb (out.left, 3.0, 4.0) - levelDb (in.left, 3.0, 4.0), levelDb (out.left, 7.0, 8.0) - levelDb (in.left, 7.0, 8.0) }; };
+
+        const auto uneven = passages (0.1f, 0.4f);
+        const auto evened = playPair<Fx> ({ { Fx::target, -20.0f }, { Fx::range, 12.0f } }, uneven);
+        const auto before = levelDb (uneven.left, 7.0, 8.0) - levelDb (uneven.left, 3.0, 4.0), after = levelDb (evened.left, 7.0, 8.0) - levelDb (evened.left, 3.0, 4.0);
+        int failures = report (std::abs (after) < 0.5, "Vocal Rider: passages " + decibels (before) + " apart come out " + decibels (after) + " apart");
+        const auto sides = levelDb (evened.left, 3.0, 4.0) - levelDb (evened.right, 3.0, 4.0);
+        failures += report (std::abs (sides - 6.02) < 0.01, "Vocal Rider: left and right stay " + decibels (sides) + " apart");
+
+        const auto [up, down] = gains (uneven, playPair<Fx> ({ { Fx::target, -20.0f }, { Fx::range, 2.0f } }, uneven));
+        failures += report (std::abs (up - 2.0) < 0.1 && std::abs (down + 2.0) < 0.1, "Vocal Rider, range 2 dB: " + decibels (up) + " and " + decibels (down));
+
+        const auto paused = passages (0.4f, 0.001f);   // then room noise at about -65 dB
+        const auto [sung, pause] = gains (paused, playPair<Fx> ({ { Fx::target, -20.0f }, { Fx::range, 12.0f } }, paused));
+        failures += report (std::abs (pause - sung) < 2.0, "Vocal Rider: the voice gets " + decibels (sung) + ", the pause after it " + decibels (pause));
+
+        // The music on the sidechain gets 12 dB louder, the voice does not: it follows, 3 dB above. Left on Fixed, or with no music, it stays
+        const auto even = passages (0.2f, 0.2f);
+        auto music = tone (500.0, 0.1f, 4.0);
+        const auto chorus = tone (500.0, 0.4f, 4.0);
+        music.insert (music.end(), chorus.begin(), chorus.end());
+        auto change = [&] (float follow, const std::vector<float>* key)
+        {
+            const auto out = playPair<Fx> ({ { Fx::target, -20.0f }, { Fx::follow, follow }, { Fx::aboveMusic, 3.0f }, { Fx::range, 12.0f } }, even, key);
+            const auto both = [&] (double from) { return 10.0 * std::log10 (0.5 * (std::pow (10.0, 0.1 * levelDb (out.left, from, from + 1.0)) + std::pow (10.0, 0.1 * levelDb (out.right, from, from + 1.0)))); };
+            return std::pair { both (3.0) - levelDb (music, 3.0, 4.0), both (7.0) - levelDb (music, 7.0, 8.0) };
+        };
+        const auto [verse, louder] = change (1.0f, &music);
+        failures += report (std::abs (verse - 3.0) < 0.5 && std::abs (louder - 3.0) < 0.5, "Vocal Rider, Music: the voice is " + decibels (verse) + " and " + decibels (louder) + " above a quiet and a loud part");
+        const auto [a, b] = change (0.0f, &music);
+        const auto [c, d] = change (1.0f, nullptr);
+        const std::vector<float> silence (music.size(), 0.0f);
+        const auto [e, f] = change (1.0f, &silence);
+        failures += report (std::abs (a - b - 12.04) < 0.1 && std::abs (a - c) < 0.01 && std::abs (b - d) < 0.01 && std::abs (a - e) < 0.01 && std::abs (b - f) < 0.01, "Vocal Rider: Fixed ignores the sidechain, Music with none or a silent one holds the fixed target");
+
+        // A pop: 40 Hz as loud as the voice itself. The gain is the 300 Hz tone's, out over in
+        auto popped = passages (0.2f, 0.2f);
+        const auto pop = tone (40.0, 0.2f, 0.1);
+        for (size_t i = 0; i < pop.size(); ++i)
+            for (auto* side : { &popped.left, &popped.right })
+                (*side)[(size_t) (5.0 * rate) + i] += pop[i];
+        const auto calm = playPair<Fx> ({ { Fx::range, 12.0f } }, even), shaken = playPair<Fx> ({ { Fx::range, 12.0f } }, popped);
+        const auto dip = levelDb (shaken.left, 5.1, 5.2) - levelDb (calm.left, 5.1, 5.2);
+        return failures + report (std::abs (dip) < 0.3, "Vocal Rider: a 40 Hz pop as loud as the voice moves it by " + decibels (dip));
+    }
+
+    // Imager: flat at 100 %; a band at 0 % loses its side and nothing else, at 200 % its side is doubled; the mono sum never changes
+    int checkImager()
+    {
+        using Fx = ImagerFx;
+        int failures = 0;
+        const double centres[] { 40.0, 800.0, 14000.0 };
+        const char* names[] { "low", "mid", "high" };
+        auto change = [] (std::initializer_list<std::pair<int, float>> settings, double hz, bool opposite)
+        {
+            Pair in { tone (hz, 0.2f, 1.0), tone (hz, opposite ? -0.2f : 0.2f, 1.0) };
+            const auto out = playPair<Fx> (settings, in);
+            return levelDb (out.left, 0.5, 1.0) - levelDb (in.left, 0.5, 1.0);
+        };
+        double worst = 0.0;
+        for (const auto hz : { 40.0, 150.0, 400.0, 1000.0, 4000.0, 6000.0, 14000.0 })
+            for (const auto opposite : { false, true })
+                worst = std::max (worst, std::abs (change ({}, hz, opposite)));
+        failures += report (worst < 0.05, "Imager at 100 %: flat within " + cx::fixed ((float) worst, 3) + " dB");
+
+        // One channel only: with no phase between mid and side the other one stays silent
+        const auto oneSided = playPair<Fx> ({}, { tone (150.0, 0.2f, 1.0), std::vector<float> ((size_t) rate, 0.0f) });
+        const auto leak = levelDb (oneSided.right, 0.5, 1.0) - levelDb (oneSided.left, 0.5, 1.0);
+        failures += report (leak < -90.0, "Imager at 100 %: a sound on the left leaks " + decibels (leak) + " to the right");
+
+        for (int b = 0; b < Fx::bands; ++b)
+        {
+            const auto none = change ({ { Fx::lowWidth + b, 0.0f } }, centres[b], true), twice = change ({ { Fx::lowWidth + b, 200.0f } }, centres[b], true);
+            const auto mono = change ({ { Fx::lowWidth + b, 0.0f } }, centres[b], false);
+            const auto other = change ({ { Fx::lowWidth + b, 0.0f } }, centres[(b + 1) % 3], true);
+            failures += report (none < -24.0 && std::abs (twice - 6.02) < 0.5 && std::abs (mono) < 0.05 && std::abs (other) < 0.5, std::string ("Imager, ") + names[b] + " band: side at 0 % " + decibels (none)
+                                + ", at 200 % " + decibels (twice) + ", mid " + decibels (mono) + ", next band " + decibels (other));
+            const auto alone = change ({ { Fx::solo, (float) (b + 1) } }, centres[b], false), silenced = change ({ { Fx::solo, (float) (b + 1) } }, centres[(b + 1) % 3], false);
+            failures += report (std::abs (alone) < 0.5 && silenced < -24.0, std::string ("Imager, solo ") + names[b] + ": the band " + decibels (alone) + ", the next one " + decibels (silenced));
         }
         return failures;
     }
@@ -886,6 +1084,9 @@ int main (int argc, char* argv[])
     effects.emplace_back ("De-Esser", std::make_unique<DeEsserFx>());
     effects.emplace_back ("Leveler", std::make_unique<LevelerFx>());
     effects.emplace_back ("Saturator", std::make_unique<SaturatorFx>());
+    effects.emplace_back ("Clipper", std::make_unique<ClipperFx>());
+    effects.emplace_back ("Vocal Rider", std::make_unique<VocalRiderFx>());
+    effects.emplace_back ("Imager", std::make_unique<ImagerFx>());
     effects.emplace_back ("Utility", std::make_unique<UtilityFx>());
     effects.emplace_back ("Meter", std::make_unique<MeterFx>());
     effects.emplace_back ("Pitch Correction", std::make_unique<PitchCorrectionFx>());
@@ -915,6 +1116,9 @@ int main (int argc, char* argv[])
     failures += checkDuck();
     failures += checkMidSide();
     failures += checkSaturator();
+    failures += checkClipper();
+    failures += checkVocalRider();
+    failures += checkImager();
     failures += checkDoubler();
     failures += checkAutoWah();
     failures += checkStereoEffects();

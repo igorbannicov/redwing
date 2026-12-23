@@ -557,6 +557,25 @@ Hebt leise Passagen langsam an und senkt laute auf eine Ziellautheit ab, so wie 
 !!! tip "Eine Stimmkette"
     Für Sprache oder Gesang legen Sie diese auf eine Spur, in dieser Reihenfolge: **High Pass**, **Denoiser**, **Noise Gate**, **De-Esser**, ein EQ, **Leveler**, **Compressor**, **Saturator**, **Reverb** oder **Delay**, **Limiter**.
 
+## Vocal Rider
+
+Führt den Gesangsfader für Sie: bringt die Stimme auf einen Zielpegel, aber nicht weiter als der erlaubte Bereich. Unter **Floor** (Pausen, Atmer) steht der Fader still. **Leveler** macht das mit einem Regler; hier stellen Sie jeden Teil selbst ein. Der Balken **RIDE** zeigt, wo der Fader gerade steht.
+
+![Vocal Rider.](img/fx-vocalrider.png)
+
+| Regler | Bereich | Standard |
+|---|---|---|
+| **Target** | -40 bis -6 dB | -18 dB |
+| **Above Music** | -12 bis 12 dB | 0 dB |
+| **Range** | 0 bis 12 dB | 6 dB |
+| **Speed** | 0 bis 100 % | 50 % |
+| **Floor** | -70 bis -20 dB | -45 dB |
+| **Output** | -12 bis 12 dB | 0 dB |
+
+**Follow music** hält die Stimme nicht auf einem festen Pegel, sondern um **Above Music** über der Musik; in einem lauten Refrain steigt sie also mit. Senden Sie die Musik ohne die Stimme an den **Sidechain**-Eingang der Gesangsspur. Liegt am Sidechain nichts an, gilt **Target**.
+
+Setzen Sie ihn vor den Kompressor: Der bekommt dann eine gleichmäßige Stimme und muss weniger arbeiten.
+
 ## Overdrive
 
 Ein Overdrive im Stil des TS808, mit der Begrenzung in der Rückkopplungsschleife.
@@ -825,6 +844,21 @@ Ein resonanter Bandpass, der dem Spiel folgt: Je härter der Anschlag, desto wei
 | **Direction** | Up, Down | Up |
 | **Mix** | 0 bis 100 % | 100 % |
 
+## Clipper
+
+Schneidet die Spitzen sofort an einer Obergrenze ab, ohne Attack und Release. Auf einem Drum-Bus nimmt er die Spitzen der Schläge weg, so werden die Drums lauter, ohne wie bei einem Limiter zu pumpen. **Softness** biegt die Kurve schon unter der Obergrenze: 0 % ist hartes Clipping, höhere Werte sind runder und setzen früher ein.
+
+![Clipper.](img/fx-clipper.png)
+
+| Regler | Bereich | Standard |
+|---|---|---|
+| **Drive** | 0 bis 24 dB | 0 dB |
+| **Ceiling** | -24 bis 0 dB | -1 dB |
+| **Softness** | 0 bis 100 % | 25 % |
+| **Output** | -12 bis 12 dB | 0 dB |
+
+Der Clipper arbeitet mit vierfacher Abtastrate, damit er sauber bleibt. **CUT** zeigt, wie viel von den Spitzen abgeschnitten wird. **Match level** nimmt den Drive am Ausgang wieder zurück, damit Sie den Klang und nicht die Lautstärke vergleichen.
+
 ## Limiter
 
 Ein Brickwall-Limiter mit 1 ms Lookahead.
@@ -953,6 +987,24 @@ Die kleinen Aufgaben auf jeder Spur oder jedem Bus.
 | **Invert L**, **Invert R** | kehren die Phase einer Seite um | aus |
 
 Die Phase wird vor Width und Mono invertiert, sodass Sie eine gegenphasige Aufnahme reparieren und dann auf Mono zusammenfalten können.
+
+## Imager
+
+Die Stereobreite von Bässen, Mitten und Höhen, jede für sich. 0 % ist mono, 100 % lässt das Band unverändert, 200 % verdoppelt das Seitensignal. Ein üblicher Anfang: Bässe schmal, Höhen breiter. Die Monosumme ändert sich bei keiner Breite.
+
+![Imager.](img/fx-imager.png)
+
+| Regler | Bereich | Standard |
+|---|---|---|
+| **Low Width** | 0 bis 200 % | 100 % |
+| **Mid Width** | 0 bis 200 % | 100 % |
+| **High Width** | 0 bis 200 % | 100 % |
+| **Low / Mid** | 40 bis 800 Hz | 150 Hz |
+| **Mid / High** | 1000 bis 12000 Hz | 4000 Hz |
+
+**Solo** unter einem Breitenregler spielt nur dieses Band; das hilft beim Einstellen der Übergangsfrequenzen. Ein zweiter Klick holt die anderen zurück.
+
+**CORRELATION** nahe +1 ist fast mono, 0 ist sehr breit; unter 0 verschwindet ein großer Teil des Klangs bei Mono-Wiedergabe. Bei einer Mono-Aufnahme gibt es nichts zu verbreitern: Setzen Sie zuerst **Doubler** ein.
 
 ## Meter
 
