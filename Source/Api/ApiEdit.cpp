@@ -1,4 +1,5 @@
 #include "Api.h"
+#include "Core/PitchTrack.h"
 
 #include "Ui/ScorePrint.h"
 namespace daw
@@ -1007,6 +1008,48 @@ void registerEditMethods (Api& api)
     {
         auto& c = self->clip (p);
         self->app.setChord (c.id, Api::needNum (p, "at") - c.start, Api::str (p, "name"));
+        return Api::ok();
+    });
+
+    api.add ("clip.pitchNotes", "The notes of a single voice or instrument in an audio clip (one note at a time), for the pitch editor. Each: start and end (seconds in the file), midi (fractional note, 69 = A440), shift (semitones it is moved now). params: clip",
+             [self] (const juce::var& p)
+    {
+        auto& c = self->clip (p);
+        if (c.type != Clip::Type::audio)
+            throw ApiError ("That is not an audio clip");
+        self->waitForMedia();
+        auto m = self->app.media.get (c.file);
+        if (! m->ready)
+            throw ApiError ("The audio of the clip is not loaded");
+        juce::Array<juce::var> list;
+        for (auto& n : splitNotes (trackPitch (m->data, m->rate, c.offset, c.sourceAt (c.length))))
+        {
+            double shift = 0.0;
+            for (auto& s : c.shifts)
+                if (std::abs (s.start - n.start) < 0.02)
+                    shift = s.semitones;
+            list.add (juce::var (Obj().set ("start", n.start).set ("end", n.end).set ("midi", (double) n.midi).set ("shift", shift)));
+        }
+        return juce::var (list);
+    });
+
+    api.add ("clip.shiftNote", "Moves one note of an audio clip in pitch, its length stays (start and end as clip.pitchNotes gives them; semitones 0 puts it back). params: clip, start, end, semitones",
+             [self] (const juce::var& p)
+    {
+        auto& c = self->clip (p);
+        if (c.type != Clip::Type::audio)
+            throw ApiError ("That is not an audio clip");
+        const double start = Api::needNum (p, "start"), end = Api::needNum (p, "end"), semitones = juce::jlimit (-24.0, 24.0, Api::needNum (p, "semitones"));
+        if (! (start >= 0.0 && end > start))
+            throw ApiError ("end must come after start");
+        self->app.project.checkpoint();
+        std::erase_if (c.shifts, [start] (auto& s) { return std::abs (s.start - start) < 0.02; });
+        if (std::abs (semitones) > 1.0e-6)
+        {
+            c.shifts.push_back ({ start, end, semitones });
+            std::sort (c.shifts.begin(), c.shifts.end(), [] (auto& x, auto& y) { return x.start < y.start; });
+        }
+        self->app.project.sendClips();
         return Api::ok();
     });
 

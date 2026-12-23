@@ -1257,6 +1257,19 @@ int runChecks (const juce::File& logFile)
                            && std::abs (notes[0].start - 0.12) < 0.06 && std::abs (notes[1].start - 0.6) < 0.06 && std::abs (notes[2].start - 1.42) < 0.06,
                        "pitch tracking finds three notes (" + juce::String ((int) notes.size()) + " found"
                            + (three ? ", " + juce::String (notes[0].midi, 2) + " " + juce::String (notes[1].midi, 2) + " " + juce::String (notes[2].midi, 2) : juce::String()) + ")");
+            if (three)
+            {
+                Clip ec;
+                ec.length = 2.0;
+                ec.shifts.push_back ({ notes[1].start, notes[1].end, 2.0 });
+                const auto edited = stretchRender (mel, rate, ec);
+                const auto after = splitNotes (trackPitch (edited, rate, 0.0, 2.0));
+                const bool kept = after.size() == 3;
+                rep.check (kept && edited.getNumSamples() == mel.getNumSamples() && std::abs (after[0].midi - 69.0f) < 0.15f && std::abs (after[1].midi - 66.0f) < 0.2f
+                               && std::abs (after[2].midi - 57.0f) < 0.3f,
+                           "moving one note by two semitones leaves the others alone (" + juce::String ((int) after.size()) + " notes"
+                               + (kept ? ", " + juce::String (after[0].midi, 2) + " " + juce::String (after[1].midi, 2) + " " + juce::String (after[2].midi, 2) : juce::String()) + ")");
+            }
         }
 
         // ripple editing pulls the later clips back

@@ -146,6 +146,29 @@ juce::var markersToVar (const std::vector<StretchMarker>& markers)
     return a;
 }
 
+juce::var shiftsToVar (const std::vector<NoteShift>& shifts)
+{
+    juce::Array<juce::var> a;
+    for (auto& n : shifts)
+        a.add (juce::var (juce::Array<juce::var> { n.start, n.end, n.semitones }));
+    return a;
+}
+
+std::vector<NoteShift> shiftsFromVar (const juce::var& v)
+{
+    std::vector<NoteShift> shifts;
+    if (auto* a = v.getArray())
+        for (auto& e : *a)
+            if (auto* t = e.getArray(); t != nullptr && t->size() == 3 && shifts.size() < 4096)
+            {
+                const double start = (*t)[0], end = (*t)[1], semitones = (*t)[2];
+                if (std::isfinite (start) && std::isfinite (end) && std::isfinite (semitones) && start >= 0.0 && end > start)
+                    shifts.push_back ({ start, end, juce::jlimit (-24.0, 24.0, semitones) });
+            }
+    std::sort (shifts.begin(), shifts.end(), [] (auto& x, auto& y) { return x.start < y.start; });
+    return shifts;
+}
+
 std::vector<StretchMarker> markersFromVar (const juce::var& v)
 {
     std::vector<StretchMarker> markers;
@@ -186,6 +209,8 @@ juce::var clipToVar (const Clip& c, const juce::File& folder)
         o->setProperty ("stretch", markersToVar (c.stretch));
     if (std::abs (c.pitch) > 1.0e-6)
         o->setProperty ("pitch", c.pitch);
+    if (! c.shifts.empty())
+        o->setProperty ("shifts", shiftsToVar (c.shifts));
     if (! c.chords.empty())
     {
         juce::Array<juce::var> chords;
@@ -208,6 +233,8 @@ juce::var clipToVar (const Clip& c, const juce::File& folder)
                     to->setProperty ("stretch", markersToVar (t.stretch));
                 if (std::abs (t.pitch) > 1.0e-6)
                     to->setProperty ("pitch", t.pitch);
+                if (! t.shifts.empty())
+                    to->setProperty ("shifts", shiftsToVar (t.shifts));
                 takes.add (juce::var (to));
             }
             o->setProperty ("takes", takes);
@@ -264,12 +291,13 @@ Clip clipFromVar (const juce::var& v, const juce::File& folder)
             if (auto* a = m.getArray(); a != nullptr && a->size() == 4 && std::isfinite ((double) (*a)[1]) && std::isfinite ((double) (*a)[2]))
                 c.chords.push_back ({ (*a)[0].toString().isEmpty() ? juce::File() : resolvePath ((*a)[0].toString(), folder), (double) (*a)[1], (double) (*a)[2], (*a)[3].toString() });
     c.pitch = std::isfinite ((double) v["pitch"]) ? juce::jlimit (-24.0, 24.0, (double) v["pitch"]) : 0.0;
+    c.shifts = shiftsFromVar (v["shifts"]);
     if (c.type == Clip::Type::audio)
     {
         c.file = resolvePath (v["file"].toString(), folder);
         if (auto* takes = v["takes"].getArray())
             for (auto& t : *takes)
-                c.takes.push_back ({ resolvePath (t["file"].toString(), folder), (double) t["offset"], markersFromVar (t["stretch"]), juce::jlimit (-24.0, 24.0, (double) t["pitch"]) });
+                c.takes.push_back ({ resolvePath (t["file"].toString(), folder), (double) t["offset"], markersFromVar (t["stretch"]), juce::jlimit (-24.0, 24.0, (double) t["pitch"]), shiftsFromVar (t["shifts"]) });
     }
     else if (auto* ccs = v["cc"].getArray(); c.cc.empty() && ccs != nullptr && ccs->size() < 200000)
     {
@@ -434,6 +462,8 @@ juce::File Project::stretchFile (const Clip& c) const
     for (auto& m : c.stretch)
         key << "|" << juce::String (m.src, 6) << ":" << juce::String (m.pos, 6);
     key << "|p" << juce::String (c.pitch, 3);
+    for (auto& n : c.shifts)
+        key << "|n" << juce::String (n.start, 4) << ":" << juce::String (n.end, 4) << ":" << juce::String (n.semitones, 3);
     return folder.getChildFile ("Cache").getChildFile ("stretch-" + c.id.toString().substring (0, 8) + "-" + juce::String::toHexString (key.hashCode64()) + ".wav");
 }
 

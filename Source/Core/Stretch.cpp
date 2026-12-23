@@ -22,8 +22,63 @@ std::vector<float> monoOf (const juce::AudioBuffer<float>& b)
 }
 }
 
+// The recording with single notes moved in pitch. Each note is shifted on its own (Rubber Band, formants kept, with 60 ms of the
+// sound around it for context) and put back with 10 ms crossfades, so its length and place stay.
+static juce::AudioBuffer<float> shiftNotes (const juce::AudioBuffer<float>& src, double rate, const std::vector<NoteShift>& shifts)
+{
+    juce::AudioBuffer<float> out;
+    out.makeCopyOf (src);
+    const int total = src.getNumSamples(), channels = src.getNumChannels();
+    const int context = (int) (0.06 * rate), fade = juce::jmax (1, (int) (0.01 * rate));
+    using RB = RubberBand::RubberBandStretcher;
+
+    for (auto& s : shifts)
+    {
+        const int a = juce::jlimit (0, total, (int) std::llround (s.start * rate)), b = juce::jlimit (0, total, (int) std::llround (s.end * rate));
+        if (b - a < 2 * fade || std::abs (s.semitones) < 1.0e-6)
+            continue;
+        const int from = juce::jmax (0, a - context), to = juce::jmin (total, b + context), n = to - from;
+
+        RB rb ((size_t) std::llround (rate), (size_t) channels,
+               RB::OptionProcessOffline | RB::OptionEngineFiner | RB::OptionChannelsTogether | RB::OptionPitchHighQuality | RB::OptionFormantPreserved);
+        rb.setPitchScale (std::pow (2.0, s.semitones / 12.0));
+        rb.setExpectedInputDuration ((size_t) n);
+        std::vector<const float*> in ((size_t) channels);
+        for (int ch = 0; ch < channels; ++ch)
+            in[(size_t) ch] = src.getReadPointer (ch) + from;
+        rb.study (in.data(), (size_t) n, true);
+        rb.process (in.data(), (size_t) n, true);
+
+        juce::AudioBuffer<float> got (channels, n);
+        got.clear();
+        std::vector<float*> dst ((size_t) channels);
+        int written = 0;
+        while (rb.available() > 0 && written < n)
+        {
+            for (int ch = 0; ch < channels; ++ch)
+                dst[(size_t) ch] = got.getWritePointer (ch) + written;
+            written += (int) rb.retrieve (dst.data(), (size_t) juce::jmin (rb.available(), n - written));
+        }
+
+        for (int i = a; i < b; ++i)
+        {
+            const float in = juce::jmin (1.0f, (float) (i - a) / (float) fade), outg = juce::jmin (1.0f, (float) (b - 1 - i) / (float) fade);
+            const float w = juce::jmin (in, outg);
+            for (int ch = 0; ch < channels; ++ch)
+                out.setSample (ch, i, src.getSample (ch, i) * (1.0f - w) + got.getSample (ch, i - from) * w);
+        }
+    }
+    return out;
+}
+
 juce::AudioBuffer<float> stretchRender (const juce::AudioBuffer<float>& src, double rate, const Clip& clip)
 {
+    if (! clip.shifts.empty())
+    {
+        Clip plain = clip;
+        plain.shifts.clear();
+        return stretchRender (shiftNotes (src, rate, clip.shifts), rate, plain);
+    }
     const int channels = src.getNumChannels();
     const int total = src.getNumSamples();
     // A clip is never stretched past twice its source (plus a minute of tail); anything longer is a damaged or hostile file

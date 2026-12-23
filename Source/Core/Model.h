@@ -75,6 +75,13 @@ struct StretchMarker
     double src = 0.0, pos = 0.0;
 };
 
+// One sung or played note of a recording moved in pitch (the pitch editor): the sound from start to end (seconds in the file) is
+// raised by semitones, its length stays
+struct NoteShift
+{
+    double start = 0.0, end = 0.0, semitones = 0.0;
+};
+
 // An audio clip's source: the file and where in it the clip begins
 struct Take
 {
@@ -82,6 +89,7 @@ struct Take
     double offset = 0.0;
     std::vector<StretchMarker> stretch;
     double pitch = 0.0;
+    std::vector<NoteShift> shifts;
 };
 
 // A MIDI controller change inside a clip (seconds from its start). controller 0..127 is a control change (value 0..127),
@@ -129,9 +137,10 @@ struct Clip
     std::vector<Take> takes;       // audio: the other takes, "Next take" swaps one in
     std::vector<StretchMarker> stretch;   // audio: in time order (pos and src both rise)
     double pitch = 0.0;                   // audio: semitones, the length stays
+    std::vector<NoteShift> shifts;        // audio: single notes moved in pitch, in time order, not overlapping
     std::vector<ChordMark> chords;        // see Chords.h
     bool showChords = false;              // midi: the chords are read from its notes (until one is edited by hand)
-    bool processed() const { return ! stretch.empty() || std::abs (pitch) > 1.0e-6; }   // plays a rendered copy (Project::stretchFile)
+    bool processed() const { return ! stretch.empty() || ! shifts.empty() || std::abs (pitch) > 1.0e-6; }   // plays a rendered copy (Project::stretchFile)
 
     // Looping, as Reaper's "loop source": a clip pulled out past the end of what it holds repeats it.
     // Audio: loopLength > 0 means the file repeats from its start (the clip is then not stretched or pitched).
