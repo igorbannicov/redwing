@@ -493,18 +493,16 @@ void TransportBar::resized()
             b->setBounds (r.removeFromLeft (s + 2));
             r.removeFromLeft (2);
         }
-        if (b == &snap)
-        {
-            gridSize.setVisible (b->isVisible());
-            polyGrid.setVisible (b->isVisible());
-            if (b->isVisible())
-            {
-                gridSize.setBounds (r.removeFromLeft (70).withSizeKeepingCentre (70, 24));
-                r.removeFromLeft (4);
-                polyGrid.setBounds (r.removeFromLeft (200).withSizeKeepingCentre (200, 24));
-                r.removeFromLeft (4);
-            }
-        }
+    }
+    // the grid boxes of the snap button follow all the buttons, so the buttons stay together
+    gridSize.setVisible (snap.isVisible());
+    polyGrid.setVisible (snap.isVisible());
+    if (snap.isVisible())
+    {
+        r.removeFromLeft (6);
+        gridSize.setBounds (r.removeFromLeft (70).withSizeKeepingCentre (70, 24));
+        r.removeFromLeft (4);
+        polyGrid.setBounds (r.removeFromLeft (200).withSizeKeepingCentre (200, 24));
     }
 }
 }
