@@ -53,8 +53,8 @@ protected:
             if (phase >= 1.0)
                 phase -= 1.0;
 
-            const auto wetL = tap (size, base * (1.0f + swing * lfoLeft));
-            const auto wetR = tap (size, base * (1.0f + swing * lfoRight));
+            const auto wetL = dsp::tapBetween (line, writePos, base * (1.0f + swing * lfoLeft));
+            const auto wetR = dsp::tapBetween (line, writePos, base * (1.0f + swing * lfoRight));
             line[(size_t) writePos] = clean + fb * wetL;
             writePos = writePos + 1 < size ? writePos + 1 : 0;
 
@@ -64,16 +64,6 @@ protected:
     }
 
 private:
-    // The line `delaySamples` back, between two samples
-    float tap (int size, float delaySamples) const
-    {
-        const auto d = cx::clamp (1.0f, (float) size - 3.0f, delaySamples);
-        const auto whole = (int) d;
-        const auto frac = d - (float) whole;
-        auto read = [&] (int back) { return line[(size_t) ((writePos - back + 2 * size) % size)]; };
-        return read (whole) * (1.0f - frac) + read (whole + 1) * frac;
-    }
-
     std::vector<float> line;
     int writePos = 0;
     double phase = 0.0;

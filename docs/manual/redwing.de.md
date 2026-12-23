@@ -711,6 +711,22 @@ Eine schwankende Verzögerungsleitung mit Stereo-Wet-Signal. Der Flanger hat ein
 | **Feedback** | −90 bis +90 % (0 %) | −90 bis +90 % (50 %) |
 | **Mix** | 0 bis 100 % (50 %) | 0 bis 100 % (50 %) |
 
+## Doubler
+
+Ein Doppel der Aufnahme für Gesang und Gitarren: zwei Kopien des Klangs, eine nach jeder Seite, jede ein wenig verspätet und mit schwankendem Timing, wie bei einem zweiten Einspielen. Sie liegen unter dem Original, das in der Mitte bleibt. Beide Kopien sind immer verspätet, daher entsteht keine Latenz.
+
+![Doubler.](img/fx-doubler.png)
+
+| Regler | Bereich | Standard |
+|---|---|---|
+| **Delay** | 10 bis 60 ms | 25 ms |
+| **Variation** | 0 bis 100 % | 50 % |
+| **Speed** | 0.1 bis 3 Hz | 0.6 Hz |
+| **Width** | 0 bis 100 % | 100 % |
+| **Mix** | 0 bis 100 % | 50 % |
+
+**Variation** bestimmt, wie weit das Timing jeder Kopie schwankt, **Speed**, wie schnell; bei 0 sind die Kopien einfache Echos. **Width** 0 setzt beide Kopien in die Mitte.
+
 ## Phaser
 
 Vier bis zwölf Allpass-Stufen.
@@ -749,6 +765,23 @@ Multipliziert die Gitarre mit einem Träger für metallische, glockenartige Klä
 | **Wave** | Sine, Square, Saw | |
 | **Mix** | 0 bis 100 % | 100 % |
 | **Level** | -12 bis 12 dB | 0 dB |
+
+## Auto-Wah
+
+Ein resonanter Bandpass, der dem Spiel folgt: Je härter der Anschlag, desto weiter wandert er von **Bottom** in Richtung **Top** (mit **Down** umgekehrt). **Sensitivity** passt ihn an den Pegel der Gitarre an.
+
+![Auto-Wah.](img/fx-autowah.png)
+
+| Regler | Bereich | Standard |
+|---|---|---|
+| **Sensitivity** | 0 bis 100 % | 50 % |
+| **Attack** | 1 bis 100 ms | 10 ms |
+| **Release** | 10 bis 1000 ms | 150 ms |
+| **Bottom** | 100 bis 800 Hz | 300 Hz |
+| **Top** | 800 bis 5000 Hz | 2200 Hz |
+| **Resonance** | 1 bis 12 | 4 |
+| **Direction** | Up, Down | Up |
+| **Mix** | 0 bis 100 % | 100 % |
 
 ## Limiter
 

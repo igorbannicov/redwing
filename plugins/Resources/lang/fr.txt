@@ -983,3 +983,8 @@ countries: fr be ch ca
 "This Guitar Pro version is not supported (3, 4, 5 and 7/8 are): " = "Cette version de Guitar Pro n'est pas prise en charge (3, 4, 5 et 7/8 le sont) : "
 "The file is damaged: " = "Le fichier est endommagé : "
 "TYPE" = "TYPE"
+"VARIATION" = "VARIATION"
+"SENSITIVITY" = "SENSIB."
+"BOTTOM" = "BAS"
+"TOP" = "HAUT"
+"DIRECTION" = "SENS"
