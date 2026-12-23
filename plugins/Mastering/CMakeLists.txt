@@ -6,7 +6,7 @@ set(MST_SOURCES
     Source/PluginProcessor.cpp
     Source/Ui/Editor.cpp)
 set(MST_DEFS JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0
-    JUCE_REPORT_APP_USAGE=0 JUCE_STRICT_REFCOUNTEDPOINTER=1 JUCE_USE_MP3AUDIOFORMAT=1)
+    JUCE_REPORT_APP_USAGE=0 JUCE_STRICT_REFCOUNTEDPOINTER=1)
 
 juce_add_plugin(Mastering
     PRODUCT_NAME "Mastering"
@@ -20,13 +20,13 @@ juce_add_plugin(Mastering
     NEEDS_MIDI_OUTPUT FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
     VERSION ${PROJECT_VERSION})
+set_source_files_properties(${DAW_JUCE_MODULE_SOURCES} PROPERTIES HEADER_FILE_ONLY ON)   # FxJuce has them
 target_sources(Mastering PRIVATE ${MST_SOURCES})
 target_include_directories(Mastering PRIVATE Source)
 target_compile_definitions(Mastering PUBLIC ${MST_DEFS})
 target_compile_features(Mastering PRIVATE cxx_std_20)
 target_link_libraries(Mastering
-    PRIVATE FxCore juce::juce_audio_utils juce::juce_dsp
-    PUBLIC juce::juce_recommended_config_flags)
+    PRIVATE FxCore FxJuce)
 daw_bundle(Mastering "Mastering")
 
 add_executable(MasteringCheck Check.cpp ${MST_SOURCES})
@@ -34,6 +34,5 @@ target_include_directories(MasteringCheck PRIVATE Source)
 target_compile_definitions(MasteringCheck PUBLIC ${MST_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
 target_compile_features(MasteringCheck PRIVATE cxx_std_20)
 target_link_libraries(MasteringCheck
-    PRIVATE FxCore juce::juce_audio_utils juce::juce_dsp
-    PUBLIC juce::juce_recommended_config_flags)
+    PRIVATE FxCore FxJuce)
 daw_check(MasteringCheck)
