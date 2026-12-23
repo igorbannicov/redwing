@@ -92,7 +92,7 @@ PitchEditor::PitchEditor (AppState& a, const juce::Uuid& id) : app (a)
     addAndMakeVisible (info);
     setWantsKeyboardFocus (true);
     setClip (id);
-    startTimer (150);
+    startTimerHz (30);
 }
 
 PitchEditor::~PitchEditor()
@@ -161,11 +161,24 @@ void PitchEditor::analyse()
 
 void PitchEditor::timerCallback()
 {
+    if (const auto at = cursorX(); at != lastCursorX)
+    {
+        lastCursorX = at;
+        repaint();
+    }
+    if (++slowTick % 5 != 0)
+        return;
     if (! analysed || analysedFor.isEmpty())
         analyse();
     else if (auto* c = clip())   // another take or a trim moves what is shown
         if (c->file.getFullPathName() + "|" + juce::String (c->offset, 6) + "|" + juce::String (c->length, 6) != analysedFor)
             analyse();
+}
+
+float PitchEditor::cursorX() const
+{
+    auto* c = clip();
+    return c != nullptr ? xAtTime (from + app.engine->getPositionSeconds() - c->start) : -1.0f;
 }
 
 void PitchEditor::fit()
@@ -311,6 +324,12 @@ void PitchEditor::paint (juce::Graphics& g)
         }
     }
 
+    if (const float px = cursorX(); px >= (float) keyWidth && px <= (float) getWidth())
+    {
+        g.setColour (orange);
+        g.fillRect (px - 0.5f, (float) toolbarHeight, 2.0f, (float) area.getHeight());
+    }
+
     // the keys
     g.setColour (cardBottom);
     g.fillRect (area.withWidth (keyWidth));
@@ -335,8 +354,12 @@ void PitchEditor::mouseDown (const juce::MouseEvent& e)
     dragNote = -1;
     checkpointed = false;
     const int hit = hitNote (e.getPosition());
-    if (hit < 0)
+    if (hit < 0)   // on empty ground: the cursor goes there
+    {
+        if (auto* c = clip(); c != nullptr && e.x >= keyWidth)
+            app.engine->setPosition (c->start + juce::jmax (0.0, timeAtX ((float) e.x) - from));
         return;
+    }
     dragNote = hit;
     dragStartShift = dragShift = shiftOf ((size_t) hit);
     dragY0 = (float) e.y;

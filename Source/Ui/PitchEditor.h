@@ -47,6 +47,9 @@ private:
     int hitNote (juce::Point<int>) const;                // index or -1
     void setShift (size_t note, double semitones);       // writes Clip::shifts; no checkpoint
     void fit();
+    float cursorX() const;
+    float lastCursorX = -1.0f;
+    int slowTick = 0;
 
     AppState& app;
     juce::Uuid clipId;

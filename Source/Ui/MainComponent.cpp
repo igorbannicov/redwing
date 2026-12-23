@@ -111,7 +111,8 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
     app.transportKey = [this] (const juce::KeyPress& k)
     {
         const auto command = app.shortcuts.find (k);
-        if (! command || (*command != miPlay && *command != miPlayPause && *command != miStop && *command != miRecord))
+        if (! command || (*command != miPlay && *command != miPlayPause && *command != miStop && *command != miRecord
+                         && *command != miUndo && *command != miRedo))
             return false;
         menuItemSelected (*command, 0);
         return true;
