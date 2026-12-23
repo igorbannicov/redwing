@@ -46,8 +46,8 @@ protected:
         {
             const auto clean = x[i];
             line[(size_t) writePos] = clean;
-            const auto copyL = tap (size, base * (0.8f + swing * voices[0].next (step)));
-            const auto copyR = tap (size, base * (1.2f + swing * voices[1].next (step)));
+            const auto copyL = dsp::tapBetween (line, writePos, base * (0.8f + swing * voices[0].next (step)));
+            const auto copyR = dsp::tapBetween (line, writePos, base * (1.2f + swing * voices[1].next (step)));
             writePos = writePos + 1 < size ? writePos + 1 : 0;
 
             x[i] = clean + scale * (copyL + (1.0f - spread) * copyR);
@@ -79,16 +79,6 @@ private:
             return from + (to - from) * (0.5f - 0.5f * std::cos (cx::pi * t));
         }
     };
-
-    // The line `delaySamples` back, between two samples
-    float tap (int size, float delaySamples) const
-    {
-        const auto d = cx::clamp (1.0f, (float) size - 3.0f, delaySamples);
-        const auto whole = (int) d;
-        const auto frac = d - (float) whole;
-        auto read = [&] (int back) { return line[(size_t) ((writePos - back + 2 * size) % size)]; };
-        return read (whole) * (1.0f - frac) + read (whole + 1) * frac;
-    }
 
     std::vector<float> line;
     int writePos = 0;
