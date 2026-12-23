@@ -15,6 +15,7 @@
 #include "Core/StemSeparation.h"
 #include "Core/Stretch.h"
 #include "Core/TempoDetect.h"
+#include "Core/PitchTrack.h"
 #include "Core/PluginScan.h"
 
 namespace daw
@@ -1228,6 +1229,35 @@ int runChecks (const juce::File& logFile)
         for (int i = (int) (0.5 * rate) + 1; i < (int) (1.5 * rate); ++i)
             upCrossings += (up.getSample (0, i - 1) < 0.0f) != (up.getSample (0, i) < 0.0f) ? 1 : 0;
         rep.check (up.getNumSamples() == 144000 && std::abs (upCrossings - 4000) < 150, "pitch +12 semitones doubles the frequency (" + juce::String (upCrossings) + " zero crossings in 1 s)");
+
+        // pitch tracking: three notes of a voice-like sound (harmonics, 440 and 330 Hz steady, then 220 Hz with vibrato) around silence
+        {
+            juce::AudioBuffer<float> mel (1, (int) (rate * 2.0));
+            mel.clear();
+            double phase = 0.0;
+            auto sing = [&] (double t0, double t1, double hz, double vibratoCents)
+            {
+                for (int i = (int) (t0 * rate); i < (int) (t1 * rate); ++i)
+                {
+                    const double t = (double) i / rate;
+                    const double f = hz * std::pow (2.0, vibratoCents * std::sin (juce::MathConstants<double>::twoPi * 5.0 * t) / 1200.0);
+                    phase += juce::MathConstants<double>::twoPi * f / rate;
+                    float v = 0.0f;
+                    for (int h = 1; h <= 6; ++h)
+                        v += (float) std::sin (phase * h) / (float) h;
+                    mel.setSample (0, i, 0.3f * v);
+                }
+            };
+            sing (0.1, 0.6, 440.0, 0.0);
+            sing (0.6, 1.1, 329.63, 0.0);
+            sing (1.4, 2.0, 220.0, 30.0);
+            const auto notes = splitNotes (trackPitch (mel, rate, 0.0, 2.0));
+            const bool three = notes.size() == 3;
+            rep.check (three && std::abs (notes[0].midi - 69.0f) < 0.15f && std::abs (notes[1].midi - 64.0f) < 0.15f && std::abs (notes[2].midi - 57.0f) < 0.3f
+                           && std::abs (notes[0].start - 0.12) < 0.06 && std::abs (notes[1].start - 0.6) < 0.06 && std::abs (notes[2].start - 1.42) < 0.06,
+                       "pitch tracking finds three notes (" + juce::String ((int) notes.size()) + " found"
+                           + (three ? ", " + juce::String (notes[0].midi, 2) + " " + juce::String (notes[1].midi, 2) + " " + juce::String (notes[2].midi, 2) : juce::String()) + ")");
+        }
 
         // ripple editing pulls the later clips back
         {
