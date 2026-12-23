@@ -921,6 +921,70 @@ int runChecks (const juce::File& logFile)
             project.sendStructure();
             rep.check (engine.connectionsInto (hostTrack.plugins[0].id) == before, "removing the sidechain send unwires it");
 
+            // ... and the Compressor there hears it: with the other track on its sidechain it turns this one down
+            engine.addPlugin (hostTrack.id, compressor);
+            for (int i = 0; i < 300 && engine.getPluginInstance (hostTrack.plugins.back().id) == nullptr; ++i)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+            if (auto* ducker = engine.getPluginInstance (hostTrack.plugins.back().id))
+            {
+                for (auto* p : ducker->getParameters())
+                    for (auto& [name, value] : { std::pair<const char*, float> { "Power", 1.0f }, { "Mode", 1.0f }, { "Sidechain", 1.0f }, { "Threshold", 0.0f }, { "Ratio", 1.0f } })
+                        if (p->getName (100) == name)
+                            p->setValueNotifyingHost (value);   // normalised: -60 dB, infinity to one
+                Rendered open, ducked;
+                engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+                read (out, pool.formatManager(), open);
+                const auto wasOut = project.tracks[1]->out;
+                project.tracks[1]->mute = false;   // muted, it sends nothing; it plays into the sidechain only
+                project.tracks[1]->out.kind = Output::Kind::none;
+                auto& keyStart = project.tracks[1]->clips[0].start;
+                const auto wasStart = keyStart;
+                keyStart = hostTrack.clips[0].start;   // both sound at the same time
+                project.sendClips();
+                project.tracks[1]->sends.push_back (side);
+                project.sendStructure();
+                engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+                read (out, pool.formatManager(), ducked);
+                float loud[2] {}, quiet[2] {};
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    loud[ch] = open.peak (ch, 1.4, 1.9);
+                    quiet[ch] = ducked.peak (ch, 1.4, 1.9);
+                }
+                rep.check (loud[0] > 0.01f && loud[1] > 0.01f && quiet[0] < loud[0] * 0.3f && quiet[1] < loud[1] * 0.3f,
+                           "a sidechain send ducks a track through the Compressor (left " + juce::String (loud[0], 3) + " -> " + juce::String (quiet[0], 3)
+                               + ", right " + juce::String (loud[1], 3) + " -> " + juce::String (quiet[1], 3) + ")");
+                keyStart = wasStart;
+                project.sendClips();
+                project.tracks[1]->out = wasOut;
+                project.tracks[1]->mute = true;
+                project.tracks[1]->sends.clear();
+                project.sendStructure();
+
+                // Lookahead is latency: the engine lines the graph up, so the sound is still on time
+                for (auto* p : ducker->getParameters())
+                    for (auto& [name, value] : { std::pair<const char*, float> { "Ratio", 0.0f }, { "Lookahead", 1.0f } })
+                        if (p->getName (100) == name)
+                            p->setValueNotifyingHost (value);   // 1:1 (nothing is taken away), 10 ms
+                const auto before = engine.getGraphLatency();
+                engine.renderToFile (out, 0.0, 1.0, 0.0, {});
+                for (int i = 0; i < 100 && engine.getGraphLatency() == before; ++i)
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+                Rendered ahead;
+                engine.renderToFile (out, 0.0, 3.0, 0.0, {});
+                read (out, pool.formatManager(), ahead);
+                float worst = ahead.data.getNumSamples() == open.data.getNumSamples() ? 0.0f : 1.0f;
+                for (int i = 0; i < juce::jmin (ahead.data.getNumSamples(), open.data.getNumSamples()); ++i)
+                    for (int ch = 0; ch < 2; ++ch)
+                        worst = juce::jmax (worst, std::abs (ahead.data.getSample (ch, i) - open.data.getSample (ch, i)));
+                rep.check (engine.getGraphLatency() >= before + 400 && worst < 1.0e-3f,
+                           "the Compressor's lookahead reaches the engine (" + juce::String (before) + " -> " + juce::String (engine.getGraphLatency())
+                               + " samples) and a render stays on time (difference " + juce::String (worst, 4) + ")");
+            }
+            else
+                rep.check (false, "VST3 loads: Compressor for the sidechain");
+            engine.removePlugin (hostTrack.id, hostTrack.plugins.back().id);
+
             // a send of an instrument's extra output (Aux) is wired from that output
             juce::PluginDescription drums;
             for (auto& d : known.getTypes())

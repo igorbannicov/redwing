@@ -282,9 +282,180 @@ namespace
         return ok ? 0 : 1;
     }
 
+    // The compressor: Simple keeps its channels apart; Full by the numbers, and a bass ducked by a kick on the sidechain
+    int checkCompressor()
+    {
+        using Fx = CompressorFx;
+        int failures = 0;
+        auto expect = [&failures] (bool ok, const std::string& what) { std::cout << (ok ? "ok    " : "FAIL  ") << "Compressor: " << what << "\n"; failures += ok ? 0 : 1; };
+        using Settings = std::vector<std::pair<int, float>>;
+        struct Sound { std::vector<float> left, right; };
+        const int length = (int) (2.0 * rate);
+        auto sine = [&] (float hz, float amplitude)
+        {
+            std::vector<float> x ((size_t) length);
+            for (int i = 0; i < length; ++i)
+                x[(size_t) i] = amplitude * (float) std::sin (2.0 * cx::pi * hz * i / rate);
+            return x;
+        };
+        auto play = [&] (const Settings& settings, Sound s, const std::vector<float>* key = nullptr, bool stereo = true)
+        {
+            Fx fx;
+            fx.prepare (rate, block);
+            std::vector<float> v;
+            for (auto& p : fx.params)
+                v.push_back (p.def);
+            v[Fx::power] = 1.0f;
+            for (auto& [i, value] : settings)
+                v[(size_t) i] = value;
+            fx.stereoInput = stereo;
+            for (int pos = 0; pos < length; pos += block)
+            {
+                fx.sidechain = key != nullptr ? key->data() + pos : nullptr;
+                fx.process (s.left.data() + pos, s.right.data() + pos, std::min (block, length - pos), v.data());
+            }
+            return s;
+        };
+        // The level change (dB) between two sounds from `from` to `to` seconds
+        auto change = [&] (const std::vector<float>& out, const std::vector<float>& in, double from, double to)
+        {
+            double a = 0.0, b = 0.0;
+            for (int i = (int) (from * rate); i < (int) (to * rate); ++i)
+            {
+                a += out[(size_t) i] * out[(size_t) i];
+                b += in[(size_t) i] * in[(size_t) i];
+            }
+            return (float) (10.0 * std::log10 ((a + 1.0e-20) / (b + 1.0e-20)));
+        };
+        auto difference = [&] (const std::vector<float>& a, const std::vector<float>& b)
+        {
+            float worst = 0.0f;
+            for (int i = 0; i < length; ++i)
+                worst = std::max (worst, std::abs (a[(size_t) i] - b[(size_t) i]));
+            return worst;
+        };
+        auto db = [] (float x) { return cx::fixed (x, 1) + " dB"; };
+
+        const Sound two { sine (220.0f, 0.2f), sine (330.0f, 0.05f) };
+        const auto simple = play ({}, two);
+        const auto apart = std::max (difference (simple.left, play ({}, { two.left, two.left }, nullptr, false).left),
+                                     difference (simple.right, play ({}, { two.right, two.right }, nullptr, false).left));
+        expect (apart == 0.0f, "Simple plays each channel on its own");
+
+        // -12 dBFS, 12 dB over the threshold at 4:1: 9 dB less
+        const Sound tone { sine (1000.0f, 0.2512f), sine (1000.0f, 0.02512f) };
+        const Settings plain { { Fx::mode, 1.0f }, { Fx::threshold, -24.0f }, { Fx::ratio, 4.0f }, { Fx::knee, 0.0f } };
+        auto with = [] (Settings s, const Settings& more) { s.insert (s.end(), more.begin(), more.end()); return s; };
+        const auto linked = play (plain, tone), separate = play (with (plain, { { Fx::link, 0.0f } }), tone);
+        const auto l = change (linked.left, tone.left, 1.0, 2.0), r = change (linked.right, tone.right, 1.0, 2.0), alone = change (separate.right, tone.right, 1.0, 2.0);
+        expect (std::abs (l + 9.0f) < 0.3f, "12 dB over at 4:1 takes " + db (l));
+        expect (std::abs (r - l) < 0.01f && std::abs (alone) < 0.01f, "linked, the quiet channel goes along (" + db (r) + "), on its own it stays (" + db (alone) + ")");
+        const auto wall = change (play (with (plain, { { Fx::ratio, Fx::infiniteRatio } }), tone).left, tone.left, 1.0, 2.0);
+        expect (std::abs (wall + 12.0f) < 0.3f, "at infinity to one the level stops at the threshold (" + db (wall) + ")");
+        const auto rms = change (play (with (plain, { { Fx::detector, 1.0f } }), tone).left, tone.left, 1.0, 2.0);
+        expect (std::abs (rms - l - 2.26f) < 0.3f, "RMS reads a sine 3 dB lower (" + db (rms) + ")");
+        const auto dry = play (with (plain, { { Fx::mix, 0.0f } }), tone);
+        expect (difference (dry.left, tone.left) < 1.0e-6f, "Mix at 0 is the dry sound");
+
+        // Auto release: a 30 ms burst comes back fast, a second of the same level slowly; a fixed Release of 1 s stays down
+        auto burst = [&] (double from, double to)
+        {
+            auto x = sine (1000.0f, 1.0f);
+            for (int i = 0; i < length; ++i)
+                x[(size_t) i] *= i >= (int) (from * rate) && i < (int) (to * rate) ? 0.2512f : 0.001f;
+            return x;
+        };
+        const auto shortBurst = burst (0.5, 0.53), longBurst = burst (0.2, 1.2);
+        const auto autoSettings = with (plain, { { Fx::autoRelease, 1.0f } }), fixedSettings = with (plain, { { Fx::release, 1000.0f } });
+        const auto shortAuto = change (play (autoSettings, { shortBurst, shortBurst }).left, shortBurst, 0.73, 0.83);
+        const auto shortFixed = change (play (fixedSettings, { shortBurst, shortBurst }).left, shortBurst, 0.73, 0.83);
+        const auto longAuto = change (play (autoSettings, { longBurst, longBurst }).left, longBurst, 1.4, 1.5);
+        expect (shortAuto > -1.0f && shortFixed < -4.0f && longAuto < -4.0f,
+                "auto release: a short burst is gone 0.2 s later (" + db (shortAuto) + ", fixed 1 s: " + db (shortFixed) + "), a long one is still there (" + db (longAuto) + ")");
+
+        // Lookahead: the sound comes out 5 ms late, on both channels, in step with the dry sound of the power switch; the
+        // reduction is there before the burst, where the same attack without lookahead lets the first cycles through
+        {
+            Fx fx;
+            fx.prepare (rate, block);
+            std::vector<float> v;
+            for (auto& p : fx.params)
+                v.push_back (p.def);
+            v[Fx::mode] = 1.0f;
+            fx.settle (v.data());
+            const auto off = fx.latency();
+            v[Fx::lookahead] = 5.0f;
+            fx.settle (v.data());
+            const auto late = (int) std::lround (0.005 * rate);
+            expect (off == 0 && fx.latency() == late, "Lookahead is off without latency (" + std::to_string (off) + ") and 5 ms is " + std::to_string (fx.latency()) + " samples");
+
+            const auto ahead = with (plain, { { Fx::lookahead, 5.0f } });
+            const auto late2 = [&] (const std::vector<float>& out, const std::vector<float>& in)
+            {
+                float worst = 0.0f;
+                for (int i = late; i < length; ++i)
+                    worst = std::max (worst, std::abs (out[(size_t) i] - in[(size_t) (i - late)]));
+                return worst;
+            };
+            const auto quiet = play (ahead, { sine (220.0f, 0.01f), sine (330.0f, 0.02f) });
+            expect (late2 (quiet.left, sine (220.0f, 0.01f)) < 1.0e-6f && late2 (quiet.right, sine (330.0f, 0.02f)) < 1.0e-6f,
+                    "below the threshold both channels come out " + std::to_string (late) + " samples late and unchanged");
+            const auto bypassed = play (with (ahead, { { Fx::power, 0.0f } }), two);
+            expect (late2 (bypassed.left, two.left) < 1.0e-6f && late2 (bypassed.right, two.right) < 1.0e-6f,
+                    "switched off, the dry sound of both channels is as late as the compressed one");
+
+            const auto onset = [&] (const Sound& s, int shift, float from)   // the largest sample in the 3 ms the burst starts
+            {
+                float top = 0.0f;
+                for (int i = (int) (from * rate) + shift; i < (int) ((from + 0.003) * rate) + shift; ++i)
+                    top = std::max (top, std::abs (s.left[(size_t) i]));
+                return top;
+            };
+            auto stepIn = sine (1000.0f, 1.0f);
+            for (int i = 0; i < length; ++i)
+                stepIn[(size_t) i] *= i >= (int) (0.5 * rate) ? 0.2512f : 0.001f;
+            const auto fast = with (plain, { { Fx::ratio, Fx::infiniteRatio }, { Fx::fullAttack, 1.0f } });
+            const auto without = onset (play (fast, { stepIn, stepIn }), 0, 0.5f);
+            const auto with5 = onset (play (with (fast, { { Fx::lookahead, 5.0f } }), { stepIn, stepIn }), late, 0.5f);
+            expect (without > 0.12f && with5 < 0.08f, "a loud sound starting: the first 3 ms peak at " + cx::fixed (without, 3) + " without lookahead, at " + cx::fixed (with5, 3)
+                                                          + " with 5 ms (the threshold is 0.063)");
+        }
+
+        // A bass with a 60 Hz kick (100 ms, twice a second) on the sidechain
+        const Sound bass { sine (110.0f, 0.2f), sine (110.0f, 0.2f) };
+        auto gated = [&] (std::vector<float> x)
+        {
+            for (int i = 0; i < length; ++i)
+                if (i % (int) (0.5 * rate) >= (int) (0.1 * rate))
+                    x[(size_t) i] = 0.0f;
+            return x;
+        };
+        const auto kick = gated (sine (60.0f, 0.8f)), hiss = gated (sine (8000.0f, 0.8f));
+        const auto duck = with (plain, { { Fx::sidechainOn, 1.0f }, { Fx::release, 60.0f } });
+        const auto ducked = play (duck, bass, &kick);
+        const auto hit = change (ducked.left, bass.left, 1.03, 1.1), between = change (ducked.left, bass.left, 1.44, 1.5);
+        expect (hit < -10.0f && std::abs (between) < 0.5f && difference (ducked.left, ducked.right) == 0.0f,
+                "a kick on the sidechain ducks both sides of a bass: " + db (hit) + " under the kick, " + db (between) + " between");
+        const auto limited = change (play (with (duck, { { Fx::range, 6.0f } }), bass, &kick).left, bass.left, 1.03, 1.1);
+        expect (std::abs (limited + 6.0f) < 0.3f, "Range 6 dB stops it at " + db (limited));
+        const auto held = change (play (with (duck, { { Fx::hold, 300.0f } }), bass, &kick).left, bass.left, 1.3, 1.38);
+        expect (held < -10.0f, "Hold 300 ms keeps it down after the kick (" + db (held) + ")");
+        const auto cut = change (play (with (duck, { { Fx::highPass, 600.0f } }), bass, &kick).left, bass.left, 1.03, 1.1);
+        expect (cut > -1.0f, "the high pass at 600 Hz takes the kick out of the detector (" + db (cut) + ")");
+        const auto lowOn = change (play (with (duck, { { Fx::lowPass, 1000.0f } }), bass, &hiss).left, bass.left, 1.03, 1.1);
+        const auto lowOff = change (play (duck, bass, &hiss).left, bass.left, 1.03, 1.1);
+        const auto lowKick = change (play (with (duck, { { Fx::lowPass, 1000.0f } }), bass, &kick).left, bass.left, 1.03, 1.1);
+        expect (lowOff < -10.0f && lowOn > -1.0f && lowKick < -10.0f,
+                "the low pass at 1 kHz takes an 8 kHz key out of the detector (" + db (lowOff) + " -> " + db (lowOn) + ") and leaves the kick (" + db (lowKick) + ")");
+        expect (difference (play (with (duck, { { Fx::autoMakeup, 1.0f } }), bass).left, bass.left) < 1.0e-6f, "External with nothing on the sidechain leaves the sound alone");
+        const auto heard = play (with (duck, { { Fx::listen, 1.0f } }), bass, &kick);
+        expect (difference (heard.left, kick) < 1.0e-6f && difference (heard.right, kick) < 1.0e-6f, "Listen plays the sidechain");
+        return failures;
+    }
+
     int checkDualEffects()
     {
-        return checkDual ("Noise Gate", [] { return std::make_unique<NoiseGateFx>(); }) + checkDual ("Compressor", [] { return std::make_unique<CompressorFx>(); })
+        return checkDual ("Noise Gate", [] { return std::make_unique<NoiseGateFx>(); })
              + checkDual ("Overdrive", [] { return std::make_unique<OverdriveFx>(); }) + checkDual ("Fuzz", [] { return std::make_unique<FuzzFx>(); }) + checkDual ("Tube Amp", [] { return std::make_unique<TubeAmpFx>(); })
              + checkDual ("Bit Crusher", [] { return std::make_unique<BitCrusherFx>(); }) + checkDual ("Limiter", [] { return std::make_unique<LimiterFx>(); })
              + checkDual ("Tremolo", [] { return std::make_unique<TremoloFx>(); }) + checkDual ("Ring Mod", [] { return std::make_unique<RingModFx>(); })
@@ -570,6 +741,7 @@ int main (int argc, char* argv[])
     failures += checkDuck();
     failures += checkStereoEffects();
     failures += checkDualEffects();
+    failures += checkCompressor();
     failures += checkUtilityAndMeter();
     failures += checkPitchCorrection();
     return failures == 0 ? 0 : 1;
