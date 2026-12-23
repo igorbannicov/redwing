@@ -210,20 +210,28 @@ double textOf (const juce::XmlElement& parent, const char* tag, double fallback 
 }
 }
 
+juce::String zipEntryText (juce::ZipFile& zip, const juce::String& name)
+{
+    const int i = zip.getIndexOfFileName (name);
+    if (i < 0)
+        return {};
+    std::unique_ptr<juce::InputStream> in (zip.createStreamForEntry (i));
+    if (in == nullptr)
+        return {};
+    constexpr juce::int64 limit = 64 * 1024 * 1024;
+    juce::MemoryOutputStream out;
+    if (out.writeFromInputStream (*in, limit + 1) > limit)
+        return {};
+    return out.toString();
+}
+
 juce::String read (const juce::File& file, Imported& out)
 {
     std::unique_ptr<juce::XmlElement> root;
     if (file.hasFileExtension ("mxl"))
     {
         juce::ZipFile zip (file);
-        auto entryText = [&zip] (const juce::String& name) -> juce::String
-        {
-            const int i = zip.getIndexOfFileName (name);
-            if (i < 0)
-                return {};
-            std::unique_ptr<juce::InputStream> in (zip.createStreamForEntry (i));
-            return in != nullptr ? in->readEntireStreamAsString() : juce::String();
-        };
+        auto entryText = [&zip] (const juce::String& name) { return zipEntryText (zip, name); };
         juce::String path;
         if (auto container = juce::XmlDocument::parse (entryText ("META-INF/container.xml")))
             if (auto* files = container->getChildByName ("rootfiles"))
@@ -252,6 +260,7 @@ juce::String read (const juce::File& file, Imported& out)
         for (auto* sp : list->getChildWithTagNameIterator ("score-part"))
             names[sp->getStringAttribute ("id")] = sp->getChildElementAllSubText ("part-name", {}).trim();
 
+    constexpr double maxQuarters = 40000.0;   // about 3 hours at 220 bpm: more is a broken file
     constexpr int pcOf[7] { 0, 2, 4, 5, 7, 9, 11 };
     for (auto* part : root->getChildWithTagNameIterator ("part"))
     {
@@ -289,7 +298,10 @@ juce::String read (const juce::File& file, Imported& out)
                 else if (e->hasTagName ("backup") || e->hasTagName ("forward"))
                 {
                     const double d = textOf (*e, "duration") / divisions;
+                    if (! std::isfinite (d))
+                        continue;
                     pos += e->hasTagName ("backup") ? -d : d;
+                    pos = juce::jmin (pos, maxQuarters);
                     pos = juce::jmax (0.0, pos);
                     maxPos = juce::jmax (maxPos, pos);
                 }
@@ -298,6 +310,8 @@ juce::String read (const juce::File& file, Imported& out)
                     if (e->getChildByName ("grace") != nullptr)
                         continue;
                     const double d = textOf (*e, "duration") / divisions;
+                    if (! std::isfinite (d) || pos + d > maxQuarters)
+                        continue;
                     const bool chord = e->getChildByName ("chord") != nullptr;
                     const double start = chord ? lastStart : pos;
                     if (! chord)

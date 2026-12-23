@@ -46,19 +46,29 @@ juce::var noteToVar (const Note& n)
     a.add (n.length);
     a.add (n.note);
     a.add (n.velocity);
-    if (n.shape != 0)
+    if (n.shape != 0 || n.string != 0)
         a.add (n.shape);
+    if (n.string != 0)
+    {
+        a.add (n.string);
+        a.add (n.fret);
+    }
     return a;
 }
 
-// [start, length, note, velocity] and, when it is not a rectangle, the shape
+// [start, length, note, velocity] and, when it is not a rectangle, the shape, and, when a tab gave one, the string and fret
 bool noteFromVar (const juce::var& v, Note& note)
 {
     auto* a = v.getArray();
-    if (a == nullptr || (a->size() != 4 && a->size() != 5))
+    if (a == nullptr || (a->size() != 4 && a->size() != 5 && a->size() != 7))
         return false;
     note = { juce::jmax (0.0, (double) (*a)[0]), juce::jmax (0.001, (double) (*a)[1]), juce::jlimit (0, 127, (int) (*a)[2]),
-             juce::jlimit (1, 127, (int) (*a)[3]), a->size() == 5 ? juce::jlimit (0, 2, (int) (*a)[4]) : 0 };
+             juce::jlimit (1, 127, (int) (*a)[3]), a->size() >= 5 ? juce::jlimit (0, 2, (int) (*a)[4]) : 0 };
+    if (a->size() == 7)
+    {
+        note.string = juce::jlimit (0, 12, (int) (*a)[5]);
+        note.fret = juce::jlimit (0, 36, (int) (*a)[6]);
+    }
     return true;
 }
 
@@ -1399,6 +1409,13 @@ juce::var Project::toVar() const
         to->setProperty ("solo", t->solo);
         to->setProperty ("inputChannel", t->inputChannel);
         to->setProperty ("inputStereo", t->inputStereo);
+        if (! t->tuning.empty())
+        {
+            juce::StringArray strings;
+            for (int p : t->tuning)
+                strings.add (juce::String (p));
+            to->setProperty ("tuning", strings.joinIntoString (" "));
+        }
         if (t->inputPatched)
             to->setProperty ("inputPatched", true);
         if (! t->moreInputs.empty())
@@ -1597,6 +1614,9 @@ bool Project::fromVar (const juce::var& v)
             t->eq = eqFromVar (tv["eq"]);
             t->mute = (bool) tv["mute"];
             t->solo = (bool) tv["solo"];
+            for (auto& p : juce::StringArray::fromTokens (tv["tuning"].toString(), " ", ""))
+                if (p.isNotEmpty() && t->tuning.size() < 12)
+                    t->tuning.push_back (juce::jlimit (0, 127, p.getIntValue()));
             t->inputChannel = juce::jlimit (0, 62, (int) tv["inputChannel"]);
             t->inputStereo = (bool) tv["inputStereo"];
             t->inputPatched = (bool) tv["inputPatched"];

@@ -858,8 +858,15 @@ void registerStateMethods (Api& api)
 
     api.add ("ui.score", "The piano roll shows its notes as a score (on: true) or as a roll (on: false)", [self] (const juce::var& p)
     {
-        if (self->app.showScore)
-            self->app.showScore (Api::flag (p, "on", true));
+        if (self->app.showNotation)
+            self->app.showNotation (Api::flag (p, "on", true) ? 1 : 0);
+        return Api::ok();
+    });
+
+    api.add ("ui.tab", "The piano roll shows its notes as a guitar tab (on: true) or as a roll (on: false)", [self] (const juce::var& p)
+    {
+        if (self->app.showNotation)
+            self->app.showNotation (Api::flag (p, "on", true) ? 2 : 0);
         return Api::ok();
     });
 

@@ -6,6 +6,7 @@
 #include "Core/Glue.h"
 #include "Core/GraphRunner.h"
 #include "Core/MixAnalysis.h"
+#include "Core/Gpif.h"
 #include "Core/Notation.h"
 #include "Core/TroubleSpot.h"
 #include "Ui/Shortcuts.h"
@@ -1678,6 +1679,11 @@ int runChecks (const juce::File& logFile)
                            "score: fast notes are written as thirty-seconds where the sixteenths do not fit");
             }
 
+            Clip wild = clipOf ({ { 0, 1, 72 } });   // notes at absurd places (a broken file or script) are left out, not allocated for
+            wild.notes.push_back ({ 1.0e12, 1.0, 60, 100 });
+            wild.notes.push_back ({ std::numeric_limits<double>::infinity(), 1.0, 60, 100 });
+            const auto wildScore = notation::build (np, wild);
+            rep.check (wildScore.bars.size() == 1 && filled (wildScore), "score: notes at absurd times are ignored");
             Clip mess = clipOf ({});
             juce::Random rnd (11);
             for (int i = 0; i < 80; ++i)
@@ -2070,6 +2076,197 @@ int runChecks (const juce::File& logFile)
             rep.check (notes.size() == 2 && (int) notes[0]["note"] == 60 && (int) notes[1]["note"] == 64, "api: midi notes by name and number");
             call ("midi.transpose", Obj().set ("clip", midi["id"]).set ("semitones", 12));
             rep.check ((int) call ("midi.notes.get", Obj().set ("clip", midi["id"]))[0]["note"] == 72, "api: midi.transpose");
+
+            // tab: strings and frets, and a Guitar Pro 7/8 file out and in again
+            {
+                const auto guitar = call ("track.add", Obj().set ("name", "Riff").set ("type", "midi"));
+                juce::Array<juce::var> riff;
+                auto addNote = [&] (int note, double start, double length)
+                { riff.add (juce::var (Obj().set ("note", note).set ("start", start * 0.5).set ("length", length * 0.5))); };
+                addNote (40, 0, 1); addNote (64, 1, 1); addNote (47, 2, 0.5); addNote (59, 2.5, 0.5);   // open low E, open high E, B on the A string (2), B open
+                addNote (52, 4, 2); addNote (55, 4, 2); addNote (59, 4, 2);                             // a chord: E on D string 2, G open ... in a span of a few frets
+                addNote (79, 6, 1);                                                                     // G5: fret 15 on the high E string, nothing lower
+                const auto riffClip = call ("midi.addClip", Obj().set ("track", guitar["id"]).set ("start", 20.0).set ("notes", riff));
+                const auto gpFile = dir.getChildFile ("riff.gp");
+                call ("clip.exportGuitarPro", Obj().set ("file", gpFile.getFullPathName()).set ("clips", juce::Array<juce::var> { riffClip["id"] }));
+                juce::ZipFile gz (gpFile);
+                const auto gpif = musicxml::zipEntryText (gz, "Content/score.gpif");
+                rep.check (gz.getIndexOfFileName ("VERSION") >= 0 && juce::XmlDocument::parse (gpif) != nullptr && gpif.contains ("<GPIF>") && gpif.contains ("<Pitches>40 45 50 55 59 64</Pitches>"),
+                           "guitar pro: the .gp file is a zip with a well-formed score.gpif and the tuning");
+                const auto gpBack = call ("clip.importGuitarPro", Obj().set ("file", gpFile.getFullPathName()).set ("at", 100.0));
+                bool gpSame = gpBack.size() == 1;
+                if (gpSame)
+                {
+                    const auto got = call ("midi.notes.get", Obj().set ("clip", gpBack[0]["clips"][0]["id"]));
+                    gpSame = got.size() == riff.size();
+                    for (int i = 0; gpSame && i < riff.size(); ++i)
+                    {
+                        bool found = false;
+                        for (int j = 0; j < got.size(); ++j)
+                            found = found || ((int) got[j]["note"] == (int) riff[i]["note"] && std::abs ((double) got[j]["start"] - (double) riff[i]["start"]) < 0.01
+                                              && std::abs ((double) got[j]["length"] - (double) riff[i]["length"]) < 0.01);
+                        gpSame = found;
+                    }
+                }
+                rep.check (gpSame, "guitar pro: the notes come back with the same pitch, start and length");
+
+                // the fingering: open strings where they are, a low note on the low strings, a chord in a small span, a note kept from a file
+                const auto shown = notation::build (state.project, *state.project.findClip (juce::Uuid (riffClip["id"].toString())), true);
+                auto fingered = shown;
+                tab::finger (fingered, tab::presets().front().pitches);
+                const auto& ev = fingered.bars.empty() ? std::vector<notation::Event>() : fingered.bars[0].staff[0];
+                rep.check (ev.size() >= 4 && ev[0].heads[0].string == 1 && ev[0].heads[0].fret == 0 && ev[1].heads[0].string == 6 && ev[1].heads[0].fret == 0
+                               && ev[2].heads[0].midi == 47 && ev[2].heads[0].fret <= 2,
+                           "tab: open strings are used and the notes stay near the hand (" + [&] { juce::String d; for (auto& e : ev) for (auto& h : e.heads) d << h.midi << ":" << h.string << "/" << h.fret << " "; return d; }() + ")");
+                bool chordOk = fingered.bars.size() > 1 && fingered.bars[1].staff[0].size() >= 1 && fingered.bars[1].staff[0][0].heads.size() == 3;
+                if (chordOk)
+                {
+                    std::set<int> strings;
+                    int lo = 99, hi = 0;
+                    for (auto& h : fingered.bars[1].staff[0][0].heads)
+                    {
+                        strings.insert (h.string);
+                        chordOk = chordOk && h.string > 0 && tab::presets().front().pitches[(size_t) h.string - 1] + h.fret == h.midi;
+                        if (h.fret > 0)
+                        {
+                            lo = std::min (lo, h.fret);
+                            hi = std::max (hi, h.fret);
+                        }
+                    }
+                    chordOk = chordOk && strings.size() == 3 && hi - lo <= 4;
+                }
+                rep.check (chordOk, "tab: the notes of a chord are on different strings within four frets");
+                bool high = false;
+                for (auto& bar : fingered.bars)
+                    for (auto& e : bar.staff[0])
+                        for (auto& h : e.heads)
+                            high = high || (h.midi == 79 && h.string > 0 && tab::presets().front().pitches[(size_t) h.string - 1] + h.fret == 79);
+                rep.check (high, "tab: a high note is found on some string");
+                notation::Score kept = notation::build (state.project, *state.project.findClip (juce::Uuid (riffClip["id"].toString())), true);
+                kept.bars[0].staff[0][0].heads[0].string = 2;   // low E (40) cannot be on string 2 (A, 45): the given fingering is ignored
+                kept.bars[0].staff[0][0].heads[0].fret = 3;
+                tab::finger (kept, tab::presets().front().pitches);
+                rep.check (kept.bars[0].staff[0][0].heads[0].string == 1 && kept.bars[0].staff[0][0].heads[0].fret == 0, "tab: a fingering that does not give the pitch is replaced");
+                const auto bassTrack = call ("track.add", Obj().set ("name", "Bass").set ("type", "midi"));
+                const auto mine = state.project.findTrack (juce::Uuid (bassTrack["id"].toString()));
+                if (mine != nullptr)
+                    mine->tuning = tab::presets()[7].pitches;
+                rep.check (mine != nullptr && tab::tuningOf (*mine).size() == 4 && tab::tuningOf (*state.project.findTrack (juce::Uuid (guitar["id"].toString()))).size() == 6, "tab: a track has its own tuning");
+            }
+
+            // a Guitar Pro 3 file written byte by byte: a note, a chord, rests, and a tie over two beats; the track's name is in Windows-1251
+            {
+                juce::MemoryOutputStream gp;
+                auto i32 = [&] (int v) { gp.writeInt (v); };
+                auto b = [&] (int v) { gp.writeByte ((char) v); };
+                auto str = [&] (const juce::String& t) { i32 (t.length() + 1); b (t.length()); gp.write (t.toRawUTF8(), (size_t) t.length()); };
+                auto fixed = [&] (const char* t, int size) { const int len = (int) std::strlen (t); b (len); gp.write (t, (size_t) len); for (int k = len; k < size; ++k) b (0); };
+                struct Hit { int string, type, fret; };
+                auto beat = [&] (int code, std::vector<Hit> hits, bool isRest = false)
+                {
+                    b (isRest ? 64 : 0);
+                    if (isRest)
+                        b (2);
+                    b (code);
+                    int strings = 0;
+                    for (auto& h : hits)
+                        strings |= 1 << (7 - h.string);
+                    b (strings);
+                    for (auto& h : hits)   // flags: type and fret (32), velocity (16)
+                    {
+                        b (32 | 16);
+                        b (h.type);
+                        b (6);
+                        b (h.fret);
+                    }
+                };
+                fixed ("FICHIER GUITAR PRO v3.00", 30);
+                for (int k = 0; k < 8; ++k)
+                    str ({});
+                i32 (0);    // notices
+                b (0);      // triplet feel
+                i32 (100);  // tempo
+                i32 (0);    // key
+                for (int k = 0; k < 64; ++k)
+                {
+                    i32 (25);
+                    for (int m = 0; m < 6; ++m)
+                        b (13);
+                    b (0);
+                    b (0);
+                }
+                i32 (2);    // measures
+                i32 (1);    // tracks
+                b (3); b (4); b (4);   // header 1: both signatures follow
+                b (0);                 // header 2: as before
+                b (0);                 // track flags
+                fixed ("\xCB\xE8\xE4", 40);   // "Лид" in Windows-1251
+                i32 (6);
+                for (int t : { 64, 59, 55, 50, 45, 40, 0 })
+                    i32 (t);
+                i32 (1); i32 (1); i32 (2);
+                i32 (24);
+                i32 (0);
+                b (0); b (0); b (0); b (0);
+                i32 (4);                                    // measure 1: 4 beats
+                beat (0, { { 1, 1, 3 } });                  // quarter, high E string, fret 3: G4
+                beat (1, { { 3, 1, 0 }, { 5, 1, 2 } });     // eighth chord: G string open and A string fret 2
+                beat (1, {}, true);                         // eighth rest
+                beat (-1, {}, true);                        // half rest
+                i32 (2);                                    // measure 2: 2 beats
+                beat (-1, { { 1, 1, 5 } });                 // half note: A4
+                beat (-1, { { 1, 2, 0 } });                 // half note tied to it
+                gp.flush();
+                const auto gpFile = dir.getChildFile ("hand.gp3");
+                gpFile.replaceWithData (gp.getData(), gp.getDataSize());
+                const auto gpTracks = call ("clip.importGuitarPro", Obj().set ("file", gpFile.getFullPathName()));
+                bool gpOk = gpTracks.size() == 1 && gpTracks[0]["name"].toString() == juce::String::fromUTF8 ("Лид");
+                if (gpOk)
+                {
+                    const auto got = call ("midi.notes.get", Obj().set ("clip", gpTracks[0]["clips"][0]["id"]));
+                    auto has = [&] (int note, double startQ, double lengthQ)
+                    {
+                        for (int i = 0; i < got.size(); ++i)
+                            if ((int) got[i]["note"] == note && std::abs ((double) got[i]["start"] - startQ * 0.5) < 0.01 && std::abs ((double) got[i]["length"] - lengthQ * 0.5) < 0.01)
+                                return true;
+                        return false;
+                    };
+                    gpOk = got.size() == 4 && has (67, 0, 1) && has (55, 1, 0.5) && has (47, 1, 0.5) && has (69, 4, 4);
+                }
+                rep.check (gpOk, "guitar pro 3: notes, a chord, rests and a tie read from the binary format; a Windows-1251 name is read as Russian");
+            }
+
+            // a drum track of a Guitar Pro file: its own numbers become General MIDI notes, the rest of the sounds are dropped
+            {
+                const auto drumGp = dir.getChildFile ("drums.gpif");
+                drumGp.replaceWithText ("<?xml version=\"1.0\"?><GPIF><GPVersion>7.0.0.0</GPVersion><Score><Title>Beat</Title></Score><MasterTrack><Tracks>0</Tracks></MasterTrack>"
+                                        "<Tracks><Track id=\"0\"><Name>Kit</Name><InstrumentSet><Name>Drums</Name><Type>drumKit</Type></InstrumentSet></Track></Tracks>"
+                                        "<MasterBars><MasterBar><Time>4/4</Time><Bars>0</Bars></MasterBar></MasterBars><Bars><Bar id=\"0\"><Voices>0 -1 -1 -1</Voices></Bar></Bars>"
+                                        "<Voices><Voice id=\"0\"><Beats>0 1 2 3</Beats></Voice></Voices>"
+                                        "<Beats><Beat id=\"0\"><Rhythm ref=\"0\"/><Notes>0</Notes></Beat><Beat id=\"1\"><Rhythm ref=\"0\"/><Notes>1</Notes></Beat>"
+                                        "<Beat id=\"2\"><Rhythm ref=\"0\"/><Notes>2</Notes></Beat><Beat id=\"3\"><Rhythm ref=\"0\"/><Notes>3</Notes></Beat></Beats>"
+                                        "<Notes><Note id=\"0\"><Properties><Property name=\"Midi\"><Number>36</Number></Property></Properties></Note>"
+                                        "<Note id=\"1\"><Properties><Property name=\"Midi\"><Number>91</Number></Property></Properties></Note>"
+                                        "<Note id=\"2\"><Properties><Property name=\"Midi\"><Number>127</Number></Property></Properties></Note>"
+                                        "<Note id=\"3\"><Properties><Property name=\"Midi\"><Number>113</Number></Property></Properties></Note></Notes>"
+                                        "<Rhythms><Rhythm id=\"0\"><NoteValue>Quarter</NoteValue></Rhythm></Rhythms></GPIF>");
+                juce::ZipFile::Builder drumBuilder;
+                drumBuilder.addFile (drumGp, 9, "Content/score.gpif");
+                const auto drumFile = dir.getChildFile ("drums.gp");
+                drumFile.deleteFile();
+                {
+                    juce::FileOutputStream out (drumFile);
+                    drumBuilder.writeToStream (out, nullptr);
+                }
+                const auto drumTracks = call ("clip.importGuitarPro", Obj().set ("file", drumFile.getFullPathName()));
+                bool drumOk = drumTracks.size() == 1;
+                if (drumOk)
+                {
+                    const auto got = call ("midi.notes.get", Obj().set ("clip", drumTracks[0]["clips"][0]["id"]));
+                    drumOk = got.size() == 3 && (int) got[0]["note"] == 36 && (int) got[1]["note"] == 40 && (int) got[2]["note"] == 53;   // 113 (a tambourine) is left out
+                }
+                rep.check (drumOk, "guitar pro: a drum track's sounds become General MIDI drum notes (rim shot 91 -> 40, ride bell 127 -> 53)");
+            }
 
             // a score out as MusicXML and in again, as a PDF, and a file written by hand
             {

@@ -18,12 +18,15 @@ struct ImportedNote
 {
     double start = 0.0, length = 0.0;
     int note = 60;
+    int string = 0, fret = 0;   // from a tab file
 };
 
 struct ImportedPart
 {
     juce::String name;
     std::vector<ImportedNote> notes;
+    std::vector<int> tuning;   // from a tab file: the open strings, lowest first
+    bool drums = false;        // a drum track: the notes are General MIDI drum notes, as our Drums plugin plays them
 };
 
 struct Imported
@@ -33,6 +36,9 @@ struct Imported
     double bpm = 0.0;     // the first tempo mark (0: none)
     int num = 0, den = 0; // the first time signature (0: none)
 };
+
+// The text of one entry of a zip file, empty when it is missing or larger than 64 MB (a small file may unpack to gigabytes)
+juce::String zipEntryText (juce::ZipFile&, const juce::String& name);
 
 // Reads .musicxml, .xml or a compressed .mxl. Returns an error text, empty when it worked.
 juce::String read (const juce::File&, Imported&);

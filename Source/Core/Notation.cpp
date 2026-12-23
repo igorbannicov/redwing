@@ -15,12 +15,14 @@ struct RawNote
 {
     double start, end;   // ticks, from the start of the segment
     int midi;
+    int string = 0, fret = 0;   // as in Note
 };
 
 struct QNote
 {
     int start, end;
     int midi;
+    int string = 0, fret = 0;
 };
 
 struct Piece
@@ -311,15 +313,19 @@ void cutRange (std::vector<Piece>& out, int a, int b, bool rest, const std::vect
 }
 }
 
-Score build (const Project& project, const Clip& clip)
+Score build (const Project& project, const Clip& clip, bool singleStaff)
 {
     Score score;
-    struct Abs { double start, end; int midi; };
+    struct Abs { double start, end; int midi; int string, fret; };
     std::vector<Abs> all;
+    constexpr double maxSeconds = 3.0 * 3600.0;   // a file or a script may put notes anywhere: a score is not written for more than three hours
     auto add = [&] (const Note& n)
     {
+        const double end = clip.start + n.start + n.length;
+        if (! std::isfinite (end) || ! std::isfinite (n.start) || n.start < 0.0 || end > maxSeconds)
+            return;
         if (n.length > 1.0e-4)
-            all.push_back ({ clip.start + n.start, clip.start + n.start + n.length, n.note });
+            all.push_back ({ clip.start + n.start, clip.start + n.start + n.length, n.note, n.string, n.fret });
     };
     for (auto& n : clip.notes)
         add (n);
@@ -345,8 +351,8 @@ Score build (const Project& project, const Clip& clip)
             if (n.start >= seg.start - 1.0e-9 && n.start < seg.end)
             {
                 const double beatTicks = (double) wholeTick / seg.den, spb = seg.secondsPerBeat();
-                RawNote r { (n.start - seg.start) / spb * beatTicks, (std::min (n.end, seg.end) - seg.start) / spb * beatTicks, n.midi };
-                staffNotes[n.midi >= 60 ? 0 : 1].push_back (r);
+                RawNote r { (n.start - seg.start) / spb * beatTicks, (std::min (n.end, seg.end) - seg.start) / spb * beatTicks, n.midi, n.string, n.fret };
+                staffNotes[singleStaff || n.midi >= 60 ? 0 : 1].push_back (r);
             }
         if (staffNotes[0].empty() && staffNotes[1].empty())
             continue;
@@ -410,7 +416,7 @@ Score build (const Project& project, const Clip& clip)
         for (int s = 0; s < 2; ++s)
             for (auto& n : staffNotes[s])
             {
-                QNote q { snap (n.start), snap (n.end), n.midi };
+                QNote q { snap (n.start), snap (n.end), n.midi, n.string, n.fret };
                 if (q.end <= q.start)
                 {
                     const int j = std::max (0, std::min (q.start / beatSub, beats - 1));
@@ -507,6 +513,8 @@ Score build (const Project& project, const Clip& clip)
                     {
                         Head h;
                         h.midi = notes[(size_t) id].midi;
+                        h.string = notes[(size_t) id].string;
+                        h.fret = notes[(size_t) id].fret;
                         int alter = 0;
                         spell (h.midi, score.fifths, h.step, alter);
                         const int letter = ((h.step % 7) + 7) % 7;

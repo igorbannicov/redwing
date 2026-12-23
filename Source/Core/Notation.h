@@ -15,6 +15,7 @@ struct Head
     int step = 0;            // diatonic steps above C0 (C4 = 28): where the head sits on the staff
     int accidental = 0;      // drawn before the head: 0 none, -2..2 flats and sharps, 9 natural
     bool tie = false;        // tied to the same note in the next event
+    int string = 0, fret = 0; // where it is played (see Core/Tab.h): string 1 is the lowest; 0 until the tab has found one. A fingering that came with the notes (Note::string) is kept
 };
 
 struct Event
@@ -45,7 +46,8 @@ struct Score
     std::vector<Bar> bars;
 };
 
-Score build (const Project&, const Clip&);
+// singleStaff: all the notes on the first staff (for a tab)
+Score build (const Project&, const Clip&, bool singleStaff = false);
 
 // Exposed for the checks
 int fifthsFor (const std::vector<std::pair<int, double>>& pitchesWithWeight);

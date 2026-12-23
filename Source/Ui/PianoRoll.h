@@ -21,8 +21,8 @@ public:
 
     void setClip (const juce::Uuid& clipId);
     juce::Uuid getClip() const { return clipId; }
-    bool scoreShown() const { return score.isVisible(); }
-    void setScoreShown (bool on) { scoreButton.setToggleState (on, juce::dontSendNotification); showScore (on); }
+    int notationShown() const { return score.isVisible() ? 1 : tabView.isVisible() ? 2 : 0; }   // 0 the roll, 1 the score, 2 the tab
+    void setNotationShown (int mode) { scoreButton.setToggleState (mode == 1, juce::dontSendNotification); tabButton.setToggleState (mode == 2, juce::dontSendNotification); showNotation (mode); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -74,7 +74,11 @@ private:
     juce::ComboBox grid;
     ScoreView score { app };   // the same notes as a score, over the notes and the velocity lane
     juce::TextButton scoreButton { TRANS ("Score") };
-    void showScore (bool on);
+    ScoreView tabView { app };   // and as a tab
+    juce::TextButton tabButton { TRANS ("Tab") };
+    juce::ComboBox tuningBox;    // the strings of the track, when the tab is shown
+    void showNotation (int mode);
+    void syncTuningBox();   // 0 the roll, 1 the score, 2 the tab
     juce::ComboBox poly;   // the project's second time signature (item id = beats * 100 + note value, 1 = off)
     PictureButton quantize { PictureButton::quantize }, humanize { PictureButton::humanize };
     std::unique_ptr<juce::Button> shapeButtons[3];   // rectangle, triangle, diamond: the look of the selected notes, and of the next new ones

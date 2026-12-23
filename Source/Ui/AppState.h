@@ -8,6 +8,7 @@
 #include "Core/MixAnalysis.h"
 #include "Core/StemSeparation.h"
 #include "Core/Model.h"
+#include "Core/MusicXml.h"
 #include "Core/Mp3.h"
 #include "Core/Stretch.h"
 #include "Core/TempoDetect.h"
@@ -62,7 +63,7 @@ public:
 
     // Callbacks the main window fills in
     std::function<void (const juce::Uuid& clipId)> openPianoRoll;
-    std::function<void (bool)> showScore;   // the piano roll shows its notes as a score, or as a roll
+    std::function<void (int)> showNotation;   // the piano roll shows its notes as a roll (0), a score (1) or a tab (2)
     std::function<void (const juce::Uuid& trackId, const juce::Uuid& slotId)> openPluginEditor;
     std::function<void (const juce::Uuid& slotId)> releasePluginEditor;   // before a plugin goes to another chain
     std::function<void (const juce::Uuid& trackId)> closePluginWindows;   // null id = all
@@ -84,6 +85,11 @@ public:
     Track* importMidiFile (const juce::File& file, double atTime);
     // A MusicXML file (.musicxml, .xml, .mxl): a new MIDI track for each part, laid on the project's bars from atTime. Returns an error text, empty if it worked
     juce::String importMusicXml (const juce::File& file, double atTime, std::vector<Track*>* created = nullptr);
+    // A Guitar Pro 7/8 file (.gp): the same, with the strings and frets and the tuning of each track
+    juce::String importGuitarPro (const juce::File& file, double atTime, std::vector<Track*>* created = nullptr);
+    // Writes the given MIDI clips as the tabs of a .gp file (one track each, strings and frets found as the tab view finds them)
+    juce::String exportTab (const juce::File& dest, const std::vector<juce::Uuid>& clips);
+    juce::String importScore (const musicxml::Imported&, const juce::String& fallbackName, double atTime, std::vector<Track*>* created);
     void splitAt (double time);
     void splitAtTransients (double threshold = 0.25);   // cuts the selected audio clips (or the part under a time selection) where sounds begin; one undo step
     void deleteSelected();

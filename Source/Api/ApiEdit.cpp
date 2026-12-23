@@ -714,10 +714,37 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
-    api.add ("clip.scorePdf", "Writes the score of a MIDI clip as PDF pages for printing. params: clip, file", [self] (const juce::var& p)
+    api.add ("clip.importGuitarPro", "A Guitar Pro 7/8 file (.gp) as a MIDI track for each track, with the strings and frets and the tuning. params: file, at (seconds, default 0). Returns the tracks", [self] (const juce::var& p)
+    {
+        const auto f = self->file (p);
+        if (! f.existsAsFile())
+            throw ApiError ("No such file: " + f.getFullPathName());
+        std::vector<Track*> tracks;
+        if (auto error = self->app.importGuitarPro (f, Api::num (p, "at", 0.0), &tracks); error.isNotEmpty())
+            throw ApiError (error);
+        juce::Array<juce::var> list;
+        for (auto* t : tracks)
+            list.add (oneTrack (*self, *t));
+        return juce::var (list);
+    });
+
+    api.add ("clip.exportGuitarPro", "Writes MIDI clips as the tabs of a Guitar Pro 7/8 file (.gp). params: file, clips (ids; default the selected ones)", [self] (const juce::var& p)
+    {
+        std::vector<juce::Uuid> ids;
+        if (auto* a = p.getProperty ("clips", {}).getArray())
+            for (auto& v : *a)
+                ids.push_back (juce::Uuid (v.toString()));
+        else
+            ids = self->app.selectedClips;
+        if (auto error = self->app.exportTab (self->file (p), ids); error.isNotEmpty())
+            throw ApiError (error);
+        return Api::ok();
+    });
+
+    api.add ("clip.scorePdf", "Writes the score (or, with tab: true, the guitar tab) of a MIDI clip as PDF pages for printing. params: clip, file, tab", [self] (const juce::var& p)
     {
         auto& c = self->clip (p);
-        if (auto error = writeScorePdf (self->app, c.id, self->file (p)); error.isNotEmpty())
+        if (auto error = writeScorePdf (self->app, c.id, self->file (p), Api::flag (p, "tab", false)); error.isNotEmpty())
             throw ApiError (error);
         return Api::ok();
     });

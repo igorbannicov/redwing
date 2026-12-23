@@ -16,6 +16,7 @@ struct Note
     double start = 0.0, length = 0.25;
     int note = 60, velocity = 100;
     int shape = 0;   // how the piano roll draws it: 0 rectangle, 1 triangle, 2 diamond (a look only, for telling drum hits apart)
+    int string = 0, fret = 0;   // where a guitarist plays it, from a tab file: the string (1 is the lowest of the track's tuning; 0: not set, the tab view finds one) and the fret
 };
 
 // A stretch marker: the sound at src seconds in the file plays pos seconds after the start of the clip. Between two markers the
@@ -184,6 +185,7 @@ struct Track
     // (the envelopes drive the volume and pan), 2 Touch (a moved control writes while it is held), 3 Latch (from the first
     // touch to the stop), 4 Write (every shown envelope writes all the time). 1..4 are absolute: the fader is overridden.
     int autoMode = 0;
+    std::vector<int> tuning;    // MIDI notes of the open strings of a stringed instrument, lowest first, for the tab view (empty: guitar, E A D G B E)
     int inputChannel = 0;       // audio input: first device channel
     bool inputStereo = false;   // audio input: record channels inputChannel and inputChannel + 1
     std::vector<InputTap> moreInputs;   // audio: further device inputs summed into the take (up to maxInputTaps - 1)

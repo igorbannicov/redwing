@@ -1,4 +1,5 @@
 #include "AppState.h"
+#include "Core/Gpif.h"
 #include "Core/MusicXml.h"
 #include "Core/TroubleSpot.h"
 
@@ -1513,6 +1514,37 @@ juce::String AppState::importMusicXml (const juce::File& file, double atTime, st
     musicxml::Imported in;
     if (auto error = musicxml::read (file, in); error.isNotEmpty())
         return error;
+    return importScore (in, file.getFileNameWithoutExtension(), atTime, created);
+}
+
+juce::String AppState::importGuitarPro (const juce::File& file, double atTime, std::vector<Track*>* created)
+{
+    musicxml::Imported in;
+    if (auto error = gpif::readAny (file, in); error.isNotEmpty())
+        return error;
+    return importScore (in, file.getFileNameWithoutExtension(), atTime, created);
+}
+
+juce::String AppState::exportTab (const juce::File& dest, const std::vector<juce::Uuid>& clips)
+{
+    std::vector<gpif::TabPart> parts;
+    for (auto& t : project.tracks)
+        for (auto& c : t->clips)
+            if (c.type == Clip::Type::midi && std::find (clips.begin(), clips.end(), c.id) != clips.end())
+            {
+                gpif::TabPart part { t->name, notation::build (project, c, true), tab::tuningOf (*t) };
+                if (part.score.bars.empty())
+                    continue;
+                tab::finger (part.score, part.tuning);
+                parts.push_back (std::move (part));
+            }
+    if (parts.empty())
+        return TRANS ("Select a MIDI clip with notes first");
+    return gpif::write (dest, dest.getFileNameWithoutExtension(), parts);
+}
+
+juce::String AppState::importScore (const musicxml::Imported& in, const juce::String& fallbackName, double atTime, std::vector<Track*>* created)
+{
     const auto segs = project.tempoSegments();
     auto quartersAt = [&segs] (double t)   // seconds -> quarter notes through the tempo map
     {
@@ -1538,29 +1570,50 @@ juce::String AppState::importMusicXml (const juce::File& file, double atTime, st
         return t;
     };
     const double start = juce::jmax (0.0, atTime), q0 = quartersAt (start);
+    std::vector<juce::Uuid> drumTracks;
     project.checkpoint();
     for (auto& part : in.parts)
     {
         Clip c;
         c.type = Clip::Type::midi;
-        c.name = part.name.isNotEmpty() ? part.name : file.getFileNameWithoutExtension();
+        c.name = part.name.isNotEmpty() ? part.name : fallbackName;
         c.start = start;
         double end = 0.0;
         for (auto& n : part.notes)
         {
             const double s = secondsAt (q0 + n.start) - start, e = secondsAt (q0 + n.start + n.length) - start;
-            c.notes.push_back ({ s, juce::jmax (0.01, e - s), n.note, 96 });
+            Note note { s, juce::jmax (0.01, e - s), n.note, 96 };
+            note.string = n.string;
+            note.fret = n.fret;
+            c.notes.push_back (note);
             end = juce::jmax (end, e);
         }
         c.length = end;
         auto& t = project.addTrack();
         t.name = c.name;
         t.input = Track::Input::midi;
+        if (! part.drums && part.tuning != tab::presets().front().pitches)
+            t.tuning = part.tuning;
+        if (part.drums)
+            drumTracks.push_back (t.id);
         t.clips.push_back (std::move (c));
         if (created != nullptr)
             created->push_back (&t);
     }
     project.sendClips();
+    if (! drumTracks.empty())   // the notes are General MIDI drum notes: our Drums plugin plays them as they are
+    {
+        const juce::PluginDescription* drums = nullptr;
+        auto types = knownPlugins.getTypes();
+        for (auto& d : types)
+            if (d.isInstrument && d.name == "Drums" && drums == nullptr)
+                drums = &d;
+        if (drums != nullptr && engine != nullptr)
+            for (auto& id : drumTracks)
+                engine->addPlugin (id, *drums);
+        else if (notify)
+            notify (TRANS ("The Drums plugin was not found: the drum tracks have no instrument"));
+    }
     if (notify && in.bpm > 0.0 && std::abs (in.bpm - project.bpm) > 0.5)
         notify (TRANS ("The file is at ") + juce::String (in.bpm, 0) + TRANS (" bpm; the project stays at ") + juce::String (project.bpm, 0));
     return {};

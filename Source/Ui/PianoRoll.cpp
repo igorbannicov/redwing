@@ -174,9 +174,30 @@ PianoRoll::PianoRoll (AppState& a) : app (a)
 
     scoreButton.setClickingTogglesState (true);
     scoreButton.setTooltip (TRANS ("Show the notes as a score: the rhythm is written out for you, in the time signature of the project"));
-    scoreButton.onClick = [this] { showScore (scoreButton.getToggleState()); };
+    scoreButton.onClick = [this] { setNotationShown (scoreButton.getToggleState() ? 1 : 0); };
     addAndMakeVisible (scoreButton);
     addChildComponent (score);
+
+    tabView.setTab (true);
+    tabButton.setClickingTogglesState (true);
+    tabButton.setTooltip (TRANS ("Show the notes as a guitar tab: the strings and frets are found for you; the tuning is the track's"));
+    tabButton.onClick = [this] { setNotationShown (tabButton.getToggleState() ? 2 : 0); };
+    addAndMakeVisible (tabButton);
+    addChildComponent (tabView);
+
+    tuningBox.setTooltip (TRANS ("The strings of this track, for the tab"));
+    for (size_t i = 0; i < tab::presets().size(); ++i)
+        tuningBox.addItem (TRANS (tab::presets()[i].name), (int) i + 1);
+    tuningBox.onChange = [this]
+    {
+        if (auto* t = owner(); t != nullptr && tuningBox.getSelectedId() > 0)
+        {
+            app.project.checkpoint();
+            t->tuning = tab::presets()[(size_t) tuningBox.getSelectedId() - 1].pitches;
+            app.project.sendClips();
+        }
+    };
+    addChildComponent (tuningBox);
 
     title.setFont (font (14.0f, true));
     addAndMakeVisible (title);
@@ -371,6 +392,11 @@ void PianoRoll::update()
     updateScrollBar();
     if (score.isVisible())
         score.setClip (clipId);
+    if (tabView.isVisible())
+    {
+        tabView.setClip (clipId);
+        syncTuningBox();
+    }
     repaint();
 }
 
@@ -417,23 +443,61 @@ void PianoRoll::setScroll (double sec, int top)
     repaint();
 }
 
-void PianoRoll::showScore (bool on)
+void PianoRoll::syncTuningBox()
 {
-    score.setVisible (on);
+    int id = 0;   // a tuning that is not one of ours shows as nothing chosen
+    if (auto* t = owner())
+    {
+        const auto tuning = tab::tuningOf (*t);
+        for (size_t i = 0; i < tab::presets().size(); ++i)
+            if (tab::presets()[i].pitches == tuning)
+                id = (int) i + 1;
+    }
+    tuningBox.setSelectedId (id, juce::dontSendNotification);
+    if (id == 0)   // a tuning of a file that is not on the list: its notes
+        if (auto* t = owner())
+        {
+            juce::String names;
+            for (int p : tab::tuningOf (*t))
+                names << (names.isEmpty() ? "" : " ") << juce::MidiMessage::getMidiNoteName (p, true, true, 4);
+            tuningBox.setText (names, juce::dontSendNotification);
+        }
+}
+
+void PianoRoll::showNotation (int mode)
+{
+    const bool on = mode != 0;
+    score.setVisible (mode == 1);
+    tabView.setVisible (mode == 2);
+    tuningBox.setVisible (mode == 2);
     for (juce::Component* c : { (juce::Component*) &grid, (juce::Component*) &poly, (juce::Component*) &quantize, (juce::Component*) &humanize,
                                 (juce::Component*) shapeButtons[0].get(), (juce::Component*) shapeButtons[1].get(), (juce::Component*) shapeButtons[2].get() })
         c->setVisible (! on);
-    if (on)
+    if (mode == 1)
         score.setClip (clipId);
+    if (mode == 2)
+    {
+        tabView.setClip (clipId);
+        syncTuningBox();
+    }
+    resized();
     repaint();
 }
 
 void PianoRoll::resized()
 {
     score.setBounds (getLocalBounds().withTrimmedTop (toolbarHeight));
+    tabView.setBounds (getLocalBounds().withTrimmedTop (toolbarHeight));
     auto r = getLocalBounds().removeFromTop (toolbarHeight).reduced (8, 4);
     scoreButton.setBounds (r.removeFromRight (64));
+    r.removeFromRight (6);
+    tabButton.setBounds (r.removeFromRight (56));
     r.removeFromRight (8);
+    if (tuningBox.isVisible())
+    {
+        tuningBox.setBounds (r.removeFromRight (230));
+        r.removeFromRight (8);
+    }
     for (int i = 2; i >= 0; --i)
         shapeButtons[i]->setBounds (r.removeFromRight (28));
     r.removeFromRight (6);
@@ -456,6 +520,8 @@ void PianoRoll::timerCallback()
         return;
     if (score.isVisible())
         score.followPlayhead();
+    if (tabView.isVisible())
+        tabView.followPlayhead();
     if (++namesTick >= 30)   // a kit loads in the background and can be changed at any time
     {
         namesTick = 0;

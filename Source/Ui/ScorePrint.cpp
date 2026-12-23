@@ -63,7 +63,7 @@ void writePdf (juce::MemoryOutputStream& pdf, const std::vector<juce::MemoryBloc
 }
 }
 
-juce::String writeScorePdf (AppState& app, const juce::Uuid& clip, const juce::File& dest)
+juce::String writeScorePdf (AppState& app, const juce::Uuid& clip, const juce::File& dest, bool asTab)
 {
     Track* owner = nullptr;
     auto* c = app.project.findClip (clip, &owner);
@@ -71,9 +71,9 @@ juce::String writeScorePdf (AppState& app, const juce::Uuid& clip, const juce::F
         return TRANS ("Select a MIDI clip with notes first");
 
     PaperColours paper;
-    constexpr int lineW = 1150;
+    const int lineW = asTab ? 850 : 1150;
     ScoreView view (app);
-    view.forPrint (clip, lineW);
+    view.forPrint (clip, lineW, asTab);
     if (view.score().bars.empty())
         return TRANS ("Select a MIDI clip with notes first");
     const auto starts = view.lineStarts();
@@ -134,10 +134,10 @@ juce::String writeScorePdf (AppState& app, const juce::Uuid& clip, const juce::F
     return {};
 }
 
-juce::String printScore (AppState& app, const juce::Uuid& clip)
+juce::String printScore (AppState& app, const juce::Uuid& clip, bool asTab)
 {
     const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("redwing-score", ".pdf");
-    if (auto error = writeScorePdf (app, clip, file); error.isNotEmpty())
+    if (auto error = writeScorePdf (app, clip, file, asTab); error.isNotEmpty())
         return error;
     juce::ChildProcess lp;
     if (! lp.start (juce::StringArray { "lp", file.getFullPathName() }))

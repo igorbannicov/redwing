@@ -2394,6 +2394,9 @@ void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipI
     menu.addItem (47, TRANS ("Export the MIDI clips as a score (MusicXML)..."));
     menu.addItem (48, TRANS ("Save the score as a PDF..."));
     menu.addItem (49, TRANS ("Print the score"));
+    menu.addItem (50, TRANS ("Export the MIDI clips as a tab (Guitar Pro)..."));
+    menu.addItem (51, TRANS ("Save the tab as a PDF..."));
+    menu.addItem (52, TRANS ("Print the tab"));
     juce::PopupMenu gain;
     gain.addItem (6, TRANS ("-3 dB"));
     gain.addItem (7, TRANS ("+3 dB"));
@@ -2509,6 +2512,43 @@ void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipI
                 if (app.selectedClips.empty())
                     break;
                 const auto error = printScore (app, app.selectedClips.front());
+                if (app.notify)
+                    app.notify (error.isEmpty() ? TRANS ("Sent to the printer") : error);
+                break;
+            }
+            case 50:
+            {
+                auto chooser = std::make_shared<juce::FileChooser> (TRANS ("Export Guitar Pro"), juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile ("tab.gp"), "*.gp");
+                chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                                      [this, chooser] (const juce::FileChooser& c)
+                {
+                    if (c.getResult() == juce::File())
+                        return;
+                    const auto error = app.exportTab (c.getResult().withFileExtension ("gp"), app.selectedClips);
+                    if (app.notify)
+                        app.notify (error.isEmpty() ? TRANS ("Exported ") + c.getResult().getFileName() : error);
+                });
+                break;
+            }
+            case 51:
+            {
+                auto chooser = std::make_shared<juce::FileChooser> (TRANS ("Save the tab as a PDF"), juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile ("tab.pdf"), "*.pdf");
+                chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                                      [this, chooser] (const juce::FileChooser& c)
+                {
+                    if (c.getResult() == juce::File() || app.selectedClips.empty())
+                        return;
+                    const auto error = writeScorePdf (app, app.selectedClips.front(), c.getResult().withFileExtension ("pdf"), true);
+                    if (app.notify)
+                        app.notify (error.isEmpty() ? TRANS ("Saved ") + c.getResult().getFileName() : error);
+                });
+                break;
+            }
+            case 52:
+            {
+                if (app.selectedClips.empty())
+                    break;
+                const auto error = printScore (app, app.selectedClips.front(), true);
                 if (app.notify)
                     app.notify (error.isEmpty() ? TRANS ("Sent to the printer") : error);
                 break;
@@ -2708,6 +2748,12 @@ void TimelineView::filesDropped (const juce::StringArray& files, int x, int y)
         if (f.hasFileExtension ("musicxml;xml;mxl"))
         {
             if (auto error = app.importMusicXml (f, at); error.isNotEmpty() && app.notify)
+                app.notify (error);
+            continue;
+        }
+        if (f.hasFileExtension ("gp;gp3;gp4;gp5;gtp"))
+        {
+            if (auto error = app.importGuitarPro (f, at); error.isNotEmpty() && app.notify)
                 app.notify (error);
             continue;
         }

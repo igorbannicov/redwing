@@ -2,6 +2,7 @@
 
 #include "AppState.h"
 #include "Core/Notation.h"
+#include "Core/Tab.h"
 #include "Theme.h"
 
 namespace daw
@@ -12,6 +13,10 @@ class ScoreView : public juce::Component,
 {
 public:
     explicit ScoreView (AppState&);
+
+    // The same notes as a tab: the strings of the track's tuning as lines, the fret numbers on them, the rhythm under them
+    void setTab (bool on);
+    bool isTab() const { return tab; }
 
     void setClip (const juce::Uuid&);
     void rebuild();   // the notes changed
@@ -27,7 +32,7 @@ public:
 
     // For printing: black on white, no scroll bar and no playhead, `width` pixels wide at the size of the screen (a staff space is 8 pixels).
     // lineStarts() says which bar begins each line; showLine() brings a line into view, to be drawn
-    void forPrint (const juce::Uuid& clip, int width);
+    void forPrint (const juce::Uuid& clip, int width, bool asTab = false);
     std::vector<size_t> lineStarts() const;
     void showLine (size_t firstBar, size_t endBar);   // the bars from firstBar to endBar (not included)
 
@@ -63,6 +68,15 @@ private:
     void drawBeams (juce::Graphics&, size_t bar, int staff) const;
     void drawTies (juce::Graphics&, int staff) const;
 
+    // the tab
+    void paintTab (juce::Graphics&);
+    float tabSpace() const { return 1.3f * staffSpace(); }
+    float tabLineY (int string) const;   // string 0 is the lowest, at the bottom
+    float tabBottom() const { return tabLineY (0); }
+    void drawTabHeader (juce::Graphics&) const;
+    void drawTabBar (juce::Graphics&, size_t) const;
+    void drawTabTies (juce::Graphics&) const;
+
     AppState& app;
     juce::Uuid clipId;
     notation::Score notes;
@@ -71,6 +85,8 @@ private:
     double scrollX = 0.0;
     juce::ScrollBar hBar { false };
     float top = 0.0f;   // the y of the top line of the treble staff
+    bool tab = false;
+    std::vector<int> tuning;   // the strings, when tab
     bool printing = false;
     size_t printFirst = 0, printEnd = 0;   // the bars of the line that is drawn
     float stretch = 1.0f;                  // spreads the notes of a printed line to the width of the page
