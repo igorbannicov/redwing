@@ -669,6 +669,14 @@ Patru benzi: un shelf de joase, două benzi în clopot și un shelf de înalte, 
 
 Fiecare bandă are **Gain** (−15 la +15 dB), **Freq** și **Q** (0,2 la 8). **Level** (−12 la +12 dB) stabilește ieșirea.
 
+## Mid-Side EQ
+
+Împarte un sunet stereo în **mid** (ce au în comun cele două canale: voce, toba mare, bas) și **side** (ce le deosebește: lățimea chitarelor, reverberația, cinelele), egalizează fiecare parte separat și le pune la loc. Taie gravele din side ca să ții basul în centru, ridică înaltele din side ca să deschizi un zid de chitare sau scoate din mid unde vocea are nevoie de loc. O intrare mono nu are side și iese ca mid.
+
+![Mid-Side EQ.](img/fx-midsideeq.png)
+
+Fiecare dintre cele două căi, **Mid** și **Side**, are un shelf de joase, un vârf și un shelf de înalte, fiecare cu **Gain** (−15 la +15 dB) și **Freq**, vârful și cu **Q** (0,2 la 8), și un **Level** (−12 la +12 dB). **Side Level** în jos îngustează sunetul, în sus îl lărgește. **Mono Below** (20 la 400 Hz, oprit la 20) scoate din side tot ce e sub această frecvență, astfel încât basul rămâne în centru; shelf-ul de joase al side lucrează deasupra.
+
 ## Spectra EQ
 
 Un EQ dinamic cu 24 de benzi pe o curbă interactivă, cu un spectru în spate. Adăugați benzi pe curbă, trageți-le și alegeți tipul lor.

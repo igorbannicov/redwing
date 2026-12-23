@@ -19,7 +19,7 @@ juce::String groupOf (const juce::PluginDescription& d)
     static const std::pair<const char*, const char*> groups[] {
         { "Guitar", "Amp Sim,Tube Amp,Cab Sim,Overdrive,Fuzz" },
         { "Dynamics", "Noise Gate,Compressor,De-Esser,Leveler,Limiter,Multiband Comp,Transient Shaper" },
-        { "EQ and filters", "Graphic EQ,Parametric EQ,Spectra EQ,High Pass,Low Pass,Band Pass" },
+        { "EQ and filters", "Graphic EQ,Parametric EQ,Mid-Side EQ,Spectra EQ,High Pass,Low Pass,Band Pass" },
         { "Distortion", "Saturator,Bit Crusher,Lo-Fi" },
         { "Modulation", "Chorus,Flanger,Phaser,Tremolo,Ring Mod" },
         { "Delay and reverb", "Delay,Reverb,Shimmer" },

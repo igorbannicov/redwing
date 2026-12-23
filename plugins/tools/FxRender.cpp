@@ -22,6 +22,7 @@
 #include "../ParametricEQ/ParametricEQ.h"
 #include "../Modulation/ModDelay.h"
 #include "../Phaser/Phaser.h"
+#include "../MidSideEQ/MidSideEQ.h"
 #include "../Tremolo/Tremolo.h"
 #include "../RingMod/RingMod.h"
 #include "../Limiter/Limiter.h"
@@ -208,6 +209,74 @@ namespace
             std::cout << (ok ? "ok    " : "FAIL  ") << name << " stereo, " << (side == 0 ? "left" : "right") << " only: " << cx::fixed ((float) gain, 1)
                       << " dB, other channel " << (dark == 0.0 ? "silent" : "NOT silent") << "\n";
         }
+        return failures;
+    }
+
+    // Mid-Side EQ: a +9 dB peak on the mid at 1 kHz lifts a 1 kHz sine that is the same in both channels by 9 dB and leaves
+    // one that is opposite in the two channels alone (and the other way round for the side); flat, the sound comes through unchanged
+    int checkMidSide()
+    {
+        int failures = 0;
+        for (int path = 0; path < 2; ++path)
+            for (int opposite = 0; opposite < 2; ++opposite)
+            {
+                MidSideEqFx fx;
+                std::vector<float> v;
+                for (auto& p : fx.params)
+                    v.push_back (p.def);
+                v[(size_t) MidSideEqFx::power] = 1.0f;
+                v[(size_t) MidSideEqFx::at (path, MidSideEqFx::midGain)] = 9.0f;
+                fx.prepare (rate, block);
+                fx.stereoInput = true;
+                const int length = (int) rate;
+                std::vector<float> left ((size_t) length), right ((size_t) length);
+                for (int i = 0; i < length; ++i)
+                {
+                    left[(size_t) i] = 0.1f * (float) std::sin (2.0 * cx::pi * 1000.0 * i / rate);
+                    right[(size_t) i] = opposite ? -left[(size_t) i] : left[(size_t) i];
+                }
+                for (int pos = 0; pos < length; pos += block)
+                    fx.process (left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+                double out = 0.0;
+                for (int i = length / 2; i < length; ++i)
+                    out += (double) left[(size_t) i] * left[(size_t) i];
+                const auto gain = 10.0 * std::log10 (out / (length / 2) / (0.5 * 0.1 * 0.1));
+                const auto boosted = path == opposite;   // the mid path (0) acts on the same-in-both signal (0), the side path (1) on the opposite one (1)
+                const auto ok = boosted ? gain > 8.0 && gain < 10.0 : std::abs (gain) < 0.1;
+                failures += ok ? 0 : 1;
+                std::cout << (ok ? "ok    " : "FAIL  ") << "Mid-Side EQ, +9 dB on the " << (path == 0 ? "mid" : "side") << ", " << (opposite ? "opposite" : "same")
+                          << " in both channels: " << cx::fixed ((float) gain, 1) << " dB\n";
+            }
+
+        // Mono Below at 200 Hz takes a 50 Hz tone that is opposite in the channels out of the side (and nothing else: a 1 kHz opposite one and a 50 Hz one that is the same in both stay)
+        auto monoBelow = [&] (double hz, bool opposite)
+        {
+            MidSideEqFx fx;
+            std::vector<float> v;
+            for (auto& p : fx.params)
+                v.push_back (p.def);
+            v[(size_t) MidSideEqFx::monoBelow] = 200.0f;
+            fx.prepare (rate, block);
+            fx.stereoInput = true;
+            const int length = (int) rate;
+            std::vector<float> left ((size_t) length), right ((size_t) length);
+            for (int i = 0; i < length; ++i)
+            {
+                left[(size_t) i] = 0.1f * (float) std::sin (2.0 * cx::pi * hz * i / rate);
+                right[(size_t) i] = opposite ? -left[(size_t) i] : left[(size_t) i];
+            }
+            for (int pos = 0; pos < length; pos += block)
+                fx.process (left.data() + pos, right.data() + pos, std::min (block, length - pos), v.data());
+            double out = 0.0;
+            for (int i = length / 2; i < length; ++i)
+                out += (double) left[(size_t) i] * left[(size_t) i];
+            return 10.0 * std::log10 (out / (length / 2) / (0.5 * 0.1 * 0.1));
+        };
+        const auto lowSide = monoBelow (50.0, true), highSide = monoBelow (1000.0, true), lowMid = monoBelow (50.0, false);
+        const auto ok = lowSide < -24.0 && std::abs (highSide) < 0.5 && std::abs (lowMid) < 0.5;
+        failures += ok ? 0 : 1;
+        std::cout << (ok ? "ok    " : "FAIL  ") << "Mid-Side EQ, mono below 200 Hz: 50 Hz opposite " << cx::fixed ((float) lowSide, 1) << " dB, 1 kHz opposite "
+                  << cx::fixed ((float) highSide, 1) << " dB, 50 Hz same " << cx::fixed ((float) lowMid, 1) << " dB\n";
         return failures;
     }
 
@@ -532,6 +601,7 @@ int main (int argc, char* argv[])
     effects.emplace_back ("Chorus", std::make_unique<ModDelayFx> (0));
     effects.emplace_back ("Flanger", std::make_unique<ModDelayFx> (1));
     effects.emplace_back ("Phaser", std::make_unique<PhaserFx>());
+    effects.emplace_back ("Mid-Side EQ", std::make_unique<MidSideEqFx>());
     effects.emplace_back ("Tremolo", std::make_unique<TremoloFx>());
     effects.emplace_back ("Ring Mod", std::make_unique<RingModFx>());
     effects.emplace_back ("Limiter", std::make_unique<LimiterFx>());
@@ -568,6 +638,7 @@ int main (int argc, char* argv[])
     }
     failures += checkSpectra();
     failures += checkDuck();
+    failures += checkMidSide();
     failures += checkStereoEffects();
     failures += checkDualEffects();
     failures += checkUtilityAndMeter();

@@ -669,6 +669,14 @@ Cuatro bandas: un shelf grave, dos bandas en campana y un shelf agudo, con curva
 
 Cada banda tiene **Gain** (−15 a +15 dB), **Freq** y **Q** (0,2 a 8). **Level** (−12 a +12 dB) ajusta la salida.
 
+## Mid-Side EQ
+
+Divide un sonido estéreo en el **mid** (lo que comparten ambos canales: voz, bombo, bajo) y el **side** (lo que los distingue: la anchura de las guitarras, la reverberación, los platillos), ecualiza cada uno por separado y los vuelve a unir. Corta los graves del side para dejar el bajo en el centro, sube los agudos del side para abrir una pared de guitarras o rebaja el mid donde la voz necesita sitio. Una entrada mono no tiene side y sale como mid.
+
+![Mid-Side EQ.](img/fx-midsideeq.png)
+
+Cada una de las dos vías, **Mid** y **Side**, tiene un shelf grave, un pico y un shelf agudo, cada uno con **Gain** (−15 a +15 dB) y **Freq**, el pico además con **Q** (0,2 a 8), y un **Level** (−12 a +12 dB). **Side Level** hacia abajo estrecha el sonido, hacia arriba lo ensancha. **Mono Below** (20 a 400 Hz, apagado en 20) saca del side todo lo que queda por debajo de esa frecuencia, así el bajo se queda en el centro; el shelf grave del side actúa por encima.
+
 ## Spectra EQ
 
 Un EQ dinámico de 24 bandas sobre una curva interactiva, con un espectro detrás. Añada bandas sobre la curva, arrástrelas y elija su tipo.
