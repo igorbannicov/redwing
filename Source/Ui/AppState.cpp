@@ -2741,6 +2741,7 @@ void AppState::renderAsNewTake (const juce::Uuid& id, int index)
         c->offset = 0.0;
         c->stretch.clear();
         c->pitch = 0.0;
+        c->edits.clear();   // they are in the rendered file now; left here they would be applied a second time
     }
     else
         c->takes.push_back (rendered);

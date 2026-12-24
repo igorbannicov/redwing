@@ -8,7 +8,8 @@ namespace daw
 class PictureButton : public juce::Button
 {
 public:
-    enum Icon { mixer, pianoRoll, routing, keyboard, add, trash, up, down, quantize, humanize, pitch };
+    enum Icon { mixer, pianoRoll, routing, keyboard, add, trash, up, down, quantize, humanize, pitch,
+                squareSelect, split, timeMove, snap, join, reset, vibrato, tremolo, drift, glide, gain };
 
     PictureButton (Icon i, const juce::String& tip = {}) : juce::Button ({}), icon (i) { setTooltip (tip); }
 
@@ -83,7 +84,8 @@ private:
                 p.lineTo (13.0f, foot);
                 break;
             }
-            case quantize:   // a magnet: notes are pulled to the grid
+            case quantize:
+            case snap:       // a magnet: notes are pulled to the grid
                 p.startNewSubPath (3.0f, 2.0f);
                 p.lineTo (3.0f, 9.0f);
                 p.cubicTo (3.0f, 16.0f, 13.0f, 16.0f, 13.0f, 9.0f);
@@ -95,6 +97,66 @@ private:
                 p.startNewSubPath (1.0f, 9.0f);
                 p.cubicTo (4.0f, 1.0f, 6.0f, 15.0f, 9.0f, 8.0f);
                 p.cubicTo (11.0f, 3.0f, 13.0f, 12.0f, 15.0f, 6.0f);
+                break;
+            case squareSelect:   // an arrow pointer
+                p.startNewSubPath (3.0f, 1.5f);
+                p.lineTo (3.0f, 12.5f);
+                p.lineTo (6.0f, 9.5f);
+                p.lineTo (8.5f, 14.5f);
+                p.lineTo (10.5f, 13.5f);
+                p.lineTo (8.0f, 8.5f);
+                p.lineTo (12.0f, 8.5f);
+                p.closeSubPath();
+                break;
+            case split:      // a cut line with an arrow to each side
+                line (8.0f, 1.0f, 8.0f, 15.0f);
+                p.startNewSubPath (5.0f, 5.5f); p.lineTo (2.0f, 8.0f); p.lineTo (5.0f, 10.5f);
+                p.startNewSubPath (11.0f, 5.5f); p.lineTo (14.0f, 8.0f); p.lineTo (11.0f, 10.5f);
+                break;
+            case timeMove:   // an arrow both ways
+                line (2.0f, 8.0f, 14.0f, 8.0f);
+                p.startNewSubPath (5.0f, 5.0f); p.lineTo (2.0f, 8.0f); p.lineTo (5.0f, 11.0f);
+                p.startNewSubPath (11.0f, 5.0f); p.lineTo (14.0f, 8.0f); p.lineTo (11.0f, 11.0f);
+                break;
+            case join:       // two bars and a bridge
+                p.addRoundedRectangle (1.0f, 4.5f, 5.5f, 7.0f, 1.5f);
+                p.addRoundedRectangle (9.5f, 4.5f, 5.5f, 7.0f, 1.5f);
+                line (6.5f, 8.0f, 9.5f, 8.0f);
+                break;
+            case reset:      // a circular arrow
+                p.addCentredArc (8.0f, 8.0f, 5.5f, 5.5f, 0.0f, 0.9f, 5.6f, true);
+                p.startNewSubPath (4.4f, 0.8f); p.lineTo (4.4f, 3.8f); p.lineTo (7.4f, 3.8f);
+                break;
+            case vibrato:    // a regular wave
+                p.startNewSubPath (1.0f, 8.0f);
+                p.cubicTo (2.0f, 2.0f, 4.0f, 2.0f, 5.0f, 8.0f);
+                p.cubicTo (6.0f, 14.0f, 8.0f, 14.0f, 9.0f, 8.0f);
+                p.cubicTo (10.0f, 2.0f, 12.0f, 2.0f, 13.0f, 8.0f);
+                p.lineTo (15.0f, 11.0f);
+                break;
+            case tremolo:    // bars that swell and fade
+                for (int i = 0; i < 5; ++i)
+                {
+                    const float x = 2.0f + 3.0f * (float) i, h = (i == 2 ? 6.0f : i == 1 || i == 3 ? 3.5f : 1.5f);
+                    line (x, 8.0f - h, x, 8.0f + h);
+                }
+                break;
+            case drift:      // a wobbling line that leans away
+                p.startNewSubPath (1.0f, 4.0f);
+                p.cubicTo (3.0f, 2.0f, 4.0f, 8.0f, 7.0f, 7.0f);
+                p.cubicTo (9.0f, 6.5f, 10.0f, 12.0f, 15.0f, 12.0f);
+                break;
+            case glide:      // a slide from one pitch to another
+                p.startNewSubPath (1.0f, 12.0f);
+                p.lineTo (4.0f, 12.0f);
+                p.cubicTo (8.0f, 12.0f, 8.0f, 4.0f, 12.0f, 4.0f);
+                p.lineTo (15.0f, 4.0f);
+                break;
+            case gain:       // a speaker with a wave
+                p.startNewSubPath (2.0f, 6.0f);
+                p.lineTo (5.0f, 6.0f); p.lineTo (9.0f, 3.0f); p.lineTo (9.0f, 13.0f); p.lineTo (5.0f, 10.0f); p.lineTo (2.0f, 10.0f);
+                p.closeSubPath();
+                p.addCentredArc (9.0f, 8.0f, 4.5f, 4.5f, 0.0f, 0.9f, 2.2f, true);
                 break;
         }
         return p;

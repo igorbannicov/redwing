@@ -74,6 +74,54 @@ double PitchEditor::snapOffset (double midi) const
     return tuning.strength * (nearestInScale (midi) - midi);
 }
 
+namespace
+{
+// One number of the selected notes in a call-out: a slider and Apply
+class ParamBox : public juce::Component
+{
+public:
+    ParamBox (const juce::String& name, double lo, double hi, double step, const juce::String& suffix, double neutral, double value, std::function<void (double)> apply)
+        : onApply (std::move (apply))
+    {
+        label.setText (name, juce::dontSendNotification);
+        label.setColour (juce::Label::textColourId, ink);
+        slider.setSliderStyle (juce::Slider::LinearHorizontal);
+        slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 62, 20);
+        slider.setRange (lo, hi, step);
+        slider.setTextValueSuffix (suffix);
+        slider.setDoubleClickReturnValue (true, neutral);
+        slider.setValue (value, juce::dontSendNotification);
+        apply_.setButtonText (TRANS ("Apply"));
+        apply_.onClick = [this]
+        {
+            onApply (slider.getValue());
+            if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+                box->dismiss();
+        };
+        addAndMakeVisible (label);
+        addAndMakeVisible (slider);
+        addAndMakeVisible (apply_);
+        setSize (300, 84);
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (8);
+        auto row = r.removeFromTop (28);
+        label.setBounds (row.removeFromLeft (62));
+        slider.setBounds (row);
+        r.removeFromTop (6);
+        apply_.setBounds (r.removeFromRight (90));
+    }
+
+private:
+    juce::Label label;
+    juce::Slider slider;
+    juce::TextButton apply_;
+    std::function<void (double)> onApply;
+};
+}
+
 PitchEditor::PitchEditor (AppState& a) : app (a)
 {
     instance = this;
@@ -85,14 +133,14 @@ PitchEditor::PitchEditor (AppState& a) : app (a)
     selectTool.setRadioGroupId (41);
     splitTool.setRadioGroupId (41);
     timeTool.setRadioGroupId (41);
-    timeTool.setTooltip (TRANS ("Drag a note to move it in time, or its edge to stretch it (T)"));
+    timeTool.setTooltip (TRANS ("Time") + ": " + TRANS ("Drag a note to move it in time, or its edge to stretch it (T)"));
     timeTool.onClick = [this] { setTool (Tool::time); };
     selectTool.setToggleState (true, juce::dontSendNotification);
-    selectTool.setTooltip (TRANS ("Click or drag a rectangle to select notes (V)"));
-    splitTool.setTooltip (TRANS ("Click a note to cut it in two there (S)"));
+    selectTool.setTooltip (TRANS ("Select") + ": " + TRANS ("Click or drag a rectangle to select notes (V)"));
+    splitTool.setTooltip (TRANS ("Split") + ": " + TRANS ("Click a note to cut it in two there (S)"));
     selectTool.onClick = [this] { setTool (Tool::select); };
     splitTool.onClick = [this] { setTool (Tool::split); };
-    snap.setTooltip (TRANS ("Move the selected notes (all, with none selected) toward the nearest note of the key, by the strength"));
+    snap.setTooltip (TRANS ("Snap") + ": " + TRANS ("Move the selected notes (all, with none selected) toward the nearest note of the key, by the strength"));
     auditionBox.setToggleState (true, juce::dontSendNotification);
     auditionBox.setTooltip (TRANS ("Play a note when you click it"));
     for (int pc = 0; pc < 12; ++pc)
@@ -114,11 +162,11 @@ PitchEditor::PitchEditor (AppState& a) : app (a)
     strength.setTooltip (TRANS ("How far Snap and double-click pull a note toward the key: 100 % all the way, less keeps some of the original slide"));
     strength.onValueChange = [this] { tuning.strength = strength.getValue() / 100.0; };
     snap.onClick = [this] { snapNotes(); };
-    join.setTooltip (TRANS ("Make the selected notes one note (J)"));
+    join.setTooltip (TRANS ("Join") + ": " + TRANS ("Make the selected notes one note (J)"));
     join.onClick = [this] { joinNotes(); };
-    remove.setTooltip (TRANS ("Silence the selected notes; again to bring them back (Delete)"));
+    remove.setTooltip (TRANS ("Delete") + ": " + TRANS ("Cut the selected notes out: their place stays silent, Ctrl+Z brings them back (Delete)"));
     remove.onClick = [this] { deleteNotes(); };
-    reset.setTooltip (TRANS ("Throw away every edit of this clip's notes, cuts included"));
+    reset.setTooltip (TRANS ("Reset all") + ": " + TRANS ("Throw away every edit of this clip's notes, cuts included"));
     reset.onClick = [this]
     {
         if (auto* c = clip(); c != nullptr && ! c->edits.empty())
@@ -130,59 +178,41 @@ PitchEditor::PitchEditor (AppState& a) : app (a)
         }
     };
 
-    struct Spec { const char* name; double NoteEdit::*field; double lo, hi, step, scale, neutral; const char* suffix; const char* tip; };
+    struct Spec { PictureButton::Icon icon; const char* name; double NoteEdit::*field; double lo, hi, step, scale, neutral; const char* suffix; const char* tip; };
     const Spec specs[] {
-        { "Vibrato", &NoteEdit::vibrato, 0, 200, 1, 100, 100, " %", "Vibrato of the selected notes: 100 % as sung, 0 % flat, 200 % twice as deep" },
-        { "Tremolo", &NoteEdit::tremolo, 0, 200, 1, 100, 100, " %", "Loudness wobble of the selected notes: 100 % as played, 0 % even, 200 % twice as deep" },
-        { "Drift", &NoteEdit::drift, 0, 100, 1, 100, 0, " %", "How much of the slow pitch drift within the selected notes is taken out" },
-        { "Glide", &NoteEdit::glide, 0, 300, 1, 1000, 0, " ms", "How long the selected notes take to slide into their pitch from the note before" },
-        { "Gain", &NoteEdit::gainDb, -12, 12, 0.1, 1, 0, " dB", "Level of the selected notes" } };
-    for (size_t k = 0; k < 5; ++k)
+        { PictureButton::vibrato, "Vibrato", &NoteEdit::vibrato, 0, 200, 1, 100, 100, " %", "Vibrato of the selected notes: 100 % as sung, 0 % flat, 200 % twice as deep" },
+        { PictureButton::tremolo, "Tremolo", &NoteEdit::tremolo, 0, 200, 1, 100, 100, " %", "Loudness wobble of the selected notes: 100 % as played, 0 % even, 200 % twice as deep" },
+        { PictureButton::drift, "Drift", &NoteEdit::drift, 0, 100, 1, 100, 0, " %", "How much of the slow pitch drift within the selected notes is taken out" },
+        { PictureButton::glide, "Glide", &NoteEdit::glide, 0, 300, 1, 1000, 0, " ms", "How long the selected notes take to slide into their pitch from the note before" },
+        { PictureButton::gain, "Gain", &NoteEdit::gainDb, -12, 12, 0.1, 1, 0, " dB", "Level of the selected notes" } };
+    for (size_t k = 0; k < params.size(); ++k)
     {
         auto& pr = params[k];
         pr.field = specs[k].field;
+        pr.lo = specs[k].lo;
+        pr.hi = specs[k].hi;
+        pr.step = specs[k].step;
         pr.scale = specs[k].scale;
         pr.neutral = specs[k].neutral;
-        pr.label.setText (TRANS (specs[k].name), juce::dontSendNotification);
-        pr.slider.setSliderStyle (juce::Slider::LinearHorizontal);
-        pr.slider.setRange (specs[k].lo, specs[k].hi, specs[k].step);
-        pr.slider.setTextValueSuffix (specs[k].suffix);
-        pr.slider.setDoubleClickReturnValue (true, specs[k].neutral);
-        pr.slider.setTooltip (TRANS (specs[k].tip));
-        pr.slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 62, 20);
-        pr.slider.onDragStart = [this]
+        pr.name = TRANS (specs[k].name);
+        pr.suffix = specs[k].suffix;
+        pr.button = std::make_unique<PictureButton> (specs[k].icon, pr.name + ": " + TRANS (specs[k].tip));
+        pr.button->onClick = [this, k]
         {
-            sliderDragging = true;
-            app.project.checkpoint();
-            if (auto* c = clip(); c != nullptr && c->edits.empty())
-                c->edits = detected;
-        };
-        pr.slider.onDragEnd = [this]
-        {
-            sliderDragging = false;
-            app.project.sendClips();
-        };
-        pr.slider.onValueChange = [this, k]
-        {
-            if (selected.empty())
-                return;
-            const auto apply = [this, k] (std::vector<NoteEdit>& edits)
+            auto& p = params[k];
+            const auto& l = list();
+            const int first = selected.empty() ? -1 : *selected.begin();
+            const double now = first >= 0 && (size_t) first < l.size() ? l[(size_t) first].*p.field * p.scale : p.neutral;
+            juce::CallOutBox::launchAsynchronously (std::make_unique<ParamBox> (p.name, p.lo, p.hi, p.step, p.suffix, p.neutral, now,
+                [this, k, safe = juce::Component::SafePointer<PitchEditor> (this)] (double value)
             {
-                for (int i : selected)
-                    if ((size_t) i < edits.size())
-                        edits[(size_t) i].*params[k].field = params[k].slider.getValue() / params[k].scale;
-            };
-            if (sliderDragging)
-            {
-                if (auto* c = clip())
-                    apply (c->edits);
-                repaint();
-            }
-            else
-                edit (apply);   // typed into the box
+                if (safe == nullptr || selected.empty())
+                    return;
+                forSelected ([&] (NoteEdit& n) { n.*params[k].field = value / params[k].scale; });
+                selectionChanged();
+            }), p.button->getScreenBounds(), nullptr);
         };
-        addAndMakeVisible (pr.label);
-        addAndMakeVisible (pr.slider);
+        addAndMakeVisible (*pr.button);
     }
     for (auto* b : { &selectTool, &splitTool, &timeTool, &snap, &join, &remove, &reset })
         addAndMakeVisible (b);
@@ -194,6 +224,7 @@ PitchEditor::PitchEditor (AppState& a) : app (a)
     addAndMakeVisible (strengthLabel);
     info.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (info);
+    paintColours();
     setWantsKeyboardFocus (true);
     selectionChanged();
     startTimerHz (30);
@@ -375,39 +406,46 @@ void PitchEditor::fit()
     pps = juce::jmax (10.0, (double) (getWidth() - keyWidth - 10) / juce::jmax (0.1, clip() != nullptr ? clip()->length : to - from));
 }
 
+void PitchEditor::paintColours()
+{
+    for (auto* l : { &keyLabel, &strengthLabel, &info })
+        l->setColour (juce::Label::textColourId, ink);
+    auditionBox.setColour (juce::ToggleButton::textColourId, ink);
+    for (auto* c : { &rootBox, &scaleBox })
+        c->setColour (juce::ComboBox::textColourId, ink);
+    strength.setColour (juce::Slider::textBoxTextColourId, ink);
+    strength.lookAndFeelChanged();
+}
+
 void PitchEditor::resized()
 {
-    auto all = getLocalBounds().removeFromTop (toolbarHeight);
-    auto r = all.removeFromTop (toolbarHeight / 3).reduced (4, 2);
-    for (auto* b : { &selectTool, &splitTool, &timeTool })
+    auto r = getLocalBounds().removeFromTop (toolbarHeight).reduced (4, 4);
+    const auto icons = [&r] (std::initializer_list<juce::Component*> list)
     {
-        b->setBounds (r.removeFromLeft (62));
+        for (auto* c : list)
+        {
+            c->setBounds (r.removeFromLeft (30));
+            r.removeFromLeft (2);
+        }
+        r.removeFromLeft (12);
+    };
+    icons ({ &selectTool, &splitTool, &timeTool });
+    icons ({ &snap, &join, &remove, &reset });
+    for (auto& p : params)
+    {
+        p.button->setBounds (r.removeFromLeft (30));
         r.removeFromLeft (2);
     }
-    r.removeFromLeft (10);
-    for (auto* b : { &snap, &join, &remove, &reset })
-    {
-        b->setBounds (r.removeFromLeft (b == &reset ? 84 : 62));
-        r.removeFromLeft (2);
-    }
-    auto keys = all.removeFromBottom (toolbarHeight / 3).reduced (4, 2);
-    keyLabel.setBounds (keys.removeFromLeft (30));
-    rootBox.setBounds (keys.removeFromLeft (60));
-    keys.removeFromLeft (4);
-    scaleBox.setBounds (keys.removeFromLeft (150));
-    keys.removeFromLeft (14);
-    strengthLabel.setBounds (keys.removeFromLeft (60));
-    strength.setBounds (keys.removeFromLeft (200));
-    keys.removeFromLeft (14);
-    auditionBox.setBounds (keys.removeFromLeft (100));
-    r = all.reduced (4, 2);
-    const int each = juce::jmax (120, r.getWidth() / 5);
-    for (size_t k = 0; k < 5; ++k)
-    {
-        auto cell = r.removeFromLeft (each);
-        params[k].label.setBounds (cell.removeFromLeft (52));
-        params[k].slider.setBounds (cell.reduced (2, 0));
-    }
+    r.removeFromLeft (12);
+    keyLabel.setBounds (r.removeFromLeft (30));
+    rootBox.setBounds (r.removeFromLeft (60));
+    r.removeFromLeft (4);
+    scaleBox.setBounds (r.removeFromLeft (150));
+    r.removeFromLeft (14);
+    strengthLabel.setBounds (r.removeFromLeft (60));
+    strength.setBounds (r.removeFromLeft (150));
+    r.removeFromLeft (14);
+    auditionBox.setBounds (r.removeFromLeft (100));
     info.setBounds (getLocalBounds().removeFromBottom (statusHeight).reduced (6, 0));
     if (analysed)
         fit();
@@ -429,10 +467,10 @@ void PitchEditor::selectionChanged()
     const auto& l = list();
     const int first = selected.empty() ? -1 : *selected.begin();
     const bool one = first >= 0 && (size_t) first < l.size();
-    for (size_t k = 0; k < 5; ++k)
+    for (auto& p : params)
     {
-        params[k].slider.setEnabled (! selected.empty());
-        params[k].slider.setValue (one ? l[(size_t) first].*params[k].field * params[k].scale : params[k].neutral, juce::dontSendNotification);
+        p.button->setEnabled (! selected.empty());
+        p.button->setToggleState (one && std::abs (l[(size_t) first].*p.field * p.scale - p.neutral) > 1e-6, juce::dontSendNotification);   // lit: the note has this effect changed
     }
     join.setEnabled (selected.size() > 1);
     remove.setEnabled (! selected.empty());
@@ -481,11 +519,9 @@ void PitchEditor::deleteNotes()
 {
     if (selected.empty())
         return;
-    const auto& l = list();
-    bool allDeleted = true;
-    for (int i : selected)
-        allDeleted = allDeleted && l[(size_t) i].deleted;
-    forSelected ([allDeleted] (NoteEdit& n) { n.deleted = ! allDeleted; });
+    forSelected ([] (NoteEdit& n) { n.deleted = true; });
+    selected.clear();
+    selectionChanged();
 }
 
 void PitchEditor::joinNotes()
@@ -526,7 +562,7 @@ juce::Rectangle<float> PitchEditor::blob (size_t i) const
 int PitchEditor::hitNote (juce::Point<int> p) const
 {
     for (size_t i = list().size(); i-- > 0;)
-        if (blob (i).expanded (0.0f, 3.0f).contains (p.toFloat()))
+        if (! list()[i].deleted && blob (i).expanded (0.0f, 3.0f).contains (p.toFloat()))
             return (int) i;
     return -1;
 }
@@ -590,19 +626,8 @@ void PitchEditor::paint (juce::Graphics& g)
             const auto b = blob (i);
             const double shift = shiftOf (i);
             const bool moved = std::abs (shift) > 1.0e-6, chosen = selected.count ((int) i) > 0;
-            if (n.deleted)
-            {
-                g.setColour (inkDim.withAlpha (0.14f));
-                g.fillRoundedRectangle (b, 4.0f);
-                const float dash[] { 4.0f, 3.0f };
-                juce::Path outline;
-                outline.addRoundedRectangle (b, 4.0f);
-                juce::Path dashed;
-                juce::PathStrokeType (1.0f).createDashedStroke (dashed, outline, dash, 2);
-                g.setColour (chosen ? orange : inkDim.withAlpha (0.7f));
-                g.fillPath (dashed);
+            if (n.deleted)   // cut out: nothing is drawn, the place stays silent
                 continue;
-            }
             if (moved)   // where it was
             {
                 g.setColour (inkDim.withAlpha (0.5f));
@@ -880,7 +905,7 @@ void PitchEditor::mouseDrag (const juce::MouseEvent& e)
         {
             selected = bandBase;
             for (size_t i = 0; i < list().size(); ++i)
-                if (blob (i).toNearestInt().intersects (band))
+                if (! list()[i].deleted && blob (i).toNearestInt().intersects (band))
                     selected.insert ((int) i);
             selectionChanged();
         }
@@ -967,10 +992,8 @@ void PitchEditor::mouseDoubleClick (const juce::MouseEvent& e)
         return;
     const auto i = (size_t) hit;
     const auto n = list()[i];
-    // a deleted note comes back, a moved note goes back, a note that is as it was is moved to the nearest note of the keyboard
-    if (n.deleted)
-        edit ([i] (std::vector<NoteEdit>& edits) { edits[i].deleted = false; });
-    else if (std::abs (n.semitones) > 1.0e-6)
+    // a moved note goes back, a note that is as it was is moved to the nearest note of the keyboard
+    if (std::abs (n.semitones) > 1.0e-6)
         edit ([i] (std::vector<NoteEdit>& edits) { edits[i].semitones = 0.0; });
     else if (const double target = snapOffset ((double) n.midi); std::abs (target) > 1.0e-6)
         edit ([i, target] (std::vector<NoteEdit>& edits) { edits[i].semitones = target; });

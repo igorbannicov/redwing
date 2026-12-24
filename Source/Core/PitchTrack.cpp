@@ -197,11 +197,18 @@ bool setNoteBounds (std::vector<NoteEdit>& edits, size_t i, double start, double
 {
     if (i >= edits.size())
         return false;
+    // deleted notes are gone for the user: they neither block an edge nor follow it; what an edge covers of them is cut away
+    long prev = (long) i - 1, next = (long) i + 1;
+    while (prev >= 0 && edits[(size_t) prev].deleted)
+        --prev;
+    while (next < (long) edits.size() && edits[(size_t) next].deleted)
+        ++next;
+    const bool hasPrev = prev >= 0, hasNext = next < (long) edits.size();
     auto& n = edits[i];
-    const bool prevTouches = i > 0 && std::abs (edits[i - 1].end - n.start) < 0.001;
-    const bool nextTouches = i + 1 < edits.size() && std::abs (edits[i + 1].start - n.end) < 0.001;
-    const double lowest = i == 0 ? 0.0 : (prevTouches ? edits[i - 1].start + 0.03 : edits[i - 1].end);
-    const double highest = i + 1 >= edits.size() ? 1.0e9 : (nextTouches ? edits[i + 1].end - 0.03 : edits[i + 1].start);
+    const bool prevTouches = hasPrev && std::abs (edits[(size_t) prev].end - n.start) < 0.001;
+    const bool nextTouches = hasNext && std::abs (edits[(size_t) next].start - n.end) < 0.001;
+    const double lowest = ! hasPrev ? 0.0 : (prevTouches ? edits[(size_t) prev].start + 0.03 : edits[(size_t) prev].end);
+    const double highest = ! hasNext ? 1.0e9 : (nextTouches ? edits[(size_t) next].end - 0.03 : edits[(size_t) next].start);
     start = juce::jlimit (lowest, n.end - 0.03, start);
     end = juce::jlimit (start + 0.03, highest, end);
     start = juce::jmin (start, end - 0.03);
@@ -209,17 +216,27 @@ bool setNoteBounds (std::vector<NoteEdit>& edits, size_t i, double start, double
         return false;
     if (prevTouches && std::abs (start - n.start) > 1.0e-9)
     {
-        edits[i - 1].end = start;
-        edits[i - 1].midi = medianPitch (frames, edits[i - 1].start, start, edits[i - 1].midi);
+        edits[(size_t) prev].end = start;
+        edits[(size_t) prev].midi = medianPitch (frames, edits[(size_t) prev].start, start, edits[(size_t) prev].midi);
     }
     if (nextTouches && std::abs (end - n.end) > 1.0e-9)
     {
-        edits[i + 1].start = end;
-        edits[i + 1].midi = medianPitch (frames, end, edits[i + 1].end, edits[i + 1].midi);
+        edits[(size_t) next].start = end;
+        edits[(size_t) next].midi = medianPitch (frames, end, edits[(size_t) next].end, edits[(size_t) next].midi);
     }
     n.start = start;
     n.end = end;
     n.midi = medianPitch (frames, start, end, n.midi);
+    for (size_t j = edits.size(); j-- > 0;)   // the deleted notes the note now covers
+        if (j != i && edits[j].deleted && edits[j].start < end && edits[j].end > start)
+        {
+            if (edits[j].start >= start && edits[j].end <= end)
+                edits.erase (edits.begin() + (long) j);
+            else if (edits[j].start < start)
+                edits[j].end = start;
+            else
+                edits[j].start = end;
+        }
     return true;
 }
 
