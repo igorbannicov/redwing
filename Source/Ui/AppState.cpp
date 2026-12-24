@@ -169,9 +169,10 @@ class AppState::SlotWatcher : public juce::AudioProcessorParameter::Listener
 public:
     SlotWatcher (AppState& a, const juce::Uuid& t, const juce::Uuid& s) : app (a), track (t), slot (s) {}
 
+    // The calls carry copies: the watcher may be gone (its plugin removed) before they run
     void parameterValueChanged (int index, float) override
     {
-        juce::MessageManager::callAsync ([this, weak = std::weak_ptr<bool> (app.alive), index]
+        juce::MessageManager::callAsync ([&app = app, track = track, slot = slot, weak = std::weak_ptr<bool> (app.alive), index]
         {
             if (auto a = weak.lock(); a != nullptr && *a)
                 app.paramMoved (track, slot, index);
@@ -180,7 +181,7 @@ public:
 
     void parameterGestureChanged (int index, bool starting) override
     {
-        juce::MessageManager::callAsync ([this, weak = std::weak_ptr<bool> (app.alive), index, starting]
+        juce::MessageManager::callAsync ([&app = app, track = track, slot = slot, weak = std::weak_ptr<bool> (app.alive), index, starting]
         {
             if (auto a = weak.lock(); a != nullptr && *a)
                 app.paramGesture (track, slot, index, starting);
@@ -256,13 +257,27 @@ void AppState::automationTouch (const juce::Uuid& trackId, const juce::String& t
         }
         if (t->autoMode == 3)
             st.latched = true;
+        holdWrittenParams();
     }
     else if (st.active && t->autoMode == 2)   // Touch: back to the envelope that was there
     {
         writeAutomationPoint (*t, target, engine->getPositionSeconds(), controlValue (*t, target), st, true);
         st.active = false;
+        holdWrittenParams();
         project.sendAutomation();
     }
+}
+
+void AppState::holdWrittenParams()
+{
+    std::set<juce::String> now;
+    for (auto& [key, st] : writers)
+        if (const auto target = key.fromFirstOccurrenceOf ("|", false, false); st.active && target.startsWith ("plugin:"))
+            now.insert (target);
+    if (now == engine->writtenParams)
+        return;
+    engine->writtenParams = std::move (now);
+    project.sendAutomation();
 }
 
 void AppState::paramMoved (const juce::Uuid& trackId, const juce::Uuid& slot, int index)
@@ -280,6 +295,23 @@ void AppState::paramGesture (const juce::Uuid& trackId, const juce::Uuid& slot, 
 {
     writers[trackId.toString() + "|" + paramTarget (slot, index)].gesture = true;   // this plugin tells us when a control is grabbed
     automationTouch (trackId, paramTarget (slot, index), down);
+}
+
+void AppState::moveParam (const juce::Uuid& slot, int index, float value)
+{
+    auto* instance = engine->getPluginInstance (slot);
+    if (instance == nullptr || index < 0 || index >= instance->getParameters().size())
+        return;
+    for (auto& t : project.tracks)
+        for (auto& s : t->plugins)
+            if (s.id == slot)
+            {
+                auto& st = writers[t->id.toString() + "|" + paramTarget (slot, index)];
+                st.gesture = false;   // a controller never says it let go: a quiet one has
+                st.lastMove = juce::Time::getMillisecondCounter();
+                automationTouch (t->id, paramTarget (slot, index), true);   // before the move, or the envelope takes it back
+            }
+    instance->getParameters()[index]->setValueNotifyingHost (value);
 }
 
 void AppState::writeAutomationPoint (Track& t, const juce::String& target, double now, double value, WriterState& st, bool force)
@@ -336,6 +368,7 @@ void AppState::pollAutomation()
             st.latched = false;
             st.lastTime = -1.0;
         }
+        holdWrittenParams();
         return;
     }
     const double now = engine->getPositionSeconds();
@@ -372,6 +405,7 @@ void AppState::pollAutomation()
             changed = true;
         }
     }
+    holdWrittenParams();
     if (changed)
         project.sendAutomation();
 }

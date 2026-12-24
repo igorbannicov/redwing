@@ -1158,6 +1158,8 @@ void Engine::rebuildAutomation()
                 lane.kind = 2;
             else if (e.isParam())
             {
+                if (writtenParams.count (e.target) > 0)
+                    continue;
                 const auto parts = juce::StringArray::fromTokens (e.target, ":", "");
                 auto node = parts.size() == 3 ? pluginNodes.find (parts[1]) : pluginNodes.end();
                 if (node == pluginNodes.end())
@@ -1421,6 +1423,12 @@ juce::AudioPluginInstance* Engine::getPluginInstance (const juce::Uuid& slotId) 
 {
     auto it = pluginNodes.find (slotId.toString());
     return it == pluginNodes.end() ? nullptr : dynamic_cast<juce::AudioPluginInstance*> (it->second->getProcessor());
+}
+
+int Engine::lastTouchedParam (const juce::Uuid& slotId) const
+{
+    auto* p = getPluginInstance (slotId);
+    return p != nullptr && p == touchedPlugin && touchedParam < p->getParameters().size() ? touchedParam.load() : -1;
 }
 
 void Engine::syncPluginStates()

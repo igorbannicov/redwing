@@ -124,6 +124,8 @@ public:
     // Automation recording (Touch, Latch, Write): while the project plays, a track in one of these modes writes its controls into
     // their envelopes. down: a fader, knob or plugin control was grabbed (true) or let go (false).
     void automationTouch (const juce::Uuid& track, const juce::String& target, bool down);
+    static juce::String paramTarget (const juce::Uuid& slot, int index) { return "plugin:" + slot.toString() + ":" + juce::String (index); }
+    void moveParam (const juce::Uuid& slot, int index, float value);   // from a MIDI controller; value 0..1. Written like a control moved by hand
     // Item properties: playback rate (a factor of the current speed; the clip gets shorter or longer) and pitch (semitones, absolute)
     void setItemProperties (double rateFactor, double pitchSemitones);
     // Writes the selected MIDI clips to a .mid file (one track each, placed as in the project, with the tempo map)
@@ -253,12 +255,12 @@ private:
     } poller;
     int pollCount = 0;
     void pollAutomation();
+    void holdWrittenParams();   // tells the engine which plugin parameters are being written
     void syncWatchers();
     double controlValue (const Track&, const juce::String& target) const;
     void writeAutomationPoint (Track&, const juce::String& target, double time, double value, WriterState&, bool force);
     void paramMoved (const juce::Uuid& track, const juce::Uuid& slot, int index);
     void paramGesture (const juce::Uuid& track, const juce::Uuid& slot, int index, bool down);
-    static juce::String paramTarget (const juce::Uuid& slot, int index) { return "plugin:" + slot.toString() + ":" + juce::String (index); }
 
     bool dirty = false;
     std::vector<std::pair<juce::Uuid, Clip>> clipboard;   // source track id, clip

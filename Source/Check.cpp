@@ -2959,6 +2959,56 @@ int runChecks (const juce::File& logFile)
                 call ("edit.undo");
                 rep.check (added && state.project.masterTrack.plugins.size() == onMaster, "api: an FX chain loads on the master, and undo takes it off");
                 AppState::chainsFolder().getChildFile ("redwing-check-chain.apchain").deleteFile();
+
+                // a MIDI controller on a parameter of a plugin
+                {
+                    const auto slot = from.plugins[0].id;
+                    auto& params = state.engine->getPluginInstance (slot)->getParameters();
+                    int index = -1;
+                    for (int i = 0; index < 0 && i < params.size(); ++i)
+                        if (params[i]->isAutomatable() && ! params[i]->isDiscrete() && ! params[i]->isBoolean())
+                            index = i;
+                    rep.check (index >= 0, "midi control: the plugin has a parameter to learn");
+                    if (index >= 0)
+                    {
+                        auto* param = params[index];
+                        const float was = param->getValue();
+                        const auto target = AppState::paramTarget (slot, index);
+                        const juce::String other = "plugin:" + juce::Uuid().toString() + ":0";   // a plugin of another session
+                        param->beginChangeGesture();
+                        param->endChangeGesture();
+                        rep.check (state.engine->lastTouchedParam (slot) == index && state.engine->lastTouchedParam (to.plugins[0].id) < 0, "midi control: the parameter touched last is known");
+                        call ("midi.control.bind", Obj().set ("target", other).set ("cc", 21).set ("channel", 1));
+                        state.midiControl.learn (target);
+                        call ("midi.control.send", Obj().set ("cc", 21).set ("value", 5));
+                        rep.check (state.midiControl.describe (target) == "CC 21 (ch 1)" && state.midiControl.describe (other).isNotEmpty(),
+                                   "midi control: a plugin parameter is learned, a plugin of another session keeps its control");
+                        call ("midi.control.send", Obj().set ("cc", 21).set ("value", 127));
+                        const float high = param->getValue();
+                        call ("midi.control.send", Obj().set ("cc", 21).set ("value", 0));
+                        rep.check (std::abs (high - 1.0f) < 1.0e-4f && param->getValue() < 1.0e-4f, "midi control: a controller moves a plugin parameter over its whole range");
+
+                        // Touch: the move is written to an envelope, also after the control was grabbed with the mouse
+                        from.autoMode = 2;
+                        juce::MessageManager::getInstance()->runDispatchLoopUntil (1500);   // the plugin's controls are watched from here
+                        param->beginChangeGesture();
+                        param->endChangeGesture();
+                        state.engine->togglePlay();
+                        juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+                        call ("midi.control.send", Obj().set ("cc", 21).set ("value", 100));
+                        juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+                        state.engine->stop();
+                        const auto env = std::find_if (from.envelopes.begin(), from.envelopes.end(), [&] (auto& e) { return e.target == target; });
+                        rep.check (env != from.envelopes.end() && std::any_of (env->points.begin(), env->points.end(), [] (auto& p) { return std::abs (p.value - 100.0 / 127.0) < 0.01; }),
+                                   "midi control: Touch writes the move of a plugin parameter to its envelope");
+                        while (std::any_of (from.envelopes.begin(), from.envelopes.end(), [&] (auto& e) { return e.target == target; }))
+                            call ("edit.undo");   // the passes above
+                        from.autoMode = 0;
+                        for (auto& t : { target, other })
+                            call ("midi.control.unbind", Obj().set ("target", t));
+                        param->setValueNotifyingHost (was);
+                    }
+                }
                 call ("edit.undo");   // chain.load
                 call ("edit.undo");   // track.add
                 call ("edit.undo");   // template.add
