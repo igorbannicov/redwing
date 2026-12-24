@@ -356,6 +356,39 @@ bool slotFromVar (const juce::var& v, PluginSlot& s)
 }
 }
 
+double Modulator::wave (double cycles) const
+{
+    const double c = cycles + phase;
+    const double f = std::floor (c), x = c - f;
+    switch (shape)
+    {
+        case 1: return x < 0.25 ? 4.0 * x : x < 0.75 ? 2.0 - 4.0 * x : 4.0 * x - 4.0;
+        case 2: return 2.0 * x - 1.0;
+        case 3: return x < 0.5 ? 1.0 : -1.0;
+        case 4:
+        {
+            auto h = (juce::uint64) (juce::int64) f * 0x9E3779B97F4A7C15ull;   // the same value for the same cycle, so a render repeats
+            h ^= h >> 29;
+            h *= 0xBF58476D1CE4E5B9ull;
+            h ^= h >> 32;
+            return (double) (h & 0xFFFFFF) / (double) 0x7FFFFF - 1.0;
+        }
+        default: return std::sin (juce::MathConstants<double>::twoPi * x);
+    }
+}
+
+double Modulator::valueAt (double cycles) const
+{
+    const double v = depth * wave (cycles);
+    return isParam() ? juce::jlimit (0.0, 1.0, center + v) : v;
+}
+
+double Modulator::fromLevel (double level) const
+{
+    const double v = depth * level * (invert ? -1.0 : 1.0);
+    return isParam() ? juce::jlimit (0.0, 1.0, center + v) : v;
+}
+
 double Envelope::valueAt (double t) const
 {
     if (points.empty())
@@ -1035,6 +1068,7 @@ void Project::restore (const Snapshot& snap)
             if (snap.chains)
                 mine->plugins = st.plugins;
             mine->envelopes = st.envelopes;
+            mine->modulators = st.modulators;
             mine->autoMode = st.autoMode;
             mine->takeLanes = st.takeLanes;
             mine->frozen = st.frozen;
@@ -1566,6 +1600,33 @@ juce::var Project::toVar() const
             }
             to->setProperty ("envelopes", envs);
         }
+        if (! t->modulators.empty())
+        {
+            juce::Array<juce::var> mods;
+            for (auto& m : t->modulators)
+            {
+                auto* mo = new juce::DynamicObject();
+                mo->setProperty ("id", m.id.toString());
+                mo->setProperty ("target", m.target);
+                mo->setProperty ("name", m.name);
+                mo->setProperty ("shape", m.shape);
+                mo->setProperty ("on", m.on);
+                mo->setProperty ("sync", m.sync);
+                mo->setProperty ("rate", m.rate);
+                mo->setProperty ("depth", m.depth);
+                mo->setProperty ("center", m.center);
+                mo->setProperty ("phase", m.phase);
+                if (m.source.isNotEmpty())
+                {
+                    mo->setProperty ("source", m.source);
+                    mo->setProperty ("invert", m.invert);
+                    mo->setProperty ("attack", m.attack);
+                    mo->setProperty ("release", m.release);
+                }
+                mods.add (juce::var (mo));
+            }
+            to->setProperty ("modulators", mods);
+        }
         ts.add (juce::var (to));
     }
     o->setProperty ("tracks", ts);
@@ -1758,6 +1819,32 @@ bool Project::fromVar (const juce::var& v)
                     if (e.target.isNotEmpty() && t->envelopes.size() < 256)
                         t->envelopes.push_back (std::move (e));
                 }
+            if (auto* ms = tv["modulators"].getArray())
+                for (auto& mv : *ms)
+                {
+                    Modulator m;
+                    m.id = juce::Uuid (mv["id"].toString());
+                    m.target = mv["target"].toString();
+                    m.name = mv["name"].toString();
+                    m.shape = juce::jlimit (0, 4, (int) mv["shape"]);
+                    m.on = ! mv.hasProperty ("on") || (bool) mv["on"];
+                    m.sync = (bool) mv["sync"];
+                    auto num = [&] (const char* key, double lo, double hi, double fallback)
+                    {
+                        const double v = mv[key];
+                        return std::isfinite (v) ? juce::jlimit (lo, hi, v) : fallback;
+                    };
+                    m.rate = num ("rate", m.minRate(), m.maxRate(), 1.0);
+                    m.depth = num ("depth", 0.0, m.maxDepth(), 0.0);
+                    m.center = num ("center", 0.0, 1.0, 0.5);
+                    m.phase = num ("phase", 0.0, 1.0, 0.0);
+                    m.source = mv["source"].toString();
+                    m.invert = (bool) mv["invert"];
+                    m.attack = num ("attack", 1.0, 2000.0, 10.0);
+                    m.release = num ("release", 1.0, 5000.0, 150.0);
+                    if (m.target.isNotEmpty() && t->modulators.size() < 64)
+                        t->modulators.push_back (std::move (m));
+                }
             tracks.push_back (std::move (t));
         }
 
@@ -1901,6 +1988,7 @@ bool Project::mergeFromBranch (const juce::Uuid& branch, const juce::Uuid& track
         {
             mine->clips = from->clips;
             mine->envelopes = from->envelopes;
+            mine->modulators = from->modulators;
             mine->autoMode = from->autoMode;
             mine->takeLanes = from->takeLanes;
             mine->frozen = from->frozen;

@@ -330,6 +330,10 @@ Fiecare pistă are un **mod** de automatizare:
 
 Mișcările fader-ului, ale butonului de panoramare și ale comenzilor pluginurilor sunt înregistrate în Touch, Latch și Write.
 
+**LFO.** Un LFO mișcă singur volumul, panoramarea sau un parametru al unui plugin cât timp rulează proiectul, fără înfășurătoare. Apăsați **Env** pe o pistă și alegeți ținta de sub **LFO**: se deschide o fereastră cu **forma** (sinus, triunghi, dinte de ferăstrău, pătrat, trepte aleatorii), **viteza** (în Hz, sau în timpi dacă **Urmărește tempoul** e pornit), **adâncimea**, **faza** și, la un parametru de plugin, **centrul** în jurul căruia se mișcă. Schimbările se aud imediat; **Remove** șterge LFO-ul. LFO-ul volumului se adaugă la fader în dB, cel al panoramării la butonul de pan; un LFO pe un parametru care are și înfășurătoare preia controlul. Cât timp rulează proiectul, controalele se setează la fiecare 32 de eșantioane, deci unda urmărește muzica cu precizie de o milisecundă; un plugin care își netezește singur controalele netezește și treptele acestea. Cu proiectul oprit nu se mișcă nimic, iar un control atins de mână rămâne unde l-ați pus; în timpul redării, LFO-ul suprascrie mâna.
+
+**Urmărirea altei piste.** Cu mai multe piste, prima listă din fereastră oferă **Volumul pistei …** pe lângă **Undă**. Volumul acelei piste (după fader, de la -60 dB la 0 dB) mișcă atunci controlul în locul undei: cu cât pista e mai tare, cu atât controlul se depărtează de centru, până la **Adâncime**. **Mai tare îl coboară** inversează asta și coboară, de pildă, un pad sub o voce. **Atac** și **Relaxare** stabilesc cât de repede e urmărit nivelul. Nivelul se citește cu un bloc întârziere, cam 5–10 ms; merge pentru ducking și crescendo, nu pentru poartă de zgomot. O pistă nu se poate urmări pe sine.
+
 # MIDI și piano roll
 
 O pistă MIDI conține clipuri MIDI și un plugin instrument. Armați-o și înregistrați de la o claviatură conectată, sau faceți dublu clic pe un loc gol de pe o pistă MIDI pentru a crea un clip. **Faceți dublu clic pe un clip MIDI** pentru a-l deschide în piano roll.
