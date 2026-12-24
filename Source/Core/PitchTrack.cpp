@@ -144,4 +144,52 @@ std::vector<PitchNote> splitNotes (const std::vector<PitchFrame>& frames)
     close (last);
     return notes;
 }
+
+std::vector<NoteEdit> editsOf (const std::vector<PitchNote>& notes)
+{
+    std::vector<NoteEdit> out;
+    for (auto& n : notes)
+    {
+        NoteEdit e;
+        e.start = n.start;
+        e.end = n.end;
+        e.midi = n.midi;
+        out.push_back (e);
+    }
+    return out;
+}
+
+float medianPitch (const std::vector<PitchFrame>& frames, double from, double to, float fallback)
+{
+    std::vector<float> p;
+    for (auto& f : frames)
+        if (f.voiced && f.time >= from && f.time <= to)
+            p.push_back (f.midi);
+    if (p.empty())
+        return fallback;
+    std::nth_element (p.begin(), p.begin() + (long) p.size() / 2, p.end());
+    return p[p.size() / 2];
+}
+
+bool splitEdit (std::vector<NoteEdit>& edits, size_t i, double at, const std::vector<PitchFrame>& frames)
+{
+    if (i >= edits.size() || at - edits[i].start < 0.03 || edits[i].end - at < 0.03)
+        return false;
+    auto second = edits[i];
+    edits[i].end = at;
+    second.start = at;
+    edits[i].midi = medianPitch (frames, edits[i].start, at, edits[i].midi);
+    second.midi = medianPitch (frames, at, second.end, second.midi);
+    edits.insert (edits.begin() + (long) i + 1, second);
+    return true;
+}
+
+void joinEdits (std::vector<NoteEdit>& edits, size_t first, size_t last, const std::vector<PitchFrame>& frames)
+{
+    if (first >= last || last >= edits.size())
+        return;
+    edits[first].end = edits[last].end;
+    edits[first].midi = medianPitch (frames, edits[first].start, edits[first].end, edits[first].midi);
+    edits.erase (edits.begin() + (long) first + 1, edits.begin() + (long) last + 1);
+}
 }

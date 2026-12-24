@@ -1,6 +1,7 @@
 #include "Stretch.h"
 #include <map>
 #include <rubberband/RubberBandStretcher.h>
+#include "PitchTrack.h"
 
 namespace daw
 {
@@ -22,50 +23,125 @@ std::vector<float> monoOf (const juce::AudioBuffer<float>& b)
 }
 }
 
-// The recording with single notes moved in pitch. Each note is shifted on its own (Rubber Band, formants kept, with 60 ms of the
-// sound around it for context) and put back with 10 ms crossfades, so its length and place stay.
-static juce::AudioBuffer<float> shiftNotes (const juce::AudioBuffer<float>& src, double rate, const std::vector<NoteShift>& shifts)
+// A note's sound with its vibrato scaled (e.vibrato; 1 = as sung) and its pitch moved by e.semitones. The vibrato is the sung pitch's
+// distance from the note's median, taken out (or doubled) by reading the sound at a speed that follows it: exact, and the formants
+// move by a few cents only. The reading is rescaled so the note keeps its length. Then, if the note is also moved, one offline Rubber
+// Band pass over the result. Returns the sound of [from, to) of the file.
+static juce::AudioBuffer<float> shiftedSound (const juce::AudioBuffer<float>& src, double rate, const NoteEdit& e, int from, int to)
+{
+    using RB = RubberBand::RubberBandStretcher;
+    const int channels = src.getNumChannels(), n = to - from;
+    juce::AudioBuffer<float> got (channels, n);
+    for (int ch = 0; ch < channels; ++ch)
+        got.copyFrom (ch, 0, src, ch, from, n);
+
+    if (std::abs (e.vibrato - 1.0) > 1.0e-6)
+    {
+        // how far the sung pitch is from the median, every 10 ms inside the note (0 elsewhere), interpolated to every sample
+        std::vector<double> dev ((size_t) n, 0.0);
+        std::vector<std::pair<double, double>> points;   // time in the file, deviation in semitones
+        for (auto& f : trackPitch (src, rate, e.start, e.end))
+            if (f.voiced)
+                points.push_back ({ f.time, (double) f.midi - (double) e.midi });
+        for (size_t k = 0; k + 1 < points.size(); ++k)
+        {
+            if (points[k + 1].first - points[k].first > 0.03)   // a gap: no vibrato known there
+                continue;
+            const int i0 = juce::jmax (0, (int) std::floor (points[k].first * rate) - from), i1 = juce::jmin (n, (int) std::floor (points[k + 1].first * rate) - from);
+            for (int i = i0; i < i1; ++i)
+            {
+                const double u = (((double) (from + i)) / rate - points[k].first) / (points[k + 1].first - points[k].first);
+                dev[(size_t) i] = points[k].second + u * (points[k + 1].second - points[k].second);
+            }
+        }
+        std::vector<double> pos ((size_t) n, 0.0);   // where in the sound each output sample reads
+        for (int i = 1; i < n; ++i)
+            pos[(size_t) i] = pos[(size_t) i - 1] + std::pow (2.0, (e.vibrato - 1.0) * dev[(size_t) i] / 12.0);
+        const double scale = pos[(size_t) n - 1] > 0.0 ? (double) (n - 1) / pos[(size_t) n - 1] : 1.0;
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            auto* d = got.getWritePointer (ch);
+            auto* in = src.getReadPointer (ch) + from;
+            auto at = [&] (int i) { return in[juce::jlimit (0, n - 1, i)]; };
+            for (int i = 0; i < n; ++i)   // Catmull-Rom between the samples
+            {
+                const double p = pos[(size_t) i] * scale;
+                const int k = (int) std::floor (p);
+                const float t = (float) (p - k), y0 = at (k - 1), y1 = at (k), y2 = at (k + 1), y3 = at (k + 2);
+                d[i] = y1 + 0.5f * t * (y2 - y0 + t * (2.0f * y0 - 5.0f * y1 + 4.0f * y2 - y3 + t * (3.0f * (y1 - y2) + y3 - y0)));
+            }
+        }
+    }
+
+    if (std::abs (e.semitones) > 1.0e-6)
+    {
+        RB rb ((size_t) std::llround (rate), (size_t) channels,
+               RB::OptionProcessOffline | RB::OptionEngineFiner | RB::OptionChannelsTogether | RB::OptionPitchHighQuality | RB::OptionFormantPreserved);
+        rb.setPitchScale (std::pow (2.0, e.semitones / 12.0));
+        rb.setExpectedInputDuration ((size_t) n);
+        std::vector<const float*> in ((size_t) channels);
+        std::vector<float*> dst ((size_t) channels);
+        for (int ch = 0; ch < channels; ++ch)
+            in[(size_t) ch] = got.getReadPointer (ch);
+        rb.study (in.data(), (size_t) n, true);
+        rb.process (in.data(), (size_t) n, true);
+        juce::AudioBuffer<float> moved (channels, n);
+        moved.clear();
+        int written = 0;
+        while (rb.available() > 0 && written < n)
+        {
+            for (int ch = 0; ch < channels; ++ch)
+                dst[(size_t) ch] = moved.getWritePointer (ch) + written;
+            written += (int) rb.retrieve (dst.data(), (size_t) juce::jmin (rb.available(), n - written));
+        }
+        return moved;
+    }
+    return got;
+}
+
+// The recording with its edited notes applied. Each note is made on its own (shiftedSound, silence for a deleted one, then its gain)
+// and put in with 10 ms crossfades, so its length and place stay. Notes that touch cross into each other instead of the original.
+static juce::AudioBuffer<float> editNotes (const juce::AudioBuffer<float>& src, double rate, const std::vector<NoteEdit>& edits)
 {
     juce::AudioBuffer<float> out;
     out.makeCopyOf (src);
     const int total = src.getNumSamples(), channels = src.getNumChannels();
     const int context = (int) (0.06 * rate), fade = juce::jmax (1, (int) (0.01 * rate));
-    using RB = RubberBand::RubberBandStretcher;
 
-    for (auto& s : shifts)
+    std::vector<const NoteEdit*> active;
+    for (auto& e : edits)
+        if (e.active())
+            active.push_back (&e);
+
+    for (size_t k = 0; k < active.size(); ++k)
     {
-        const int a = juce::jlimit (0, total, (int) std::llround (s.start * rate)), b = juce::jlimit (0, total, (int) std::llround (s.end * rate));
-        if (b - a < 2 * fade || std::abs (s.semitones) < 1.0e-6)
+        const auto& e = *active[k];
+        const int a = juce::jlimit (0, total, (int) std::llround (e.start * rate)), b = juce::jlimit (0, total, (int) std::llround (e.end * rate));
+        if (b - a < 2 * fade)
             continue;
-        const int from = juce::jmax (0, a - context), to = juce::jmin (total, b + context), n = to - from;
+        const bool touchesPrev = k > 0 && std::abs (active[k - 1]->end - e.start) < 0.001;
+        const bool touchesNext = k + 1 < active.size() && std::abs (active[k + 1]->start - e.end) < 0.001;
 
-        RB rb ((size_t) std::llround (rate), (size_t) channels,
-               RB::OptionProcessOffline | RB::OptionEngineFiner | RB::OptionChannelsTogether | RB::OptionPitchHighQuality | RB::OptionFormantPreserved);
-        rb.setPitchScale (std::pow (2.0, s.semitones / 12.0));
-        rb.setExpectedInputDuration ((size_t) n);
-        std::vector<const float*> in ((size_t) channels);
-        for (int ch = 0; ch < channels; ++ch)
-            in[(size_t) ch] = src.getReadPointer (ch) + from;
-        rb.study (in.data(), (size_t) n, true);
-        rb.process (in.data(), (size_t) n, true);
-
-        juce::AudioBuffer<float> got (channels, n);
-        got.clear();
-        std::vector<float*> dst ((size_t) channels);
-        int written = 0;
-        while (rb.available() > 0 && written < n)
+        const int from = juce::jmax (0, a - context), to = juce::jmin (total, b + context);
+        juce::AudioBuffer<float> got;
+        if (e.deleted)
         {
-            for (int ch = 0; ch < channels; ++ch)
-                dst[(size_t) ch] = got.getWritePointer (ch) + written;
-            written += (int) rb.retrieve (dst.data(), (size_t) juce::jmin (rb.available(), n - written));
+            got.setSize (channels, to - from);
+            got.clear();
         }
+        else
+            got = shiftedSound (src, rate, e, from, to);
+        const float gain = juce::Decibels::decibelsToGain ((float) e.gainDb);
 
-        for (int i = a; i < b; ++i)
+        // a note that touches the one before starts its fade early, over the end of that note
+        const int begin = touchesPrev ? juce::jmax (0, a - fade) : a;
+        for (int i = begin; i < b; ++i)
         {
-            const float in = juce::jmin (1.0f, (float) (i - a) / (float) fade), outg = juce::jmin (1.0f, (float) (b - 1 - i) / (float) fade);
+            const float in = juce::jmin (1.0f, (float) (i - begin) / (float) fade);
+            const float outg = touchesNext ? 1.0f : juce::jmin (1.0f, (float) (b - 1 - i) / (float) fade);
             const float w = juce::jmin (in, outg);
             for (int ch = 0; ch < channels; ++ch)
-                out.setSample (ch, i, src.getSample (ch, i) * (1.0f - w) + got.getSample (ch, i - from) * w);
+                out.setSample (ch, i, out.getSample (ch, i) * (1.0f - w) + got.getSample (ch, i - from) * gain * w);
         }
     }
     return out;
@@ -73,11 +149,11 @@ static juce::AudioBuffer<float> shiftNotes (const juce::AudioBuffer<float>& src,
 
 juce::AudioBuffer<float> stretchRender (const juce::AudioBuffer<float>& src, double rate, const Clip& clip)
 {
-    if (! clip.shifts.empty())
+    if (std::any_of (clip.edits.begin(), clip.edits.end(), [] (auto& n) { return n.active(); }))
     {
         Clip plain = clip;
-        plain.shifts.clear();
-        return stretchRender (shiftNotes (src, rate, clip.shifts), rate, plain);
+        plain.edits.clear();
+        return stretchRender (editNotes (src, rate, clip.edits), rate, plain);
     }
     const int channels = src.getNumChannels();
     const int total = src.getNumSamples();

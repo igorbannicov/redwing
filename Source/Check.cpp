@@ -1261,7 +1261,7 @@ int runChecks (const juce::File& logFile)
             {
                 Clip ec;
                 ec.length = 2.0;
-                ec.shifts.push_back ({ notes[1].start, notes[1].end, 2.0 });
+                ec.edits.push_back ({ notes[1].start, notes[1].end, notes[1].midi, 2.0 });
                 const auto edited = stretchRender (mel, rate, ec);
                 const auto after = splitNotes (trackPitch (edited, rate, 0.0, 2.0));
                 const bool kept = after.size() == 3;
@@ -1269,6 +1269,48 @@ int runChecks (const juce::File& logFile)
                                && std::abs (after[2].midi - 57.0f) < 0.3f,
                            "moving one note by two semitones leaves the others alone (" + juce::String ((int) after.size()) + " notes"
                                + (kept ? ", " + juce::String (after[0].midi, 2) + " " + juce::String (after[1].midi, 2) + " " + juce::String (after[2].midi, 2) : juce::String()) + ")");
+
+                // gain, delete and vibrato of single notes
+                auto rms = [&] (const juce::AudioBuffer<float>& b, double t0, double t1)
+                {
+                    double sum = 0.0;
+                    const int i0 = (int) (t0 * rate), i1 = (int) (t1 * rate);
+                    for (int i = i0; i < i1; ++i)
+                        sum += (double) b.getSample (0, i) * b.getSample (0, i);
+                    return std::sqrt (sum / (i1 - i0));
+                };
+                auto spread = [&] (const juce::AudioBuffer<float>& b)   // the pitch wobble inside the third note, in semitones
+                {
+                    float lo = 200.0f, hi = 0.0f;
+                    for (auto& f : trackPitch (b, rate, 1.5, 1.95))
+                        if (f.voiced)
+                        {
+                            lo = juce::jmin (lo, f.midi);
+                            hi = juce::jmax (hi, f.midi);
+                        }
+                    return hi - lo;
+                };
+                Clip gc;
+                gc.length = 2.0;
+                gc.edits = editsOf (notes);
+                gc.edits[0].gainDb = -6.0;
+                gc.edits[1].deleted = true;
+                gc.edits[2].vibrato = 0.0;
+                const auto mixed = stretchRender (mel, rate, gc);
+                const double ratio = rms (mixed, 0.2, 0.55) / rms (mel, 0.2, 0.55);
+                const double wobbleBefore = spread (mel), wobbleAfter = spread (mixed);
+                rep.check (mixed.getNumSamples() == mel.getNumSamples() && std::abs (ratio - 0.5) < 0.06 && rms (mixed, 0.7, 1.0) < 0.01 * rms (mel, 0.7, 1.0)
+                               && wobbleAfter < 0.5 * wobbleBefore,
+                           "a note can be softer, deleted or have its vibrato taken out (level " + juce::String (ratio, 2) + " of the original, pitch wobble "
+                               + juce::String (wobbleBefore, 2) + " -> " + juce::String (wobbleAfter, 2) + " semitones)");
+
+                // cutting and joining
+                auto cut = editsOf (notes);
+                const auto allFrames = trackPitch (mel, rate, 0.0, 2.0);
+                const bool split = splitEdit (cut, 0, 0.35, allFrames) && cut.size() == 4 && std::abs (cut[0].end - 0.35) < 1.0e-9 && std::abs (cut[1].start - 0.35) < 1.0e-9;
+                joinEdits (cut, 0, 1, allFrames);
+                rep.check (split && cut.size() == 3 && std::abs (cut[0].end - notes[0].end) < 1.0e-9 && ! splitEdit (cut, 0, notes[0].start + 0.01, allFrames),
+                           "a note can be cut in two and joined again, and not cut too close to its edge");
             }
         }
 

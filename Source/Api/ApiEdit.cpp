@@ -1011,44 +1011,80 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
-    api.add ("clip.pitchNotes", "The notes of a single voice or instrument in an audio clip (one note at a time), for the pitch editor. Each: start and end (seconds in the file), midi (fractional note, 69 = A440), shift (semitones it is moved now). params: clip",
-             [self] (const juce::var& p)
+    // The notes of the pitch editor of an audio clip: the stored ones, or (the first time) the ones found in the sound, which are stored
+    auto pitchEdits = [self] (Clip& c, std::vector<PitchFrame>* framesOut = nullptr)
     {
-        auto& c = self->clip (p);
         if (c.type != Clip::Type::audio)
             throw ApiError ("That is not an audio clip");
         self->waitForMedia();
         auto m = self->app.media.get (c.file);
         if (! m->ready)
             throw ApiError ("The audio of the clip is not loaded");
+        auto frames = trackPitch (m->data, m->rate, c.offset, c.sourceAt (c.length));
+        if (c.edits.empty())
+            c.edits = editsOf (splitNotes (frames));
+        if (framesOut != nullptr)
+            *framesOut = std::move (frames);
+    };
+
+    api.add ("clip.pitchNotes", "The notes of a single voice or instrument in an audio clip (one note at a time), for the pitch editor. Each: note (index), start and end (seconds in the file), midi (fractional note, 69 = A440), shift (semitones), gainDb, vibrato (1 = as sung, 0 = flat, 2 = twice), deleted. params: clip",
+             [self, pitchEdits] (const juce::var& p)
+    {
+        auto& c = self->clip (p);
+        const bool had = ! c.edits.empty();
+        pitchEdits (c);
         juce::Array<juce::var> list;
-        for (auto& n : splitNotes (trackPitch (m->data, m->rate, c.offset, c.sourceAt (c.length))))
-        {
-            double shift = 0.0;
-            for (auto& s : c.shifts)
-                if (std::abs (s.start - n.start) < 0.02)
-                    shift = s.semitones;
-            list.add (juce::var (Obj().set ("start", n.start).set ("end", n.end).set ("midi", (double) n.midi).set ("shift", shift)));
-        }
+        int index = 0;
+        for (auto& n : c.edits)
+            list.add (juce::var (Obj().set ("note", index++).set ("start", n.start).set ("end", n.end).set ("midi", (double) n.midi).set ("shift", n.semitones)
+                                      .set ("gainDb", n.gainDb).set ("vibrato", n.vibrato).set ("deleted", n.deleted)));
+        if (! had)   // only looked at: nothing was changed
+            c.edits.clear();
         return juce::var (list);
     });
 
-    api.add ("clip.shiftNote", "Moves one note of an audio clip in pitch, its length stays (start and end as clip.pitchNotes gives them; semitones 0 puts it back). params: clip, start, end, semitones",
-             [self] (const juce::var& p)
+    api.add ("clip.editNote", "Edits one note of an audio clip (the pitch editor; the length stays). params: clip, note (index from clip.pitchNotes), and any of semitones (pitch move), gainDb, vibrato (0..2, 1 = as sung), deleted (silence)",
+             [self, pitchEdits] (const juce::var& p)
     {
         auto& c = self->clip (p);
-        if (c.type != Clip::Type::audio)
-            throw ApiError ("That is not an audio clip");
-        const double start = Api::needNum (p, "start"), end = Api::needNum (p, "end"), semitones = juce::jlimit (-24.0, 24.0, Api::needNum (p, "semitones"));
-        if (! (start >= 0.0 && end > start))
-            throw ApiError ("end must come after start");
         self->app.project.checkpoint();
-        std::erase_if (c.shifts, [start] (auto& s) { return std::abs (s.start - start) < 0.02; });
-        if (std::abs (semitones) > 1.0e-6)
-        {
-            c.shifts.push_back ({ start, end, semitones });
-            std::sort (c.shifts.begin(), c.shifts.end(), [] (auto& x, auto& y) { return x.start < y.start; });
-        }
+        pitchEdits (c);
+        const auto i = (size_t) Api::integer (p, "note", -1);
+        if (i >= c.edits.size())
+            throw ApiError ("No such note");
+        auto& n = c.edits[i];
+        n.semitones = juce::jlimit (-24.0, 24.0, Api::num (p, "semitones", n.semitones));
+        n.gainDb = juce::jlimit (-24.0, 24.0, Api::num (p, "gainDb", n.gainDb));
+        n.vibrato = juce::jlimit (0.0, 2.0, Api::num (p, "vibrato", n.vibrato));
+        n.deleted = Api::flag (p, "deleted", n.deleted);
+        self->app.project.sendClips();
+        return Api::ok();
+    });
+
+    api.add ("clip.splitNote", "Cuts a note of an audio clip in two (the pitch editor). params: clip, note (index), time (seconds in the file, inside the note)",
+             [self, pitchEdits] (const juce::var& p)
+    {
+        auto& c = self->clip (p);
+        self->app.project.checkpoint();
+        std::vector<PitchFrame> frames;
+        pitchEdits (c, &frames);
+        if (! splitEdit (c.edits, (size_t) Api::integer (p, "note", -1), Api::needNum (p, "time"), frames))
+            throw ApiError ("Cannot cut there: each part must be at least 30 ms");
+        self->app.project.sendClips();
+        return Api::ok();
+    });
+
+    api.add ("clip.joinNotes", "Makes the notes first..last of an audio clip one note (the pitch editor). params: clip, first, last (indexes)",
+             [self, pitchEdits] (const juce::var& p)
+    {
+        auto& c = self->clip (p);
+        self->app.project.checkpoint();
+        std::vector<PitchFrame> frames;
+        pitchEdits (c, &frames);
+        const auto first = (size_t) Api::integer (p, "first", -1), last = (size_t) Api::integer (p, "last", -1);
+        if (first >= last || last >= c.edits.size())
+            throw ApiError ("first must be before last, both existing notes");
+        joinEdits (c.edits, first, last, frames);
         self->app.project.sendClips();
         return Api::ok();
     });

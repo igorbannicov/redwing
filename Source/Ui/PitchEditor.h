@@ -1,5 +1,6 @@
 #pragma once
 
+#include <set>
 #include "AppState.h"
 #include "Core/PitchTrack.h"
 #include "Theme.h"
@@ -7,19 +8,19 @@
 namespace daw
 {
 // The pitch editor of one audio clip with a single voice or instrument (one note at a time): the notes found in it are drawn as
-// blobs on a pitch grid; a blob dragged up or down moves that note in pitch, its length stays (Clip::shifts)
+// blobs on a pitch grid. Notes can be selected (click, rectangle), moved in pitch, made louder or softer, given less or more
+// vibrato, deleted, cut in two and joined. The edits live in Clip::edits.
 class PitchEditor : public juce::Component,
                     private Project::Listener,
                     private juce::Timer
 {
 public:
     static void show (AppState&, const juce::Uuid& clipId);   // opens the window, or brings it to the front for another clip
+    static juce::Image snapshot();   // of the open window's content, empty without one
+    static bool ready();             // the open window has found the notes
 
     PitchEditor (AppState&, const juce::Uuid& clipId);
     ~PitchEditor() override;
-
-    static juce::Image snapshot();   // of the open window's content, empty without one
-    static bool ready();             // the open window has found the notes
 
     void setClip (const juce::Uuid& id);
 
@@ -28,36 +29,52 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
-    static constexpr int toolbarHeight = 34, keyWidth = 44;
+    enum class Tool { select, split };
+
+    static constexpr int toolbarHeight = 34, statusHeight = 22, keyWidth = 44;
     float rowHeight = 14.0f;   // pixels per semitone
 
-    void clipsChanged() override { repaint(); }
+    void clipsChanged() override;
     void timerCallback() override;
     void analyse();
     Clip* clip() const { return app.project.findClip (clipId); }
+    const std::vector<NoteEdit>& list() const;           // the clip's notes, or (before any edit) the ones found
+    juce::Rectangle<int> graph() const { return getLocalBounds().withTrimmedTop (toolbarHeight).withTrimmedBottom (statusHeight); }
     float xAtTime (double t) const { return (float) (keyWidth + (t - scrollSec) * pps); }
     double timeAtX (float x) const { return scrollSec + (x - keyWidth) / pps; }
     float yAtMidi (double m) const { return (float) (toolbarHeight + (topMidi - m) * rowHeight); }
     double shiftOf (size_t i) const;                     // semitones the note is moved by now (a drag in progress counts)
     juce::Rectangle<float> blob (size_t i) const;
     int hitNote (juce::Point<int>) const;                // index or -1
-    void setShift (size_t note, double semitones);       // writes Clip::shifts; no checkpoint
     void fit();
     float cursorX() const;
-    float lastCursorX = -1.0f;
-    int slowTick = 0;
+    void setTool (Tool);
+    void selectionChanged();
+
+    // Every edit: one undo step, the notes stored in the clip, the clip sent to the engine
+    void edit (const std::function<void (std::vector<NoteEdit>&)>&);
+    void forSelected (const std::function<void (NoteEdit&)>&);
+    void snapNotes();
+    void deleteNotes();
+    void joinNotes();
+    void nudge (double semitones);
 
     AppState& app;
     juce::Uuid clipId;
-    juce::TextButton correct { TRANS ("Snap all to the nearest note") }, reset { TRANS ("Reset all") };
-    juce::Label info;
+    juce::TextButton selectTool { TRANS ("Select") }, splitTool { TRANS ("Split") }, snap { TRANS ("Snap") }, join { TRANS ("Join") },
+                     remove { TRANS ("Delete") }, reset { TRANS ("Reset all") };
+    juce::Slider vibrato, gain;
+    juce::Label vibratoLabel { {}, TRANS ("Vibrato") }, gainLabel { {}, TRANS ("Gain") }, info;
+    bool sliderDragging = false;
 
-    std::vector<PitchNote> notes;   // of the clip's part of the file
+    std::vector<NoteEdit> detected;   // the notes found in the sound
     std::vector<PitchFrame> frames;
     bool analysed = false, analysing = false;
     juce::String analysedFor;       // file, offset and length the notes were found for
@@ -65,14 +82,24 @@ private:
     double scrollSec = 0.0, pps = 100.0;
     double topMidi = 84.0;
 
+    Tool tool = Tool::select;
+    std::set<int> selected;
+    juce::Rectangle<int> band;                 // the rectangle being dragged
+    std::set<int> bandBase;                    // what was selected before it (kept with Shift)
+    bool banding = false, bandMoved = false;
+    double splitAt = -1.0;                     // where the split tool would cut, seconds in the file; negative: nowhere
+
     bool panning = false;
     juce::Point<float> panFrom;
     double panScroll = 0.0, panTop = 0.0;
 
-    int dragNote = -1;
-    double dragShift = 0.0, dragStartShift = 0.0;
+    int dragNote = -1;                         // the note under the pointer of a drag that moves the selection
+    std::vector<std::pair<int, double>> dragStart;   // selected notes and their shifts when the drag began
+    double dragDelta = 0.0;
     float dragY0 = 0.0f;
-    bool checkpointed = false;
+
+    float lastCursorX = -1.0f;
+    int slowTick = 0;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);
 };
 }

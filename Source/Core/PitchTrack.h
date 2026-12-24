@@ -2,6 +2,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <vector>
+#include "Model.h"
 
 namespace daw
 {
@@ -27,4 +28,20 @@ std::vector<PitchFrame> trackPitch (const juce::AudioBuffer<float>& source, doub
 // Cuts the voiced frames into notes: a note ends where the sound stops or the pitch moves more than 70 cents from the note's median
 // for 30 ms; notes shorter than 60 ms are dropped
 std::vector<PitchNote> splitNotes (const std::vector<PitchFrame>&);
+}
+
+namespace daw
+{
+// The notes as editable notes of a clip, none of them changed yet
+std::vector<NoteEdit> editsOf (const std::vector<PitchNote>&);
+
+// The median pitch of the voiced frames between two times (fractional MIDI note), or fallback when there are none
+float medianPitch (const std::vector<PitchFrame>&, double from, double to, float fallback);
+
+// Cuts note i of the list in two at a time (seconds in the file); both halves keep the edits of the note. False when a half would be
+// shorter than 30 ms.
+bool splitEdit (std::vector<NoteEdit>&, size_t i, double at, const std::vector<PitchFrame>&);
+
+// Makes the notes first..last (inclusive) one note, with the edits of the first
+void joinEdits (std::vector<NoteEdit>&, size_t first, size_t last, const std::vector<PitchFrame>&);
 }

@@ -1296,7 +1296,7 @@ void AppState::reverseSelectedAsTake()
             if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (reversed, 0, n))
                 continue;
             writer.reset();
-            c->takes.insert (c->takes.begin(), { c->file, c->offset, c->stretch, c->pitch, c->shifts });
+            c->takes.insert (c->takes.begin(), { c->file, c->offset, c->stretch, c->pitch, c->edits });
             c->file = file;
             c->offset = 0.0;
             c->stretch.clear();
@@ -2692,7 +2692,7 @@ void AppState::renderAsNewTake (const juce::Uuid& id, int index)
     if (c == nullptr || c->type != Clip::Type::audio || index < -1 || index >= (int) c->takes.size())
         return;
     // index -1: the take that plays now; otherwise the take in that lane
-    const Take src = index < 0 ? Take { c->file, c->offset, c->stretch, c->pitch, c->shifts } : c->takes[(size_t) index];
+    const Take src = index < 0 ? Take { c->file, c->offset, c->stretch, c->pitch, c->edits } : c->takes[(size_t) index];
     auto m = media.get (src.file);
     if (! m->ready)
     {
@@ -2706,7 +2706,7 @@ void AppState::renderAsNewTake (const juce::Uuid& id, int index)
     probe.offset = src.offset;
     probe.stretch = src.stretch;
     probe.pitch = src.pitch;
-    probe.shifts = src.shifts;
+    probe.edits = src.edits;
     juce::AudioBuffer<float> buffer;
     if (probe.processed())
         buffer = stretchRender (m->data, m->rate, probe);
@@ -2755,13 +2755,13 @@ void AppState::useTake (const juce::Uuid& id, int index)
     if (c == nullptr || index < 0 || index >= (int) c->takes.size())
         return;
     project.checkpoint();
-    Take active { c->file, c->offset, c->stretch, c->pitch, c->shifts };
+    Take active { c->file, c->offset, c->stretch, c->pitch, c->edits };
     auto& other = c->takes[(size_t) index];
     c->file = other.file;
     c->offset = other.offset;
     c->stretch = other.stretch;
     c->pitch = other.pitch;
-    c->shifts = other.shifts;
+    c->edits = other.edits;
     other = active;
     project.sendClips();
 }
@@ -2814,7 +2814,7 @@ void AppState::moveTake (const juce::Uuid& id, int index, const juce::Uuid& trac
     moved.offset = take.offset;
     moved.stretch = take.stretch;
     moved.pitch = take.pitch;
-    moved.shifts = take.shifts;
+    moved.edits = take.edits;
     moved.takes.clear();
     c->takes.erase (c->takes.begin() + index);
     target->clips.push_back (std::move (moved));
@@ -2868,12 +2868,12 @@ void AppState::nextTakeSelected()
     for (auto& id : selectedClips)
         if (auto* c = project.findClip (id); c != nullptr && c->type == Clip::Type::audio && ! c->takes.empty())
         {
-            c->takes.push_back ({ c->file, c->offset, c->stretch, c->pitch, c->shifts });
+            c->takes.push_back ({ c->file, c->offset, c->stretch, c->pitch, c->edits });
             c->file = c->takes.front().file;
             c->offset = c->takes.front().offset;
             c->stretch = c->takes.front().stretch;
             c->pitch = c->takes.front().pitch;
-            c->shifts = c->takes.front().shifts;
+            c->edits = c->takes.front().edits;
             c->takes.erase (c->takes.begin());
         }
     project.sendClips();
@@ -2887,12 +2887,12 @@ void AppState::previousTakeSelected()
         {
             const Take last = c->takes.back();
             c->takes.pop_back();
-            c->takes.insert (c->takes.begin(), { c->file, c->offset, c->stretch, c->pitch, c->shifts });
+            c->takes.insert (c->takes.begin(), { c->file, c->offset, c->stretch, c->pitch, c->edits });
             c->file = last.file;
             c->offset = last.offset;
             c->stretch = last.stretch;
             c->pitch = last.pitch;
-            c->shifts = last.shifts;
+            c->edits = last.edits;
         }
     project.sendClips();
 }

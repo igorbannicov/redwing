@@ -391,12 +391,12 @@ void Engine::finishRecording (bool keepPlaying)
                 }
             if (base != nullptr)
             {
-                base->takes.insert (base->takes.begin(), { base->file, base->offset, base->stretch, base->pitch, base->shifts });
+                base->takes.insert (base->takes.begin(), { base->file, base->offset, base->stretch, base->pitch, base->edits });
                 base->file = c.file;
                 base->offset = c.offset + juce::jmax (0.0, base->start - c.start);
                 base->stretch.clear();
                 base->pitch = 0.0;
-                base->shifts.clear();
+                base->edits.clear();
                 track->takeLanes = true;
             }
             else
