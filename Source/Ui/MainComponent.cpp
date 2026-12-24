@@ -80,6 +80,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
         addAndMakeVisible (*tabs[v]);
     }
     addAndMakeVisible (statusLine);
+    app.selectionChanged.addChangeListener (this);
 
     transport.addButton.onClick = [this] { showAddMenu (juce::PopupMenu::Options().withTargetComponent (&transport.addButton)); };
     timeline.onEmptyMenu = [this] (juce::Point<int> screen, double time)
@@ -164,6 +165,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
 
 MainComponent::~MainComponent()
 {
+    app.selectionChanged.removeChangeListener (this);
     app.midiControl.runCommand = nullptr;
     app.midiControl.onLearned = nullptr;
     plugins.closeAll();
@@ -398,6 +400,24 @@ void MainComponent::setDock (Dock d)
     applyPanels();
 }
 
+bool MainComponent::tabShown (Dock d) const
+{
+    if (d != Dock::roll && d != Dock::pitch)
+        return true;
+    if (dock == d || floating[(int) d] != nullptr)
+        return true;
+    for (auto& id : app.selectedClips)
+        if (auto* c = app.project.findClip (id))
+            if (c->type == (d == Dock::roll ? Clip::Type::midi : Clip::Type::audio))
+                return true;
+    return false;
+}
+
+void MainComponent::updateTabs()
+{
+    resized();
+}
+
 void MainComponent::applyPanels()
 {
     for (int v = 0; v < viewCount; ++v)
@@ -475,6 +495,9 @@ void MainComponent::resized()
     auto bar = r.removeFromBottom (30).reduced (8, 3);
     for (auto d : { Dock::roll, Dock::mixer, Dock::routing, Dock::keyboard, Dock::pitch })
     {
+        tabs[(int) d]->setVisible (tabShown (d));
+        if (! tabShown (d))
+            continue;
         tabs[(int) d]->setBounds (bar.removeFromLeft (32));
         bar.removeFromLeft (4);
     }

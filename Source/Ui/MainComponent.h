@@ -90,7 +90,9 @@ private:
         const Where where;
     };
 
-    void changeListenerCallback (juce::ChangeBroadcaster*) override {}
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { updateTabs(); }
+    bool tabShown (Dock) const;   // the piano roll tab shows with a MIDI clip selected, the pitch editor tab with an audio clip; the open one always shows
+    void updateTabs();
     void setDock (Dock);             // the bottom panel
     void applyPanels();
     int panelUnder (juce::Point<int> screen, bool released);   // 2: the bottom panel, -1: none
