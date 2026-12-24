@@ -1072,3 +1072,4 @@ countries: fr be ch ca
 "How much of the slow pitch drift within the selected notes is taken out" = "Quelle part de la lente dérive de hauteur dans les notes sélectionnées est supprimée"
 "How long the selected notes take to slide into their pitch from the note before" = "Combien de temps les notes sélectionnées mettent à glisser vers leur hauteur depuis la note précédente"
 "Level of the selected notes" = "Niveau des notes sélectionnées"
+"Show the pitch editor" = "Afficher l'éditeur de hauteur"

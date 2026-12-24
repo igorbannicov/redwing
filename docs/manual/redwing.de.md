@@ -427,6 +427,30 @@ Beides läuft auf Ihrem eigenen Rechner; nichts von Ihrem Audio wird irgendwohin
 !!! note "Das Stem-Modell wird heruntergeladen"
     Das Stem-Modell ist nicht Teil von Redwing. Beim ersten Trennen von Stems lädt Redwing es einmal herunter (110 oder 170 MB, nach `Documents/Redwing/Models`) und prüft es. Dafür wird das Programm `curl` gebraucht, das Windows 10 und neuer mitbringen und das es unter Ubuntu als Paket gibt. Die Gewichte dieses Modells stammen von Metas Demucs, dessen Lizenz dafür nicht klar ist; nutzen Sie die Stem-Trennung daher nur für nicht kommerzielle Arbeit.
 
+# Tonhöheneditor
+
+Für eine Aufnahme von **einer Stimme oder einem Instrument zur Zeit** (Gesang, Solo, Bass) findet Redwing die Noten und lässt jede einzeln bearbeiten, ähnlich wie Melodyne. Doppelklicken Sie auf einen Audioclip oder wählen Sie in seinem Menü **Pitch editor (move single notes)...**. Das untere Panel wechselt zum Tonhöheneditor (er hat einen eigenen Tab und einen Eintrag im Menü View und lässt sich wie die anderen Panels in ein Fenster lösen). Er zeigt ein Tonhöhenraster: Jede gefundene Note ist ein Block, die dünne Linie darüber ist die Tonhöhe, wie sie gesungen wurde. Die waagerechte Achse ist die Zeit des Clips. Der Editor arbeitet mit einer Stimme zur Zeit: Akkorde und dichte Mixe liest er nicht richtig.
+
+![Der Tonhöheneditor: Noten als Blöcke auf einem Tonhöhenraster, Änderungen mit einem Umriss dort, wo die Note war.](img/pitch-editor.png)
+
+**Werkzeug Select** (<kbd>V</kbd>)
+
+- Ein Klick wählt eine Note, <kbd>Umschalt</kbd> oder <kbd>Strg</kbd> erweitern die Auswahl, ein Rechteck über leerem Grund wählt alles, was es berührt. <kbd>Strg</kbd>+<kbd>A</kbd> wählt alles, <kbd>Esc</kbd> hebt die Auswahl auf. Ein Klick auf leeren Grund setzt den Abspielkopf dorthin.
+- **Eine Note nach oben oder unten ziehen** verschiebt ihre Tonhöhe; alle gewählten Noten bewegen sich zusammen. Sie rastet auf einer Note der Tonart ein, mit <kbd>Alt</kbd> bewegt sie sich frei. Die Pfeiltasten verschieben die Auswahl um einen Halbton (<kbd>Umschalt</kbd>: eine Oktave). Der Umriss zeigt, wo die Note war.
+- **Doppelklick** auf eine Note zieht sie zur nächsten Note der Tonart; ein weiterer Doppelklick setzt sie zurück (und holt auch eine gelöschte Note zurück).
+- **Den linken oder rechten Rand** einer Note ziehen, um Anfang oder Ende zu ändern. Eine angrenzende Note folgt dem Rand.
+- **Snap** zieht die gewählten Noten (alle, wenn keine gewählt ist) zur nächsten Note der Tonart.
+
+**Key** und **Strength** (zweite Zeile der Leiste) legen fest, wohin Snap und Doppelklick ziehen: einen Grundton und eine Skala (chromatisch, Dur, Moll, Dur- oder Moll-Pentatonik) und wie stark, von 0 bis 100 %. Zeilen außerhalb der Tonart sind abgedunkelt, gezogene Noten rasten auf Noten der Tonart ein. Ist **Audition** an, spielt ein Klick auf eine Note sie ab.
+
+**Werkzeug Split** (<kbd>S</kbd>) schneidet die Note unter dem Zeiger an der Klickstelle in zwei. **Join** (<kbd>J</kbd>) macht aus den gewählten Noten eine. **Delete** (<kbd>Entf</kbd>) schaltet die gewählten Noten stumm (sie bleiben als gestrichelter Block; nochmals löschen holt sie zurück).
+
+**Werkzeug Time** (<kbd>T</kbd>): Ziehen Sie eine Note, um sie zeitlich zu verschieben, oder ihren Rand, um sie zu dehnen. Der Klang um die Note wird gedehnt, damit Platz entsteht; das geschieht mit Stretch-Markern, die Sie danach in der Timeline feinjustieren können. Sind mehrere Noten gewählt, bewegt das Ziehen alle zusammen.
+
+**Regler** wirken auf die gewählten Noten: **Vibrato** (100 % wie gesungen, 0 % gerade, 200 % doppelt so tief), **Tremolo** (dasselbe für die Lautstärkeschwankung), **Drift** (wie viel des langsamen Tonhöhendrifts innerhalb einer Note entfernt wird), **Glide** (wie lange die Note braucht, um von der vorigen Note in ihre Tonhöhe zu gleiten, damit eine verschobene Note nicht springt) und **Gain**. Ein Doppelklick auf einen Regler setzt ihn zurück. **Reset all** verwirft alle Änderungen an den Noten des Clips.
+
+Die Ansicht bewegen Sie mit dem Mausrad (Tonhöhe), <kbd>Umschalt</kbd>+Rad (Zeit), <kbd>Strg</kbd>+Rad (Zeit zoomen), <kbd>Alt</kbd>+Rad (Tonhöhe zoomen) oder durch Ziehen mit der mittleren Taste. Jede Änderung ist ein Rückgängig-Schritt (<kbd>Strg</kbd>+<kbd>Z</kbd>). Das Ergebnis wird im Hintergrund gerechnet, wie beim Dehnen, und spielt mit dem Clip. Verschobene Noten behalten Länge und Vokal (Formanten bleiben erhalten); sehr große Verschiebungen klingen weniger natürlich.
+
 # Fernsteuerung
 
 Skripte und KI-Assistenten können Redwing über eine lokale API steuern. Schalten Sie sie unter **Options → General → Remote control (API)** ein oder starten Sie Redwing mit `--api`. Sie hört nur auf diesem Rechner, braucht das in `api.json` geschriebene Geheimnis und ist standardmäßig aus. Die Methoden sind in `docs/API.md` im Quellcode beschrieben.

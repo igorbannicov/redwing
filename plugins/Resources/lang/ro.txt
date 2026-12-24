@@ -1123,3 +1123,4 @@ countries: ro md
 "How much of the slow pitch drift within the selected notes is taken out" = "Cât din deriva lentă a înălțimii din notele selectate este eliminată"
 "How long the selected notes take to slide into their pitch from the note before" = "Cât durează notele selectate să alunece spre înălțimea lor de la nota dinainte"
 "Level of the selected notes" = "Nivelul notelor selectate"
+"Show the pitch editor" = "Arată editorul de înălțime"

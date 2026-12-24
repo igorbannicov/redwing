@@ -427,6 +427,30 @@ Les deux fonctionnent sur votre propre ordinateur ; aucun de vos fichiers audio 
 !!! note "Le modèle de séparation est téléchargé"
     Le modèle de séparation ne fait pas partie de Redwing. La première fois que vous séparez des stems, Redwing le télécharge une fois (110 ou 170 Mo, dans `Documents/Redwing/Models`) et le vérifie. Cela nécessite le programme `curl`, que Windows 10 et suivants incluent et qu'Ubuntu propose en paquet. Les poids de ce modèle viennent de Demucs de Meta, dont la licence pour eux n'est pas claire ; n'utilisez donc la séparation de stems que pour un travail non commercial.
 
+# Éditeur de hauteur
+
+Pour un enregistrement d'**une seule voix ou d'un seul instrument à la fois** (un chant, un solo, une basse), Redwing trouve les notes et permet de modifier chacune, un peu comme Melodyne. Double-cliquez sur un clip audio ou choisissez dans son menu **Pitch editor (move single notes)...**. Le panneau du bas passe à l'éditeur de hauteur (il a son propre onglet et une entrée dans le menu View, et peut être détaché dans une fenêtre comme les autres panneaux). Il montre une grille de hauteur : chaque note trouvée est un bloc, et la fine ligne au-dessus est la hauteur telle qu'elle a été chantée. L'axe horizontal est le temps du clip. L'éditeur travaille sur une voix à la fois : les accords et les mixages denses ne sont pas lus correctement.
+
+![L'éditeur de hauteur : les notes en blocs sur une grille de hauteur, les modifications montrées par un contour là où la note était.](img/pitch-editor.png)
+
+**Outil Select** (<kbd>V</kbd>)
+
+- Un clic sélectionne une note, <kbd>Maj</kbd> ou <kbd>Ctrl</kbd> ajoutent à la sélection, un rectangle tracé sur le fond vide sélectionne ce qu'il touche. <kbd>Ctrl</kbd>+<kbd>A</kbd> sélectionne tout, <kbd>Échap</kbd> désélectionne. Un clic sur le fond vide y place la tête de lecture.
+- **Faites glisser une note vers le haut ou le bas** pour changer sa hauteur ; toutes les notes sélectionnées bougent ensemble. Elle se pose sur une note de la tonalité ; avec <kbd>Alt</kbd> elle bouge librement. Les flèches déplacent la sélection d'un demi-ton (<kbd>Maj</kbd> : une octave). Le contour montre où la note était.
+- **Un double-clic** sur une note la ramène à la note la plus proche de la tonalité ; un autre double-clic la remet en place (et rétablit une note supprimée).
+- **Faites glisser le bord gauche ou droit** d'une note pour changer où elle commence ou finit. Une note voisine qui la touche suit le bord.
+- **Snap** rapproche les notes sélectionnées (toutes, si aucune n'est sélectionnée) de la note la plus proche de la tonalité.
+
+**Key** et **Strength** (deuxième ligne de la barre) règlent vers quoi tirent Snap et le double-clic : une tonique et une gamme (chromatique, majeure, mineure, pentatonique majeure ou mineure) et avec quelle force, de 0 à 100 %. Les lignes hors tonalité sont assombries et les notes déplacées se posent sur des notes de la tonalité. Avec **Audition** activé, un clic sur une note la joue.
+
+**Outil Split** (<kbd>S</kbd>) coupe en deux la note sous le pointeur à l'endroit du clic. **Join** (<kbd>J</kbd>) fait une seule note des notes sélectionnées. **Delete** (<kbd>Suppr</kbd>) rend muettes les notes sélectionnées (elles restent en bloc pointillé ; supprimer de nouveau les rétablit).
+
+**Outil Time** (<kbd>T</kbd>) : faites glisser une note pour la déplacer dans le temps, ou son bord pour l'étirer. Le son autour est étiré pour faire de la place ; cela se fait avec des marqueurs d'étirement, que vous pouvez ensuite ajuster dans la timeline. Avec plusieurs notes sélectionnées, le glissement les déplace toutes.
+
+**Les curseurs** agissent sur les notes sélectionnées : **Vibrato** (100 % comme chanté, 0 % plat, 200 % deux fois plus profond), **Tremolo** (pareil pour la variation de volume), **Drift** (quelle part de la lente dérive de hauteur dans une note est supprimée), **Glide** (combien de temps la note met à glisser vers sa hauteur depuis la précédente, pour qu'une note déplacée ne saute pas) et **Gain**. Un double-clic sur un curseur le réinitialise. **Reset all** annule toutes les modifications des notes du clip.
+
+On déplace la vue avec la molette (hauteur), <kbd>Maj</kbd>+molette (temps), <kbd>Ctrl</kbd>+molette (zoom du temps), <kbd>Alt</kbd>+molette (zoom de la hauteur) ou en faisant glisser avec le bouton central. Chaque modification est une étape d'annulation (<kbd>Ctrl</kbd>+<kbd>Z</kbd>). Le résultat est calculé en arrière-plan, comme l'étirement, et se joue avec le clip. Les notes déplacées gardent leur durée et leur voyelle (les formants sont conservés) ; de très grands décalages sonnent moins naturel.
+
 # Contrôle à distance
 
 Des scripts et des assistants d'IA peuvent piloter Redwing par une API locale. Activez-la dans **Options → General → Remote control (API)**, ou lancez Redwing avec `--api`. Elle n'écoute que sur cet ordinateur, nécessite le secret écrit dans `api.json`, et est désactivée par défaut. Les méthodes sont décrites dans `docs/API.md` du code source.

@@ -1072,3 +1072,4 @@ countries: es mx ar
 "How much of the slow pitch drift within the selected notes is taken out" = "Cuánta de la deriva lenta de tono dentro de las notas seleccionadas se elimina"
 "How long the selected notes take to slide into their pitch from the note before" = "Cuánto tardan las notas seleccionadas en deslizarse a su tono desde la nota anterior"
 "Level of the selected notes" = "Nivel de las notas seleccionadas"
+"Show the pitch editor" = "Mostrar el editor de tono"

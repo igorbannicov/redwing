@@ -427,6 +427,30 @@ Ambos se ejecutan en su propio ordenador; nada de su audio se envía a ninguna p
 !!! note "El modelo de stems se descarga"
     El modelo de stems no forma parte de Redwing. La primera vez que separa stems, Redwing lo descarga una vez (110 o 170 MB, en `Documents/Redwing/Models`) y lo comprueba. Esto necesita el programa `curl`, que Windows 10 y posteriores incluyen y que Ubuntu tiene como paquete. Los pesos de este modelo provienen de Demucs de Meta, cuya licencia para ellos no está clara, así que use la separación de stems solo para trabajo no comercial.
 
+# Editor de tono
+
+Para una grabación de **una sola voz o un solo instrumento a la vez** (una voz, un solo, un bajo), Redwing encuentra las notas y deja editar cada una, de forma parecida a Melodyne. Haga doble clic en un clip de audio o elija en su menú **Pitch editor (move single notes)...**. El panel inferior cambia al editor de tono (tiene su propia pestaña y una entrada en el menú View, y se puede separar en una ventana como los demás paneles). Muestra una rejilla de tono: cada nota encontrada es un bloque, y la línea fina encima es el tono tal como se cantó. El eje horizontal es el tiempo del clip. Funciona con una voz a la vez: los acordes y las mezclas densas no se leen bien.
+
+![El editor de tono: notas como bloques sobre una rejilla de tono; los cambios se ven con un contorno donde estaba la nota.](img/pitch-editor.png)
+
+**Herramienta Select** (<kbd>V</kbd>)
+
+- Un clic selecciona una nota, <kbd>Mayús</kbd> o <kbd>Ctrl</kbd> añaden a la selección, un rectángulo sobre el fondo vacío selecciona lo que toque. <kbd>Ctrl</kbd>+<kbd>A</kbd> selecciona todo, <kbd>Esc</kbd> quita la selección. Un clic en el fondo vacío coloca allí el cursor de reproducción.
+- **Arrastre una nota hacia arriba o abajo** para mover su tono; todas las notas seleccionadas se mueven juntas. La nota cae sobre una nota de la tonalidad; con <kbd>Alt</kbd> se mueve libremente. Las flechas mueven la selección un semitono (<kbd>Mayús</kbd>: una octava). El contorno muestra dónde estaba la nota.
+- **Doble clic** en una nota la lleva a la nota más cercana de la tonalidad; otro doble clic la devuelve (y recupera una nota borrada).
+- **Arrastre el borde izquierdo o derecho** de una nota para cambiar dónde empieza o acaba. Una nota vecina que la toque sigue al borde.
+- **Snap** acerca las notas seleccionadas (todas, si no hay ninguna) a la nota más cercana de la tonalidad.
+
+**Key** y **Strength** (segunda fila de la barra) fijan hacia dónde tiran Snap y el doble clic: una tónica y una escala (cromática, mayor, menor, pentatónica mayor o menor) y con qué fuerza, de 0 a 100 %. Las filas fuera de la tonalidad se oscurecen y las notas arrastradas caen sobre notas de la tonalidad. Con **Audition** activado, un clic en una nota la reproduce.
+
+**Herramienta Split** (<kbd>S</kbd>) corta en dos la nota bajo el puntero donde haga clic. **Join** (<kbd>J</kbd>) convierte las notas seleccionadas en una. **Delete** (<kbd>Supr</kbd>) silencia las notas seleccionadas (quedan como un bloque discontinuo; borrar de nuevo las recupera).
+
+**Herramienta Time** (<kbd>T</kbd>): arrastre una nota para moverla en el tiempo, o su borde para estirarla. El sonido alrededor se estira para hacer sitio; se hace con marcadores de estiramiento, que luego puede ajustar en la línea de tiempo. Con varias notas seleccionadas, arrastrar mueve todas.
+
+**Los deslizadores** actúan sobre las notas seleccionadas: **Vibrato** (100 % como se cantó, 0 % plano, 200 % el doble de profundo), **Tremolo** (lo mismo para la oscilación de volumen), **Drift** (cuánta de la deriva lenta de tono dentro de una nota se elimina), **Glide** (cuánto tarda la nota en deslizarse a su tono desde la anterior, para que una nota movida no salte) y **Gain**. Un doble clic en un deslizador lo restablece. **Reset all** descarta todas las ediciones de las notas del clip.
+
+La vista se mueve con la rueda (tono), <kbd>Mayús</kbd>+rueda (tiempo), <kbd>Ctrl</kbd>+rueda (zoom de tiempo), <kbd>Alt</kbd>+rueda (zoom de tono) o arrastrando con el botón central. Cada edición es un paso de deshacer (<kbd>Ctrl</kbd>+<kbd>Z</kbd>). El resultado se calcula en segundo plano, como el estiramiento, y suena con el clip. Las notas movidas conservan su duración y su vocal (se conservan los formantes); los desplazamientos muy grandes suenan menos naturales.
+
 # Control remoto
 
 Scripts y asistentes de IA pueden manejar Redwing mediante una API local. Actívela en **Options → General → Remote control (API)**, o inicie Redwing con `--api`. Escucha solo en este ordenador, necesita el secreto escrito en `api.json` y está desactivada por defecto. Los métodos se describen en `docs/API.md` del código fuente.

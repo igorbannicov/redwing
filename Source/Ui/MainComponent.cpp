@@ -700,6 +700,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             addMenuItem (m, miRoll, TRANS ("Piano roll"), sc (miRoll), true, dock == Dock::roll);
             addMenuItem (m, miRouting, TRANS ("Routing"), sc (miRouting), true, dock == Dock::routing);
             addMenuItem (m, miKeyboard, TRANS ("Keyboard"), sc (miKeyboard), true, dock == Dock::keyboard);
+            addMenuItem (m, miPitchEditor, TRANS ("Pitch editor"), sc (miPitchEditor), true, dock == Dock::pitch);
             addMenuItem (m, miHideDock, TRANS ("Hide the bottom panel"), sc (miHideDock), true, dock == Dock::hidden);
             addMenuItem (m, miDetachPanel, TRANS ("Bottom panel into its own window"), sc (miDetachPanel), dock != Dock::hidden);
             addMenuItem (m, miMasterTrack, TRANS ("Master track in the track list"), sc (miMasterTrack), true, p.showMasterTrack);
@@ -833,6 +834,7 @@ void MainComponent::menuItemSelected (int id, int)
         case miMixer: setDock (Dock::mixer); break;
         case miToggleMixer: setDock (dock == Dock::mixer ? Dock::hidden : Dock::mixer); break;
         case miKeyboard: setDock (Dock::keyboard); break;
+        case miPitchEditor: setDock (Dock::pitch); break;
         case miDetachPanel: detach (dock); break;
         case miRoll: setDock (Dock::roll); break;
         case miRouting: setDock (Dock::routing); break;
