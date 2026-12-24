@@ -77,15 +77,21 @@ struct StretchMarker
 
 // One sung or played note of a recording in the pitch editor: the sound from start to end (seconds in the file), found at pitch
 // midi (a fractional MIDI note). It can be moved in pitch (its length stays), made louder or softer, have its vibrato scaled
-// (1 = as sung, 0 = flat, 2 = twice as deep) or be deleted (silence). A clip keeps the whole list once the notes were edited.
+// (1 = as sung, 0 = flat, 2 = twice as deep), its loudness wobble (tremolo, same scale), its slow pitch drift taken out (0..1), glide
+// into it from the note before (seconds) or be deleted (silence). A clip keeps the whole list once the notes were edited. Moving a
+// note in time is done with the clip's stretch markers.
 struct NoteEdit
 {
     double start = 0.0, end = 0.0;
     float midi = 0.0f;
-    double semitones = 0.0, gainDb = 0.0, vibrato = 1.0;
+    double semitones = 0.0, gainDb = 0.0, vibrato = 1.0, tremolo = 1.0, drift = 0.0, glide = 0.0;
     bool deleted = false;
 
-    bool active() const { return deleted || std::abs (semitones) > 1.0e-6 || std::abs (gainDb) > 1.0e-6 || std::abs (vibrato - 1.0) > 1.0e-6; }
+    bool active() const
+    {
+        return deleted || std::abs (semitones) > 1.0e-6 || std::abs (gainDb) > 1.0e-6 || std::abs (vibrato - 1.0) > 1.0e-6
+               || std::abs (tremolo - 1.0) > 1.0e-6 || drift > 1.0e-6 || glide > 1.0e-3;
+    }
 };
 
 // An audio clip's source: the file and where in it the clip begins

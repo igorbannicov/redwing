@@ -150,7 +150,7 @@ juce::var editsToVar (const std::vector<NoteEdit>& edits)
 {
     juce::Array<juce::var> a;
     for (auto& n : edits)
-        a.add (juce::var (juce::Array<juce::var> { n.start, n.end, (double) n.midi, n.semitones, n.gainDb, n.vibrato, n.deleted ? 1 : 0 }));
+        a.add (juce::var (juce::Array<juce::var> { n.start, n.end, (double) n.midi, n.semitones, n.gainDb, n.vibrato, n.tremolo, n.drift, n.glide, n.deleted ? 1 : 0 }));
     return a;
 }
 
@@ -159,13 +159,19 @@ std::vector<NoteEdit> editsFromVar (const juce::var& v)
     std::vector<NoteEdit> edits;
     if (auto* a = v.getArray())
         for (auto& e : *a)
-            if (auto* t = e.getArray(); t != nullptr && t->size() == 7 && edits.size() < 4096)
+            if (auto* t = e.getArray(); t != nullptr && t->size() == 10 && edits.size() < 4096)
             {
-                const double start = (*t)[0], end = (*t)[1], midi = (*t)[2], semitones = (*t)[3], gain = (*t)[4], vibrato = (*t)[5];
-                if (std::isfinite (start) && std::isfinite (end) && std::isfinite (midi) && std::isfinite (semitones) && std::isfinite (gain)
-                    && std::isfinite (vibrato) && start >= 0.0 && end > start)
-                    edits.push_back ({ start, end, (float) juce::jlimit (0.0, 127.0, midi), juce::jlimit (-24.0, 24.0, semitones),
-                                       juce::jlimit (-24.0, 24.0, gain), juce::jlimit (0.0, 2.0, vibrato), (int) (*t)[6] != 0 });
+                double v[9];
+                bool ok = true;
+                for (int k = 0; k < 9; ++k)
+                {
+                    v[k] = (*t)[k];
+                    ok = ok && std::isfinite (v[k]);
+                }
+                if (ok && v[0] >= 0.0 && v[1] > v[0])
+                    edits.push_back ({ v[0], v[1], (float) juce::jlimit (0.0, 127.0, v[2]), juce::jlimit (-24.0, 24.0, v[3]), juce::jlimit (-24.0, 24.0, v[4]),
+                                       juce::jlimit (0.0, 2.0, v[5]), juce::jlimit (0.0, 2.0, v[6]), juce::jlimit (0.0, 1.0, v[7]), juce::jlimit (0.0, 0.5, v[8]),
+                                       (int) (*t)[9] != 0 });
             }
     std::sort (edits.begin(), edits.end(), [] (auto& x, auto& y) { return x.start < y.start; });
     return edits;
@@ -467,7 +473,8 @@ juce::File Project::stretchFile (const Clip& c) const
     for (auto& n : c.edits)
         if (n.active())
             key << "|n" << juce::String (n.start, 4) << ":" << juce::String (n.end, 4) << ":" << juce::String (n.semitones, 3) << ":"
-                << juce::String (n.gainDb, 2) << ":" << juce::String (n.vibrato, 2) << ":" << (n.deleted ? "d" : "k");
+                << juce::String (n.gainDb, 2) << ":" << juce::String (n.vibrato, 2) << ":" << juce::String (n.tremolo, 2) << ":" << juce::String (n.drift, 2)
+                << ":" << juce::String (n.glide, 3) << ":" << (n.deleted ? "d" : "k");
     return folder.getChildFile ("Cache").getChildFile ("stretch-" + c.id.toString().substring (0, 8) + "-" + juce::String::toHexString (key.hashCode64()) + ".wav");
 }
 

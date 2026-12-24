@@ -1311,6 +1311,81 @@ int runChecks (const juce::File& logFile)
                 joinEdits (cut, 0, 1, allFrames);
                 rep.check (split && cut.size() == 3 && std::abs (cut[0].end - notes[0].end) < 1.0e-9 && ! splitEdit (cut, 0, notes[0].start + 0.01, allFrames),
                            "a note can be cut in two and joined again, and not cut too close to its edge");
+
+                // bounds and time of a note
+                auto bounds = editsOf (notes);
+                splitEdit (bounds, 0, 0.35, allFrames);   // two notes that touch at 0.35
+                const bool moved = setNoteBounds (bounds, 1, 0.4, bounds[1].end, allFrames);
+                const bool tooFar = setNoteBounds (bounds, 1, 5.0, bounds[1].end, allFrames) && bounds[1].start > bounds[1].end - 0.03;
+                Clip tc;
+                tc.length = 2.0;
+                tc.edits = editsOf (notes);
+                const bool timed = timeNote (tc, 1, 0.5, 1.2);
+                rep.check (moved && std::abs (bounds[0].end - 0.4) < 1.0e-9 && std::abs (bounds[1].start - 0.4) < 1.0e-9 && ! tooFar
+                               && timed && std::abs (tc.posAt (notes[1].start) - 0.5) < 1.0e-6 && std::abs (tc.posAt (notes[1].end) - 1.2) < 1.0e-6
+                               && std::abs (tc.sourceAt (1.2) - notes[1].end) < 1.0e-6,
+                           "a note's edge can be dragged (its neighbour follows) and a note can be moved in time with stretch markers");
+
+                // glide: the second note (+3 semitones) rises into its pitch over 100 ms instead of jumping
+                Clip lc;
+                lc.length = 2.0;
+                lc.edits = editsOf (notes);
+                lc.edits[1].semitones = 3.0;
+                lc.edits[1].glide = 0.1;
+                const auto glided = stretchRender (mel, rate, lc);
+                auto pitchAt = [&] (const juce::AudioBuffer<float>& b, double t)   // the tracked pitch nearest to a time
+                {
+                    float best = 0.0f;
+                    double gap = 1.0e9;
+                    for (auto& f : trackPitch (b, rate, 0.0, (double) b.getNumSamples() / rate))
+                        if (f.voiced && std::abs (f.time - t) < gap)
+                        {
+                            gap = std::abs (f.time - t);
+                            best = f.midi;
+                        }
+                    return best;
+                };
+                const float early = pitchAt (glided, 0.64), late = pitchAt (glided, 1.0);
+                rep.check (early > 63.5f && early < 66.0f && std::abs (late - 67.0f) < 0.3f,
+                           "a note can glide into its pitch (" + juce::String (early, 2) + " just after the start, " + juce::String (late, 2) + " later)");
+
+                // tremolo and drift of a plain tone: a 5 Hz level wobble and a slow half-semitone rise
+                juce::AudioBuffer<float> wob (1, (int) (rate * 1.2));
+                double wp = 0.0;
+                for (int i = 0; i < wob.getNumSamples(); ++i)
+                {
+                    const double t = (double) i / rate;
+                    wp += juce::MathConstants<double>::twoPi * 220.0 * std::pow (2.0, 0.5 * t / 1.2 / 12.0) / rate;
+                    wob.setSample (0, i, (float) (0.3 * (1.0 + 0.4 * std::sin (juce::MathConstants<double>::twoPi * 5.0 * t)) * (std::sin (wp) + 0.5 * std::sin (2.0 * wp))));
+                }
+                const auto wnotes = splitNotes (trackPitch (wob, rate, 0.0, 1.2));
+                Clip wc;
+                wc.length = 1.2;
+                wc.edits = editsOf (wnotes);
+                rep.check (wnotes.size() == 1, "one steady note is found in the tremolo test tone (" + juce::String ((int) wnotes.size()) + ")");
+                if (wnotes.size() == 1)
+                {
+                    auto levelSpread = [&] (const juce::AudioBuffer<float>& b)   // largest over smallest 20 ms level, in the middle of the note
+                    {
+                        float lo = 1.0e9f, hi = 0.0f;
+                        for (double t = 0.3; t < 0.9; t += 0.02)
+                        {
+                            const float r = (float) rms (b, t, t + 0.02);
+                            lo = juce::jmin (lo, r);
+                            hi = juce::jmax (hi, r);
+                        }
+                        return hi / lo;
+                    };
+                    auto slope = [&] (const juce::AudioBuffer<float>& b) { return pitchAt (b, 0.9) - pitchAt (b, 0.3); };
+                    wc.edits[0].tremolo = 0.0;
+                    const auto flatLevel = stretchRender (wob, rate, wc);
+                    wc.edits[0].tremolo = 1.0;
+                    wc.edits[0].drift = 1.0;
+                    const auto flatPitch = stretchRender (wob, rate, wc);
+                    rep.check (levelSpread (flatLevel) < 0.6f * levelSpread (wob) && std::abs (slope (flatPitch)) < 0.5f * std::abs (slope (wob)),
+                               "tremolo 0 levels the loudness (" + juce::String (levelSpread (wob), 2) + " -> " + juce::String (levelSpread (flatLevel), 2)
+                                   + "), drift 1 takes out the slow pitch rise (" + juce::String (slope (wob), 2) + " -> " + juce::String (slope (flatPitch), 2) + " semitones)");
+                }
             }
         }
 

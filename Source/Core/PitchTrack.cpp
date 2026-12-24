@@ -192,4 +192,60 @@ void joinEdits (std::vector<NoteEdit>& edits, size_t first, size_t last, const s
     edits[first].midi = medianPitch (frames, edits[first].start, edits[first].end, edits[first].midi);
     edits.erase (edits.begin() + (long) first + 1, edits.begin() + (long) last + 1);
 }
+
+bool setNoteBounds (std::vector<NoteEdit>& edits, size_t i, double start, double end, const std::vector<PitchFrame>& frames)
+{
+    if (i >= edits.size())
+        return false;
+    auto& n = edits[i];
+    const bool prevTouches = i > 0 && std::abs (edits[i - 1].end - n.start) < 0.001;
+    const bool nextTouches = i + 1 < edits.size() && std::abs (edits[i + 1].start - n.end) < 0.001;
+    const double lowest = i == 0 ? 0.0 : (prevTouches ? edits[i - 1].start + 0.03 : edits[i - 1].end);
+    const double highest = i + 1 >= edits.size() ? 1.0e9 : (nextTouches ? edits[i + 1].end - 0.03 : edits[i + 1].start);
+    start = juce::jlimit (lowest, n.end - 0.03, start);
+    end = juce::jlimit (start + 0.03, highest, end);
+    start = juce::jmin (start, end - 0.03);
+    if (std::abs (start - n.start) < 1.0e-9 && std::abs (end - n.end) < 1.0e-9)
+        return false;
+    if (prevTouches && std::abs (start - n.start) > 1.0e-9)
+    {
+        edits[i - 1].end = start;
+        edits[i - 1].midi = medianPitch (frames, edits[i - 1].start, start, edits[i - 1].midi);
+    }
+    if (nextTouches && std::abs (end - n.end) > 1.0e-9)
+    {
+        edits[i + 1].start = end;
+        edits[i + 1].midi = medianPitch (frames, end, edits[i + 1].end, edits[i + 1].midi);
+    }
+    n.start = start;
+    n.end = end;
+    n.midi = medianPitch (frames, start, end, n.midi);
+    return true;
+}
+
+bool timeNote (Clip& c, size_t i, double startPos, double endPos)
+{
+    if (i >= c.edits.size())
+        return false;
+    const double s = c.edits[i].start, e = c.edits[i].end;
+    auto& m = c.stretch;
+    // the markers around the note limit how far it can go
+    double lowest = s - c.offset > 0.02 ? 0.02 : 0.0, highest = c.length;
+    for (auto& k : m)
+    {
+        if (k.src < s - 0.002)
+            lowest = juce::jmax (lowest, k.pos + 0.02);
+        else if (k.src > e + 0.002)
+            highest = juce::jmin (highest, k.pos - 0.02);
+    }
+    if (highest - lowest < 0.03)
+        return false;
+    startPos = juce::jlimit (lowest, highest - 0.03, startPos);
+    endPos = juce::jlimit (startPos + 0.03, highest, endPos);
+    std::erase_if (m, [s, e] (auto& k) { return k.src > s - 0.002 && k.src < e + 0.002; });
+    m.push_back ({ s, startPos });
+    m.push_back ({ e, endPos });
+    std::sort (m.begin(), m.end(), [] (auto& x, auto& y) { return x.pos < y.pos; });
+    return true;
+}
 }

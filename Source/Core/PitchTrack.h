@@ -44,4 +44,13 @@ bool splitEdit (std::vector<NoteEdit>&, size_t i, double at, const std::vector<P
 
 // Makes the notes first..last (inclusive) one note, with the edits of the first
 void joinEdits (std::vector<NoteEdit>&, size_t first, size_t last, const std::vector<PitchFrame>&);
+
+// Moves the start and/or end of note i in the file (seconds). A note that touches its neighbour moves the neighbour's edge too;
+// nothing overlaps and each note keeps at least 30 ms. Returns false when nothing changed.
+bool setNoteBounds (std::vector<NoteEdit>&, size_t i, double start, double end, const std::vector<PitchFrame>&);
+
+// Puts the note i of a clip at new clip times (seconds from the clip's start) with stretch markers on its two ends: the sound
+// before and after is stretched to make room. Markers inside the note are removed. Returns false when there is no room (less than
+// 20 ms for the neighbours, 30 ms for the note).
+bool timeNote (Clip&, size_t i, double startPos, double endPos);
 }

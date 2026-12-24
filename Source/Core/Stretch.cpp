@@ -23,11 +23,13 @@ std::vector<float> monoOf (const juce::AudioBuffer<float>& b)
 }
 }
 
-// A note's sound with its vibrato scaled (e.vibrato; 1 = as sung) and its pitch moved by e.semitones. The vibrato is the sung pitch's
-// distance from the note's median, taken out (or doubled) by reading the sound at a speed that follows it: exact, and the formants
-// move by a few cents only. The reading is rescaled so the note keeps its length. Then, if the note is also moved, one offline Rubber
-// Band pass over the result. Returns the sound of [from, to) of the file.
-static juce::AudioBuffer<float> shiftedSound (const juce::AudioBuffer<float>& src, double rate, const NoteEdit& e, int from, int to)
+// A note's sound with its pitch curve and loudness edited. The sung pitch's distance from the note's median (dev, semitones, every
+// 10 ms) gives the pitch residual r = (vibrato - 1) * dev - drift * slow(dev) + the glide from the note before; it is taken out (or
+// doubled) by reading the sound at a speed that follows it, rescaled so the note keeps its length: exact, and the formants move by
+// a few cents only. The loudness wobble (dev of the level from its slow trend) is scaled by tremolo. Then, if the note is moved, one
+// offline Rubber Band pass over the result. prevOffset is how far the note before (when it touches) is moved, or NaN.
+// Returns the sound of [from, to) of the file.
+static juce::AudioBuffer<float> shiftedSound (const juce::AudioBuffer<float>& src, double rate, const NoteEdit& e, int from, int to, double prevOffset)
 {
     using RB = RubberBand::RubberBandStretcher;
     const int channels = src.getNumChannels(), n = to - from;
@@ -35,28 +37,68 @@ static juce::AudioBuffer<float> shiftedSound (const juce::AudioBuffer<float>& sr
     for (int ch = 0; ch < channels; ++ch)
         got.copyFrom (ch, 0, src, ch, from, n);
 
-    if (std::abs (e.vibrato - 1.0) > 1.0e-6)
+    auto slowMean = [] (const std::vector<std::pair<double, double>>& pts, double window)   // each point's mean over +-window
     {
-        // how far the sung pitch is from the median, every 10 ms inside the note (0 elsewhere), interpolated to every sample
-        std::vector<double> dev ((size_t) n, 0.0);
-        std::vector<std::pair<double, double>> points;   // time in the file, deviation in semitones
-        for (auto& f : trackPitch (src, rate, e.start, e.end))
-            if (f.voiced)
-                points.push_back ({ f.time, (double) f.midi - (double) e.midi });
-        for (size_t k = 0; k + 1 < points.size(); ++k)
+        std::vector<double> m (pts.size(), 0.0);
+        for (size_t k = 0; k < pts.size(); ++k)
         {
-            if (points[k + 1].first - points[k].first > 0.03)   // a gap: no vibrato known there
+            double sum = 0.0;
+            int count = 0;
+            for (auto& q : pts)
+                if (std::abs (q.first - pts[k].first) <= window)
+                {
+                    sum += q.second;
+                    ++count;
+                }
+            m[k] = count > 0 ? sum / count : 0.0;
+        }
+        return m;
+    };
+    // a curve given at points (time in the file, value) as one value per sample of [from, to); no value across gaps over 30 ms
+    auto perSample = [&] (const std::vector<std::pair<double, double>>& pts, const std::vector<double>& values)
+    {
+        std::vector<double> out ((size_t) n, 0.0);
+        for (size_t k = 0; k + 1 < pts.size(); ++k)
+        {
+            if (pts[k + 1].first - pts[k].first > 0.03)
                 continue;
-            const int i0 = juce::jmax (0, (int) std::floor (points[k].first * rate) - from), i1 = juce::jmin (n, (int) std::floor (points[k + 1].first * rate) - from);
+            const int i0 = juce::jmax (0, (int) std::floor (pts[k].first * rate) - from), i1 = juce::jmin (n, (int) std::floor (pts[k + 1].first * rate) - from);
             for (int i = i0; i < i1; ++i)
             {
-                const double u = (((double) (from + i)) / rate - points[k].first) / (points[k + 1].first - points[k].first);
-                dev[(size_t) i] = points[k].second + u * (points[k + 1].second - points[k].second);
+                const double u = (((double) (from + i)) / rate - pts[k].first) / (pts[k + 1].first - pts[k].first);
+                out[(size_t) i] = values[k] + u * (values[k + 1] - values[k]);
             }
         }
+        return out;
+    };
+
+    const bool glides = e.glide > 1.0e-3 && std::isfinite (prevOffset) && std::abs (prevOffset - e.semitones) > 1.0e-6;
+    if (std::abs (e.vibrato - 1.0) > 1.0e-6 || e.drift > 1.0e-6 || glides)
+    {
+        std::vector<double> r ((size_t) n, 0.0);
+        if (std::abs (e.vibrato - 1.0) > 1.0e-6 || e.drift > 1.0e-6)
+        {
+            std::vector<std::pair<double, double>> pts;   // time in the file, deviation in semitones
+            for (auto& f : trackPitch (src, rate, e.start, e.end))
+                if (f.voiced)
+                    pts.push_back ({ f.time, (double) f.midi - (double) e.midi });
+            const auto slow = slowMean (pts, 0.15);
+            std::vector<double> values (pts.size());
+            for (size_t k = 0; k < pts.size(); ++k)
+                values[k] = (e.vibrato - 1.0) * pts[k].second - e.drift * slow[k];
+            r = perSample (pts, values);
+        }
+        if (glides)
+            for (int i = 0; i < n; ++i)
+            {
+                const double u = ((double) (from + i) / rate - e.start) / e.glide;
+                if (u >= 0.0 && u < 1.0)
+                    r[(size_t) i] += (prevOffset - e.semitones) * (1.0 - u * u * (3.0 - 2.0 * u));
+            }
+
         std::vector<double> pos ((size_t) n, 0.0);   // where in the sound each output sample reads
         for (int i = 1; i < n; ++i)
-            pos[(size_t) i] = pos[(size_t) i - 1] + std::pow (2.0, (e.vibrato - 1.0) * dev[(size_t) i] / 12.0);
+            pos[(size_t) i] = pos[(size_t) i - 1] + std::pow (2.0, r[(size_t) i] / 12.0);
         const double scale = pos[(size_t) n - 1] > 0.0 ? (double) (n - 1) / pos[(size_t) n - 1] : 1.0;
         for (int ch = 0; ch < channels; ++ch)
         {
@@ -71,6 +113,31 @@ static juce::AudioBuffer<float> shiftedSound (const juce::AudioBuffer<float>& sr
                 d[i] = y1 + 0.5f * t * (y2 - y0 + t * (2.0f * y0 - 5.0f * y1 + 4.0f * y2 - y3 + t * (3.0f * (y1 - y2) + y3 - y0)));
             }
         }
+    }
+
+    if (std::abs (e.tremolo - 1.0) > 1.0e-6)
+    {
+        // the level every 10 ms (natural log of the RMS of 20 ms), and its distance from the slow trend
+        std::vector<std::pair<double, double>> pts;
+        const int win = (int) (0.02 * rate), hop = (int) (0.01 * rate);
+        for (int at = (int) std::llround (e.start * rate); at + win < (int) std::llround (e.end * rate); at += hop)
+        {
+            double sum = 0.0;
+            for (int i = 0; i < win; ++i)
+                for (int ch = 0; ch < src.getNumChannels(); ++ch)
+                    sum += (double) src.getSample (ch, at + i) * src.getSample (ch, at + i);
+            const double level = std::sqrt (sum / (win * src.getNumChannels()));
+            if (level > 1.0e-4)
+                pts.push_back ({ (double) (at + win / 2) / rate, std::log (level) });
+        }
+        const auto slow = slowMean (pts, 0.2);
+        std::vector<double> values (pts.size());
+        for (size_t k = 0; k < pts.size(); ++k)
+            values[k] = (e.tremolo - 1.0) * (pts[k].second - slow[k]);
+        const auto g = perSample (pts, values);
+        for (int ch = 0; ch < channels; ++ch)
+            for (int i = 0; i < n; ++i)
+                got.setSample (ch, i, got.getSample (ch, i) * (float) std::exp (juce::jlimit (-1.4, 1.4, g[(size_t) i])));
     }
 
     if (std::abs (e.semitones) > 1.0e-6)
@@ -130,7 +197,11 @@ static juce::AudioBuffer<float> editNotes (const juce::AudioBuffer<float>& src, 
             got.clear();
         }
         else
-            got = shiftedSound (src, rate, e, from, to);
+        {
+            const auto index = (size_t) (&e - edits.data());
+            const bool after = index > 0 && ! edits[index - 1].deleted && std::abs (edits[index - 1].end - e.start) < 0.05;
+            got = shiftedSound (src, rate, e, from, to, after ? edits[index - 1].semitones : std::numeric_limits<double>::quiet_NaN());
+        }
         const float gain = juce::Decibels::decibelsToGain ((float) e.gainDb);
 
         // a note that touches the one before starts its fade early, over the end of that note
