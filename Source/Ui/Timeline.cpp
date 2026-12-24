@@ -1678,7 +1678,19 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
                 auto m = app.media.get (rendered ? stretched : c.file);
                 if (m->ready)
                 {
+                    const bool spectral = app.project.clipSpectrum;
+                    if (spectral)
+                        app.media.needSpectrogram (m);
+                    const bool spectrumReady = spectral && m->specState == 2;
+                    auto drawMedia = [&] (juce::Graphics& gg, juce::Rectangle<int> area, double from, double to, float gain)
+                    {
+                        if (spectrumReady)
+                            m->drawSpectrum (gg, area, from, to, gain);
+                        else
+                            m->draw (gg, area, from, to, gain);
+                    };
                     g.setColour ((dark ? colour.brighter (0.5f) : colour.darker (0.55f)).withAlpha (0.9f));
+                    const bool scaleAfter = spectrumReady && body.getHeight() >= 24.0f;
                     if (c.audioLoops())   // the file again and again: each repeat drawn from its start, with a mark where it begins
                     {
                         const double period = (double) m->length / m->rate;
@@ -1690,7 +1702,7 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
                             const double b = juce::jmin (dt1, wrap);
                             const float x0 = xAtTime (c.start + a), x1 = xAtTime (c.start + b);
                             if (x1 - x0 >= 0.5f)
-                                m->draw (g, juce::Rectangle<float> (x0, body.getY(), x1 - x0, body.getHeight()).toNearestInt(),
+                                drawMedia (g, juce::Rectangle<float> (x0, body.getY(), x1 - x0, body.getHeight()).toNearestInt(),
                                          (c.offset + a - k * period) * m->rate, (c.offset + b - k * period) * m->rate, juce::jmin (c.gain, 8.0f));
                             if (wrap < dt1 && wrap < c.length)
                                 g.fillRect (xAtTime (c.start + wrap), body.getY(), 1.0f, body.getHeight());
@@ -1704,7 +1716,7 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
                         const double base = rendered ? 0.0 : c.offset;
                         const double from = (base + (timeAtX (xa) - c.start)) * m->rate;
                         const double to = (base + (timeAtX (xb) - c.start)) * m->rate;
-                        m->draw (g, juce::Rectangle<float> (xa, body.getY(), xb - xa, body.getHeight()).toNearestInt(), from, to,
+                        drawMedia (g, juce::Rectangle<float> (xa, body.getY(), xb - xa, body.getHeight()).toNearestInt(), from, to,
                                  juce::jmin (c.gain, 8.0f));
                     }
                     else   // not rendered yet: the original, warped section by section to follow the markers
@@ -1718,8 +1730,34 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
                             const float x0 = juce::jmax (xa, xAtTime (c.start + edges[i])), x1 = juce::jmin (xb, xAtTime (c.start + edges[i + 1]));
                             if (x1 - x0 < 1.0f)
                                 continue;
-                            m->draw (g, juce::Rectangle<float> (x0, body.getY(), x1 - x0, body.getHeight()).toNearestInt(),
+                            drawMedia (g, juce::Rectangle<float> (x0, body.getY(), x1 - x0, body.getHeight()).toNearestInt(),
                                      c.sourceAt (timeAtX (x0) - c.start) * m->rate, c.sourceAt (timeAtX (x1) - c.start) * m->rate, juce::jmin (c.gain, 8.0f));
+                        }
+                    }
+                    if (scaleAfter)   // the pitch scale: a faint line and a label at the left edge of what is visible of the clip
+                    {
+                        const bool tall = body.getHeight() >= 80.0f;
+                        const float x = juce::jmax (body.getX(), (float) lanes.getX()) + 2.0f;
+                        g.setFont (font (9.0f));
+                        std::vector<float> drawn;   // a label too close to one already drawn is left out, the main ones first
+                        for (const double hz : { 1000.0, 100.0, 10000.0, 500.0, 200.0, 2000.0, 5000.0, 20000.0 })
+                        {
+                            const bool decade = hz == 100.0 || hz == 1000.0 || hz == 10000.0;
+                            const double u = m->hzHeight (hz);
+                            if (u <= 0.04 || u >= 0.97 || (! decade && ! tall))
+                                continue;
+                            const float y = body.getBottom() - (float) u * body.getHeight();
+                            if (std::any_of (drawn.begin(), drawn.end(), [y] (float d) { return std::abs (d - y) < 13.0f; }))
+                                continue;
+                            drawn.push_back (y);
+                            g.setColour (juce::Colours::white.withAlpha (decade ? 0.22f : 0.12f));
+                            g.fillRect (xa, y, xb - xa, 1.0f);
+                            const auto label = hz >= 1000.0 ? juce::String (hz / 1000.0, 0) + " k" : juce::String (hz, 0);
+                            const juce::Rectangle<float> box (x, juce::jmax (body.getY(), y - 10.0f), 28.0f, 10.0f);   // above its line, but inside the picture
+                            g.setColour (juce::Colours::black.withAlpha (0.7f));
+                            g.drawText (label, box.translated (1.0f, 1.0f), juce::Justification::centredLeft, false);
+                            g.setColour (juce::Colours::white.withAlpha (0.85f));
+                            g.drawText (label, box, juce::Justification::centredLeft, false);
                         }
                     }
                 }

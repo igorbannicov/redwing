@@ -1091,6 +1091,7 @@ countries: es mx ar
 "How long the selected notes take to slide into their pitch from the note before" = "Cuánto tardan las notas seleccionadas en deslizarse a su tono desde la nota anterior"
 "Level of the selected notes" = "Nivel de las notas seleccionadas"
 "Show the pitch editor" = "Mostrar el editor de tono"
+"Spectrogram in audio clips" = "Espectrograma en los clips de audio"
 "LFO" = "LFO"
 "Sine" = "Seno"
 "Triangle" = "Triángulo"

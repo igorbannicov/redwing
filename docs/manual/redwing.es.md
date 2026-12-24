@@ -163,6 +163,8 @@ Cuando el mezclador es demasiado bajo para todo, sus tiras renuncian a controles
 
 <kbd>Ctrl</kbd> + rueda del ratón hace zoom en el tiempo. <kbd>+</kbd> y <kbd>-</kbd> acercan y alejan, <kbd>F</kbd> ajusta el zoom a todo el proyecto. La rueda desplaza arriba y abajo, <kbd>Shift</kbd> + rueda (o una rueda lateral) desplaza en el tiempo, y la barra bajo los carriles también. Con **Follow the playhead** activado, la vista se desplaza sola durante la reproducción.
 
+**Espectrograma.** **Ver → Espectrograma en los clips de audio** dibuja cada clip de audio como un espectrograma en lugar de la forma de onda: el tiempo va a lo ancho, el tono hacia arriba (logarítmico, de 30 Hz a 20 kHz) y el volumen de cada tono es el color, de oscuro (suave) pasando por violeta y naranja hasta un amarillo pálido (fuerte). Muestra lo que una forma de onda oculta: las notas de un acorde, un zumbido, un siseo, un corte a 16 kHz en un MP3. Las etiquetas del borde izquierdo indican el tono (1 kHz, y 100 Hz y 10 kHz si la pista es más alta; en una pista muy alta, también 200 Hz, 500 Hz, 2 kHz y 5 kHz). Tiene en cuenta la ganancia, los bucles y el estiramiento del clip como la forma de onda. La imagen se calcula una vez por archivo en segundo plano y la elección se guarda con el proyecto.
+
 # Editar clips
 
 ## Seleccionar, mover y recortar

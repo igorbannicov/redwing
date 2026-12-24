@@ -1328,6 +1328,7 @@ void Project::reset (const juce::File& newFolder)
     metronome = false;
     rippleMode = 0;
     showMasterTrack = false;
+    clipSpectrum = false;
     countInBars = 0;
     clickSound = 0;
     clickDb = -9.0f;
@@ -1494,6 +1495,7 @@ juce::var Project::toVar() const
     o->setProperty ("metronome", metronome);
     o->setProperty ("ripple", rippleMode);
     o->setProperty ("showMasterTrack", showMasterTrack);
+    o->setProperty ("clipSpectrum", clipSpectrum);
     o->setProperty ("countIn", countInBars);
     o->setProperty ("clickSound", clickSound);
     o->setProperty ("clickDb", (double) clickDb);
@@ -1713,6 +1715,7 @@ bool Project::fromVar (const juce::var& v)
     metronome = (bool) v["metronome"];
     rippleMode = juce::jlimit (0, 2, (int) v["ripple"]);
     showMasterTrack = (bool) v["showMasterTrack"];
+    clipSpectrum = (bool) v["clipSpectrum"];
     countInBars = juce::jlimit (0, 8, (int) v["countIn"]);
     clickSound = juce::jlimit (0, 1, (int) v["clickSound"]);
     clickDb = v.hasProperty ("clickDb") ? juce::jlimit (-40.0f, 0.0f, (float) (double) v["clickDb"]) : -9.0f;

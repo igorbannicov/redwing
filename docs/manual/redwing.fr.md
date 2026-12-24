@@ -163,6 +163,8 @@ Quand la console est trop basse pour tout afficher, ses tranches abandonnent des
 
 <kbd>Ctrl</kbd> + molette zoome dans le temps. <kbd>+</kbd> et <kbd>-</kbd> zooment avant et arrière, <kbd>F</kbd> zoome pour afficher tout le projet. La molette fait défiler vers le haut et le bas, <kbd>Shift</kbd> + molette (ou une molette latérale) fait défiler dans le temps, tout comme la barre sous les voies. Avec **Follow the playhead** activé, la vue défile d'elle-même pendant la lecture.
 
+**Spectrogramme.** **Affichage → Spectrogramme dans les clips audio** dessine chaque clip audio sous forme de spectrogramme à la place de la forme d'onde : le temps va de gauche à droite, la hauteur vers le haut (logarithmique, de 30 Hz à 20 kHz), et le volume de chaque hauteur est la couleur, du sombre (faible) en passant par le violet et l'orange jusqu'au jaune pâle (fort). Il montre ce qu'une forme d'onde cache : les notes d'un accord, un ronflement, un souffle, une coupure à 16 kHz dans un MP3. Les étiquettes du bord gauche donnent la hauteur (1 kHz, et 100 Hz et 10 kHz si la piste est assez haute ; une piste très haute ajoute 200 Hz, 500 Hz, 2 kHz et 5 kHz). Le gain, les boucles et l'étirement du clip sont pris en compte comme pour la forme d'onde. L'image est calculée une fois par fichier en arrière-plan et le choix est enregistré avec le projet.
+
 # Éditer les clips
 
 ## Sélectionner, déplacer et rogner

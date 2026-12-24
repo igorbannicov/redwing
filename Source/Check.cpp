@@ -1109,6 +1109,44 @@ int runChecks (const juce::File& logFile)
         const auto high = makeSine (work.getChildFile ("Media"), 48000.0, 2.0, 8000.0, 0.5f, "high.wav");
         waitForMedia (pool, high);
 
+        // the spectrogram of a 1 kHz sine, then of an 8 kHz one: the loudest band follows the pitch and reads about -6 dB (amplitude 0.5)
+        {
+            auto loudest = [&] (const juce::File& f, double& db, double& hz, double& quiet)
+            {
+                auto media = std::make_shared<Media> (f);
+                media->load (pool.formatManager());
+                media->computeSpectrogram();
+                const auto frame = media->specFrames() / 2;
+                int best = 0;
+                for (int b = 0; b < Media::specBands; ++b)
+                    if (media->bandDb (frame, b) > media->bandDb (frame, best))
+                        best = b;
+                db = media->bandDb (frame, best);
+                hz = media->bandHz (best);
+                quiet = media->bandDb (frame, juce::jlimit (0, Media::specBands - 1, best + (best > 100 ? -60 : 60)));
+                return media->specState == 2 && media->specFrames() > 100;
+            };
+            {   // a file that claims an absurd sample rate gets no spectrogram, and nothing is read out of range
+                Media odd (sine);
+                odd.load (pool.formatManager());
+                bool safe = odd.ready;
+                for (const double claimed : { 0.0, -5.0, 1.0, 10.0, 100.0, 3000.0, 1.0e9, std::numeric_limits<double>::infinity(), std::nan ("") })
+                {
+                    odd.rate = claimed;
+                    odd.specState = 1;
+                    odd.computeSpectrogram();
+                    safe = safe && odd.specState != 1 && (odd.specState == 3 || odd.specFrames() > 0);
+                }
+                rep.check (safe, "spectrogram: a file with an absurd sample rate is refused, not read out of range");
+            }
+            double db1 = 0, hz1 = 0, q1 = 0, db8 = 0, hz8 = 0, q8 = 0;
+            const bool ok1 = loudest (sine, db1, hz1, q1), ok8 = loudest (high, db8, hz8, q8);
+            rep.check (ok1 && ok8 && std::abs (hz1 - 1000.0) < 80.0 && std::abs (hz8 - 8000.0) < 500.0 && db1 > -9.0 && db1 < -3.0 && db8 > -9.0 && db8 < -3.0
+                           && q1 < db1 - 40.0 && q8 < db8 - 40.0,
+                       "spectrogram: a sine shows in its band at the right level (" + juce::String (hz1, 0) + " Hz " + juce::String (db1, 1) + " dB, "
+                           + juce::String (hz8, 0) + " Hz " + juce::String (db8, 1) + " dB)");
+        }
+
         auto render = [&] (const juce::File& file, int shape, bool lowPass)
         {
             Clip fc;

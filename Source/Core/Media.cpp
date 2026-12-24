@@ -1,4 +1,5 @@
 #include "Media.h"
+#include <array>
 
 namespace daw
 {
@@ -95,6 +96,73 @@ void Media::draw (juce::Graphics& g, juce::Rectangle<int> area, double from, dou
     }
 }
 
+double Media::bandHz (int band) const
+{
+    return specLowHz * std::pow (bandTop() / specLowHz, ((double) band + 0.5) / (double) specBands);
+}
+
+double Media::hzHeight (double hz) const
+{
+    return std::log (hz / specLowHz) / std::log (bandTop() / specLowHz);
+}
+
+float Media::bandDb (juce::int64 frame, int band) const
+{
+    const auto i = frame * specBands + band;
+    return i >= 0 && i < (juce::int64) spec.size() ? (float) spec[(size_t) i] / 2.55f - 100.0f : -100.0f;
+}
+
+void Media::drawSpectrum (juce::Graphics& g, juce::Rectangle<int> area, double from, double to, float gain) const
+{
+    if (! ready || specState != 2 || area.isEmpty() || to <= from)
+        return;
+
+    static const auto palette = []
+    {
+        std::array<juce::Colour, 256> p;
+        const juce::Colour stops[] { juce::Colour (0xff04030f), juce::Colour (0xff2a0a5e), juce::Colour (0xff8a1f6b), juce::Colour (0xffe0502f),
+                                     juce::Colour (0xfff7b32b), juce::Colour (0xfffcfdbf) };
+        for (int i = 0; i < 256; ++i)
+        {
+            const float t = (float) i / 255.0f * 5.0f;
+            const int k = juce::jmin (4, (int) t);
+            p[(size_t) i] = stops[k].interpolatedWith (stops[k + 1], t - (float) k);
+        }
+        return p;
+    }();
+
+    const int w = area.getWidth(), h = area.getHeight();
+    juce::Image image (juce::Image::ARGB, w, h, false);
+    {
+        juce::Image::BitmapData pixels (image, juce::Image::BitmapData::writeOnly);
+        const double perPixel = (to - from) / (double) w;
+        const float gainDb = juce::Decibels::gainToDecibels (gain, -100.0f);
+        const auto frames = specFrames();
+        for (int x = 0; x < w; ++x)
+        {
+            const double s0 = from + perPixel * x, s1 = from + perPixel * (x + 1);
+            const auto f0 = (juce::int64) std::floor (s0 / specHop + 0.5), f1 = juce::jmax (f0, (juce::int64) std::floor (s1 / specHop + 0.5) - 1);
+            const bool inside = s1 > 0 && s0 < (double) length && frames > 0;
+            const auto step = juce::jmax<juce::int64> (1, (f1 - f0 + 1) / 4);   // a zoomed out pixel looks at a few of its frames only
+            for (int y = 0; y < h; ++y)
+            {
+                if (! inside)
+                {
+                    pixels.setPixelColour (x, y, palette[0]);
+                    continue;
+                }
+                const int band = juce::jlimit (0, specBands - 1, (int) ((double) (h - 1 - y) / (double) h * specBands));
+                float db = -100.0f;
+                for (auto f = f0; f <= f1; f += step)
+                    db = juce::jmax (db, bandDb (juce::jlimit<juce::int64> (0, frames - 1, f), band));
+                pixels.setPixelColour (x, y, palette[(size_t) juce::jlimit (0, 255, (int) std::lround ((db + gainDb + 90.0f) / 90.0f * 255.0f))]);
+            }
+        }
+    }
+    g.setOpacity (1.0f);
+    g.drawImageAt (image, area.getX(), area.getY());
+}
+
 MediaPool::MediaPool()
 {
     formats.registerBasicFormats();
@@ -113,6 +181,22 @@ void MediaPool::trim (const std::set<juce::String>& used)
             it = items.erase (it);
         else
             ++it;
+}
+
+void MediaPool::needSpectrogram (const std::shared_ptr<Media>& media)
+{
+    int expected = 0;
+    if (! media->ready || ! media->specState.compare_exchange_strong (expected, 1))
+        return;
+    pool.addJob ([this, media, weak = std::weak_ptr<bool> (alive)]
+    {
+        media->computeSpectrogram();
+        juce::MessageManager::callAsync ([this, weak]
+        {
+            if (auto a = weak.lock(); a != nullptr && *a && onLoaded)
+                onLoaded();
+        });
+    });
 }
 
 std::shared_ptr<Media> MediaPool::get (const juce::File& file)

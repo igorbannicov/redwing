@@ -163,6 +163,8 @@ Wenn der Mixer für alles zu niedrig ist, geben seine Kanalzüge Bedienelemente 
 
 <kbd>Ctrl</kbd> + Mausrad zoomt in der Zeit. <kbd>+</kbd> und <kbd>-</kbd> zoomen hinein und heraus, <kbd>F</kbd> zoomt auf das ganze Projekt. Das Rad scrollt nach oben und unten, <kbd>Shift</kbd> + Rad (oder ein seitliches Rad) scrollt in der Zeit, ebenso die Leiste unter den Spuren. Bei eingeschaltetem **Follow the playhead** scrollt die Ansicht während der Wiedergabe von selbst.
 
+**Spektrogramm.** **Ansicht → Spektrogramm in Audioclips** zeichnet jeden Audioclip als Spektrogramm statt als Wellenform: die Zeit läuft nach rechts, die Tonhöhe nach oben (logarithmisch, von 30 Hz bis 20 kHz), und die Lautstärke jeder Tonhöhe ist die Farbe, von dunkel (leise) über Violett und Orange bis zu blassem Gelb (laut). Es zeigt, was eine Wellenform verbirgt: die Töne eines Akkords, ein Brummen, ein Rauschen, einen Abschnitt bei 16 kHz in einer MP3. Beschriftungen am linken Rand geben die Tonhöhe an (1 kHz, bei höherer Spur auch 100 Hz und 10 kHz, bei sehr hoher zusätzlich 200 Hz, 500 Hz, 2 kHz und 5 kHz). Gain, Schleifen und Dehnung des Clips werden wie bei der Wellenform berücksichtigt. Das Bild wird pro Datei einmal im Hintergrund berechnet, die Wahl wird im Projekt gespeichert.
+
 # Clips bearbeiten
 
 ## Wählen, verschieben und trimmen

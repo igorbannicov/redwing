@@ -163,6 +163,8 @@ Când consola este prea joasă pentru toate, canalele ei renunță la comenzi, c
 
 <kbd>Ctrl</kbd> + rotița mouse-ului face zoom în timp. <kbd>+</kbd> și <kbd>-</kbd> măresc și micșorează, <kbd>F</kbd> face zoom pe tot proiectul. Rotița derulează în sus și în jos, <kbd>Shift</kbd> + rotița (sau o rotiță laterală) derulează în timp, la fel și bara de sub benzi. Cu **Follow the playhead** pornit, vederea derulează singură în timpul redării.
 
+**Spectrogramă.** **Vizualizare → Spectrogramă în clipurile audio** desenează fiecare clip audio ca spectrogramă în loc de forma de undă: timpul merge pe orizontală, înălțimea în sus (logaritmică, de la 30 Hz la 20 kHz), iar volumul fiecărei înălțimi este culoarea, de la închis (încet) prin violet și portocaliu la galben pal (tare). Arată ce ascunde forma de undă: notele unui acord, un bâzâit, un șuierat, o tăiere la 16 kHz într-un MP3. Etichetele de la marginea stângă arată înălțimea (1 kHz, iar la o pistă mai înaltă și 100 Hz și 10 kHz; la una foarte înaltă și 200 Hz, 500 Hz, 2 kHz și 5 kHz). Ține cont de câștigul, buclele și întinderea clipului ca forma de undă. Imaginea se calculează o dată pe fișier, în fundal, iar alegerea se salvează în proiect.
+
 # Editarea clipurilor
 
 ## Selectare, mutare și tăiere la margini

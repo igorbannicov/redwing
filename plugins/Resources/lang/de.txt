@@ -1091,6 +1091,7 @@ countries: de at ch
 "How long the selected notes take to slide into their pitch from the note before" = "Wie lange die ausgewählten Noten von der vorigen Note in ihre Tonhöhe gleiten"
 "Level of the selected notes" = "Pegel der ausgewählten Noten"
 "Show the pitch editor" = "Tonhöheneditor zeigen"
+"Spectrogram in audio clips" = "Spektrogramm in Audioclips"
 "LFO" = "LFO"
 "Sine" = "Sinus"
 "Triangle" = "Dreieck"
