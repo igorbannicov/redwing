@@ -65,7 +65,7 @@ void TrackPlayer::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
                         if (src < 0.0)
                             src += (double) d.getNumSamples();
                     }
-                    if (src < 0.0 || src > lastSrc)
+                    if (src < 0.0 || (src > lastSrc && ! c.loop))   // a loop reads on past the last sample into the first one
                         continue;
                     const int s0 = (int) src;
                     const float frac = (float) (src - s0);

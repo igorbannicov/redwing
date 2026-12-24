@@ -125,7 +125,8 @@ void ApiServer::serve (juce::StreamingSocket& s)
 
     // a browser page cannot send these headers, so a web page cannot drive Redwing
     const auto host = headerValue (lines, "Host");
-    const bool hostOk = host.startsWith ("127.0.0.1") || host.startsWith ("localhost");
+    const auto hostName = host.upToFirstOccurrenceOf (":", false, false);   // without the port
+    const bool hostOk = hostName == "127.0.0.1" || hostName == "localhost";
     if (headerValue (lines, "Origin").isNotEmpty() || ! hostOk || ! sameText (headerValue (lines, "Authorization"), "Bearer " + token))
     {
         respond (s, 401, "{\"ok\":false,\"error\":\"unauthorized\"}");
