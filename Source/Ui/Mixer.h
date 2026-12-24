@@ -39,6 +39,8 @@ public:
     ChannelStrip (AppState&, const juce::Uuid& trackId);
 
     void refresh();
+    int slotCount() const { return (int) slots.size(); }
+    void setChainRows (int rows) { if (rows != chainRows) { chainRows = rows; resized(); } }
     void setPeaks (float l, float r) { meter.setPeaks (l, r); }
     void refreshSlotStates();   // a plugin's own Power switch changes without telling the project
     bool isMaster() const { return trackId.isNull(); }
@@ -78,6 +80,7 @@ private:
     AppState& app;
     juce::Label nameLabel, dbLabel;
     std::vector<std::unique_ptr<SlotButton>> slots;
+    int chainRows = 0;   // rows of the longest chain in the mixer: every strip keeps that much room, so the faders line up
     juce::TextButton addFx { TRANS ("+ plugin") }, rec { "R" }, mute { "M" }, solo { "S" };
     DragButton outBtn, sendBtn;
     bool hover = false;   // a drag is over the strip
@@ -105,6 +108,7 @@ private:
     void mixChanged() override;
     void timerCallback() override;
     void rebuild();
+    void alignChains();
 
     AppState& app;
     juce::Viewport viewport;
