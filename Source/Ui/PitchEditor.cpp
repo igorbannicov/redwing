@@ -116,7 +116,7 @@ PitchEditor::PitchEditor (AppState& a) : app (a)
     snap.onClick = [this] { snapNotes(); };
     join.setTooltip (TRANS ("Make the selected notes one note (J)"));
     join.onClick = [this] { joinNotes(); };
-    remove.setTooltip (TRANS ("Silence the selected notes; again to bring them back (Delete)"));
+    remove.setTooltip (TRANS ("Cut the selected notes out: their place stays silent, Ctrl+Z brings them back (Delete)"));
     remove.onClick = [this] { deleteNotes(); };
     reset.setTooltip (TRANS ("Throw away every edit of this clip's notes, cuts included"));
     reset.onClick = [this]
@@ -481,11 +481,9 @@ void PitchEditor::deleteNotes()
 {
     if (selected.empty())
         return;
-    const auto& l = list();
-    bool allDeleted = true;
-    for (int i : selected)
-        allDeleted = allDeleted && l[(size_t) i].deleted;
-    forSelected ([allDeleted] (NoteEdit& n) { n.deleted = ! allDeleted; });
+    forSelected ([] (NoteEdit& n) { n.deleted = true; });
+    selected.clear();
+    selectionChanged();
 }
 
 void PitchEditor::joinNotes()
@@ -526,7 +524,7 @@ juce::Rectangle<float> PitchEditor::blob (size_t i) const
 int PitchEditor::hitNote (juce::Point<int> p) const
 {
     for (size_t i = list().size(); i-- > 0;)
-        if (blob (i).expanded (0.0f, 3.0f).contains (p.toFloat()))
+        if (! list()[i].deleted && blob (i).expanded (0.0f, 3.0f).contains (p.toFloat()))
             return (int) i;
     return -1;
 }
@@ -590,19 +588,8 @@ void PitchEditor::paint (juce::Graphics& g)
             const auto b = blob (i);
             const double shift = shiftOf (i);
             const bool moved = std::abs (shift) > 1.0e-6, chosen = selected.count ((int) i) > 0;
-            if (n.deleted)
-            {
-                g.setColour (inkDim.withAlpha (0.14f));
-                g.fillRoundedRectangle (b, 4.0f);
-                const float dash[] { 4.0f, 3.0f };
-                juce::Path outline;
-                outline.addRoundedRectangle (b, 4.0f);
-                juce::Path dashed;
-                juce::PathStrokeType (1.0f).createDashedStroke (dashed, outline, dash, 2);
-                g.setColour (chosen ? orange : inkDim.withAlpha (0.7f));
-                g.fillPath (dashed);
+            if (n.deleted)   // cut out: nothing is drawn, the place stays silent
                 continue;
-            }
             if (moved)   // where it was
             {
                 g.setColour (inkDim.withAlpha (0.5f));
@@ -880,7 +867,7 @@ void PitchEditor::mouseDrag (const juce::MouseEvent& e)
         {
             selected = bandBase;
             for (size_t i = 0; i < list().size(); ++i)
-                if (blob (i).toNearestInt().intersects (band))
+                if (! list()[i].deleted && blob (i).toNearestInt().intersects (band))
                     selected.insert ((int) i);
             selectionChanged();
         }
@@ -967,10 +954,8 @@ void PitchEditor::mouseDoubleClick (const juce::MouseEvent& e)
         return;
     const auto i = (size_t) hit;
     const auto n = list()[i];
-    // a deleted note comes back, a moved note goes back, a note that is as it was is moved to the nearest note of the keyboard
-    if (n.deleted)
-        edit ([i] (std::vector<NoteEdit>& edits) { edits[i].deleted = false; });
-    else if (std::abs (n.semitones) > 1.0e-6)
+    // a moved note goes back, a note that is as it was is moved to the nearest note of the keyboard
+    if (std::abs (n.semitones) > 1.0e-6)
         edit ([i] (std::vector<NoteEdit>& edits) { edits[i].semitones = 0.0; });
     else if (const double target = snapOffset ((double) n.midi); std::abs (target) > 1.0e-6)
         edit ([i, target] (std::vector<NoteEdit>& edits) { edits[i].semitones = target; });

@@ -1342,6 +1342,12 @@ int runChecks (const juce::File& logFile)
                 auto far = bounds;
                 setNoteBounds (far, 1, 5.0, far[1].end, allFrames);
                 const bool stops = far[1].start > far[1].end - 0.0301 && far[1].start < far[1].end - 0.0299;   // it stops 30 ms before its own end
+                // a note cut out does not block its neighbour: the neighbour can grow over the gap, which swallows the cut note
+                auto gap = editsOf (notes);
+                gap[1].deleted = true;
+                const double want = gap[1].end + 0.05;
+                const bool grew = setNoteBounds (gap, 0, gap[0].start, want, allFrames) && std::abs (gap[0].end - want) < 1.0e-9 && gap.size() == 2;
+                rep.check (grew, "a neighbour can grow over a note that was cut out");
                 Clip tc;
                 tc.length = 2.0;
                 tc.edits = editsOf (notes);

@@ -522,7 +522,8 @@ void MainComponent::mouseDown (const juce::MouseEvent& e)
 {
     if (dynamic_cast<juce::TextEditor*> (e.originalComponent) == nullptr && e.originalComponent->findParentComponentOfClass<juce::TextEditor>() == nullptr)   // NOSONAR: a mouse event always has its component
         if (! hasKeyboardFocus (true) || dynamic_cast<juce::Label*> (e.originalComponent) == nullptr)
-            if (dynamic_cast<PianoRoll*> (e.originalComponent) == nullptr && e.originalComponent->findParentComponentOfClass<PianoRoll>() == nullptr)
+            if (dynamic_cast<PianoRoll*> (e.originalComponent) == nullptr && e.originalComponent->findParentComponentOfClass<PianoRoll>() == nullptr
+                && e.originalComponent->findParentComponentOfClass<PitchEditor>() == nullptr)   // the pitch editor keeps its keys (Delete cuts notes, not clips)
                 grabKeyboardFocus();
 }
 
