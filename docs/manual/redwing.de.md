@@ -1,7 +1,7 @@
 ---
 title: Redwing
 subtitle: Ein Mehrspur-Aufnahmestudio mit eigenen Effekten und Instrumenten: Audio, MIDI und VST3-Plugins in einem ruhigen, aufgeräumten Fenster.
-version: 0.14.0-beta
+version: 0.15.0-beta
 accent: #9a1713
 cover: img/main.png
 kind: Benutzerhandbuch
