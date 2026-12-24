@@ -378,10 +378,10 @@ Redwing can write chord names over the clips of a track.
 
 # Rendering
 
-**File → Render mix to WAV or MP3** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>) writes the result to disk. You choose:
+**File → Render mix to WAV, FLAC or MP3** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>) writes the result to disk. You choose:
 
 - the **part**: the whole project, the time selection or a region (a region can also be rendered from its own menu);
-- the **format**: WAV at 16, 24 or 32 bit (float), or MP3;
+- the **format**, by the name of the file: WAV at 16, 24 or 32 bit (float), FLAC at 16 or 24 bit (lossless and smaller; 32 bit becomes 24), or MP3;
 - the **sample rate**: the device's, or any rate you pick;
 - **stems**: one file per track instead of the mix.
 

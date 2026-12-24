@@ -384,10 +384,10 @@ Redwing poate scrie nume de acorduri deasupra clipurilor unei piste.
 
 # Randare
 
-**File → Render mix to WAV or MP3** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>) scrie rezultatul pe disc. Alegeți:
+**File → Render mix to WAV, FLAC or MP3** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>) scrie rezultatul pe disc. Alegeți:
 
 - **partea**: tot proiectul, selecția de timp sau o regiune (o regiune poate fi randată și din propriul meniu);
-- **formatul**: WAV pe 16, 24 sau 32 de biți (virgulă mobilă), sau MP3;
+- **formatul**, după extensia fișierului: WAV pe 16, 24 sau 32 de biți (virgulă mobilă), FLAC pe 16 sau 24 de biți (fără pierderi și mai mic; 32 de biți devin 24), sau MP3;
 - **rata de eșantionare**: cea a dispozitivului sau oricare alegeți;
 - **stems**: un fișier pe pistă în loc de mix.
 

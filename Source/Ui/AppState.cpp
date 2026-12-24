@@ -980,7 +980,7 @@ void AppState::separateStemsSelected (bool sixStems)
                 for (size_t i = 0; i < stems.names.size(); ++i)
                 {
                     const auto file = folder.getNonexistentChildFile (juce::File::createLegalFileName (name + " - " + stems.names[i] + " " + stamp), ".wav");
-                    auto writer = makeWavWriter (file, Stems::rate, 2);
+                    auto writer = makeAudioWriter (file, Stems::rate, 2);
                     if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (stems.audio[i], 0, stems.audio[i].getNumSamples()))
                     {
                         say (TRANS ("Cannot write ") + file.getFileName());
@@ -1326,7 +1326,7 @@ void AppState::reverseSelectedAsTake()
                 for (int i = 0; i < n; ++i)
                     reversed.setSample (ch, i, m->data.getSample (ch, to - 1 - i));
             const auto file = project.mediaFolder().getNonexistentChildFile (juce::File::createLegalFileName (c->name) + TRANS (" reversed"), ".wav");
-            auto writer = makeWavWriter (file, m->rate, reversed.getNumChannels());
+            auto writer = makeAudioWriter (file, m->rate, reversed.getNumChannels());
             if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (reversed, 0, n))
                 continue;
             writer.reset();
@@ -1351,7 +1351,7 @@ bool renderStretchFile (const Clip& clip, const Media& m, const juce::File& file
     file.getParentDirectory().createDirectory();
     const auto tmp = file.withFileExtension ("tmp");
     {
-        auto writer = makeWavWriter (tmp, m.rate, buffer.getNumChannels());
+        auto writer = makeAudioWriter (tmp, m.rate, buffer.getNumChannels());
         if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples()))
             return false;
     }
@@ -2757,7 +2757,7 @@ void AppState::renderAsNewTake (const juce::Uuid& id, int index)
     project.mediaFolder().createDirectory();
     const auto file = project.mediaFolder().getNonexistentChildFile (juce::File::createLegalFileName (c->name) + TRANS (" rendered"), ".wav");
     {
-        auto writer = makeWavWriter (file, m->rate, buffer.getNumChannels());
+        auto writer = makeAudioWriter (file, m->rate, buffer.getNumChannels());
         if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples()))
         {
             if (notify)

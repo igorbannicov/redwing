@@ -384,10 +384,10 @@ Redwing kann Akkordnamen über die Clips einer Spur schreiben.
 
 # Rendern
 
-**File → Render mix to WAV or MP3** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>) schreibt das Ergebnis auf die Festplatte. Sie wählen:
+**File → Render mix to WAV, FLAC or MP3** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>) schreibt das Ergebnis auf die Festplatte. Sie wählen:
 
 - den **Teil**: das ganze Projekt, die Zeitauswahl oder eine Region (eine Region lässt sich auch aus ihrem eigenen Menü rendern);
-- das **Format**: WAV mit 16, 24 oder 32 Bit (Float) oder MP3;
+- das **Format**, nach der Dateiendung: WAV mit 16, 24 oder 32 Bit (Float), FLAC mit 16 oder 24 Bit (verlustfrei und kleiner; aus 32 Bit werden 24) oder MP3;
 - die **Abtastrate**: die des Geräts oder eine beliebige gewählte;
 - **Stems**: eine Datei pro Spur statt des Mixes.
 

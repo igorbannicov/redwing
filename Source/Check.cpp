@@ -41,7 +41,7 @@ juce::File makeSine (const juce::File& folder, double rate, double seconds, doub
     folder.createDirectory();
     auto file = folder.getChildFile (name);
     file.deleteFile();
-    auto writer = makeWavWriter (file, rate, 1);
+    auto writer = makeAudioWriter (file, rate, 1);
     juce::AudioBuffer<float> b (1, (int) (rate * seconds));
     for (int i = 0; i < b.getNumSamples(); ++i)
         b.setSample (0, i, amp * (float) std::sin (juce::MathConstants<double>::twoPi * freq * i / rate));
@@ -222,6 +222,35 @@ int runChecks (const juce::File& logFile)
         rep.check (part.ok && reader != nullptr && std::abs (reader->sampleRate - rate) < 1.0 && (int) reader->bitsPerSample == bits
                        && std::abs ((double) reader->lengthInSamples - rate) <= 600.0,
                    "render of 1 s at " + juce::String (rate) + " Hz, " + juce::String (bits) + " bit");
+    }
+
+    // FLAC: the same samples as the WAV of the same depth, in a smaller file; 32 bit becomes 24
+    for (int bits : { 24, 32 })
+    {
+        const auto wavFile = work.getChildFile ("flac-ref.wav"), flacFile = work.getChildFile ("out.flac");
+        engine.renderToFile (wavFile, 0.0, 3.0, 0.0, {}, { 48000.0, 24 });
+        const auto done = engine.renderToFile (flacFile, 0.0, 3.0, 0.0, {}, { 48000.0, bits });
+        std::unique_ptr<juce::AudioFormatReader> a24 (pool.formatManager().createReaderFor (wavFile)), b (pool.formatManager().createReaderFor (flacFile));
+        bool same = done.ok && a24 != nullptr && b != nullptr && b->getFormatName().containsIgnoreCase ("flac") && b->bitsPerSample == 24
+                    && b->numChannels == 2 && b->lengthInSamples == a24->lengthInSamples;
+        if (same)
+        {
+            const int n = (int) b->lengthInSamples;
+            juce::AudioBuffer<float> x (2, n), y (2, n);
+            a24->read (&x, 0, n, 0, true, true);
+            b->read (&y, 0, n, 0, true, true);
+            same = x.getMagnitude (0, n) > 0.1f;
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < n && same; ++i)
+                    same = std::abs (x.getSample (ch, i) - y.getSample (ch, i)) < 1.0e-7f;
+        }
+        rep.check (same && flacFile.getSize() < wavFile.getSize(), "flac render (" + juce::String (bits) + " bit asked) has the samples of the 24 bit wav");
+    }
+    {
+        const auto file = work.getChildFile ("out16.flac");
+        const auto done = engine.renderToFile (file, 0.0, 1.0, 0.0, {}, { 44100.0, 16 });
+        std::unique_ptr<juce::AudioFormatReader> reader (pool.formatManager().createReaderFor (file));
+        rep.check (done.ok && reader != nullptr && reader->bitsPerSample == 16 && std::abs (reader->sampleRate - 44100.0) < 1.0, "flac render at 44.1 kHz, 16 bit");
     }
 
     a.volumeDb = -6.0f;
@@ -1520,7 +1549,7 @@ int runChecks (const juce::File& logFile)
             const auto burstFile = work.getChildFile ("Stretched").getChildFile ("Media").getChildFile ("burst.wav");
             burstFile.getParentDirectory().createDirectory();
             {
-                auto w = makeWavWriter (burstFile, rate, 1);
+                auto w = makeAudioWriter (burstFile, rate, 1);
                 w->writeFromAudioSampleBuffer (burst, 0, burst.getNumSamples());
             }
             auto& tr = p2.addTrack();
@@ -1534,7 +1563,7 @@ int runChecks (const juce::File& logFile)
             const auto cache = p2.stretchFile (bc);
             cache.getParentDirectory().createDirectory();
             {
-                auto w = makeWavWriter (cache, rate, 1);
+                auto w = makeAudioWriter (cache, rate, 1);
                 const auto st = stretchRender (burst, rate, bc);
                 w->writeFromAudioSampleBuffer (st, 0, st.getNumSamples());
             }
@@ -2529,6 +2558,10 @@ int runChecks (const juce::File& logFile)
                        "api: render and file.analyze agree with the gain set (" + juce::String ((double) whole["peakDb"], 2) + " dB, then "
                            + juce::String ((double) quiet["peakDb"], 2) + " dB)");
 
+            const auto flacMix = dir.getChildFile ("mix.flac");
+            call ("render", Obj().set ("file", flacMix.getFullPathName()));
+            rep.check (std::abs ((double) call ("file.analyze", Obj().set ("file", flacMix.getFullPathName()))["peakDb"] - (double) whole["peakDb"]) < 0.01, "api: render to .flac");
+
             const auto midi = call ("midi.addClip", Obj().set ("track", call ("track.add", Obj().set ("name", "Keys").set ("type", "midi"))["id"])
                                                         .set ("notes", juce::Array<juce::var> { juce::var (Obj().set ("note", "C4").set ("length", 0.5)),
                                                                                                  juce::var (Obj().set ("note", 64).set ("start", 0.5)) }));
@@ -3000,7 +3033,7 @@ int runChecks (const juce::File& logFile)
             {
                 const auto hitsFile = dir.getChildFile ("hits.wav");
                 hitsFile.deleteFile();
-                auto writer = makeWavWriter (hitsFile, 44100.0, 1);
+                auto writer = makeAudioWriter (hitsFile, 44100.0, 1);
                 juce::AudioBuffer<float> hb (1, 44100 * 3);
                 hb.clear();
                 juce::Random noise (3);

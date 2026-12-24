@@ -218,7 +218,7 @@ bool Engine::startRecording()
                 m.assign (silence.size(), 0.0f);
         r->file = project.mediaFolder().getNonexistentChildFile (juce::File::createLegalFileName (t->name) + " " + stamp, ".wav");
 
-        auto writer = makeWavWriter (r->file, sampleRate, r->numChannels);
+        auto writer = makeAudioWriter (r->file, sampleRate, r->numChannels);
         if (writer == nullptr)
             continue;
         r->writer = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (writer.release(), writerThread, 1 << 16);
@@ -984,7 +984,7 @@ bool Engine::renderClips (const std::vector<Clip>& clips, double startSec, doubl
         if (c.type == Clip::Type::audio && ! c.media->ready)
             return false;
 
-    auto writer = makeWavWriter (outFile, sampleRate, 2);
+    auto writer = makeAudioWriter (outFile, sampleRate, 2);
     if (writer == nullptr)
         return false;
 
@@ -1929,7 +1929,7 @@ Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double sta
         tn.s->fuse = 0.0f;   // a file may be as loud as it likes; updateMix() puts the fuses back
 
     outFile.deleteFile();
-    auto writer = makeWavWriter (outFile, sr, 2, format.bits);
+    auto writer = makeAudioWriter (outFile, sr, 2, format.bits);
     juce::Random dither;
     Strip* tapStrip = nullptr;
     juce::AudioBuffer<float> tapBuffer (2, 512);

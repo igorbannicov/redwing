@@ -11,17 +11,21 @@
 
 namespace daw
 {
-// A WAV writer on a new file (24 bit, or 16 bit, or 32 bit floating point), or nullptr
-inline std::unique_ptr<juce::AudioFormatWriter> makeWavWriter (const juce::File& file, double sampleRate, int numChannels, int bits = 24)
+// A WAV writer on a new file (24 bit, or 16 bit, or 32 bit floating point), or nullptr. A file named .flac gets a FLAC writer: 16 or 24 bit
+inline std::unique_ptr<juce::AudioFormatWriter> makeAudioWriter (const juce::File& file, double sampleRate, int numChannels, int bits = 24)
 {
     std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
     if (stream == nullptr)
         return nullptr;
     juce::WavAudioFormat wav;
+    juce::FlacAudioFormat flac;
+    const bool isFlac = file.hasFileExtension ("flac");
+    if (isFlac)
+        bits = juce::jmin (bits, 24);
     auto options = juce::AudioFormatWriterOptions{}.withSampleRate (sampleRate).withNumChannels (numChannels).withBitsPerSample (bits);
     if (bits == 32)
         options = options.withSampleFormat (juce::AudioFormatWriterOptions::SampleFormat::floatingPoint);
-    return wav.createWriterFor (stream, options);
+    return isFlac ? flac.createWriterFor (stream, options) : wav.createWriterFor (stream, options);
 }
 
 // An audio file held in memory (float), with a peak table for drawing. Loaded on a background thread.

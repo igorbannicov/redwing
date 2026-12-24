@@ -653,14 +653,14 @@ void registerStateMethods (Api& api)
 
     // ---------------------------------------------------------------- render and files
 
-    api.add ("render", "Renders the project to a .wav or .mp3. params: file (full path), start, end (seconds; 0 = to the end), region (a marker, instead of start and end), sampleRate (0 = the device's), bits (16, 24, 32), stems (one file per track)",
+    api.add ("render", "Renders the project to a .wav, .flac or .mp3. params: file (full path), start, end (seconds; 0 = to the end), region (a marker, instead of start and end), sampleRate (0 = the device's), bits (16, 24, 32; a .flac gets at most 24), stems (one file per track)",
              [self] (const juce::var& p)
     {
         auto& a = self->app;
         AppState::RenderSettings s;
         const auto out = self->file (p);
-        if (! out.hasFileExtension ("wav;mp3"))
-            throw ApiError ("file must end in .wav or .mp3");
+        if (! out.hasFileExtension ("wav;flac;mp3"))
+            throw ApiError ("file must end in .wav, .flac or .mp3");
         out.getParentDirectory().createDirectory();
         if (Api::has (p, "region"))
         {
