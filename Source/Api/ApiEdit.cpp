@@ -319,11 +319,9 @@ void registerEditMethods (Api& api)
         const double from = juce::jmax (0.0, Api::num (p, "from", 0.0)), to = Api::num (p, "to", 0.0);
         if (Api::has (p, "to") && to <= from)
             throw ApiError ("to must be after from");
-        if (to - from > 36000.0)
-            throw ApiError ("The range is longer than ten hours");
         auto* t = self->app.addClickTrack (from, to);
         if (t == nullptr)
-            throw ApiError ("The click could not be written");
+            throw ApiError ("The click could not be written, or the range is longer than ten hours");
         return oneTrack (*self, *t);
     });
 

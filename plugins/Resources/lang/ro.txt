@@ -1191,3 +1191,4 @@ countries: ro md
 "Groups of the 2nd time signature" = "Grupurile celei de-a 2-a măsuri"
 "Accents (for example 2+2+3; empty: as the metronome is set)" = "Accente (de exemplu 2+2+3; gol: ca la metronom)"
 "The accents must add up to the beats of the bar: " = "Suma accentelor trebuie să fie egală cu timpii măsurii: "
+"A click track can be ten hours long at most: select a shorter range" = "O pistă cu metronom poate avea cel mult zece ore: selectați un interval mai scurt"

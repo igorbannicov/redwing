@@ -1209,3 +1209,4 @@ countries: ru md
 "Groups of the 2nd time signature" = "Группы второго размера"
 "Accents (for example 2+2+3; empty: as the metronome is set)" = "Акценты (например, 2+2+3; пусто: как в метрономе)"
 "The accents must add up to the beats of the bar: " = "Сумма акцентов должна равняться числу долей такта: "
+"A click track can be ten hours long at most: select a shorter range" = "Дорожка с кликом может быть не длиннее десяти часов: выделите диапазон короче"

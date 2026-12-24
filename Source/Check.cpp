@@ -3104,6 +3104,8 @@ int runChecks (const juce::File& logFile)
                 rep.check (state.project.tracks.empty(), "click track: one undo");
                 call ("track.addClick");
                 rep.check (std::abs (state.project.length() - 300.0) < 0.01, "click track: five minutes in an empty project");
+                state.project.tracks.back()->clips[0].start = 1.0e9;
+                rep.check (state.addClickTrack (0.0, 0.0) == nullptr && state.project.tracks.size() == 1, "click track: a clip far away does not fill the disk");
                 call ("session.new");
             }
             const auto track = call ("track.add", Obj().set ("name", "Guitar"));

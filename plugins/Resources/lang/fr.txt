@@ -1140,3 +1140,4 @@ countries: fr be ch ca
 "Groups of the 2nd time signature" = "Groupes de la 2e signature"
 "Accents (for example 2+2+3; empty: as the metronome is set)" = "Accents (par exemple 2+2+3 ; vide : comme le métronome)"
 "The accents must add up to the beats of the bar: " = "La somme des accents doit être égale au nombre de temps de la mesure : "
+"A click track can be ten hours long at most: select a shorter range" = "Une piste de clic peut durer dix heures au plus : sélectionnez une plage plus courte"

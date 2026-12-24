@@ -1873,6 +1873,12 @@ Track* AppState::addClickTrack (double start, double end)
 {
     if (end <= start)
         end = project.length() > start ? project.length() : start + 300.0;   // nothing recorded yet: five minutes to play to
+    if (! (end - start <= 36000.0))   // a clip far away in a damaged session must not fill the disk
+    {
+        if (notify)
+            notify (TRANS ("A click track can be ten hours long at most: select a shorter range"));
+        return nullptr;
+    }
     const double rate = engine->getSampleRate();
     const auto map = makeTempoMap (project, rate);
     project.mediaFolder().createDirectory();
