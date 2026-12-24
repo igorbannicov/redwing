@@ -84,7 +84,7 @@ Schalten Sie das **Metronome** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) f
 
 ## Spurvorlagen
 
-**Edit → New track from a template** fügt die Spur (oder Spuren) hinzu, die Sie zuvor mit **Save as a track template…** im Menü eines Spurkopfs gespeichert haben. Eine Vorlage behält die Plugins mit ihren Einstellungen, Lautstärke, Panorama, Farbe und das Routing zwischen den gespeicherten Spuren: Ausgänge zu einer anderen Spur, Sends, Instrumentenausgänge und Ordner. Was auf eine nicht gespeicherte Spur zeigte, und Geräteausgänge gehen zurück zum Master.
+**Edit → New track from a template** fügt die Spur (oder Spuren) hinzu, die Sie zuvor mit **Save as a track template…** im Menü eines Spurkopfs gespeichert haben. Eine Vorlage behält die Plugins mit ihren Einstellungen, Lautstärke, Panorama, Farbe und das Routing zwischen den gespeicherten Spuren: Ausgänge zu einer anderen Spur, Sends, Instrumentenausgänge und Ordner. Was auf eine nicht gespeicherte Spur zeigte, und Geräteausgänge gehen zurück zum Master. Dieselbe Liste steht im Menü der Schaltfläche **+** und im Rechtsklickmenü unter der letzten Spur.
 
 Drei Stimmketten werden mit Redwing ausgeliefert, ganz oben im selben Menü: **Voiceover**, **Podcast** und **Vocal**. Jede fügt eine Spur mit unseren bereits eingestellten Plugins hinzu (High Pass, Denoiser, De-Esser, EQ, Kompressor, Limiter und mehr); verstehen Sie die Einstellungen als Ausgangspunkt und stellen Sie Gate und Kompressor nach Gehör ein.
 

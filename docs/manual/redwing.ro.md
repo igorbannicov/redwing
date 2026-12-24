@@ -84,7 +84,7 @@ Porniți **Metronome** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) pentru un
 
 ## Șabloane de pistă
 
-**Edit → New track from a template** adaugă pista (sau pistele) salvată mai devreme cu **Save as a track template…** din meniul antetului unei piste. Un șablon păstrează pluginurile cu setările lor, volumul, panoramarea, culoarea și rutarea dintre pistele salvate: ieșiri către altă pistă, trimiteri, ieșiri de instrument și foldere. Ceea ce arăta spre o pistă nesalvată, precum și ieșirile pe dispozitiv, se întorc la master.
+**Edit → New track from a template** adaugă pista (sau pistele) salvată mai devreme cu **Save as a track template…** din meniul antetului unei piste. Un șablon păstrează pluginurile cu setările lor, volumul, panoramarea, culoarea și rutarea dintre pistele salvate: ieșiri către altă pistă, trimiteri, ieșiri de instrument și foldere. Ceea ce arăta spre o pistă nesalvată, precum și ieșirile pe dispozitiv, se întorc la master. Aceeași listă se află în meniul butonului **+** și în meniul de clic dreapta de sub ultima pistă.
 
 Trei lanțuri pentru voce vin cu Redwing, în partea de sus a aceluiași meniu: **Voiceover**, **Podcast** și **Vocal**. Fiecare adaugă o pistă cu pluginurile noastre deja setate (filtru trece-sus, reducător de zgomot, de-esser, egalizor, compresor, limitator și altele); luați setările ca punct de plecare și reglați gate-ul și compresorul după ureche.
 
