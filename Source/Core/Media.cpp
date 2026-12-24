@@ -101,6 +101,11 @@ double Media::bandHz (int band) const
     return specLowHz * std::pow (bandTop() / specLowHz, ((double) band + 0.5) / (double) specBands);
 }
 
+double Media::hzHeight (double hz) const
+{
+    return std::log (hz / specLowHz) / std::log (bandTop() / specLowHz);
+}
+
 float Media::bandDb (juce::int64 frame, int band) const
 {
     const auto i = frame * specBands + band;

@@ -6,9 +6,9 @@ namespace daw
 void Media::computeSpectrogram()
 {
     constexpr int order = 11, size = 1 << order;   // 2048 samples: 23 Hz apart at 48 kHz
-    if (! ready || length < 1)
+    if (! ready || length < 1 || ! (rate >= 2.0 * specLowHz * 2.0) || ! std::isfinite (rate))   // a file can claim any rate; the bands need room above 30 Hz
     {
-        specState = 0;
+        specState = 3;   // nothing to show: the clip keeps its waveform
         return;
     }
     juce::int64 hop = 512;
@@ -27,9 +27,9 @@ void Media::computeSpectrogram()
         const double f1 = specLowHz * std::pow (bandTop() / specLowHz, (double) (b + 1) / (double) specBands);
         const double centre = bandHz (b) / binHz;
         if ((f1 - f0) / binHz < 1.0)
-            spans[(size_t) b] = { (int) std::floor (centre), (int) std::floor (centre) + 1, (float) (centre - std::floor (centre)) };
+            spans[(size_t) b] = { juce::jlimit (0, size / 2, (int) std::floor (centre)), juce::jlimit (0, size / 2, (int) std::floor (centre) + 1), (float) (centre - std::floor (centre)) };
         else
-            spans[(size_t) b] = { (int) std::ceil (f0 / binHz), juce::jmax ((int) std::ceil (f0 / binHz), (int) std::floor (f1 / binHz)), -1.0f };
+            spans[(size_t) b] = { juce::jlimit (0, size / 2, (int) std::ceil (f0 / binHz)), juce::jlimit (0, size / 2, juce::jmax ((int) std::ceil (f0 / binHz), (int) std::floor (f1 / binHz))), -1.0f };
     }
 
     juce::dsp::FFT fft (order);
@@ -62,11 +62,11 @@ void Media::computeSpectrogram()
             auto& sp = spans[(size_t) b];
             float mag;
             if (sp.frac >= 0.0f)
-                mag = work[(size_t) sp.lo] * (1.0f - sp.frac) + work[(size_t) juce::jmin (size / 2, sp.hi)] * sp.frac;
+                mag = work[(size_t) sp.lo] * (1.0f - sp.frac) + work[(size_t) sp.hi] * sp.frac;
             else
             {
                 mag = 0.0f;
-                for (int k = sp.lo; k <= juce::jmin (size / 2, sp.hi); ++k)
+                for (int k = sp.lo; k <= sp.hi; ++k)
                     mag = juce::jmax (mag, work[(size_t) k]);
             }
             const float db = juce::Decibels::gainToDecibels (mag * norm, -100.0f);

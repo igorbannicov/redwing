@@ -51,6 +51,7 @@ public:
     int specHop = 512;
     void computeSpectrogram();
     double bandHz (int band) const;   // the centre of a band
+    double hzHeight (double hz) const;   // where a pitch sits in the picture, 0 at the bottom, 1 at the top; below 0 or above 1: out of it
     float bandDb (juce::int64 frame, int band) const;
     juce::int64 specFrames() const { return (juce::int64) spec.size() / specBands; }
     // Draws the spectrogram of source samples [from, to) into the area: time across, pitch up (log), level as colour

@@ -157,7 +157,7 @@ When the mixer is too low for everything, its strips give up controls, the least
 
 <kbd>Ctrl</kbd> + mouse wheel zooms in time. <kbd>+</kbd> and <kbd>-</kbd> zoom in and out, <kbd>F</kbd> zooms to fit the whole project. The wheel scrolls up and down, <kbd>Shift</kbd> + wheel (or a sideways wheel) scrolls in time, and the bar below the lanes does too. With **Follow the playhead** on, the view scrolls by itself while playing.
 
-**Spectrogram.** **View → Spectrogram in audio clips** draws every audio clip as a spectrogram in place of the waveform: time runs across, pitch up (logarithmic, from 30 Hz to 20 kHz), and the loudness of each pitch is the colour, from dark (quiet) through purple and orange to pale yellow (loud). It shows what a waveform hides: the notes of a chord, a hum, a hiss, a cut-off at 16 kHz in an MP3. It follows the clip's gain, loops and stretch like the waveform. The picture is made once for each file in the background, and the choice is saved with the project.
+**Spectrogram.** **View → Spectrogram in audio clips** draws every audio clip as a spectrogram in place of the waveform: time runs across, pitch up (logarithmic, from 30 Hz to 20 kHz), and the loudness of each pitch is the colour, from dark (quiet) through purple and orange to pale yellow (loud). It shows what a waveform hides: the notes of a chord, a hum, a hiss, a cut-off at 16 kHz in an MP3. Labels at the left edge give the pitch (1 kHz, and 100 Hz and 10 kHz when the track is tall enough; a tall track adds 200 Hz, 500 Hz, 2 kHz and 5 kHz). It follows the clip's gain, loops and stretch like the waveform. The picture is made once for each file in the background, and the choice is saved with the project.
 
 # Editing clips
 
