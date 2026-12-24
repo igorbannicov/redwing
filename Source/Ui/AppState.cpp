@@ -82,12 +82,14 @@ AppState::AppState()
         savePluginFolders();
     }
     formats.addFormat (new juce::VST3PluginFormat());
+    formats.addFormat (new HardwareInsertFormat());
     if (auto xml = props.getUserSettings()->getXmlValue ("knownPlugins"))
         knownPlugins.recreateFromXml (*xml);
     knownPlugins.addChangeListener (this);
 
     engine = std::make_unique<Engine>(project, formats, media);
     engine->onMidiMessage = [this] (const juce::MidiMessage& m) { midiControl.incoming (m); };
+    engine->onInsertMeasured = [this] (const juce::String& text) { if (notify) notify (text); };
     media.onLoaded = [this] { mediaLoaded.sendChangeMessage(); };
     project.listeners.add (this);
 
@@ -419,15 +421,15 @@ bool AppState::isSelected (const juce::Uuid& clip) const
 
 void AppState::select (const juce::Uuid& clip, bool additive)
 {
+    const bool takeOut = additive && isSelected (clip);
     if (! additive)
         selectedClips.clear();
-    if (auto it = std::find (selectedClips.begin(), selectedClips.end(), clip); it != selectedClips.end())
+    for (auto& id : groupClips (clip))
     {
-        if (additive)
-            selectedClips.erase (it);
+        std::erase (selectedClips, id);
+        if (! takeOut)
+            selectedClips.push_back (id);
     }
-    else
-        selectedClips.push_back (clip);
 
     Track* owner = nullptr;
     if (project.findClip (clip, &owner) != nullptr && owner != nullptr)
@@ -436,6 +438,50 @@ void AppState::select (const juce::Uuid& clip, bool additive)
         selectedTracks.clear();
     }
     selectionChanged.sendChangeMessage();
+}
+
+std::vector<juce::Uuid> AppState::groupClips (const juce::Uuid& id) const
+{
+    std::vector<juce::Uuid> ids { id };
+    Track* owner = nullptr;
+    const auto* c = project.findClip (id, &owner);
+    if (c != nullptr && owner != nullptr && owner->editGroup > 0)
+        for (auto& t : project.tracks)
+            if (t->id != owner->id && t->editGroup == owner->editGroup && ! t->frozen)
+                for (auto& other : t->clips)
+                    if (other.type == c->type && std::abs (other.start - c->start) < 0.02 && std::abs (other.end() - c->end()) < 0.02)
+                    {
+                        ids.push_back (other.id);
+                        break;
+                    }
+    return ids;
+}
+
+std::vector<std::vector<juce::Uuid>> AppState::byGroup (const std::vector<juce::Uuid>& ids) const
+{
+    std::vector<std::vector<juce::Uuid>> groups;
+    std::set<juce::Uuid> seen;
+    for (auto& id : ids)
+        if (seen.count (id) == 0)
+        {
+            groups.push_back (groupClips (id));
+            seen.insert (groups.back().begin(), groups.back().end());
+        }
+    return groups;
+}
+
+juce::StringArray AppState::outputNames() const
+{
+    juce::StringArray names;
+    if (auto* d = engine->deviceManager.getCurrentAudioDevice())
+    {
+        const auto all = d->getOutputChannelNames();
+        const auto on = d->getActiveOutputChannels();
+        for (int i = 0; i < all.size(); ++i)
+            if (on[i])
+                names.add (all[i]);
+    }
+    return names;
 }
 
 void AppState::clearSelection()
@@ -676,6 +722,10 @@ void AppState::splitAt (double time)
         for (auto& t : project.tracks)
             for (auto& c : t->clips)
                 ids.push_back (c.id);
+    std::vector<juce::Uuid> all;
+    for (auto& group : byGroup (ids))
+        all.insert (all.end(), group.begin(), group.end());
+    ids = std::move (all);
 
     project.checkpoint();
     bool any = false;
@@ -1692,6 +1742,8 @@ juce::String AppState::exportMidi (const juce::File& dest)
         auto tempo = juce::MidiMessage::tempoMetaEvent ((int) std::llround (60000000.0 / s.bpm));
         tempo.setTimeStamp (quarters (s.start) * ticksPerQuarter);
         conductor.addEvent (tempo);
+        if (s.joined)
+            continue;
         auto sig = juce::MidiMessage::timeSignatureMetaEvent (s.num, s.den);
         sig.setTimeStamp (quarters (s.start) * ticksPerQuarter);
         conductor.addEvent (sig);
@@ -1779,7 +1831,7 @@ void AppState::freezeTrack (const juce::Uuid& id)
     if (! job.result.ok)
     {
         if (notify)
-            notify (TRANS ("Freeze cancelled"));
+            notify (job.result.error.isNotEmpty() ? job.result.error : TRANS ("Freeze cancelled"));
         return;
     }
     project.checkpoint();
@@ -1850,7 +1902,7 @@ void AppState::bounceInPlace (const juce::Uuid& id)
     if (! job.result.ok)
     {
         if (notify)
-            notify (TRANS ("Bounce cancelled"));
+            notify (job.result.error.isNotEmpty() ? job.result.error : TRANS ("Bounce cancelled"));
         return;
     }
 
@@ -2061,7 +2113,7 @@ juce::String renderParts (AppState& app, const juce::String& title, const std::v
                 }, format);
                 if (! result.ok)
                 {
-                    error = TRANS ("Analysis cancelled");
+                    error = result.error.isNotEmpty() ? result.error : TRANS ("Analysis cancelled");
                     break;
                 }
                 std::unique_ptr<juce::AudioFormatReader> reader (app.media.formatManager().createReaderFor (file));
@@ -2599,33 +2651,36 @@ void AppState::splitAtTransients (double threshold)
     std::vector<Cut> cuts;
     const bool partial = hasTimeSelection();   // only the selected part of the clips
     bool anyAudio = false, loading = false;
-    for (auto& id : selectedClips)
-        if (auto* c = project.findClip (id); c != nullptr && c->type == Clip::Type::audio)
-        {
-            anyAudio = true;
-            auto m = media.get (c->file);
-            if (! m->ready)
+    for (auto& group : byGroup (selectedClips))   // grouped clips are cut at the same places, wherever one of them has a hit
+    {
+        std::vector<double> found;
+        for (auto& id : group)
+            if (auto* c = project.findClip (id); c != nullptr && c->type == Clip::Type::audio)
             {
-                loading = true;
-                continue;
-            }
-            const double from = partial ? juce::jmax (0.0, selStart - c->start) : 0.0, to = partial ? juce::jmin (c->length, selEnd - c->start) : c->length;
-            if (to - from < 0.1)
-                continue;
-            Cut cut { id, {} };
-            double last = -1.0;
-            for (auto& o : detectOnsets (m->data, m->rate, c->sourceAt (from), c->sourceAt (to)))   // the clip as it plays now: its markers count
-            {
-                const double pos = c->posAt (o.time) - 0.003;   // a hair before the attack, so that the click of the sound stays whole
-                if (o.strength >= (float) threshold && pos > from + 0.02 && pos < to - 0.02 && pos - last >= 0.05)
+                anyAudio = true;
+                auto m = media.get (c->file);
+                if (! m->ready)
                 {
-                    cut.times.push_back (c->start + pos);
-                    last = pos;
+                    loading = true;
+                    continue;
                 }
+                const double from = partial ? juce::jmax (0.0, selStart - c->start) : 0.0, to = partial ? juce::jmin (c->length, selEnd - c->start) : c->length;
+                if (to - from < 0.1)
+                    continue;
+                for (auto& o : detectOnsets (m->data, m->rate, c->sourceAt (from), c->sourceAt (to)))   // the clip as it plays now: its markers count
+                    if (const double pos = c->posAt (o.time) - 0.003;   // a hair before the attack, so that the click of the sound stays whole
+                        o.strength >= (float) threshold && pos > from + 0.02 && pos < to - 0.02)
+                        found.push_back (c->start + pos);
             }
-            if (! cut.times.empty())
-                cuts.push_back (std::move (cut));
-        }
+        std::sort (found.begin(), found.end());
+        std::vector<double> times;
+        for (double t : found)
+            if (times.empty() || t - times.back() >= 0.05)   // the first of the microphones that hear a hit
+                times.push_back (t);
+        if (! times.empty())
+            for (auto& id : group)
+                cuts.push_back ({ id, times });
+    }
     if (! anyAudio || loading)
     {
         if (notify)
@@ -2665,29 +2720,61 @@ void AppState::autoStretchSelected()
     std::vector<Plan> plans;
     const bool partial = hasTimeSelection();   // only the selected part of the clips
     bool anyAudio = false, loading = false;
-    for (auto& id : selectedClips)
-        if (auto* c = project.findClip (id); c != nullptr && c->type == Clip::Type::audio)
-        {
-            anyAudio = true;
-            auto m = media.get (c->file);
-            if (! m->ready)
+    for (auto& group : byGroup (selectedClips))   // grouped clips get the same markers, from the hits of all of them
+    {
+        std::vector<std::pair<juce::Uuid, Clip>> views;   // the clips as they play now; a whole clip starts from the sound as it was recorded
+        std::vector<Onset> hits;                          // on the first clip's own time
+        double from = 0.0, to = 0.0;
+        for (auto& id : group)
+            if (auto* c = project.findClip (id); c != nullptr && c->type == Clip::Type::audio)
             {
-                loading = true;
-                continue;
-            }
-            Clip view = *c;   // the clip as it plays now; the whole clip starts from the sound as it was recorded
-            double from = 0.0, to = c->length;
-            if (partial)
-            {
-                from = juce::jmax (0.0, selStart - c->start);
-                to = juce::jmin (c->length, selEnd - c->start);
-                if (to - from < 0.1)
+                anyAudio = true;
+                auto m = media.get (c->file);
+                if (! m->ready)
+                {
+                    loading = true;
                     continue;
+                }
+                Clip view = *c;
+                if (! partial)
+                    view.stretch.clear();
+                if (views.empty())
+                {
+                    from = partial ? juce::jmax (0.0, selStart - c->start) : 0.0;
+                    to = partial ? juce::jmin (c->length, selEnd - c->start) : c->length;
+                }
+                if (to - from < 0.1)
+                    break;
+                views.push_back ({ id, view });
+                for (auto o : detectOnsets (m->data, m->rate, view.sourceAt (from), view.sourceAt (to)))
+                {
+                    if (views.size() > 1)
+                        o.time = views[0].second.sourceAt (view.posAt (o.time));
+                    hits.push_back (o);
+                }
             }
-            else
-                view.stretch.clear();
-            plans.push_back ({ id, autoStretchMarkers (project, view, detectOnsets (m->data, m->rate, view.sourceAt (from), view.sourceAt (to)), from, to), from, to });
+        if (views.empty())
+            continue;
+        if (views.size() > 1)
+        {
+            std::sort (hits.begin(), hits.end(), [] (auto& a, auto& b) { return a.time < b.time; });
+            std::vector<Onset> merged;
+            for (auto& o : hits)
+                if (merged.empty() || o.time - merged.back().time >= 0.05)
+                    merged.push_back (o);
+                else
+                    merged.back().strength = juce::jmax (merged.back().strength, o.strength);
+            hits = std::move (merged);
         }
+        const auto markers = autoStretchMarkers (project, views[0].second, hits, from, to);
+        for (auto& [id, view] : views)
+        {
+            auto own = markers;
+            for (auto& m : own)
+                m.src = view.sourceAt (views[0].second.posAt (m.src));
+            plans.push_back ({ id, std::move (own), from, to });
+        }
+    }
     if (! anyAudio || loading)
     {
         if (notify)
@@ -2786,22 +2873,26 @@ void AppState::renderAsNewTake (const juce::Uuid& id, int index)
 
 void AppState::useTake (const juce::Uuid& id, int index)
 {
-    auto* c = project.findClip (id);
-    if (c == nullptr || index < 0 || index >= (int) c->takes.size())
+    auto* clip = project.findClip (id);
+    if (clip == nullptr || index < 0 || index >= (int) clip->takes.size())
         return;
     project.checkpoint();
-    Take active { c->file, c->offset, c->stretch, c->pitch, c->edits };
-    auto& other = c->takes[(size_t) index];
-    c->file = other.file;
-    c->offset = other.offset;
-    c->stretch = other.stretch;
-    c->pitch = other.pitch;
-    c->edits = other.edits;
-    other = active;
+    for (auto& member : groupClips (id))
+        if (auto* c = project.findClip (member); c != nullptr && index < (int) c->takes.size())
+        {
+            Take active { c->file, c->offset, c->stretch, c->pitch, c->edits };
+            auto& other = c->takes[(size_t) index];
+            c->file = other.file;
+            c->offset = other.offset;
+            c->stretch = other.stretch;
+            c->pitch = other.pitch;
+            c->edits = other.edits;
+            other = active;
+        }
     project.sendClips();
 }
 
-void AppState::useTakeForRange (const juce::Uuid& id, int index, double from, double to)
+void AppState::useTakeForRange (juce::Uuid id, int index, double from, double to)   // a copy: the cuts below move the clips
 {
     auto* c = project.findClip (id);
     if (c == nullptr || index < 0 || index >= (int) c->takes.size() || to - from < 0.01)
@@ -3097,7 +3188,7 @@ void AppState::renderMix (const juce::File& out, const RenderSettings& settings,
         job.runThread();
         peak = juce::jmax (peak, job.result.peak);
         if (! job.result.ok)
-            error = TRANS ("Render cancelled");
+            error = job.result.error.isNotEmpty() ? job.result.error : TRANS ("Render cancelled");
         else if (mp3)
         {
             error = encodeMp3 (wav, target);

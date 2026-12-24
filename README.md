@@ -12,7 +12,7 @@ Audio and MIDI tracks, a mixer, a piano roll, VST3 hosting, and a set of plugins
 
 <p align="center">
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
-  <img alt="Version 0.16.0-beta" src="https://img.shields.io/badge/version-0.16.0--beta-blue">
+  <img alt="Version 0.17.0-rc" src="https://img.shields.io/badge/version-0.17.0--rc-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -78,7 +78,7 @@ The Guitar, Bass and Piano samples and the amp and cabinet models are not bundle
 Download the `.deb` from the [Releases](../../releases) page (built and tested on Ubuntu 26.04; audio goes through JACK, on PipeWire via `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.16.0.beta_amd64.deb
+sudo apt install ./redwing_0.17.0.rc_amd64.deb
 redwing
 ```
 
@@ -116,6 +116,8 @@ Also as the [wiki](../../wiki) (English).
 - **Fades and crossfades**: drag the round handles on a clip to set its fade in and out, right-click a fade for seven curve shapes and a low-pass fade; where two takes overlap on a track they crossfade automatically (equal power) and the crossfade is drawn as an X.
 - **Time signature**: 4/4, 3/4, 6/8, 7/8, 12/8 and any other (set it next to the tempo); bars, the grid, the metronome accent and the piano roll follow it.
 - **Tempo changes**: right-click the ruler (or Shift+C) to change the tempo and time signature anywhere; clips can stay in time, move with the tempo, or move and stretch to fit.
+- **Gradual tempo change**: select bars and right-click the ruler: the tempo moves a little on every beat (accelerando, ritardando).
+- **Metronome**: accents inside the bar (2+2+3 for 7/8) and, if you like, outputs of its own for the drummer's headphones.
 - **Stretch markers**: W adds one, drag its handle to stretch the audio between markers (pitch kept); Auto stretch puts the beats of a clip on the grid.
 - **Time selection**: drag on the ruler (a click there clears it); Auto stretch, Split (S) and a tempo change (Shift+C) then work on that part only.
 - **Takes and items**: right-click a clip for cut, copy, normalize, reverse as a new take (T switches takes).
@@ -124,9 +126,11 @@ Also as the [wiki](../../wiki) (English).
 - **Automation**: the Env button on a track opens envelope lanes (volume, pan, mute, any VST3 parameter); modes Trim/Read, Read, Touch, Latch and Write record fader, knob and plugin moves.
 - **Markers and regions**: M, Shift+R, Ctrl+Left/Right, a list window (Transport menu); render a region from its menu. **Render** to WAV (16/24/32 bit, any rate), FLAC or MP3: the project, the time selection, the loop, a region, or one file per track.
 - **Takes**: take lanes, click one to play it or drag over it to use that part (swipe comping), drag it up or down to swap lanes or to move it to a track, combine clips as takes, "Render as a new take". Recording over a clip adds a take, and recording inside the loop makes every lap a take. **Items**: rate and pitch (F2), ripple editing (Alt+P), track freeze, bounce in place, summing stacks, track templates. **Smart Tempo** (Edit menu): finds the tempo and beats of a clip and sets the project tempo or a tempo map from it. **Instrument outputs**: right click a track with a multi-output instrument (Drums) → "New track for an instrument output": one MIDI track, a separate track with its own fader and FX for every output.
+- **Edit groups**: the tracks of a drum kit recorded with several microphones are cut, stretched and comped as one.
 - **MIDI**: controller and pitch-bend lanes in the piano roll, export to .mid. **Recording** has a count-in and a metronome with sound and volume settings.
 - **Mix doctor** (File menu): renders the master and each track and measures loudness (LUFS), peaks, clipping, phase, DC and spectrum, then lists what looks wrong with fixes you can apply and undo: fader changes, EQ cuts for masking tracks, markers on the clipped places. **Auto-balance** sets sensible faders at about -14 LUFS. **Compare with a reference** song, and **Match master EQ** fits master bell filters to the reference's spectrum (graph included).
 - **Master FX**: plugin slots on the master strip (before its fader); built-in bell EQ cuts on tracks and on the master.
+- **Hardware inserts**: outboard gear in a plugin chain, with its latency measured and compensated.
 - **Folders**: the chevron folds in two steps: the tracks inside at half height (name, volume, pan, FX), then hidden; and back the same way.
 - **Track height**: drag the bottom edge of a track; double-click the edge for the common height (Ctrl + wheel over the track list changes that one).
 - **Chords**: right-click a track header, "Detect chords": chord names appear over its clips (audio through Basic Pitch, MIDI from its notes), found beat by beat with the project tempo; "Remove chords" takes them away. By hand: double-click a name to change it (empty removes it), right-click a clip for "Add a chord here...".

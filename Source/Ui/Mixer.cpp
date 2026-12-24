@@ -7,21 +7,6 @@ using namespace theme;
 
 namespace
 {
-// Names of the device output channels that are switched on, in the order the engine uses them
-juce::StringArray activeOutputs (AppState& app)
-{
-    juce::StringArray names;
-    if (auto* d = app.engine->deviceManager.getCurrentAudioDevice())
-    {
-        const auto all = d->getOutputChannelNames();
-        const auto on = d->getActiveOutputChannels();
-        for (int i = 0; i < all.size(); ++i)
-            if (on[i])
-                names.add (all[i]);
-    }
-    return names;
-}
-
 juce::String pairText (int channel) { return juce::String (channel + 1) + "+" + juce::String (channel + 2); }
 
 // The routing of one track (sends: level, pre/post fader, mute) in a pop-up box
@@ -581,7 +566,7 @@ void ChannelStrip::resized()
 
 void ChannelStrip::showOutputMenu()
 {
-    const auto names = activeOutputs (app);
+    const auto names = app.outputNames();
     juce::PopupMenu menu;
     auto* t = track();
     if (t != nullptr)

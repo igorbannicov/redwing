@@ -24,7 +24,7 @@ juce::String groupOf (const juce::PluginDescription& d)
         { "Modulation", "Chorus,Flanger,Doubler,Phaser,Tremolo,Ring Mod,Auto-Wah" },
         { "Delay and reverb", "Delay,Reverb,Shimmer" },
         { "Pitch", "Pitch Correction,Harmonizer" },
-        { "Utility", "Tuner,Denoiser,Utility,Imager,Meter" } };
+        { "Utility", "Tuner,Denoiser,Utility,Imager,Meter,Hardware Insert" } };
     for (auto& [group, names] : groups)
         if (juce::StringArray::fromTokens (names, ",", {}).contains (d.name))
             return group;
@@ -97,6 +97,7 @@ void showAddMenu (AppState& app, const juce::Uuid& trackId, juce::Component* tar
     }
 
     std::vector<juce::PluginDescription> list (types.begin(), types.end());
+    list.push_back (HardwareInsert::description());
     std::sort (list.begin(), list.end(), [] (auto& a, auto& b) { return a.name.compareIgnoreCase (b.name) < 0; });
 
     std::map<juce::String, juce::PopupMenu> byGroup;

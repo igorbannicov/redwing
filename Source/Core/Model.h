@@ -284,6 +284,7 @@ struct Track
     // (the envelopes drive the volume and pan), 2 Touch (a moved control writes while it is held), 3 Latch (from the first
     // touch to the stop), 4 Write (every shown envelope writes all the time). 1..4 are absolute: the fader is overridden.
     int autoMode = 0;
+    int editGroup = 0;          // tracks with the same number (above 0) are edited together: see AppState::groupClips
     std::vector<int> tuning;    // MIDI notes of the open strings of a stringed instrument, lowest first, for the tab view (empty: guitar, E A D G B E)
     int inputChannel = 0;       // audio input: first device channel
     bool inputStereo = false;   // audio input: record channels inputChannel and inputChannel + 1
@@ -343,18 +344,23 @@ struct TempoMarker
     double time = 0.0;   // seconds
     double bpm = 120.0;
     int num = 4, den = 4;
+    bool glide = false;    // the tempo before it moves to this one beat by beat, from the previous change (or the start) up to here
 };
 
-// A stretch of the project with one tempo and time signature
+// A stretch of the project with one tempo and time signature. A gradual change is a row of them, one per beat
 struct TempoSegment
 {
     double start = 0.0, end = 1.0e12;   // seconds
     double bpm = 120.0;
     int num = 4, den = 4;
     juce::int64 firstBar = 0;   // bar number (from 0) of its first bar
+    int firstBeat = 0;          // the beat of that bar it begins on: not 0 only inside a gradual change
+    bool glide = false;         // one beat of a gradual change
+    bool joined = false;        // it goes on from the one before: no tempo change was put here
 
     double secondsPerBeat() const { return 60.0 / bpm * 4.0 / (double) den; }
     double secondsPerBar() const { return secondsPerBeat() * (double) num; }
+    double barOrigin() const { return start - (double) firstBeat * secondsPerBeat(); }   // where its first bar would begin at this tempo
 };
 
 // The signatures the menus offer (the second one too)
@@ -402,11 +408,18 @@ public:
     int clickSound = 0;                  // 0 beep, 1 short click
     float clickDb = -9.0f;
     bool clickAccent = true;             // a higher click on the first beat of a bar
+    int clickOut = -1;                   // the first device output of the click's own pair; -1: with the master
+    juce::String clickGroups;            // accents inside the bar, "2+2+3, 3+2": the first one that fills a bar of the signature is used
+    juce::uint32 accentMask (int beats) const;   // the beats (bit 1: the second) of a bar of so many beats that begin a group
     std::vector<TempoMarker> tempoMarkers;   // changes after time 0, in time order
     std::vector<Marker> markers;             // in time order
 
     std::vector<TempoSegment> tempoSegments() const;   // always at least one
     TempoSegment tempoAt (double seconds) const;
+    double nearestBarLine (double seconds) const;
+    // From t0 to t1 (bar lines, one tempo between them) the tempo moves to newBpm and stays there. The bars keep their number, so
+    // what follows shifts. clips: 0 stay where they are, 1 keep their bars and beats, 2 also stretch the audio. False: not possible there
+    bool glideTempo (double t0, double t1, double newBpm, int clips);
     // Moves the note starts of a MIDI clip toward a grid (gridBeats: 1 = a beat). strength 0..1 is how far (1 snaps onto it);
     // swing 0.5..0.75 is where the second note of each pair of grid steps sits in the pair (0.5 straight, 0.667 triplet feel);
     // lengths: also round the lengths. only: indices of the notes to move (null: all)

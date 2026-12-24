@@ -12,6 +12,7 @@ juce::PluginDescription findDescription (AppState& app, const juce::String& quer
     if (q.isEmpty())
         throw ApiError ("Missing the plugin (a name, or the uid from plugin.list)");
     auto types = app.knownPlugins.getTypes();
+    types.add (HardwareInsert::description());
     for (auto& d : types)
         if (d.createIdentifierString() == q)
             return d;
@@ -107,7 +108,9 @@ void registerPluginMethods (Api& api)
         const auto filter = Api::str (p, "filter");
         const bool onlyInstruments = Api::flag (p, "instruments", false);
         std::vector<juce::PluginDescription> list;
-        for (auto& d : self->app.knownPlugins.getTypes())
+        auto types = self->app.knownPlugins.getTypes();
+        types.add (HardwareInsert::description());
+        for (auto& d : types)
             if ((filter.isEmpty() || d.name.containsIgnoreCase (filter) || d.manufacturerName.containsIgnoreCase (filter)) && (! onlyInstruments || d.isInstrument))
                 list.push_back (d);
         std::sort (list.begin(), list.end(), [] (auto& a, auto& b) { return a.name.compareIgnoreCase (b.name) < 0; });

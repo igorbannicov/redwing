@@ -19,6 +19,9 @@ struct RtContext
     double sampleRate = 48000.0;
     const float* const* input = nullptr;
     int numInputs = 0;
+    // what the device has; set while no block is running
+    int deviceInputs = 0, deviceOutputs = 2;
+    int roundTrip = 0;   // samples from an output back to an input, as the device reports them
 };
 
 struct ClipRT

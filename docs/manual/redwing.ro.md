@@ -1,7 +1,7 @@
 ---
 title: Redwing
 subtitle: Un studio de înregistrare multipistă cu efecte și instrumente proprii: audio, MIDI și pluginuri VST3 într-o singură fereastră liniștită și aerisită.
-version: 0.16.0-beta
+version: 0.17.0-rc
 accent: #9a1713
 cover: img/main.png
 kind: Manualul utilizatorului
@@ -240,6 +240,12 @@ Clic dreapta pe pistă → **Show take lanes**. Apoi:
 
 **Render as a new take** coace o preluare împreună cu markerele ei de întindere și cu înălțimea într-un fișier audio nou și o adaugă ca altă preluare. Pe un clip, meniul elementului are **Render item as a new take**: preluarea randată devine cea care cântă. Gain-ul clipului și fade-urile nu sunt coapte, deci nu se aplică niciodată de două ori.
 
+## Grupuri de editare
+
+O baterie înregistrată cu mai multe microfoane trebuie editată ca un întreg. Clic dreapta pe fiecare dintre pistele ei și alegeți același număr la **Edit group**. Clipurile de pe aceste piste care încep și se termină împreună sunt selectate, mutate, scurtate, estompate, tăiate și întinse împreună, iar alegerea unei duble, sau a unei părți din ea, o alege pe toate. **Split at transients** și **Auto stretch** caută loviturile pe toate pistele grupului și folosesc aceleași locuri pe fiecare.
+
+Tăieturile păstrează microfoanele exact în fază. Întinderea tratează fiecare fișier separat, așa că ascultați overheadurile după o întindere puternică. Adăugarea sau ștergerea manuală a unui singur marcaj de întindere acționează doar pe un clip.
+
 # Freeze, bounce și stackuri
 
 ## Freeze
@@ -266,9 +272,13 @@ Stabiliți tempoul proiectului și măsura lângă afișajul poziției. Orice m�
 
 Schimbarea tempoului acolo mută totul odată cu el: clipurile își păstrează măsurile, audio și preluările sunt întinse (înălțimea rămâne), iar controlerele MIDI, automatizarea și markerele se mută și ele. Anularea le readuce pe toate.
 
+**Accente și ieșirea metronomului.** Clic dreapta pe butonul **Metronome**. **Accents inside the bar...** primește gruparea timpilor, de exemplu `2+2+3` pentru 7/8: primul timp al fiecărui grup sună mai înalt decât ceilalți, iar primul timp al măsurii, cel mai înalt. Dați mai multe, cu virgule (`2+2+3, 3+2`), și fiecare măsură o ia pe cea care o umple. **Click output** trimite clicul la o pereche proprie de ieșiri hardware, pentru căștile bateristului, astfel încât nu este în mixul principal.
+
 ## Schimbări de tempo
 
 Faceți clic dreapta pe riglă, sau apăsați <kbd>Shift</kbd>+<kbd>C</kbd>, pentru a schimba tempoul și măsura din orice punct. Clipurile pot rămâne în timp (își păstrează locul), se pot muta odată cu tempoul sau se pot muta și întinde ca să se potrivească. O selecție de timp limitează schimbarea la acea parte.
+
+**O schimbare treptată** (accelerando, ritardando): faceți o selecție de timp peste măsuri, clic dreapta pe riglă și alegeți **Gradual tempo change over the selected range...**. Tempoul se schimbă puțin la fiecare timp, de la cel de la început la cel introdus, și rămâne acolo. Într-un clip MIDI care trece printr-o astfel de schimbare, grila din piano roll păstrează tempoul de la începutul clipului. Ca să înlăturați schimbarea, ștergeți-o la sfârșitul ei.
 
 ## Smart Tempo
 
@@ -305,6 +315,14 @@ Faceți clic pe **+ plugin** (sau pe butonul **FX** din antetul unei piste) pent
 **Pornit și oprit.** Bypass-ul din Redwing și comutatorul **POWER** al pluginurilor proprii ale lui Redwing sunt un singur comutator: verde când e pornit, roșu când e oprit. Un plugin care nu se încarcă este marcat și nu oprește proiectul.
 
 Pentru un instrument cu mai multe ieșiri (cum este Drums), faceți clic dreapta pe pista lui → **New track for an instrument output**: o pistă MIDI cântă instrumentul, iar fiecare ieșire primește o pistă cu fader-ul și pluginurile ei.
+
+## Inserturi hardware
+
+**Hardware Insert**, din meniul **+ plugin**, pune în lanț un compresor extern, o pedală sau un amplificator de chitară. Setați **Send to output** și **Return from input** pe canalele la care este conectat aparatul (o pereche, sau un singur canal pentru mono) și nivelurile în ambele sensuri.
+
+Sunetul are nevoie de timp ca să iasă și să se întoarcă. Redwing pornește de la ce raportează dispozitivul audio; pentru numărul exact porniți **Measure the latency**: trimite un clic prin aparat și îi așteaptă întoarcerea. Dați mai întâi monitoarele mai încet. Celelalte piste sunt apoi întârziate la fel.
+
+O randare, un freeze sau un bounce printr-un insert hardware merge în timp real, la rata de eșantionare a dispozitivului audio. Înghețați pista când sunetul vă mulțumește, iar aparatul e liber pentru următoarea.
 
 ## Rutare și trimiteri
 

@@ -346,14 +346,30 @@ Score build (const Project& project, const Clip& clip, bool singleStaff)
     std::set<std::pair<int, int>> signatures;
     int lastNum = 0, lastDen = 0;
 
-    for (auto& seg : segments)
+    for (size_t si = 0, next = 0; si < segments.size(); si = next)
     {
+        const auto& seg = segments[si];
+        for (next = si + 1; next < segments.size() && segments[next].joined;)   // the beats of a gradual tempo change are one stretch
+            ++next;
+        const double segEnd = segments[next - 1].end;
+        auto beatAt = [&] (double t)   // beats from the start of the stretch
+        {
+            size_t k = next - 1;
+            while (k > si && t < segments[k].start)
+                --k;
+            return (double) (k - si) + (t - segments[k].start) / segments[k].secondsPerBeat();
+        };
+        auto timeOfBeat = [&] (double beat)
+        {
+            const size_t k = si + (size_t) juce::jlimit (0.0, (double) (next - 1 - si), std::floor (beat));
+            return segments[k].start + (beat - (double) (k - si)) * segments[k].secondsPerBeat();
+        };
         std::vector<RawNote> staffNotes[2];
         for (auto& n : all)
-            if (n.start >= seg.start - 1.0e-9 && n.start < seg.end)
+            if (n.start >= seg.start - 1.0e-9 && n.start < segEnd)
             {
-                const double beatTicks = (double) wholeTick / seg.den, spb = seg.secondsPerBeat();
-                RawNote r { (n.start - seg.start) / spb * beatTicks, (std::min (n.end, seg.end) - seg.start) / spb * beatTicks, n.midi, n.string, n.fret, n.fx };
+                const double ticksPerBeat = (double) wholeTick / seg.den;
+                RawNote r { beatAt (n.start) * ticksPerBeat, beatAt (std::min (n.end, segEnd)) * ticksPerBeat, n.midi, n.string, n.fret, n.fx };
                 staffNotes[singleStaff || n.midi >= 60 ? 0 : 1].push_back (r);
             }
         if (staffNotes[0].empty() && staffNotes[1].empty())
@@ -436,8 +452,8 @@ Score build (const Project& project, const Clip& clip, bool singleStaff)
         {
             Bar bar;
             bar.number = (int) seg.firstBar + bi + 1;
-            bar.start = seg.start + (double) bi * seg.secondsPerBar();
-            bar.end = bar.start + seg.secondsPerBar();
+            bar.start = timeOfBeat ((double) (bi * seg.num));
+            bar.end = timeOfBeat ((double) ((bi + 1) * seg.num));
             bar.num = seg.num;
             bar.den = seg.den;
             bars.push_back (std::move (bar));

@@ -5,6 +5,8 @@
  #include <cstdlib>
 #endif
 
+#include <numeric>
+
 namespace daw
 {
 namespace
@@ -937,6 +939,211 @@ juce::File Project::unpackPackage (const juce::File& package)
     return target.getChildFile ("session.redwing");
 }
 
+namespace
+{
+// The lengths of the beats while the tempo goes from a to b in n equal steps
+std::vector<double> glideBeats (double a, double b, int den, int n)
+{
+    std::vector<double> beats;
+    for (int i = 0; i < n; ++i)
+        beats.push_back (240.0 / (double) den / (a + (b - a) * ((double) i + 0.5) / (double) n));
+    return beats;
+}
+
+double total (const std::vector<double>& beats) { return std::accumulate (beats.begin(), beats.end(), 0.0); }
+
+// A gradual change from the tempo of `from` to `bpm` at `end`: as many whole bars as fit best, the beats scaled to fill the time
+std::vector<TempoSegment> glideSegments (const TempoSegment& from, double bpm, double end)
+{
+    const double middle = total (glideBeats (from.bpm, bpm, from.den, from.num));
+    int bars = (int) juce::jlimit (1.0, 4096.0 / from.num, std::round ((end - from.start) / middle));
+    auto beats = glideBeats (from.bpm, bpm, from.den, bars * from.num);
+    const double scale = (end - from.start) / total (beats);
+    std::vector<TempoSegment> segs;
+    double at = from.start;
+    for (int i = 0; i < (int) beats.size(); ++i)
+    {
+        TempoSegment s = from;
+        s.start = at;
+        at = i + 1 == (int) beats.size() ? end : at + beats[(size_t) i] * scale;
+        s.end = at;
+        s.bpm = 240.0 / (double) from.den / (s.end - s.start);
+        s.firstBar = from.firstBar + i / from.num;
+        s.firstBeat = i % from.num;
+        s.glide = true;
+        s.joined = i > 0;
+        segs.push_back (s);
+    }
+    return segs;
+}
+}
+
+juce::uint32 Project::accentMask (int beats) const
+{
+    for (auto& group : juce::StringArray::fromTokens (clickGroups, ",; ", {}))
+    {
+        juce::uint32 mask = 0;
+        int at = 0;
+        bool ok = true;
+        for (auto& part : juce::StringArray::fromTokens (group, "+", {}))
+        {
+            if (at > 0 && at < 32)
+                mask |= 1u << at;
+            const int n = part.getIntValue();
+            ok = ok && n > 0 && n <= 32;
+            at += juce::jlimit (0, 32, n);
+        }
+        if (ok && at == beats)
+            return mask;
+    }
+    return 0;
+}
+
+double Project::nearestBarLine (double seconds) const
+{
+    const auto seg = tempoAt (seconds);
+    if (! seg.glide)
+        return juce::jmin (seg.end, seg.start + juce::jmax (0.0, std::round ((seconds - seg.start) / seg.secondsPerBar())) * seg.secondsPerBar());
+    double best = 0.0;
+    for (auto& s : tempoSegments())
+        if (s.firstBeat == 0 && std::abs (s.start - seconds) < std::abs (best - seconds))
+            best = s.start;
+    return best;
+}
+
+bool Project::glideTempo (double t0, double t1, double newBpm, int follow)
+{
+    const auto seg = tempoAt (t0 + 1.0e-6);
+    const double spb = seg.secondsPerBeat();
+    const int bars = (int) std::llround ((t1 - t0) / seg.secondsPerBar());
+    if (seg.glide || bars < 1 || bars * seg.num > 4096 || t1 > seg.end + 1.0e-6 || std::abs (newBpm - seg.bpm) < 1.0e-6)
+        return false;
+    const auto beats = glideBeats (seg.bpm, newBpm, seg.den, bars * seg.num);
+    std::vector<double> lines { t0 };   // where each beat of the range goes
+    for (double b : beats)
+        lines.push_back (lines.back() + b);
+    const double newEnd = lines.back();
+    // What comes after the range up to the next change plays at the new tempo too
+    double oldBpm = seg.bpm, tailEnd = 1.0e12;
+    for (auto& m : tempoMarkers)
+        if (std::abs (m.time - t1) <= 1.0e-6)
+            oldBpm = m.bpm;
+        else if (m.time > t1 && m.time < tailEnd)
+        {
+            if (m.glide)
+                return false;   // the next gradual change starts from the tempo at t1
+            tailEnd = m.time;
+        }
+    const double tail = oldBpm / newBpm;
+    auto map = [&] (double t)
+    {
+        if (t <= t0)
+            return t;
+        const double beat = (t - t0) / spb;
+        if (beat >= (double) beats.size())
+            return newEnd + (juce::jmin (t, tailEnd) - t1) * tail + juce::jmax (0.0, t - tailEnd);
+        const auto i = (size_t) beat;
+        return lines[i] + (beat - (double) i) * beats[i];
+    };
+
+    checkpoint();
+    if (follow > 0)
+    {
+        for (auto& track : tracks)
+            for (auto& c : track->clips)
+            {
+                if (c.end() <= t0)
+                    continue;
+                const double start = c.start, offset = c.offset, newStart = map (start), oldLength = c.length;
+                if (start >= tailEnd - 1.0e-6)
+                {
+                    c.start = newStart;
+                    continue;
+                }
+                auto place = [&] (double pos) { return map (start + pos) - newStart; };   // clip seconds
+                if (c.type == Clip::Type::midi)
+                {
+                    c.bakeLoop();   // the repeats are no longer equally long
+                    for (auto& n : c.notes)
+                    {
+                        const double end = place (n.start + n.length);
+                        n.start = place (n.start);
+                        n.length = juce::jmax (0.001, end - n.start);
+                    }
+                    for (auto& e : c.cc)
+                        e.time = place (e.time);
+                    for (auto& m : c.chords)
+                    {
+                        m.src = offset + place (m.src - offset);
+                        m.srcEnd = offset + place (m.srcEnd - offset);
+                    }
+                    c.length = place (oldLength);
+                }
+                else if (follow == 2)
+                {
+                    auto stretchTo = [&] (std::vector<StretchMarker>& markers, double from)
+                    {
+                        Clip probe;
+                        probe.offset = from;
+                        probe.stretch = markers;
+                        std::vector<double> places { oldLength, tailEnd - start };   // the beats of the range and the clip's own markers hold the sound
+                        for (size_t i = 0; i <= beats.size(); ++i)
+                            places.push_back (t0 + (double) i * spb - start);
+                        for (auto& m : markers)
+                            places.push_back (m.pos);
+                        std::sort (places.begin(), places.end());
+                        markers.clear();
+                        double last = 0.0;
+                        for (double p : places)
+                            if (p > last + 0.02 && p <= oldLength + 1.0e-9)
+                            {
+                                markers.push_back ({ probe.sourceAt (p), place (p) });
+                                last = p;
+                            }
+                    };
+                    stretchTo (c.stretch, c.offset);
+                    for (auto& take : c.takes)
+                        stretchTo (take.stretch, take.offset);
+                    c.length = place (oldLength);
+                }
+                c.start = newStart;
+            }
+        for (auto& track : tracks)
+            for (auto& e : track->envelopes)
+                for (auto& p : e.points)
+                    p.time = map (p.time);
+        for (auto& m : markers)
+        {
+            if (m.isRegion())
+                m.end = map (m.end);
+            m.time = map (m.time);
+        }
+        loopStart = map (loopStart);
+        loopEnd = map (loopEnd);
+    }
+
+    TempoMarker last { newEnd, newBpm, seg.num, seg.den, true };
+    std::erase_if (tempoMarkers, [&] (auto& m)
+    {
+        if (std::abs (m.time - t1) > 1.0e-6)
+            return false;
+        last.num = m.num;   // a change that was there keeps its signature
+        last.den = m.den;
+        return true;
+    });
+    for (auto& m : tempoMarkers)
+        if (m.time > t1)
+            m.time = map (m.time);
+    if (t0 > 1.0e-6 && std::none_of (tempoMarkers.begin(), tempoMarkers.end(), [&] (auto& m) { return std::abs (m.time - t0) < 1.0e-6; }))
+        tempoMarkers.push_back ({ t0, seg.bpm, seg.num, seg.den });
+    tempoMarkers.push_back (last);
+    std::sort (tempoMarkers.begin(), tempoMarkers.end(), [] (auto& a, auto& b) { return a.time < b.time; });
+    sendAutomation();
+    sendClips();
+    sendSettings();
+    return true;
+}
+
 std::vector<TempoSegment> Project::tempoSegments() const
 {
     std::vector<TempoSegment> segs;
@@ -948,14 +1155,24 @@ std::vector<TempoSegment> Project::tempoSegments() const
     segs.push_back (first);
     for (auto& m : tempoMarkers)
     {
-        auto& prev = segs.back();
+        const auto prev = segs.back();
         TempoSegment s;
         s.start = m.time;
         s.bpm = m.bpm;
         s.num = m.num;
         s.den = m.den;
-        prev.end = m.time;
-        s.firstBar = prev.firstBar + (juce::int64) std::llround ((m.time - prev.start) / prev.secondsPerBar());
+        if (m.glide && m.time > prev.start + 0.01)
+        {
+            const auto beats = glideSegments (prev, m.bpm, m.time);
+            segs.pop_back();
+            segs.insert (segs.end(), beats.begin(), beats.end());
+            s.firstBar = beats.back().firstBar + 1;
+        }
+        else
+        {
+            segs.back().end = m.time;
+            s.firstBar = prev.firstBar + (juce::int64) std::llround ((m.time - prev.start) / prev.secondsPerBar());
+        }
         segs.push_back (s);
     }
     return segs;
@@ -1070,6 +1287,7 @@ void Project::restore (const Snapshot& snap)
             mine->envelopes = st.envelopes;
             mine->modulators = st.modulators;
             mine->autoMode = st.autoMode;
+            mine->editGroup = st.editGroup;
             mine->takeLanes = st.takeLanes;
             mine->frozen = st.frozen;
             mine->frozenFile = st.frozenFile;
@@ -1228,7 +1446,14 @@ void Project::setStartTempo (double newBpm)
     if (std::abs (newBpm - bpm) < 1.0e-6)
         return;
     checkpoint();
-    followTempo (0.0, tempoMarkers.empty() ? 1.0e12 : tempoMarkers.front().time, bpm / newBpm, true);
+    double factor = bpm / newBpm;
+    if (! tempoMarkers.empty() && tempoMarkers.front().glide)   // only the start of a gradual change moves
+    {
+        const auto segs = tempoSegments();
+        const int beats = (int) std::count_if (segs.begin(), segs.end(), [&] (auto& s) { return s.start < tempoMarkers.front().time - 1.0e-9; });
+        factor = total (glideBeats (newBpm, tempoMarkers.front().bpm, timeSigDen, beats)) / tempoMarkers.front().time;
+    }
+    followTempo (0.0, tempoMarkers.empty() ? 1.0e12 : tempoMarkers.front().time, factor, true);
     bpm = newBpm;
     sendClips();
     sendSettings();
@@ -1333,6 +1558,8 @@ void Project::reset (const juce::File& newFolder)
     clickSound = 0;
     clickDb = -9.0f;
     clickAccent = true;
+    clickOut = -1;
+    clickGroups.clear();
     monitor = true;
 }
 
@@ -1443,6 +1670,8 @@ juce::var Project::toVar() const
             mo->setProperty ("bpm", m.bpm);
             mo->setProperty ("num", m.num);
             mo->setProperty ("den", m.den);
+            if (m.glide)
+                mo->setProperty ("glide", true);
             marks.add (juce::var (mo));
         }
         o->setProperty ("tempoMarkers", marks);
@@ -1500,6 +1729,8 @@ juce::var Project::toVar() const
     o->setProperty ("clickSound", clickSound);
     o->setProperty ("clickDb", (double) clickDb);
     o->setProperty ("clickAccent", clickAccent);
+    o->setProperty ("clickOut", clickOut);
+    o->setProperty ("clickGroups", clickGroups);
     o->setProperty ("monitor", monitor);
 
     juce::Array<juce::var> ts;
@@ -1548,6 +1779,8 @@ juce::var Project::toVar() const
         }
         if (t->autoMode != 0)
             to->setProperty ("autoMode", t->autoMode);
+        if (t->editGroup > 0)
+            to->setProperty ("editGroup", t->editGroup);
         to->setProperty ("outKind", t->out.kind == Output::Kind::master ? "master" : t->out.kind == Output::Kind::track ? "track" : t->out.kind == Output::Kind::none ? "none" : "hardware");
         to->setProperty ("outTrack", t->out.track.toString());
         to->setProperty ("outChannel", t->out.channel);
@@ -1671,6 +1904,7 @@ bool Project::fromVar (const juce::var& v)
             tempoMarkers.push_back ({ juce::jmax (0.001, (double) m["time"]), juce::jlimit (20.0, 400.0, (double) m["bpm"]),
                                       juce::jlimit (1, 32, (int) m["num"]),
                                       (den == 1 || den == 2 || den == 4 || den == 8 || den == 16 || den == 32) ? den : 4 });
+            tempoMarkers.back().glide = (bool) m["glide"];
         }
     std::sort (tempoMarkers.begin(), tempoMarkers.end(), [] (auto& a, auto& b) { return a.time < b.time; });
     masterDb = (float) (double) v["masterDb"];
@@ -1720,6 +1954,8 @@ bool Project::fromVar (const juce::var& v)
     clickSound = juce::jlimit (0, 1, (int) v["clickSound"]);
     clickDb = v.hasProperty ("clickDb") ? juce::jlimit (-40.0f, 0.0f, (float) (double) v["clickDb"]) : -9.0f;
     clickAccent = ! v.hasProperty ("clickAccent") || (bool) v["clickAccent"];
+    clickOut = v.hasProperty ("clickOut") ? juce::jlimit (-1, 62, (int) v["clickOut"]) : -1;
+    clickGroups = v["clickGroups"].toString();
     monitor = (bool) v["monitor"];
 
     branches.clear();
@@ -1763,6 +1999,7 @@ bool Project::fromVar (const juce::var& v)
             t->collapsed = (bool) tv["collapsed"];
             t->halfFolded = (bool) tv["halfFolded"] && ! t->collapsed;
             t->autoMode = juce::jlimit (0, 4, (int) tv["autoMode"]);
+            t->editGroup = juce::jlimit (0, 8, (int) tv["editGroup"]);
             t->takeLanes = (bool) tv["takeLanes"];
             t->height = juce::jlimit (0, 400, (int) tv["height"]);
             if (tv["frozen"].toString().isNotEmpty())

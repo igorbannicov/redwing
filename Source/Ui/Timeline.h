@@ -237,6 +237,7 @@ private:
     void paintCrossfades (juce::Graphics&, const Track&, int trackIndex);
     int fadeZone (juce::Point<int> p, int trackIndex, const Clip&) const;   // right-click zone of a fade: 1 in, 2 out, 0 none
     void showFadeMenu (const juce::Uuid& clipId, bool fadeIn, juce::Point<int> screenPos);
+    void editGlide (double time, double end);   // asks for the tempo a gradual change ends at
     double gridStep (double at) const;   // seconds between grid lines at a time of the project
     double snapped (double t, bool bypass) const;
     void setScroll (double sec, int y);

@@ -50,7 +50,11 @@ public:
     bool hasTimeSelection() const { return selEnd - selStart > 0.01; }
 
     bool isSelected (const juce::Uuid& clip) const;
-    void select (const juce::Uuid& clip, bool additive);
+    void select (const juce::Uuid& clip, bool additive);   // with the clips edited together with it
+    // The clip and those of the tracks in its edit group that begin and end where it does
+    std::vector<juce::Uuid> groupClips (const juce::Uuid& clip) const;
+    std::vector<std::vector<juce::Uuid>> byGroup (const std::vector<juce::Uuid>& clips) const;   // the clips with their groups, each clip once
+    juce::StringArray outputNames() const;   // of the device outputs that are switched on, in the order the engine uses them
     void clearSelection();
     void selectTrack (const juce::Uuid& track);          // just this one
     void toggleTrack (const juce::Uuid& track);          // Ctrl+click: in or out of the chosen tracks
@@ -110,7 +114,7 @@ public:
     void reverseSelectedAsTake();   // a reversed copy of the audio becomes a new take of each selected audio clip
     void renderAsNewTake (const juce::Uuid& clip, int takeIndex);   // renders a take (-1: the one that plays) with its stretch and pitch to a new take
     void useTake (const juce::Uuid& clip, int takeIndex);   // the clip plays its other take number takeIndex (the one it played goes into that place)
-    void useTakeForRange (const juce::Uuid& clip, int takeIndex, double from, double to);   // only from..to (comping): the clip is split there
+    void useTakeForRange (juce::Uuid clip, int takeIndex, double from, double to);   // only from..to (comping): the clip is split there
     void swapTakes (const juce::Uuid& clip, int a, int b);   // two take lanes change places
     // The take leaves its clip and becomes a clip of its own on the track, starting at `at`
     void moveTake (const juce::Uuid& clip, int takeIndex, const juce::Uuid& track, double at);

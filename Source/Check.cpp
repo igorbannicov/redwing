@@ -18,6 +18,8 @@
 #include "Core/PitchTrack.h"
 #include "Core/PluginScan.h"
 
+#include <thread>
+
 namespace daw
 {
 namespace
@@ -114,6 +116,66 @@ juce::String httpPost (int port, const juce::String& token, const juce::String& 
     return juce::String::fromUTF8 ((const char*) in.getData(), (int) in.getSize());
 }
 }
+
+// An audio device that is only a piece of cable: what the engine sends out comes back on the inputs a while later
+class LoopDevice : public juce::AudioIODevice, private juce::Thread
+{
+public:
+    LoopDevice (juce::AudioIODeviceCallback& c, int delaySamples) : AudioIODevice ("Loop", "Loop"), Thread ("Loop device"), callback (c), delay (delaySamples)
+    {
+        callback.audioDeviceAboutToStart (this);
+        startThread();
+    }
+
+    ~LoopDevice() override
+    {
+        stopThread (3000);
+        callback.audioDeviceStopped();
+    }
+
+    juce::StringArray getOutputChannelNames() override { return { "1", "2", "3", "4" }; }
+    juce::StringArray getInputChannelNames() override { return { "1", "2", "3", "4" }; }
+    juce::Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
+    juce::Array<int> getAvailableBufferSizes() override { return { 512 }; }
+    int getDefaultBufferSize() override { return 512; }
+    juce::String open (const juce::BigInteger&, const juce::BigInteger&, double, int) override { return {}; }
+    void close() override {}
+    bool isOpen() override { return true; }
+    void start (juce::AudioIODeviceCallback*) override {}
+    void stop() override {}
+    bool isPlaying() override { return true; }
+    juce::String getLastError() override { return {}; }
+    int getCurrentBufferSizeSamples() override { return 512; }
+    double getCurrentSampleRate() override { return 48000.0; }
+    int getCurrentBitDepth() override { return 32; }
+    juce::BigInteger getActiveOutputChannels() const override { return 15; }
+    juce::BigInteger getActiveInputChannels() const override { return 15; }
+    int getOutputLatencyInSamples() override { return 100; }
+    int getInputLatencyInSamples() override { return 156; }
+
+private:
+    void run() override
+    {
+        juce::AudioBuffer<float> in (4, 512), out (4, 512), line (4, delay + 512);   // line: what is on its way
+        line.clear();
+        while (! threadShouldExit())
+        {
+            for (int ch = 0; ch < 4; ++ch)
+                in.copyFrom (ch, 0, line, ch, 0, 512);
+            callback.audioDeviceIOCallbackWithContext (in.getArrayOfReadPointers(), 4, out.getArrayOfWritePointers(), 4, 512, {});
+            for (int ch = 0; ch < 4; ++ch)
+            {
+                auto* l = line.getWritePointer (ch);
+                std::copy (l + 512, l + delay + 512, l);
+                std::copy (out.getReadPointer (ch), out.getReadPointer (ch) + 512, l + delay);
+            }
+            sleep (2);   // about five times as fast as a real one
+        }
+    }
+
+    juce::AudioIODeviceCallback& callback;
+    int delay;
+};
 
 int runChecks (const juce::File& logFile)
 {
@@ -2569,6 +2631,195 @@ int runChecks (const juce::File& logFile)
     }
 
     // The remote control: the methods, the errors, the HTTP door and its secret
+    // the click: its own outputs, accents inside the bar
+    {
+        Project p;
+        p.reset (work.getChildFile ("click"));
+        p.bpm = 120.0;
+        p.timeSigNum = 7;
+        p.timeSigDen = 8;
+        p.clickGroups = "3+2, 2+2+3";
+        rep.check (p.accentMask (7) == 0b0010100u && p.accentMask (5) == 0b01000u && p.accentMask (4) == 0, "accents: the group that fills the bar is taken");
+        p.clickOut = 2;
+        p.metronome = true;
+        Engine e (p, plugins, pool);
+        e.setNumOutputs (4);
+        p.sendStructure();
+        p.sendSettings();
+        const double sr = e.getSampleRate();
+        Rendered click;
+        click.rate = sr;
+        click.data.setSize (2, (int) (2.0 * sr) / 512 * 512);
+        juce::AudioBuffer<float> o (4, 512);
+        float inMix = 0.0f;
+        e.setPosition (0.0);
+        e.togglePlay();
+        for (int at = 0; at < click.data.getNumSamples(); at += 512)
+        {
+            e.audioDeviceIOCallbackWithContext (nullptr, 0, o.getArrayOfWritePointers(), 4, 512, {});
+            inMix = juce::jmax (inMix, o.getMagnitude (0, 0, 512), o.getMagnitude (1, 0, 512));
+            for (int ch = 0; ch < 2; ++ch)
+                click.data.copyFrom (ch, at, o, 2 + ch, 0, 512);
+        }
+        e.stop();
+        const double beat = p.tempoAt (0.0).secondsPerBeat();
+        auto pitch = [&] (int b) { return click.zeroCrossings (b * beat + 0.0005, b * beat + 0.0105); };
+        rep.check (inMix == 0.0f && click.peak (0, 0.0, 0.1) > 0.05f && click.peak (1, 0.0, 0.1) > 0.05f, "click: only on the outputs of its own");
+        rep.check (pitch (0) > pitch (2) && pitch (2) > pitch (1) && pitch (4) == pitch (2) && pitch (3) == pitch (1) && pitch (5) == pitch (1) && pitch (7) == pitch (0),
+                   "click: 2+2+3 is heard in 7/8 (" + juce::String (pitch (0)) + ", " + juce::String (pitch (1)) + ", " + juce::String (pitch (2)) + ")");
+    }
+
+    // a gradual tempo change
+    {
+        Project p;
+        p.reset (work.getChildFile ("glide"));
+        p.bpm = 120.0;
+        auto& t = p.addTrack();
+        Clip midi;
+        midi.type = Clip::Type::midi;
+        midi.start = 2.0;
+        midi.length = 12.0;
+        for (int b = 0; b < 24; ++b)
+        {
+            Note n;
+            n.start = b * 0.5;
+            n.length = 0.25;
+            midi.notes.push_back (n);
+        }
+        t.clips.push_back (midi);
+        Clip audio;
+        audio.type = Clip::Type::audio;
+        audio.file = sine;
+        audio.start = 3.0;
+        audio.length = 2.0;
+        t.clips.push_back (audio);
+        const auto barAt = [&] (double s) { const auto g = p.tempoAt (s); return (double) g.firstBar + (g.firstBeat + (s - g.start) / g.secondsPerBeat()) / g.num; };
+        const bool done = p.glideTempo (2.0, 10.0, 60.0, 2);
+        const auto segs = p.tempoSegments();
+        bool falling = true, whole = true;
+        for (size_t i = 1; i < segs.size(); ++i)
+        {
+            falling = falling && segs[i].bpm <= segs[i - 1].bpm + 1.0e-9;
+            whole = whole && std::abs (segs[i].start - segs[i - 1].end) < 1.0e-9;
+        }
+        rep.check (done && segs.size() >= 17 && falling && whole && std::abs (segs.back().bpm - 60.0) < 1.0e-9, "gradual tempo: a step every beat, down to the new tempo");
+        const double to = segs.back().start;
+        rep.check (to > 12.0 && to < 18.0 && std::abs (barAt (to + 1.0e-7) - barAt (2.0) - 4.0) < 1.0e-4, "gradual tempo: four bars stay four bars (" + juce::String (to, 3) + " s)");
+        bool onBeats = true;
+        for (auto& n : t.clips[0].notes)
+        {
+            const double beats = barAt (t.clips[0].start + n.start + 1.0e-7) * 4.0;
+            onBeats = onBeats && std::abs (beats - std::round (beats)) < 1.0e-3;
+        }
+        const auto& stretched = t.clips[1];
+        bool rising = ! stretched.stretch.empty();
+        for (size_t i = 1; i < stretched.stretch.size(); ++i)
+            rising = rising && stretched.stretch[i].pos > stretched.stretch[i - 1].pos && stretched.stretch[i].src > stretched.stretch[i - 1].src;
+        rep.check (onBeats, "gradual tempo: the notes stay on their beats");
+        rep.check (rising && stretched.length > 2.0 && std::abs (barAt (stretched.start + 1.0e-7) * 4.0 - barAt (2.0) * 4.0 - 2.0) < 1.0e-3 && std::abs (stretched.stretch.back().src - 2.0) < 0.03,
+                   "gradual tempo: the audio is stretched along");
+        rep.check (std::abs (p.nearestBarLine (to + 0.1) - to) < 1.0e-6, "gradual tempo: bar lines are found after it");
+        p.clickGroups = "1+3";
+        p.clickOut = 4;
+        t.editGroup = 3;
+        p.save();
+        Project q;
+        rep.check (q.load (p.projectFile()) && q.tempoSegments().size() == segs.size() && std::abs (q.tempoSegments().back().start - to) < 1.0e-6 && q.clickGroups == "1+3" && q.clickOut == 4
+                       && q.tracks[0]->editGroup == 3,
+                   "gradual tempo, click and edit group come back from the file");
+        rep.check (p.undo() && p.tempoSegments().size() == 1 && std::abs (p.tracks[0]->clips[1].length - 2.0) < 1.0e-9 && p.tracks[0]->clips[1].stretch.empty(), "gradual tempo: one undo takes all of it back");
+    }
+
+    // a hardware insert: out on 3/4, back on 3/4 through a cable that takes 700 samples; the other track waits for it
+    {
+        juce::AudioPluginFormatManager own;
+        own.addFormat (new HardwareInsertFormat());
+        Project p;
+        p.reset (work.getChildFile ("insert"));
+        Engine e (p, own, pool);
+        juce::String said;
+        e.onInsertMeasured = [&] (const juce::String& text) { said = text; };
+        for (float pan : { -1.0f, 1.0f })
+        {
+            auto& t = p.addTrack();
+            t.pan = pan;
+            Clip c;
+            c.type = Clip::Type::audio;
+            c.file = sine;
+            c.start = 0.2;
+            c.length = 1.0;
+            t.clips.push_back (c);
+        }
+        p.sendStructure();
+        p.sendClips();
+        p.sendMix();
+        const auto file = work.getChildFile ("insert.wav");
+        auto wait = [] (int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); };
+        auto same = [&] (Rendered& x)   // the biggest difference between the track with the insert and the one without
+        {
+            float worst = 0.0f;
+            for (int i = 0; i < x.data.getNumSamples(); ++i)
+                worst = juce::jmax (worst, std::abs (x.data.getSample (0, i) - x.data.getSample (1, i)));
+            return worst;
+        };
+        e.addPlugin (p.tracks[0]->id, HardwareInsert::description());
+        const auto slot = p.tracks[0]->plugins[0].id;
+        for (int i = 0; i < 100 && e.getPluginInstance (slot) == nullptr; ++i)
+            wait (20);
+        rep.check (e.renderToFile (file, 0.0, 1.5, 0.0, {}).ok && read (file, pool.formatManager(), r) && same (r) < 0.001f && r.peak (0, 0.3, 1.0) > 0.45f,
+                   "hardware insert: with nothing chosen the sound goes past");
+        {
+            LoopDevice device (e, 700);
+            auto* insert = e.getPluginInstance (slot);
+            rep.check (insert != nullptr, "hardware insert: loads like a plugin");
+            if (insert != nullptr)
+            {
+                auto& params = insert->getParameters();
+                auto choose = [&] (int index, const juce::String& text) { params[index]->setValueNotifyingHost (params[index]->getValueForText (text)); };
+                choose (0, "3/4");
+                choose (1, "3/4");
+                wait (300);
+                rep.check (insert->getLatencySamples() == 256, "hardware insert: starts with the latency the device reports (" + juce::String (insert->getLatencySamples()) + ")");
+                params[5]->setValueNotifyingHost (1.0f);
+                for (int i = 0; i < 200 && said.isEmpty(); ++i)
+                    wait (20);
+                wait (300);
+                // the loop hands a block back one block later at the earliest: 512 more than the cable
+                rep.check (insert->getLatencySamples() == 700 + 512 && params[5]->getValue() < 0.5f, "hardware insert: measures the way there and back (" + juce::String (insert->getLatencySamples()) + ")");
+                auto result = std::make_shared<Engine::RenderResult>();
+                e.setPosition (0.7);
+                std::atomic<bool> finished { false };
+                std::thread render ([&] { *result = e.renderToFile (file, 0.0, 1.5, 0.0, {}); finished = true; });   // as the app does: not on the message thread
+                while (! finished)
+                    wait (20);
+                render.join();
+                const bool got = result->ok && read (file, pool.formatManager(), r);
+                rep.check (got && r.data.getNumSamples() == (int) (1.5 * r.rate) && same (r) < 0.001f && r.peak (0, 0.3, 1.0) > 0.45f && r.peak (0, 0.0, 0.19) < 0.001f,
+                           "hardware insert: a render goes through it in time with the rest (" + juce::String (got ? same (r) : -1.0f, 4) + ") " + result->error);
+                rep.check (std::abs (e.getPositionSeconds() - 0.7) < 1.0e-3, "hardware insert: the play position is back after the render");
+                Engine::RenderFormat format;
+                format.tapTrack = p.tracks[0]->id;
+                rep.check (e.renderToFile (file, 0.0, 1.5, 0.0, {}, format).ok && read (file, pool.formatManager(), r) && r.peak (0, 0.3, 1.0) > 0.45f && r.peak (0, 0.0, 0.19) < 0.001f,
+                           "hardware insert: one track is rendered through it, for freezing");
+                rep.check (! e.renderToFile (file, 0.0, 1.5, 0.0, [] (float) { return false; }).ok && ! file.exists(), "hardware insert: its render can be cancelled");
+                e.setFuse (true, -20.0f);
+                const auto loud = e.renderToFile (file, 0.0, 1.5, 0.0, {});
+                rep.check (! loud.ok && loud.error.isNotEmpty() && ! file.exists(), "hardware insert: a render that the safety fuse silenced is not passed off as good");
+                e.setFuse (false, 0.0f);
+                juce::MemoryBlock state;
+                insert->getStateInformation (state);
+                HardwareInsert copy;
+                copy.setStateInformation (state.getData(), (int) state.getSize());
+                rep.check (copy.chosen() && std::abs (copy.getParameters()[4]->getValue() - params[4]->getValue()) < 1.0e-6f, "hardware insert: keeps its settings");
+            }
+        }
+        const auto refused = e.renderToFile (file, 0.0, 1.5, 0.0, {});
+        rep.check (! refused.ok && refused.error.isNotEmpty() && ! file.exists(), "hardware insert: without the device the render says why it cannot run");
+        e.setBypassed (p.tracks[0]->plugins[0].id, true);
+        wait (100);
+        rep.check (e.renderToFile (file, 0.0, 1.5, 0.0, {}).ok && read (file, pool.formatManager(), r) && same (r) < 0.001f, "hardware insert: bypassed it is not in the way");
+    }
+
     {
         using apijson::Obj;
         const auto dir = work.getChildFile ("api");
@@ -2607,6 +2858,84 @@ int runChecks (const juce::File& logFile)
                        "api: session.saveAs takes the session out of /tmp");
             call ("session.new");
 
+            // an edit group: what is done to one microphone is done to all of them
+            {
+                call ("session.new");
+                juce::Array<juce::var> ids;
+                for (const char* name : { "Kick", "Snare", "Bass" })
+                {
+                    call ("track.add", Obj().set ("name", name));
+                    ids.add (call ("clip.importAudio", Obj().set ("file", apiSine.getFullPathName()).set ("track", name))["id"]);
+                    ids.getReference (ids.size() - 1) = state.project.tracks.back()->clips[0].id.toString();
+                }
+                call ("track.set", Obj().set ("track", "Kick").set ("editGroup", 1));
+                call ("track.set", Obj().set ("track", "Snare").set ("editGroup", 1));
+                auto& tracks = state.project.tracks;
+                const auto only = [&] (const juce::var& id) { return juce::var (juce::Array<juce::var> { id }); };
+                call ("clip.split", Obj().set ("time", 1.0).set ("clips", only (ids[0])));
+                rep.check (tracks[0]->clips.size() == 2 && tracks[1]->clips.size() == 2 && tracks[2]->clips.size() == 1, "edit group: a cut goes through the group and no further");
+                state.select (tracks[0]->clips[1].id, false);
+                rep.check (state.selectedClips.size() == 2, "edit group: a click selects the clip on every track of the group");
+                call ("edit.undo");
+                rep.check (tracks[0]->clips.size() == 1 && tracks[1]->clips.size() == 1, "edit group: one undo");
+                for (int i = 0; i < 2; ++i)
+                {
+                    auto& c = tracks[(size_t) i]->clips[0];
+                    Take take;
+                    take.file = c.file;
+                    take.offset = 0.25 * (i + 1);
+                    c.takes = { take };
+                }
+                call ("clip.useTake", Obj().set ("clip", ids[0]).set ("take", 0).set ("from", 0.5).set ("to", 1.0));
+                bool comped = true;
+                for (int i = 0; i < 2; ++i)
+                {
+                    auto& clips = tracks[(size_t) i]->clips;
+                    int swapped = 0;
+                    for (auto& c : clips)
+                        if (std::abs (c.start - 0.5) < 1.0e-6)
+                            swapped += std::abs (c.offset - (0.25 * (i + 1) + 0.5)) < 1.0e-6 ? 1 : 0;
+                    comped = comped && clips.size() == 3 && swapped == 1;
+                }
+                rep.check (comped && tracks[2]->clips.size() == 1, "edit group: a range of a take is taken on every track");
+
+                // two microphones that hear different drums, a little off the grid: both are cut and stretched at the hits of either
+                const auto hits = [&] (const juce::String& name, std::vector<double> times)
+                {
+                    const auto file = dir.getChildFile (name);
+                    file.deleteFile();
+                    juce::AudioBuffer<float> b (1, 4 * 44100);
+                    b.clear();
+                    for (double at : times)
+                        for (int i = 0; i < 4410; ++i)
+                            b.setSample (0, (int) (at * 44100.0) + i, 0.8f * std::exp (-(float) i / 600.0f) * (float) std::sin (0.05 * i));
+                    makeAudioWriter (file, 44100.0, 1)->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+                    return file;
+                };
+                call ("session.new");
+                const juce::File mics[] { hits ("kick.wav", { 0.02, 1.03, 2.02, 3.03 }), hits ("snare.wav", { 0.53, 1.52, 2.53, 3.52 }) };
+                for (int i = 0; i < 2; ++i)
+                {
+                    const juce::String name = i == 0 ? "Kick" : "Snare";
+                    call ("track.add", Obj().set ("name", name));
+                    call ("track.set", Obj().set ("track", name).set ("editGroup", 1));
+                    call ("clip.importAudio", Obj().set ("file", mics[i].getFullPathName()).set ("track", name));
+                    waitForMedia (state.media, mics[i]);
+                }
+                const auto first = [&] { return only (tracks[0]->clips[0].id.toString()); };
+                call ("clip.autoStretch", Obj().set ("clips", first()));
+                const auto &a = tracks[0]->clips[0].stretch, &b = tracks[1]->clips[0].stretch;
+                rep.check (a.size() >= 4 && a.size() == b.size() && std::equal (a.begin(), a.end(), b.begin(), [] (auto& x, auto& y) { return x.src == y.src && x.pos == y.pos; }),
+                           "edit group: auto stretch puts the same markers on every microphone (" + juce::String ((int) a.size()) + ", " + juce::String ((int) b.size()) + ")");
+                call ("edit.undo");
+                call ("clip.splitTransients", Obj().set ("clips", first()));
+                bool sameCuts = tracks[0]->clips.size() == tracks[1]->clips.size();
+                for (size_t i = 0; sameCuts && i < tracks[0]->clips.size(); ++i)
+                    sameCuts = std::abs (tracks[0]->clips[i].start - tracks[1]->clips[i].start) < 1.0e-9;
+                rep.check (sameCuts && tracks[0]->clips.size() >= 8, "edit group: the hits of all microphones cut all of them (" + juce::String ((int) tracks[0]->clips.size()) + ")");
+            }
+
+            call ("session.new");
             const auto track = call ("track.add", Obj().set ("name", "Guitar"));
             rep.check (track["name"].toString() == "Guitar" && state.project.tracks.size() == 1, "api: track.add");
             const auto renamed = call ("session.rename", Obj().set ("name", "My Song"));

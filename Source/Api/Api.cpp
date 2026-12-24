@@ -513,7 +513,7 @@ juce::var trackJson (const Project& project, const Track& t, int index, Engine* 
     Obj o;
     o.set ("id", t.id.toString()).set ("index", index).set ("name", t.name).set ("type", t.input == Track::Input::audio ? "audio" : "midi")
         .set ("colour", colourText (t.colour)).set ("volumeDb", (double) t.volumeDb).set ("pan", (double) t.pan)
-        .set ("mute", t.mute).set ("solo", t.solo).set ("armed", t.armed).set ("autoMode", t.autoMode)
+        .set ("mute", t.mute).set ("solo", t.solo).set ("armed", t.armed).set ("autoMode", t.autoMode).set ("editGroup", t.editGroup)
         .set ("inputChannel", t.inputChannel).set ("inputStereo", t.inputStereo).set ("moreInputs", moreInputsJson (t))
         .set ("parent", t.parent.isNull() ? juce::var() : juce::var (t.parent.toString()))
         .set ("isFolder", project.isFolder (t.id)).set ("collapsed", t.collapsed).set ("halfFolded", t.halfFolded).set ("frozen", t.frozen).set ("takeLanes", t.takeLanes);

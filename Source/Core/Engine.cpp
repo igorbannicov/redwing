@@ -107,7 +107,7 @@ bool Engine::inputWanted() const
     for (auto& t : project.tracks)
         if (t->armed && t->input == Track::Input::audio)
             return true;
-    return false;
+    return ! insertsInto (outNode).empty();
 }
 
 void Engine::applyInputGate()
@@ -486,6 +486,26 @@ int Engine::latencyInto (const Node::Ptr& node) const
     return into (node->nodeID);
 }
 
+std::vector<HardwareInsert*> Engine::insertsInto (const Node::Ptr& node) const
+{
+    const auto connections = graph.getConnections();
+    std::vector<HardwareInsert*> found;
+    std::set<juce::AudioProcessorGraph::NodeID> seen { node->nodeID };
+    std::vector<juce::AudioProcessorGraph::NodeID> todo { node->nodeID };
+    while (! todo.empty())
+    {
+        const auto id = todo.back();
+        todo.pop_back();
+        if (auto* n = graph.getNodeForId (id))
+            if (auto* hardware = dynamic_cast<HardwareInsert*> (n->getProcessor()); hardware != nullptr && hardware->chosen())
+                found.push_back (hardware);
+        for (auto& c : connections)
+            if (c.destination.nodeID == id && seen.insert (c.source.nodeID).second)
+                todo.push_back (c.source.nodeID);
+    }
+    return found;
+}
+
 PluginSlot* Engine::findSlot (const juce::String& slotId) const
 {
     for (auto& s : project.masterTrack.plugins)
@@ -544,6 +564,8 @@ void Engine::loadPlugin (const PluginSlot& slot)
                 power->setValueNotifyingHost (0.0f);   // bypassed in an older session: that is its own switch now
                 s->bypassed = false;
             }
+            if (auto* hardware = dynamic_cast<HardwareInsert*> (instance.get()))
+                hardware->attach (rt);
             instance->addListener (this);
             pluginNodes[key] = graph.addNode (std::move (instance));
             rebuildGraph();
@@ -825,6 +847,11 @@ void Engine::rebuildGraph()
     }
     connectAudio (masterNode, outNode, masterPair.load());
     runner.update (graph, blockSize, this);
+    auto hardware = std::make_shared<std::vector<Node::Ptr>>();
+    for (auto& [key, node] : pluginNodes)
+        if (dynamic_cast<HardwareInsert*> (node->getProcessor()) != nullptr)
+            hardware->push_back (node);
+    inserts.publish (std::move (hardware));
 }
 
 void Engine::handleAsyncUpdate()
@@ -1385,12 +1412,13 @@ void Engine::settingsChanged()
     metronome = project.metronome;
     clickAccent = project.clickAccent;
     clickSound = project.clickSound;
+    clickOut = project.clickOut;
     clickGain = juce::Decibels::decibelsToGain (project.clickDb);
     auto map = std::make_shared<TempoMapRT>();
     double ppq = 0.0;
     for (auto& s : project.tempoSegments())
     {
-        map->segs.push_back ({ (juce::int64) std::llround (s.start * sampleRate), s.bpm, ppq, s.num, s.den });
+        map->segs.push_back ({ (juce::int64) std::llround (s.start * sampleRate), s.bpm, ppq, s.num, s.den, s.firstBeat, project.accentMask (s.num) });
         ppq += (s.end - s.start) * s.bpm / 60.0;
     }
     metronomeTempo.publish (map);
@@ -1454,6 +1482,12 @@ void Engine::timerCallback()
     automation.collect();
     auditioned.collect();
     runner.collect();
+    inserts.collect();
+    liveRender.collect();
+    for (auto& [key, node] : pluginNodes)
+        if (auto* hardware = dynamic_cast<HardwareInsert*> (node->getProcessor()))
+            if (const auto text = hardware->poll(); text.isNotEmpty() && onInsertMeasured)
+                onInsertMeasured (text);
 }
 
 void Engine::prepare (double sr, int bs)
@@ -1461,6 +1495,7 @@ void Engine::prepare (double sr, int bs)
     sampleRate = sr;
     blockSize = juce::jmax (bs, 64);
     rt.sampleRate = sr;
+    rt.deviceOutputs = numOutputs;
     const int big = juce::jmax (blockSize, 8192);
     scratch.setSize (numOutputs, big);
     silence.assign ((size_t) big, 0.0f);
@@ -1666,6 +1701,8 @@ void Engine::setNumOutputs (int n)
 void Engine::audioDeviceAboutToStart (juce::AudioIODevice* device)
 {
     inputLatency = device->getInputLatencyInSamples();
+    rt.deviceInputs = device->getActiveInputChannels().countNumberOfSetBits();
+    rt.roundTrip = inputLatency + device->getOutputLatencyInSamples();
     numOutputs = juce::jlimit (2, 64, device->getActiveOutputChannels().countNumberOfSetBits());
     prepare (device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples());
     rebuildGraph();
@@ -1684,8 +1721,12 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
     juce::ScopedNoDenormals noDenormals;
     numSamples = juce::jmin (numSamples, scratch.getNumSamples());
 
-    const bool playing = rt.playing.load();
+    bool playing = rt.playing.load();
     const bool rec = recording.load();
+    const auto* live = liveRender.acquire();
+    if (live != nullptr)
+        live->taken = true;
+    const auto* hardware = inserts.acquire();
     const float* inPtr[64];
     const int nIn = juce::jmin (numIn, 64);
     int done = 0;
@@ -1779,12 +1820,20 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
         view.clear();
         applyAutomation (pos, playing);
         blockTempo = hostTempo.acquire();
+        if (hardware != nullptr)
+            for (auto& node : *hardware)
+                static_cast<HardwareInsert*> (node->getProcessor())->beginBlock();
         runner.process (view, pos, playing);
+        if (live != nullptr && playing)
+            capture (*live, view, pos);
+        if (hardware != nullptr)
+            for (auto& node : *hardware)
+                static_cast<HardwareInsert*> (node->getProcessor())->addSend (view);
         if (countingIn)
             view.clear();
 
         int trigger = -1;
-        if (playing && (metronome.load() || countingIn))
+        if (playing && live == nullptr && (metronome.load() || countingIn))
             if (auto* map = metronomeTempo.acquire(); map != nullptr)
             {
                 auto& segs = map->segs;
@@ -1794,7 +1843,7 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
                 const double beat = sampleRate * 60.0 / segs[si].bpm * 4.0 / (double) segs[si].den;
                 double b = std::ceil ((double) (pos - segs[si].startSample) / beat);
                 auto t = segs[si].startSample + (juce::int64) std::llround (b * beat);
-                if (si + 1 < segs.size() && t >= segs[si + 1].startSample)   // the next segment starts a new bar first
+                if (si + 1 < segs.size() && t >= segs[si + 1].startSample - 1)   // the next segment first (its start is rounded)
                 {
                     t = segs[si + 1].startSample;
                     b = 0.0;
@@ -1803,10 +1852,13 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
                 if (t >= pos && t < pos + chunk)
                 {
                     trigger = (int) (t - pos);
-                    const bool accent = clickAccent.load() && (((juce::int64) b % segs[si].num) + segs[si].num) % segs[si].num == 0;
-                    clickFreq = clickSound.load() == 1 ? (accent ? 3500.0f : 2500.0f) : (accent ? 1600.0f : 1000.0f);
+                    const auto& seg = segs[si];
+                    const auto beatInBar = (int) (((((juce::int64) b + seg.firstBeat) % seg.num) + seg.num) % seg.num);
+                    const bool accent = clickAccent.load() && beatInBar == 0, group = beatInBar > 0 && ((seg.accents >> beatInBar) & 1u) != 0;
+                    clickFreq = clickSound.load() == 1 ? (accent ? 3500.0f : group ? 3000.0f : 2500.0f) : (accent ? 1600.0f : group ? 1300.0f : 1000.0f);
                 }
             }
+        const int ownPair = clickOut.load(), clickPair = ownPair >= 0 && ownPair + 1 < numOutputs ? ownPair : masterPair.load();
         if (trigger >= 0 || clickLeft > 0)
             for (int i = 0; i < chunk; ++i)
             {
@@ -1820,8 +1872,8 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
                     const float env = (float) clickLeft / (float) clickTotal;
                     const float s = clickGain.load() * env * env
                                     * std::sin (juce::MathConstants<float>::twoPi * clickFreq * (float) (clickTotal - clickLeft) / (float) sampleRate);
-                    view.addSample (masterPair.load(), i, s);
-                    view.addSample (masterPair.load() + 1, i, s);
+                    view.addSample (clickPair, i, s);
+                    view.addSample (clickPair + 1, i, s);
                     --clickLeft;
                 }
             }
@@ -1843,6 +1895,11 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
 
         if (playing)
             rt.pos = pos + chunk;
+        if (live != nullptr && playing && (live->stop.load() || pos + chunk >= live->last))
+        {
+            rt.playing = playing = false;
+            live->done = true;   // the last time this render is touched
+        }
         done += chunk;
     }
     rt.input = nullptr;
@@ -1911,10 +1968,120 @@ juce::Optional<juce::AudioPlayHead::PositionInfo> Engine::getPosition() const
 
 // ---------------------------------------------------------------- offline render
 
+void Engine::capture (const LiveRender& live, const juce::AudioBuffer<float>& view, juce::int64 pos)
+{
+    const int n = view.getNumSamples(), skip = (int) juce::jlimit ((juce::int64) 0, (juce::int64) n, live.first - pos);
+    const int count = (int) juce::jmin ((juce::int64) n, live.last - pos) - skip;
+    if (live.stop.load() || count <= 0)
+        return;
+    const auto& source = live.tapStrip != nullptr ? live.tap : view;
+    const int left = live.tapStrip != nullptr ? 0 : masterPair.load();
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        live.mix.copyFrom (ch, 0, source, left + ch, skip, count);
+        live.peak = juce::jmax (live.peak.load(), live.mix.getMagnitude (ch, 0, count));
+        if (live.dithered)
+            for (int i = 0; i < count; ++i)
+                live.mix.getWritePointer (ch)[i] += (live.dither.nextFloat() - live.dither.nextFloat()) / 32768.0f;
+    }
+    if (! live.writer->write (live.mix.getArrayOfReadPointers(), count))
+        live.lost = live.stop = true;
+}
+
+Engine::RenderResult Engine::renderLive (const juce::File& outFile, double startSec, double endSec, const std::function<bool (float)>& progress,
+                                         const RenderFormat& format)
+{
+    RenderResult result;
+    const auto tapped = format.tapTrack.isNull() ? trackNodes.end() : trackNodes.find (format.tapTrack.toString());
+    const auto& endNode = tapped != trackNodes.end() ? tapped->second.strip : outNode;
+    const auto hardware = insertsInto (endNode);
+    if (! deviceRunning || ! std::all_of (hardware.begin(), hardware.end(), [] (auto* h) { return h->usable(); }))
+        result.error = TRANS ("The sound goes through a Hardware Insert, but the audio device is off or does not have its channels. Switch the device on, or bypass the insert.");
+    else if (format.sampleRate > 0.0 && std::abs (format.sampleRate - sampleRate) > 0.5)
+        result.error = TRANS ("Through a Hardware Insert the render runs at the sample rate of the audio device. Choose this rate: ") + juce::String (sampleRate, 0) + " Hz";
+    if (result.error.isNotEmpty())
+        return result;
+
+    outFile.deleteFile();
+    auto file = makeAudioWriter (outFile, sampleRate, 2, format.bits);
+    if (file == nullptr)
+    {
+        result.error = TRANS ("Cannot write ") + outFile.getFullPathName();
+        return result;
+    }
+    const auto late = (juce::int64) latencyInto (endNode);   // as in the render below
+    const auto start = (juce::int64) std::llround (startSec * sampleRate);
+    auto live = std::make_shared<LiveRender>();
+    live->writer = std::make_unique<juce::AudioFormatWriter::ThreadedWriter> (file.release(), writerThread, 1 << 17);
+    live->first = start + late;
+    live->last = (juce::int64) std::llround (endSec * sampleRate) + late;
+    live->dithered = format.bits == 16;
+    live->mix.setSize (2, blockSize);
+    if (tapped != trackNodes.end())
+    {
+        live->tapStrip = tapped->second.s;
+        live->tap.setSize (2, blockSize);
+        live->tap.clear();
+        live->tapStrip->tap = &live->tap;
+    }
+
+    // The safety fuse stays on, as this can be heard; but a track it silenced must not go missing from the file unnoticed
+    const auto blown = [this] { return (int) outputBlown.load() + (int) std::count_if (trackNodes.begin(), trackNodes.end(), [] (auto& tn) { return tn.second.s->blown.load(); }); };
+    const int blownBefore = blown();
+    const auto oldPos = rt.pos.load();
+    const bool looped = loopOn.exchange (false), monitored = rt.monitor.exchange (false);   // an armed track's input is not part of the mix
+    rt.playing = false;
+    rt.pos = start;
+    liveRender.publish (live);
+    auto seen = start;
+    auto moved = juce::Time::getMillisecondCounter();
+    while (! live->taken.load() && juce::Time::getMillisecondCounter() - moved < 3000)   // not a block may play before it is there
+        juce::Thread::sleep (2);
+    rt.playing = live->taken.load();
+
+    bool cancelled = false;
+    while (! live->done.load())
+    {
+        juce::Thread::sleep (20);
+        const auto now = rt.pos.load();
+        if (now != seen)
+            moved = juce::Time::getMillisecondCounter();
+        seen = now;
+        if (juce::Time::getMillisecondCounter() - moved > 3000)
+        {
+            result.error = TRANS ("The audio device stopped during the render.");
+            break;
+        }
+        if (! cancelled && progress && ! progress ((float) (now - start) / (float) (live->last - start)))
+            cancelled = live->stop = true;
+    }
+    rt.playing = false;
+    if (live->tapStrip != nullptr)
+        live->tapStrip->tap = nullptr;
+    liveRender.publish (nullptr);
+    if (live->done.load())
+        live->writer.reset();   // writes what is left
+    if (live->lost.load())
+        result.error = TRANS ("The disk was too slow for the render.");
+    if (blown() > blownBefore || outputBlown.load())
+        result.error = TRANS ("The safety fuse went off during the render. Turn the loud track down and render again.");
+    rt.pos = oldPos;
+    rt.monitor = monitored;
+    loopOn = looped;
+    result.peak = live->peak.load();
+    result.ok = ! cancelled && result.error.isEmpty();
+    if (! result.ok)
+        outFile.deleteFile();
+    return result;
+}
+
 Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double startSec, double endSec, double tailSec,
                                            const std::function<bool (float)>& progress, RenderFormat format)
 {
     RenderResult result;
+    const auto tapped = format.tapTrack.isNull() ? trackNodes.end() : trackNodes.find (format.tapTrack.toString());
+    if (! insertsInto (tapped != trackNodes.end() ? tapped->second.strip : outNode).empty())
+        return renderLive (outFile, startSec, endSec + tailSec, progress, format);
     const bool wasRunning = deviceRunning;
     if (wasRunning)
         deviceManager.removeAudioCallback (this);
