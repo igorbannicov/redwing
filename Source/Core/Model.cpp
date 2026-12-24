@@ -185,11 +185,16 @@ std::vector<StretchMarker> markersFromVar (const juce::var& v)
             if (auto* p = m.getArray(); p != nullptr && p->size() == 2)
             {
                 const double src = (*p)[0], pos = (*p)[1];
-                if (std::isfinite (src) && std::isfinite (pos) && src >= 0.0 && pos > 0.0 && markers.size() < 4096)
+                if (std::isfinite (src) && std::isfinite (pos) && src >= 0.0 && pos > 0.0 && src < 1.0e6 && pos < 1.0e6 && markers.size() < 4096)
                     markers.push_back ({ src, pos });
             }
     std::sort (markers.begin(), markers.end(), [] (auto& x, auto& y) { return x.pos < y.pos; });
     return markers;
+}
+
+double finiteOr (double x, double fallback)
+{
+    return std::isfinite (x) ? x : fallback;
 }
 
 juce::var clipToVar (const Clip& c, const juce::File& folder)
@@ -280,8 +285,8 @@ Clip clipFromVar (const juce::var& v, const juce::File& folder)
     c.type = v["type"].toString() == "midi" ? Clip::Type::midi : Clip::Type::audio;
     c.name = v["name"].toString();
     c.start = v["start"];
-    c.length = v["length"];
-    c.offset = v["offset"];
+    c.length = juce::jlimit (0.0, 1.0e6, finiteOr ((double) v["length"], 0.0));   // seconds; a damaged session must not hold absurd values
+    c.offset = juce::jlimit (0.0, 1.0e6, finiteOr ((double) v["offset"], 0.0));
     const double loopLength = v["loopLength"], loopOrigin = v["loopOrigin"];
     c.loopLength = std::isfinite (loopLength) && loopLength >= 0.02 ? loopLength : 0.0;   // a session file is not trusted
     c.loopOrigin = c.loopLength > 0.0 && std::isfinite (loopOrigin) ? juce::jlimit (-1.0e6, 1.0e6, loopOrigin) : 0.0;
@@ -305,7 +310,7 @@ Clip clipFromVar (const juce::var& v, const juce::File& folder)
         c.file = resolvePath (v["file"].toString(), folder);
         if (auto* takes = v["takes"].getArray())
             for (auto& t : *takes)
-                c.takes.push_back ({ resolvePath (t["file"].toString(), folder), (double) t["offset"], markersFromVar (t["stretch"]), juce::jlimit (-24.0, 24.0, (double) t["pitch"]), editsFromVar (t["edits"]) });
+                c.takes.push_back ({ resolvePath (t["file"].toString(), folder), juce::jlimit (0.0, 1.0e6, finiteOr ((double) t["offset"], 0.0)), markersFromVar (t["stretch"]), juce::jlimit (-24.0, 24.0, (double) t["pitch"]), editsFromVar (t["edits"]) });
     }
     else if (auto* ccs = v["cc"].getArray(); c.cc.empty() && ccs != nullptr && ccs->size() < 200000)
     {
