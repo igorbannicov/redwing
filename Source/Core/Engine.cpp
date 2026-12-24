@@ -1413,14 +1413,9 @@ void Engine::settingsChanged()
     clickAccent = project.clickAccent;
     clickSound = project.clickSound;
     clickOut = project.clickOut;
+    clickPoly = project.clickPoly;
     clickGain = juce::Decibels::decibelsToGain (project.clickDb);
-    auto map = std::make_shared<TempoMapRT>();
-    double ppq = 0.0;
-    for (auto& s : project.tempoSegments())
-    {
-        map->segs.push_back ({ (juce::int64) std::llround (s.start * sampleRate), s.bpm, ppq, s.num, s.den, s.firstBeat, project.accentMask (s.num) });
-        ppq += (s.end - s.start) * s.bpm / 60.0;
-    }
+    const auto map = makeTempoMap (project, sampleRate);
     metronomeTempo.publish (map);
     hostTempo.publish (map);
     rt.monitor = project.monitor;
@@ -1832,51 +1827,14 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
         if (countingIn)
             view.clear();
 
-        int trigger = -1;
-        if (playing && live == nullptr && (metronome.load() || countingIn))
-            if (auto* map = metronomeTempo.acquire(); map != nullptr)
-            {
-                auto& segs = map->segs;
-                size_t si = 0;
-                while (si + 1 < segs.size() && segs[si + 1].startSample <= pos)
-                    ++si;
-                const double beat = sampleRate * 60.0 / segs[si].bpm * 4.0 / (double) segs[si].den;
-                double b = std::ceil ((double) (pos - segs[si].startSample) / beat);
-                auto t = segs[si].startSample + (juce::int64) std::llround (b * beat);
-                if (si + 1 < segs.size() && t >= segs[si + 1].startSample - 1)   // the next segment first (its start is rounded)
-                {
-                    t = segs[si + 1].startSample;
-                    b = 0.0;
-                    ++si;
-                }
-                if (t >= pos && t < pos + chunk)
-                {
-                    trigger = (int) (t - pos);
-                    const auto& seg = segs[si];
-                    const auto beatInBar = (int) (((((juce::int64) b + seg.firstBeat) % seg.num) + seg.num) % seg.num);
-                    const bool accent = clickAccent.load() && beatInBar == 0, group = beatInBar > 0 && ((seg.accents >> beatInBar) & 1u) != 0;
-                    clickFreq = clickSound.load() == 1 ? (accent ? 3500.0f : group ? 3000.0f : 2500.0f) : (accent ? 1600.0f : group ? 1300.0f : 1000.0f);
-                }
-            }
-        const int ownPair = clickOut.load(), clickPair = ownPair >= 0 && ownPair + 1 < numOutputs ? ownPair : masterPair.load();
-        if (trigger >= 0 || clickLeft > 0)
-            for (int i = 0; i < chunk; ++i)
-            {
-                if (i == trigger)
-                {
-                    clickTotal = (int) (sampleRate * (clickSound.load() == 1 ? 0.012 : 0.03));
-                    clickLeft = clickTotal;
-                }
-                if (clickLeft > 0)
-                {
-                    const float env = (float) clickLeft / (float) clickTotal;
-                    const float s = clickGain.load() * env * env
-                                    * std::sin (juce::MathConstants<float>::twoPi * clickFreq * (float) (clickTotal - clickLeft) / (float) sampleRate);
-                    view.addSample (clickPair, i, s);
-                    view.addSample (clickPair + 1, i, s);
-                    --clickLeft;
-                }
-            }
+        {
+            const bool clicking = playing && live == nullptr && (metronome.load() || countingIn);
+            const auto* map = clicking ? metronomeTempo.acquire() : nullptr;
+            const int ownPair = clickOut.load(), clickPair = ownPair >= 0 && ownPair + 1 < numOutputs ? ownPair : masterPair.load();
+            float* const to[] { view.getWritePointer (clickPair), view.getWritePointer (clickPair + 1) };
+            clickVoice.render (map, pos, chunk, clickSound.load(), clickAccent.load(), clickGain.load(), to, 2);
+            clickPolyVoice.render (clickPoly.load() && ! countingIn ? map : nullptr, pos, chunk, clickSound.load(), clickAccent.load(), clickGain.load(), to, 2);
+        }
 
         if (auto* piece = auditioned.acquire(); piece != nullptr && piece->getNumSamples() > 0 && ! playing)
         {

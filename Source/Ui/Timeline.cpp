@@ -3023,6 +3023,7 @@ void TimelineView::editTempo (double time, double end)
                                                                         : TRANS ("From bar ") + juce::String (barOf (time)) + TRANS (" on"), juce::MessageBoxIconType::NoIcon);
     w->addTextEditor ("bpm", juce::String (seg.bpm, 2), TRANS ("Tempo (BPM)"));
     w->addTextEditor ("sig", juce::String (seg.num) + "/" + juce::String (seg.den), TRANS ("Time signature (for example 3/4 or 6/8)"));
+    w->addTextEditor ("groups", seg.groups, TRANS ("Accents (for example 2+2+3; empty: as the metronome is set)"));
     const juce::StringArray follow { TRANS ("Stay where they are (in time)"), TRANS ("Move with the tempo (keep their bars and beats)"), TRANS ("Move with the tempo and stretch the audio to fit") };
     w->addComboBox ("follow", follow, TRANS ("Clips from here on (when the tempo changes)"));
     w->addButton (TRANS ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
@@ -3041,6 +3042,13 @@ void TimelineView::editTempo (double time, double end)
                 app.notify (TRANS ("Time signature: 1-32 beats over 1, 2, 4, 8, 16 or 32"));
             return;
         }
+        const auto groups = w->getTextEditorContents ("groups").trim();
+        if (groups.isNotEmpty() && ! Project::beatGroups (groups, num))
+        {
+            if (app.notify)
+                app.notify (TRANS ("The accents must add up to the beats of the bar: ") + juce::String (num));
+            return;
+        }
         auto& p = app.project;
         p.checkpoint();   // the tempo map and the clips come back together with undo
         if (auto* box = w->getComboBoxComponent ("follow"); box != nullptr && box->getSelectedItemIndex() > 0)
@@ -3054,22 +3062,23 @@ void TimelineView::editTempo (double time, double end)
             p.bpm = bpm;
             p.timeSigNum = num;
             p.timeSigDen = den;
+            p.startGroups = groups;
         }
         else
         {
             auto it = std::find_if (p.tempoMarkers.begin(), p.tempoMarkers.end(), [time] (auto& m) { return std::abs (m.time - time) < 1.0e-6; });
             if (it == p.tempoMarkers.end())
             {
-                p.tempoMarkers.push_back ({ time, bpm, num, den });
+                p.tempoMarkers.push_back ({ time, bpm, num, den, false, groups });
                 std::sort (p.tempoMarkers.begin(), p.tempoMarkers.end(), [] (auto& a, auto& b) { return a.time < b.time; });
             }
             else
-                *it = { time, bpm, num, den, it->glide };
+                *it = { time, bpm, num, den, it->glide, groups };
         }
         if (range)   // the old tempo comes back where the range ends
         {
             auto it = std::find_if (p.tempoMarkers.begin(), p.tempoMarkers.end(), [endNow] (auto& m) { return std::abs (m.time - endNow) < 1.0e-6; });
-            const TempoMarker back { endNow, after.bpm, after.num, after.den };
+            const TempoMarker back { endNow, after.bpm, after.num, after.den, false, after.groups };
             if (it == p.tempoMarkers.end())
             {
                 p.tempoMarkers.push_back (back);

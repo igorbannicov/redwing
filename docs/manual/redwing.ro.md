@@ -274,6 +274,12 @@ Schimbarea tempoului acolo mută totul odată cu el: clipurile își păstrează
 
 **Accente și ieșirea metronomului.** Clic dreapta pe butonul **Metronome**. **Accents inside the bar...** primește gruparea timpilor, de exemplu `2+2+3` pentru 7/8: primul timp al fiecărui grup sună mai înalt decât ceilalți, iar primul timp al măsurii, cel mai înalt. Dați mai multe, cu virgule (`2+2+3, 3+2`), și fiecare măsură o ia pe cea care o umple. **Click output** trimite clicul la o pereche proprie de ieșiri hardware, pentru căștile bateristului, astfel încât nu este în mixul principal.
 
+**Accente care se schimbă de-a lungul piesei.** Dacă strofa în 7/8 merge ca `2+2+3`, iar refrenul ca `3+2+2`, dați accentele odată cu schimbarea de tempo: clic dreapta pe riglă, alegeți **Tempo / time signature change here...** și completați **Accents**. Sunt valabile până la următoarea schimbare; dacă lăsați câmpul gol, măsurile de acolo urmează setarea metronomului. A doua măsură are câmpul ei în **Accents inside the bar...**.
+
+**Două măsuri.** Când un **2nd time signature** este pornit, metronomul o bate doar pe prima. Clic dreapta pe **Metronome** și porniți **Click the 2nd time signature too**: timpii ei sună mai jos, primul timp al măsurii ei puțin mai înalt decât restul, iar unde timpii ambelor coincid se aud amândoi. Numărătoarea dinaintea înregistrării o urmează doar pe prima.
+
+**O pistă cu metronom.** Butonul **+**, sau un clic dreapta sub ultima pistă, oferă **Click track**: o pistă nouă cu clicurile metronomului într-un clip audio obișnuit, peste selecția de timp sau tot proiectul (cinci minute dacă e gol). Urmează schimbările de tempo și accentele și include a doua măsură dacă este pornită. Trimiteți-o la orice ieșire, schimbați-i nivelul, randați-o pentru baterist. Este făcută pentru tempoul de acum: după o schimbare de tempo, ștergeți-o și creați alta.
+
 ## Schimbări de tempo
 
 Faceți clic dreapta pe riglă, sau apăsați <kbd>Shift</kbd>+<kbd>C</kbd>, pentru a schimba tempoul și măsura din orice punct. Clipurile pot rămâne în timp (își păstrează locul), se pot muta odată cu tempoul sau se pot muta și întinde ca să se potrivească. O selecție de timp limitează schimbarea la acea parte.

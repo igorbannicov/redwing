@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Click.h"
 #include "GraphRunner.h"
 #include "HardwareInsert.h"
 #include "Media.h"
@@ -10,20 +11,6 @@
 
 namespace daw
 {
-// The tempo changes as the audio thread reads them
-struct TempoMapRT
-{
-    struct Seg
-    {
-        juce::int64 startSample = 0;
-        double bpm = 120.0, startPpq = 0.0;   // quarter notes from the start of the project at the segment's start
-        int num = 4, den = 4;
-        int firstBeat = 0;              // of its bar
-        juce::uint32 accents = 0;       // beats inside the bar that begin a group (bit 1: the second beat)
-    };
-    std::vector<Seg> segs;   // never empty
-};
-
 // The automation envelopes as the audio thread reads them
 struct AutoRT
 {
@@ -253,7 +240,7 @@ private:
     std::atomic<float> fuseLimit { 0.0f };   // linear; 0 = off
     std::atomic<bool> outputBlown { false };
     bool outputReported = false;
-    std::atomic<bool> loopOn { false }, metronome { false }, clickAccent { true };
+    std::atomic<bool> loopOn { false }, metronome { false }, clickAccent { true }, clickPoly { false };
     std::atomic<int> clickSound { 0 }, clickOut { -1 };
     std::atomic<float> clickGain { 0.35f };
     std::atomic<juce::int64> loopStart { 0 }, loopEnd { 0 };
@@ -266,8 +253,7 @@ private:
     RtSnapshot<std::vector<Node::Ptr>> inserts;   // the hardware inserts, for the audio thread
     const juce::AudioBuffer<float>* lastAudition = nullptr;
     int auditionPos = 0;
-    int clickLeft = 0, clickTotal = 0;
-    float clickFreq = 1000.0f;
+    ClickVoice clickVoice, clickPolyVoice { true };
 
     juce::TimeSliceThread writerThread { "Redwing writer" };
 

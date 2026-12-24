@@ -117,7 +117,7 @@ Also as the [wiki](../../wiki) (English).
 - **Time signature**: 4/4, 3/4, 6/8, 7/8, 12/8 and any other (set it next to the tempo); bars, the grid, the metronome accent and the piano roll follow it.
 - **Tempo changes**: right-click the ruler (or Shift+C) to change the tempo and time signature anywhere; clips can stay in time, move with the tempo, or move and stretch to fit.
 - **Gradual tempo change**: select bars and right-click the ruler: the tempo moves a little on every beat (accelerando, ritardando).
-- **Metronome**: accents inside the bar (2+2+3 for 7/8) and, if you like, outputs of its own for the drummer's headphones.
+- **Metronome**: accents inside the bar (2+2+3 for 7/8) and, if you like, outputs of its own for the drummer's headphones; it can play a second time signature too (4/4 over 7/8), and **Click track** in the + menu puts the clicks on a track.
 - **Stretch markers**: W adds one, drag its handle to stretch the audio between markers (pitch kept); Auto stretch puts the beats of a clip on the grid.
 - **Time selection**: drag on the ruler (a click there clears it); Auto stretch, Split (S) and a tempo change (Shift+C) then work on that part only.
 - **Takes and items**: right-click a clip for cut, copy, normalize, reverse as a new take (T switches takes).

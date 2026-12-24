@@ -978,9 +978,16 @@ std::vector<TempoSegment> glideSegments (const TempoSegment& from, double bpm, d
 }
 }
 
-juce::uint32 Project::accentMask (int beats) const
+juce::uint32 Project::accentMask (int beats, const juce::String& own) const
 {
-    for (auto& group : juce::StringArray::fromTokens (clickGroups, ",; ", {}))
+    if (const auto mask = beatGroups (own, beats))
+        return *mask;
+    return beatGroups (clickGroups, beats).value_or (0);
+}
+
+std::optional<juce::uint32> Project::beatGroups (const juce::String& groups, int beats)
+{
+    for (auto& group : juce::StringArray::fromTokens (groups, ",; ", {}))
     {
         juce::uint32 mask = 0;
         int at = 0;
@@ -996,7 +1003,7 @@ juce::uint32 Project::accentMask (int beats) const
         if (ok && at == beats)
             return mask;
     }
-    return 0;
+    return {};
 }
 
 double Project::nearestBarLine (double seconds) const
@@ -1122,20 +1129,21 @@ bool Project::glideTempo (double t0, double t1, double newBpm, int follow)
         loopEnd = map (loopEnd);
     }
 
-    TempoMarker last { newEnd, newBpm, seg.num, seg.den, true };
+    TempoMarker last { newEnd, newBpm, seg.num, seg.den, true, seg.groups };
     std::erase_if (tempoMarkers, [&] (auto& m)
     {
         if (std::abs (m.time - t1) > 1.0e-6)
             return false;
         last.num = m.num;   // a change that was there keeps its signature
         last.den = m.den;
+        last.groups = m.groups;
         return true;
     });
     for (auto& m : tempoMarkers)
         if (m.time > t1)
             m.time = map (m.time);
     if (t0 > 1.0e-6 && std::none_of (tempoMarkers.begin(), tempoMarkers.end(), [&] (auto& m) { return std::abs (m.time - t0) < 1.0e-6; }))
-        tempoMarkers.push_back ({ t0, seg.bpm, seg.num, seg.den });
+        tempoMarkers.push_back ({ t0, seg.bpm, seg.num, seg.den, false, seg.groups });
     tempoMarkers.push_back (last);
     std::sort (tempoMarkers.begin(), tempoMarkers.end(), [] (auto& a, auto& b) { return a.time < b.time; });
     sendAutomation();
@@ -1152,6 +1160,7 @@ std::vector<TempoSegment> Project::tempoSegments() const
     first.bpm = bpm;
     first.num = timeSigNum;
     first.den = timeSigDen;
+    first.groups = startGroups;
     segs.push_back (first);
     for (auto& m : tempoMarkers)
     {
@@ -1161,6 +1170,7 @@ std::vector<TempoSegment> Project::tempoSegments() const
         s.bpm = m.bpm;
         s.num = m.num;
         s.den = m.den;
+        s.groups = m.groups;
         if (m.glide && m.time > prev.start + 0.01)
         {
             const auto beats = glideSegments (prev, m.bpm, m.time);
@@ -1252,6 +1262,7 @@ Project::Snapshot Project::capture (bool withPluginStates, bool withMix, bool wi
     s.markers = markers;
     s.bpm = bpm;
     s.num = timeSigNum;
+    s.startGroups = startGroups;
     s.den = timeSigDen;
     s.loopStart = loopStart;
     s.loopEnd = loopEnd;
@@ -1344,6 +1355,7 @@ void Project::restore (const Snapshot& snap)
     markers = snap.markers;
     bpm = snap.bpm;
     timeSigNum = snap.num;
+    startGroups = snap.startGroups;
     timeSigDen = snap.den;
     loopStart = snap.loopStart;
     loopEnd = snap.loopEnd;
@@ -1533,6 +1545,7 @@ void Project::reset (const juce::File& newFolder)
     name = newFolder.getFileName();
     bpm = 120.0;
     timeSigNum = timeSigDen = 4;
+    startGroups.clear();
     tempoMarkers.clear();
     markers.clear();
     masterDb = 0.0f;
@@ -1560,6 +1573,8 @@ void Project::reset (const juce::File& newFolder)
     clickAccent = true;
     clickOut = -1;
     clickGroups.clear();
+    clickPolyGroups.clear();
+    clickPoly = false;
     monitor = true;
 }
 
@@ -1645,6 +1660,7 @@ juce::var Project::toVar() const
     o->setProperty ("version", 1);
     o->setProperty ("bpm", bpm);
     o->setProperty ("timeSigNum", timeSigNum);
+    o->setProperty ("startGroups", startGroups);
     o->setProperty ("timeSigDen", timeSigDen);
     if (! markers.empty())
     {
@@ -1672,6 +1688,8 @@ juce::var Project::toVar() const
             mo->setProperty ("den", m.den);
             if (m.glide)
                 mo->setProperty ("glide", true);
+            if (m.groups.isNotEmpty())
+                mo->setProperty ("groups", m.groups);
             marks.add (juce::var (mo));
         }
         o->setProperty ("tempoMarkers", marks);
@@ -1731,6 +1749,8 @@ juce::var Project::toVar() const
     o->setProperty ("clickAccent", clickAccent);
     o->setProperty ("clickOut", clickOut);
     o->setProperty ("clickGroups", clickGroups);
+    o->setProperty ("clickPoly", clickPoly);
+    o->setProperty ("clickPolyGroups", clickPolyGroups);
     o->setProperty ("monitor", monitor);
 
     juce::Array<juce::var> ts;
@@ -1896,6 +1916,7 @@ bool Project::fromVar (const juce::var& v)
             if (std::isfinite ((double) mv["time"]) && std::isfinite ((double) mv["end"]) && markers.size() < 4096)
                 markers.push_back ({ juce::Uuid (mv["id"].toString()), juce::jmax (0.0, (double) mv["time"]), juce::jmax (0.0, (double) mv["end"]), mv["name"].toString() });
     std::sort (markers.begin(), markers.end(), [] (auto& a, auto& b) { return a.time < b.time; });
+    startGroups = v["startGroups"].toString();
     tempoMarkers.clear();
     if (auto* marks = v["tempoMarkers"].getArray())
         for (auto& m : *marks)
@@ -1905,6 +1926,7 @@ bool Project::fromVar (const juce::var& v)
                                       juce::jlimit (1, 32, (int) m["num"]),
                                       (den == 1 || den == 2 || den == 4 || den == 8 || den == 16 || den == 32) ? den : 4 });
             tempoMarkers.back().glide = (bool) m["glide"];
+            tempoMarkers.back().groups = m["groups"].toString();
         }
     std::sort (tempoMarkers.begin(), tempoMarkers.end(), [] (auto& a, auto& b) { return a.time < b.time; });
     masterDb = (float) (double) v["masterDb"];
@@ -1956,6 +1978,8 @@ bool Project::fromVar (const juce::var& v)
     clickAccent = ! v.hasProperty ("clickAccent") || (bool) v["clickAccent"];
     clickOut = v.hasProperty ("clickOut") ? juce::jlimit (-1, 62, (int) v["clickOut"]) : -1;
     clickGroups = v["clickGroups"].toString();
+    clickPoly = (bool) v["clickPoly"];
+    clickPolyGroups = v["clickPolyGroups"].toString();
     monitor = (bool) v["monitor"];
 
     branches.clear();
@@ -2136,6 +2160,7 @@ void Project::applyArrangement (const juce::var& data)
     tempoMarkers = std::move (one.tempoMarkers);
     bpm = one.bpm;
     timeSigNum = one.timeSigNum;
+    startGroups = one.startGroups;
     timeSigDen = one.timeSigDen;
     sendStructure();
     sendClips();

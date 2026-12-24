@@ -274,6 +274,12 @@ Changer le tempo ici déplace tout avec lui : les clips gardent leurs mesures, l
 
 **Accents et sortie du métronome.** Clic droit sur le bouton **Metronome**. **Accents inside the bar...** reçoit le groupement des temps, par exemple `2+2+3` pour 7/8 : le premier temps de chaque groupe sonne plus aigu que les autres, et le premier temps de la mesure est le plus aigu. Donnez-en plusieurs avec des virgules (`2+2+3, 3+2`) et chaque signature prend celui qui remplit sa mesure. **Click output** envoie le clic vers sa propre paire de sorties matérielles, pour le casque de la batterie, si bien qu'il n'est pas dans le mix principal.
 
+**Des accents qui changent au fil du morceau.** Si le couplet en 7/8 est en `2+2+3` et le refrain en `3+2+2`, donnez les accents avec le changement de tempo : clic droit sur la règle, choisissez **Tempo / time signature change here...** et remplissez **Accents**. Ils valent jusqu'au changement suivant ; si le champ est vide, les mesures suivent le réglage du métronome. La deuxième signature a son propre champ sous **Accents inside the bar...**.
+
+**Deux signatures.** Quand une **2nd time signature** est active, le métronome ne joue que la première. Clic droit sur **Metronome**, puis activez **Click the 2nd time signature too** : ses temps sonnent plus grave, le premier de sa mesure un peu plus aigu que les autres, et là où des temps des deux coïncident, vous entendez les deux. Le décompte suit seulement la première.
+
+**Une piste de clic.** Le bouton **+**, ou un clic droit sous la dernière piste, propose **Click track** : une nouvelle piste avec les clics du métronome dans un clip audio ordinaire, sur la sélection temporelle ou tout le projet (cinq minutes s'il est vide). Elle suit les changements de tempo et les accents, et comprend la deuxième signature si elle est active. Envoyez-la vers n'importe quelle sortie, changez son niveau, rendez-la pour le batteur. Elle est faite pour le tempo du moment : après un changement de tempo, supprimez-la et créez-en une nouvelle.
+
 ## Changements de tempo
 
 Faites un clic droit sur la règle, ou appuyez sur <kbd>Shift</kbd>+<kbd>C</kbd>, pour changer le tempo et la signature rythmique à partir de n'importe quel point. Les clips peuvent rester en place (ils gardent leur position), suivre le tempo, ou bouger et s'étirer pour s'adapter. Une sélection de temps limite le changement à cette partie.

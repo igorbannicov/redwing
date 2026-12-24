@@ -1869,6 +1869,61 @@ void AppState::stackTrack (const juce::Uuid& id)
         notify (TRANS ("Stack made: drag more tracks onto it; its fader, plugins, mute and solo act on all of them"));
 }
 
+Track* AppState::addClickTrack (double start, double end)
+{
+    if (end <= start)
+        end = project.length() > start ? project.length() : start + 300.0;   // nothing recorded yet: five minutes to play to
+    if (! (end - start <= 36000.0))   // a clip far away in a damaged session must not fill the disk
+    {
+        if (notify)
+            notify (TRANS ("A click track can be ten hours long at most: select a shorter range"));
+        return nullptr;
+    }
+    const double rate = engine->getSampleRate();
+    const auto map = makeTempoMap (project, rate);
+    project.mediaFolder().createDirectory();
+    const auto file = project.mediaFolder().getNonexistentChildFile ("Click", ".wav");
+    auto writer = makeAudioWriter (file, rate, 1);
+    bool ok = writer != nullptr;
+    constexpr float gain = 0.5f;   // room for the beats of both signatures together; the fader makes up for it
+    ClickVoice first, second { true };
+    juce::AudioBuffer<float> block (1, 512);
+    const auto last = (juce::int64) std::llround (end * rate);
+    for (auto pos = (juce::int64) std::llround (start * rate); ok && pos < last; pos += 512)
+    {
+        const int n = (int) juce::jmin ((juce::int64) 512, last - pos);
+        block.clear();
+        first.render (map.get(), pos, n, project.clickSound, project.clickAccent, gain, block.getArrayOfWritePointers(), 1);
+        second.render (map.get(), pos, n, project.clickSound, project.clickAccent, gain, block.getArrayOfWritePointers(), 1);
+        ok = writer->writeFromAudioSampleBuffer (block, 0, n);
+    }
+    writer.reset();
+    if (! ok)
+    {
+        file.deleteFile();
+        if (notify)
+            notify (TRANS ("Cannot write ") + file.getFullPathName());
+        return nullptr;
+    }
+
+    auto& t = project.addTrack();   // the undo step
+    const auto id = t.id;
+    t.name = "Click";
+    t.volumeDb = juce::jlimit (-60.0f, 12.0f, project.clickDb - juce::Decibels::gainToDecibels (gain));   // as loud as the metronome
+    Clip c;
+    c.type = Clip::Type::audio;
+    c.file = file;
+    c.name = t.name;
+    c.start = start;
+    c.length = end - start;
+    c.fadeIn = 0.0;   // the first click keeps its attack
+    t.clips.push_back (std::move (c));
+    project.sendClips();
+    project.sendMix();
+    selectTrack (id);
+    return project.findTrack (id);
+}
+
 void AppState::bounceInPlace (const juce::Uuid& id)
 {
     auto* t = project.findTrack (id);
@@ -2608,7 +2663,7 @@ void AppState::smartTempo()
             return;
         project.checkpoint();
         std::erase_if (project.tempoMarkers, [&] (const TempoMarker& t) { return t.time >= beats.front() - 0.001; });   // the new tempo replaces what came after
-        auto marker = [&] (double time, double tempo) { project.tempoMarkers.push_back ({ time, tempo, project.timeSigNum, project.timeSigDen }); };
+        auto marker = [&] (double time, double tempo) { project.tempoMarkers.push_back ({ time, tempo, project.timeSigNum, project.timeSigDen, false, project.startGroups }); };
         if (r == 1)
         {
             project.bpm = std::round (bpm * 100.0) / 100.0;

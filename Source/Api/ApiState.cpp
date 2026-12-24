@@ -25,7 +25,7 @@ juce::var markerJson (const Marker& m, int index)
 
 juce::var tempoMarkerJson (const TempoMarker& m, int index)
 {
-    return juce::var (Obj().set ("index", index).set ("time", m.time).set ("bpm", m.bpm).set ("num", m.num).set ("den", m.den).set ("glide", m.glide));
+    return juce::var (Obj().set ("index", index).set ("time", m.time).set ("bpm", m.bpm).set ("num", m.num).set ("den", m.den).set ("glide", m.glide).set ("groups", m.groups));
 }
 
 bool validDen (int den) { return den == 1 || den == 2 || den == 4 || den == 8 || den == 16 || den == 32; }
@@ -122,7 +122,7 @@ void registerStateMethods (Api& api)
             .set ("punch", juce::var (Obj().set ("on", pr.punchOn).set ("start", pr.punchStart).set ("end", pr.punchEnd)))
             .set ("snap", pr.snap).set ("grid", pr.gridDiv).set ("polySignature", juce::var (Obj().set ("num", pr.polyNum).set ("den", pr.polyDen))).set ("metronome", pr.metronome).set ("monitor", pr.monitor).set ("ripple", pr.rippleMode)
             .set ("countInBars", pr.countInBars)
-            .set ("click", juce::var (Obj().set ("sound", pr.clickSound).set ("db", (double) pr.clickDb).set ("accent", pr.clickAccent).set ("out", pr.clickOut).set ("groups", pr.clickGroups)))
+            .set ("click", juce::var (Obj().set ("sound", pr.clickSound).set ("db", (double) pr.clickDb).set ("accent", pr.clickAccent).set ("out", pr.clickOut).set ("groups", pr.clickGroups).set ("secondSignature", pr.clickPoly).set ("secondGroups", pr.clickPolyGroups).set ("startGroups", pr.startGroups)))
             .set ("length", pr.length());
         juce::Array<juce::var> eq;
         for (auto& b : pr.masterEq)
@@ -144,7 +144,7 @@ void registerStateMethods (Api& api)
         return juce::var (o);
     });
 
-    api.add ("project.set", "Project settings (any of): name, bpm, timeSigNum, timeSigDen, masterDb, masterOut, loop (bool), loopStart, loopEnd, punch (bool: record only from punchStart to punchEnd, the rest plays), punchStart, punchEnd, snap, grid (timeline grid 1/N: 2, 4, 8, 16, 32, 64; 0 follows the zoom), polyNum (a second time signature laid over the first: beats per bar 1..32, 0 off) and polyDen (1, 2, 4, 8, 16, 32), metronome, monitor, ripple (0 off, 1 track, 2 all tracks), countInBars (0..8), clickSound (0 beep, 1 click), clickDb, clickAccent, clickOut (the first output channel, from 0, of the click's own pair; -1 with the master), clickGroups (accents inside the bar, such as \"2+2+3, 3+2\"; the one that fills a bar is used)",
+    api.add ("project.set", "Project settings (any of): name, bpm, timeSigNum, timeSigDen, masterDb, masterOut, loop (bool), loopStart, loopEnd, punch (bool: record only from punchStart to punchEnd, the rest plays), punchStart, punchEnd, snap, grid (timeline grid 1/N: 2, 4, 8, 16, 32, 64; 0 follows the zoom), polyNum (a second time signature laid over the first: beats per bar 1..32, 0 off) and polyDen (1, 2, 4, 8, 16, 32), metronome, monitor, ripple (0 off, 1 track, 2 all tracks), countInBars (0..8), clickSound (0 beep, 1 click), clickDb, clickAccent, clickOut (the first output channel, from 0, of the click's own pair; -1 with the master), clickGroups (accents inside the bar, such as \"2+2+3, 3+2\"; the one that fills a bar is used), clickSecondSignature (the metronome plays the beats of the second time signature too), clickSecondGroups (its accents, as clickGroups), startGroups (the accents from time 0 to the first tempo change, before clickGroups)",
              [self] (const juce::var& p)
     {
         auto& pr = self->app.project;
@@ -217,6 +217,12 @@ void registerStateMethods (Api& api)
             pr.clickOut = juce::jlimit (-1, 62, Api::integer (p, "clickOut", pr.clickOut));
         if (Api::has (p, "clickGroups"))
             pr.clickGroups = Api::str (p, "clickGroups");
+        if (Api::has (p, "clickSecondSignature"))
+            pr.clickPoly = Api::flag (p, "clickSecondSignature", pr.clickPoly);
+        if (Api::has (p, "clickSecondGroups"))
+            pr.clickPolyGroups = Api::str (p, "clickSecondGroups");
+        if (Api::has (p, "startGroups"))
+            pr.startGroups = Api::str (p, "startGroups");
         const bool mix = Api::has (p, "masterDb") || Api::has (p, "masterOut");
         if (Api::has (p, "masterDb"))
             pr.masterDb = (float) juce::jlimit (-60.0, 12.0, Api::num (p, "masterDb", pr.masterDb));
@@ -277,15 +283,19 @@ void registerStateMethods (Api& api)
 
     // ---------------------------------------------------------------- tempo map and markers
 
-    api.add ("tempo.add", "A tempo / time signature change. params: time (seconds, above 0), bpm, num and den (default the project's)", [self] (const juce::var& p)
+    api.add ("tempo.add", "A tempo / time signature change. params: time (seconds, above 0), bpm, num and den (default the project's), groups (accents inside the bar from here on, such as \"3+2+2\"; default the project's clickGroups)", [self] (const juce::var& p)
     {
         auto& pr = self->app.project;
         const int den = Api::integer (p, "den", pr.timeSigDen);
         if (! validDen (den))
             throw ApiError ("den must be 1, 2, 4, 8, 16 or 32");
+        const int num = juce::jlimit (1, 32, Api::integer (p, "num", pr.timeSigNum));
+        const auto groups = Api::str (p, "groups");
+        if (groups.isNotEmpty() && ! Project::beatGroups (groups, num))
+            throw ApiError ("groups must add up to num");
         pr.checkpoint();
         pr.tempoMarkers.push_back ({ juce::jmax (0.001, Api::needNum (p, "time")), juce::jlimit (20.0, 400.0, Api::needNum (p, "bpm")),
-                                     juce::jlimit (1, 32, Api::integer (p, "num", pr.timeSigNum)), den });
+                                     num, den, false, groups });
         std::sort (pr.tempoMarkers.begin(), pr.tempoMarkers.end(), [] (auto& a, auto& b) { return a.time < b.time; });
         pr.sendSettings();
         return Api::ok();

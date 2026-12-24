@@ -274,6 +274,12 @@ Cambiar el tempo ahí mueve todo con él: los clips conservan sus compases, el a
 
 **Acentos y salida del metrónomo.** Clic derecho en el botón **Metronome**. **Accents inside the bar...** recibe la agrupación de los tiempos, por ejemplo `2+2+3` para 7/8: el primer tiempo de cada grupo suena más agudo que los demás, y el primero del compás, el más agudo. Indique varias con comas (`2+2+3, 3+2`) y cada compás toma la que lo llena. **Click output** envía el clic a un par propio de salidas de hardware, para los auriculares de la batería, de modo que no está en la mezcla principal.
 
+**Acentos que cambian a lo largo de la canción.** Si la estrofa en 7/8 va como `2+2+3` y el estribillo como `3+2+2`, indique los acentos con el cambio de tempo: clic derecho en la regla, elija **Tempo / time signature change here...** y rellene **Accents**. Valen hasta el cambio siguiente; si el campo queda vacío, los compases siguen el ajuste del metrónomo. El segundo compás tiene su propio campo en **Accents inside the bar...**.
+
+**Dos compases.** Con un **2nd time signature** activo, el metrónomo toca solo el primero. Haga clic derecho en **Metronome** y active **Click the 2nd time signature too**: sus tiempos suenan más graves, el primero de su compás algo más agudo que los demás, y donde coinciden tiempos de ambos se oyen los dos. La cuenta previa sigue solo el primero.
+
+**Una pista de claqueta.** El botón **+**, o un clic derecho debajo de la última pista, ofrece **Click track**: una pista nueva con los clics del metrónomo como un clip de audio normal, sobre la selección de tiempo o todo el proyecto (cinco minutos si está vacío). Sigue los cambios de tempo y los acentos, e incluye el segundo compás si está activo. Envíela a cualquier salida, cambie su nivel, renderícela para el baterista. Está hecha para el tempo del momento: si cambia el tempo, elimínela y cree otra.
+
 ## Cambios de tempo
 
 Haga clic derecho en la regla, o pulse <kbd>Shift</kbd>+<kbd>C</kbd>, para cambiar el tempo y el compás desde cualquier punto. Los clips pueden mantenerse en tiempo (conservan su lugar), moverse con el tempo, o moverse y estirarse para encajar. Una selección de tiempo limita el cambio a esa parte.

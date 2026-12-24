@@ -274,6 +274,12 @@ Wenn Sie das Tempo dort ändern, bewegt sich alles mit: Clips behalten ihre Takt
 
 **Betonungen und der Ausgang des Klicks.** Rechtsklick auf die Schaltfläche **Metronome**. **Accents inside the bar...** nimmt die Gruppierung der Schläge, zum Beispiel `2+2+3` für 7/8: Der erste Schlag jeder Gruppe klingt höher als die anderen, der erste Schlag des Taktes am höchsten. Geben Sie mehrere mit Kommas an (`2+2+3, 3+2`), dann nimmt jede Taktart die, die ihren Takt füllt. **Click output** schickt den Klick auf ein eigenes Paar von Hardware-Ausgängen, etwa für den Kopfhörer am Schlagzeug, sodass er nicht im Hauptmix ist.
 
+**Betonungen, die sich im Lauf des Stücks ändern.** Wenn die Strophe in 7/8 als `2+2+3` läuft und der Refrain als `3+2+2`, geben Sie die Betonungen mit dem Tempowechsel an: Rechtsklick auf das Lineal, **Tempo / time signature change here...** wählen und **Accents** ausfüllen. Sie gelten bis zum nächsten Wechsel; bleibt das Feld leer, folgen die Takte dort der Einstellung des Metronoms. Die zweite Taktart hat ein eigenes Feld unter **Accents inside the bar...**.
+
+**Zwei Taktarten.** Ist eine **2nd time signature** eingeschaltet, spielt das Metronom nur die erste. Klicken Sie mit der rechten Maustaste auf **Metronome** und schalten Sie **Click the 2nd time signature too** ein: Ihre Schläge klingen tiefer, der erste Schlag ihres Taktes etwas höher als die übrigen, und wo Schläge beider zusammenfallen, hören Sie beide. Der Einzähler bleibt bei der ersten.
+
+**Eine Klickspur.** Die Schaltfläche **+** und ein Rechtsklick unter der letzten Spur bieten **Click track**: eine neue Spur mit den Klicks des Metronoms als gewöhnlichem Audioclip, über die Zeitauswahl oder das ganze Projekt (fünf Minuten, wenn es leer ist). Sie folgt den Tempowechseln und Betonungen und enthält die zweite Taktart, wenn eine eingeschaltet ist. Schicken Sie sie auf jeden Ausgang, ändern Sie ihren Pegel, rendern Sie sie für den Schlagzeuger. Sie gilt für das Tempo des Augenblicks: Löschen Sie sie nach einer Tempoänderung und erstellen Sie eine neue.
+
 ## Tempoänderungen
 
 Rechtsklick auf das Lineal oder <kbd>Shift</kbd>+<kbd>C</kbd> ändern Tempo und Taktart ab einem beliebigen Punkt. Clips können im Takt bleiben (sie behalten ihren Platz), sich mit dem Tempo bewegen oder sich bewegen und dehnen, um zu passen. Eine Zeitauswahl begrenzt die Änderung auf diesen Teil.
