@@ -114,10 +114,10 @@ public:
     struct RenderFormat
     {
         double sampleRate = 0.0;   // 0: the one the audio device runs at
-        int bits = 24;             // 16 (dithered), 24, or 32 (floating point)
+        int bits = 24;             // 16 (dithered), 24, or 32 (floating point; a FLAC gets 24)
         juce::Uuid tapTrack;       // not null: render this track before its fader (a freeze) instead of the master mix
     };
-    // Bounces start..end (+ tail) of the whole project to a WAV. progress gets 0..1 and returns false to cancel.
+    // Bounces start..end (+ tail) of the whole project to a WAV, or a FLAC when the file is named so. progress gets 0..1 and returns false to cancel.
     RenderResult renderToFile (const juce::File& out, double startSec, double endSec, double tailSec,
                                const std::function<bool (float)>& progress, RenderFormat format);
     // an overload, not a default argument: GCC cannot default a nested struct with member initialisers

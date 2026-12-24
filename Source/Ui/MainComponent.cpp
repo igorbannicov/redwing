@@ -667,7 +667,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             addMenuItem (m, miRestoreBackup, TRANS ("Restore from a backup..."), sc (miRestoreBackup));
             m.addSeparator();
             addMenuItem (m, miImport, TRANS ("Import audio or MIDI files..."), sc (miImport));
-            addMenuItem (m, miRender, TRANS ("Render mix to WAV or MP3..."), sc (miRender));
+            addMenuItem (m, miRender, TRANS ("Render mix to WAV, FLAC or MP3..."), sc (miRender));
             addMenuItem (m, miMixDoctor, TRANS ("Mix doctor (analyse the mix)..."), sc (miMixDoctor));
             addMenuItem (m, miTroubleSpot, TRANS ("Trouble Spot (the time selection)"), sc (miTroubleSpot));
             addMenuItem (m, miCompareReference, TRANS ("Compare the mix with a reference song..."), sc (miCompareReference));
@@ -1069,7 +1069,7 @@ void MainComponent::renderMix (const juce::Uuid& region)
     auto* w = new juce::AlertWindow (TRANS ("Render"), TRANS ("Choose what to render and how"), juce::MessageBoxIconType::NoIcon);
     w->addComboBox ("range", ranges, TRANS ("What to render"));
     w->addComboBox ("rate", { TRANS ("As the audio device"), "44100 Hz", "48000 Hz", "88200 Hz", "96000 Hz" }, TRANS ("Sample rate"));
-    w->addComboBox ("bits", { TRANS ("16 bit (dithered)"), TRANS ("24 bit"), TRANS ("32 bit float") }, TRANS ("Bit depth (WAV files)"));
+    w->addComboBox ("bits", { TRANS ("16 bit (dithered)"), TRANS ("24 bit"), TRANS ("32 bit float") }, TRANS ("Bit depth (WAV; FLAC up to 24 bit)"));
     w->addComboBox ("files", { TRANS ("One file: the mix"), TRANS ("One file for each track (stems)") }, TRANS ("Files"));
     w->getComboBoxComponent ("range")->setSelectedItemIndex (preselect);
     w->getComboBoxComponent ("rate")->setSelectedItemIndex (settings->getIntValue ("renderRate", 0));
@@ -1096,14 +1096,14 @@ void MainComponent::renderMix (const juce::Uuid& region)
         rs.stems = stems;
 
         const auto start = juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile (juce::File::createLegalFileName (app.project.name) + ".wav");
-        chooser = std::make_shared<juce::FileChooser> (stems ? TRANS ("Render the tracks (the file name starts each stem)") : TRANS ("Render the mix (.wav or .mp3)"), start, "*.wav;*.mp3");
+        chooser = std::make_shared<juce::FileChooser> (stems ? TRANS ("Render the tracks (the file name starts each stem)") : TRANS ("Render the mix (.wav, .flac or .mp3)"), start, "*.wav;*.flac;*.mp3");
         chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                               [this, rs] (const juce::FileChooser& c)
         {
             auto file = c.getResult();
             if (file == juce::File())
                 return;
-            if (! file.hasFileExtension ("wav;mp3"))
+            if (! file.hasFileExtension ("wav;flac;mp3"))
                 file = file.withFileExtension ("wav");
             app.renderMix (file, rs, [this, file] (bool ok, float peak, const juce::String& error)
             {

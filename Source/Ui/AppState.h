@@ -204,12 +204,12 @@ public:
     // A copy of the session in another folder, which becomes the open one; an unsaved session leaves /tmp. An error text, empty when done.
     juce::String saveAs (const juce::File& folder);
     void discardUntitled();   // deletes the unsaved session and starts an empty one
-    // Renders part of the project (or each track) to .wav or .mp3 (the extension decides); done gets an error text when it failed
+    // Renders part of the project (or each track) to .wav, .flac or .mp3 (the extension decides); done gets an error text when it failed
     struct RenderSettings
     {
         double start = 0.0, end = 0.0;   // seconds; end 0 is the end of the project
         double sampleRate = 0.0;         // 0: as the audio device
-        int bits = 24;                   // 16, 24 or 32 (float); a .mp3 ignores it
+        int bits = 24;                   // 16, 24 or 32 (float; a .flac gets 24); a .mp3 ignores it
         bool stems = false;              // one file per track instead of the mix
     };
     void renderMix (const juce::File& out, const RenderSettings&, std::function<void (bool ok, float peak, const juce::String& error)> done);

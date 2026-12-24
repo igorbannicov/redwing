@@ -386,10 +386,10 @@ Redwing puede escribir nombres de acordes sobre los clips de una pista.
 
 # Renderizado
 
-**File → Render mix to WAV or MP3** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>) escribe el resultado en el disco. Usted elige:
+**File → Render mix to WAV, FLAC or MP3** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>) escribe el resultado en el disco. Usted elige:
 
 - la **parte**: todo el proyecto, la selección de tiempo o una región (una región también se puede renderizar desde su propio menú);
-- el **formato**: WAV de 16, 24 o 32 bits (coma flotante), o MP3;
+- el **formato**, según la extensión del archivo: WAV de 16, 24 o 32 bits (coma flotante), FLAC de 16 o 24 bits (sin pérdidas y más pequeño; 32 bits pasan a 24), o MP3;
 - la **frecuencia de muestreo**: la del dispositivo, o cualquiera que elija;
 - los **stems**: un archivo por pista en lugar de la mezcla.
 
