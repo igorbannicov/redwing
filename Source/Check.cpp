@@ -1257,6 +1257,29 @@ int runChecks (const juce::File& logFile)
                            && std::abs (notes[0].start - 0.12) < 0.06 && std::abs (notes[1].start - 0.6) < 0.06 && std::abs (notes[2].start - 1.42) < 0.06,
                        "pitch tracking finds three notes (" + juce::String ((int) notes.size()) + " found"
                            + (three ? ", " + juce::String (notes[0].midi, 2) + " " + juce::String (notes[1].midi, 2) + " " + juce::String (notes[2].midi, 2) : juce::String()) + ")");
+            // the same melody with breath noise, and with no energy at the fundamental: the notes are still found
+            {
+                juce::Random rnd (7);
+                juce::AudioBuffer<float> noisy (mel), hollow (1, mel.getNumSamples());
+                for (int i = 0; i < noisy.getNumSamples(); ++i)
+                    noisy.setSample (0, i, mel.getSample (0, i) + 0.04f * (rnd.nextFloat() * 2.0f - 1.0f));
+                hollow.clear();
+                double hp = 0.0;
+                for (int i = (int) (0.1 * rate); i < (int) (1.1 * rate); ++i)   // 440 Hz then 330 Hz, harmonics 2..6 only
+                {
+                    const double hz = i < (int) (0.6 * rate) ? 440.0 : 329.63;
+                    hp += juce::MathConstants<double>::twoPi * hz / rate;
+                    float v = 0.0f;
+                    for (int h = 2; h <= 6; ++h)
+                        v += (float) std::sin (hp * h) / (float) h;
+                    hollow.setSample (0, i, 0.3f * v);
+                }
+                const auto nn = splitNotes (trackPitch (noisy, rate, 0.0, 2.0)), hn = splitNotes (trackPitch (hollow, rate, 0.0, 2.0));
+                rep.check (nn.size() == 3 && std::abs (nn[0].midi - 69.0f) < 0.3f && std::abs (nn[1].midi - 64.0f) < 0.3f && std::abs (nn[2].midi - 57.0f) < 0.4f
+                               && hn.size() == 2 && std::abs (hn[0].midi - 69.0f) < 0.3f && std::abs (hn[1].midi - 64.0f) < 0.3f,
+                           "pitch tracking survives breath noise (" + juce::String ((int) nn.size()) + " notes) and a missing fundamental ("
+                               + juce::String ((int) hn.size()) + " notes" + (hn.empty() ? juce::String() : ", " + juce::String (hn[0].midi, 2)) + ")");
+            }
             if (three)
             {
                 Clip ec;

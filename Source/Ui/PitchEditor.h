@@ -8,6 +8,13 @@
 
 namespace daw
 {
+// The key that notes are pulled toward
+struct PitchTuning
+{
+    int root = 0, scale = 0;   // pitch class of the tonic; index into the scale list
+    double strength = 1.0;     // 0..1
+};
+
 // The pitch editor of one audio clip with a single voice or instrument (one note at a time): the notes found in it are drawn as
 // blobs on a pitch grid (the horizontal axis is the clip's time). Notes can be selected (click, rectangle), moved in pitch, made louder
 // or softer, given less or more vibrato, tremolo and drift, glided into, deleted, cut in two, joined, have their edges dragged and be
@@ -40,7 +47,7 @@ public:
 private:
     enum class Tool { select, split, time };
 
-    static constexpr int toolbarHeight = 64, statusHeight = 22, keyWidth = 44;
+    static constexpr int toolbarHeight = 90, statusHeight = 22, keyWidth = 44;
     float rowHeight = 14.0f;   // pixels per semitone
 
     void clipsChanged() override;
@@ -62,6 +69,9 @@ private:
     int hitNote (juce::Point<int>) const;                // index or -1
     void fit();
     float cursorX() const;
+    double nearestInScale (double midi) const;   // the nearest note of the chosen key (fractional input, whole result)
+    double snapOffset (double midi) const;       // semitones to move a note at midi toward the key, by the strength
+    void audition (size_t note);
     void setTool (Tool);
     void updateCursor (juce::Point<int>);
     void selectionChanged();
@@ -90,6 +100,13 @@ private:
     std::array<Param, 6> params;
     juce::Label info;
     bool sliderDragging = false;
+
+    static inline PitchTuning tuning;   // shared by every editor window and kept while the program runs
+    juce::ToggleButton auditionBox { TRANS ("Audition") };
+    juce::ComboBox rootBox, scaleBox;
+    juce::Slider strength;
+    juce::Label keyLabel { {}, TRANS ("Key") }, strengthLabel { {}, TRANS ("Strength") };
+    double auditionEnd = -1.0;   // clip time where an audition stops; negative: none
 
     std::vector<NoteEdit> detected;   // the notes found in the sound
     std::vector<PitchFrame> frames;
@@ -120,6 +137,7 @@ private:
     double edgeStartPos = 0.0, edgeEndPos = 0.0;   // the note's times on the clip axis when the drag began
 
     int dragNote = -1;                         // the note under the pointer of a drag that moves the selection
+    std::vector<std::pair<int, std::pair<double, double>>> groupTimes;   // selected notes and their times at the start of a time drag
     std::vector<std::pair<int, double>> dragStart;   // selected notes and their shifts when the drag began
     double dragDelta = 0.0;
     float dragY0 = 0.0f;
