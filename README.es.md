@@ -12,7 +12,7 @@ Pistas de audio y MIDI, mezclador, piano roll, alojamiento de VST3 y un conjunto
 
 <p align="center">
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
-  <img alt="Version 0.16.0-beta" src="https://img.shields.io/badge/version-0.16.0--beta-blue">
+  <img alt="Version 0.17.0-rc" src="https://img.shields.io/badge/version-0.17.0--rc-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -77,7 +77,7 @@ Las muestras de Guitar, Bass y Piano y los modelos de amplificador y pantalla no
 Descargue el `.deb` de la página [Releases](../../releases) (compilado y probado en Ubuntu 26.04; el audio pasa por JACK, en PipeWire mediante `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.16.0.beta_amd64.deb
+sudo apt install ./redwing_0.17.0.rc_amd64.deb
 redwing
 ```
 
