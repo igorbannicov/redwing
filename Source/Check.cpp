@@ -1316,12 +1316,14 @@ int runChecks (const juce::File& logFile)
                 auto bounds = editsOf (notes);
                 splitEdit (bounds, 0, 0.35, allFrames);   // two notes that touch at 0.35
                 const bool moved = setNoteBounds (bounds, 1, 0.4, bounds[1].end, allFrames);
-                const bool tooFar = setNoteBounds (bounds, 1, 5.0, bounds[1].end, allFrames) && bounds[1].start > bounds[1].end - 0.03;
+                auto far = bounds;
+                setNoteBounds (far, 1, 5.0, far[1].end, allFrames);
+                const bool stops = far[1].start > far[1].end - 0.0301 && far[1].start < far[1].end - 0.0299;   // it stops 30 ms before its own end
                 Clip tc;
                 tc.length = 2.0;
                 tc.edits = editsOf (notes);
                 const bool timed = timeNote (tc, 1, 0.5, 1.2);
-                rep.check (moved && std::abs (bounds[0].end - 0.4) < 1.0e-9 && std::abs (bounds[1].start - 0.4) < 1.0e-9 && ! tooFar
+                rep.check (moved && std::abs (bounds[0].end - 0.4) < 1.0e-9 && std::abs (bounds[1].start - 0.4) < 1.0e-9 && stops
                                && timed && std::abs (tc.posAt (notes[1].start) - 0.5) < 1.0e-6 && std::abs (tc.posAt (notes[1].end) - 1.2) < 1.0e-6
                                && std::abs (tc.sourceAt (1.2) - notes[1].end) < 1.0e-6,
                            "a note's edge can be dragged (its neighbour follows) and a note can be moved in time with stretch markers");
@@ -1348,6 +1350,15 @@ int runChecks (const juce::File& logFile)
                 const float early = pitchAt (glided, 0.64), late = pitchAt (glided, 1.0);
                 rep.check (early > 63.5f && early < 66.0f && std::abs (late - 67.0f) < 0.3f,
                            "a note can glide into its pitch (" + juce::String (early, 2) + " just after the start, " + juce::String (late, 2) + " later)");
+
+                // an edit that reaches past the end of the recording (a damaged session) renders without reading outside it
+                Clip oc;
+                oc.length = 2.0;
+                oc.edits = editsOf (notes);
+                oc.edits.back().end = 50.0;
+                oc.edits.back().tremolo = 0.0;
+                oc.edits.back().vibrato = 0.0;
+                rep.check (stretchRender (mel, rate, oc).getNumSamples() == mel.getNumSamples(), "a note edit past the end of the recording is cut to it");
 
                 // tremolo and drift of a plain tone: a 5 Hz level wobble and a slow half-semitone rise
                 juce::AudioBuffer<float> wob (1, (int) (rate * 1.2));

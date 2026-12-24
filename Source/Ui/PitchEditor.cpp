@@ -69,8 +69,12 @@ PitchEditor::PitchEditor (AppState& a, const juce::Uuid& id) : app (a)
 
     selectTool.setClickingTogglesState (true);
     splitTool.setClickingTogglesState (true);
+    timeTool.setClickingTogglesState (true);
     selectTool.setRadioGroupId (41);
     splitTool.setRadioGroupId (41);
+    timeTool.setRadioGroupId (41);
+    timeTool.setTooltip (TRANS ("Drag a note to move it in time, or its edge to stretch it (T)"));
+    timeTool.onClick = [this] { setTool (Tool::time); };
     selectTool.setToggleState (true, juce::dontSendNotification);
     selectTool.setTooltip (TRANS ("Click or drag a rectangle to select notes (V)"));
     splitTool.setTooltip (TRANS ("Click a note to cut it in two there (S)"));
@@ -94,45 +98,47 @@ PitchEditor::PitchEditor (AppState& a, const juce::Uuid& id) : app (a)
         }
     };
 
-    vibrato.setSliderStyle (juce::Slider::LinearHorizontal);
-    vibrato.setRange (0.0, 200.0, 1.0);
-    vibrato.setTextValueSuffix (" %");
-    vibrato.setDoubleClickReturnValue (true, 100.0);
-    vibrato.setTooltip (TRANS ("Vibrato of the selected notes: 100 % as sung, 0 % flat, 200 % twice as deep"));
-    gain.setSliderStyle (juce::Slider::LinearHorizontal);
-    gain.setRange (-12.0, 12.0, 0.1);
-    gain.setTextValueSuffix (" dB");
-    gain.setDoubleClickReturnValue (true, 0.0);
-    gain.setTooltip (TRANS ("Level of the selected notes"));
-    for (auto* sl : { &vibrato, &gain })
+    struct Spec { const char* name; double NoteEdit::*field; double lo, hi, step, scale, neutral; const char* suffix; const char* tip; };
+    const Spec specs[] {
+        { "Vibrato", &NoteEdit::vibrato, 0, 200, 1, 100, 100, " %", "Vibrato of the selected notes: 100 % as sung, 0 % flat, 200 % twice as deep" },
+        { "Tremolo", &NoteEdit::tremolo, 0, 200, 1, 100, 100, " %", "Loudness wobble of the selected notes: 100 % as played, 0 % even, 200 % twice as deep" },
+        { "Drift", &NoteEdit::drift, 0, 100, 1, 100, 0, " %", "How much of the slow pitch drift within the selected notes is taken out" },
+        { "Glide", &NoteEdit::glide, 0, 300, 1, 1000, 0, " ms", "How long the selected notes take to slide into their pitch from the note before" },
+        { "Gain", &NoteEdit::gainDb, -12, 12, 0.1, 1, 0, " dB", "Level of the selected notes" } };
+    for (size_t k = 0; k < 5; ++k)
     {
-        sl->setTextBoxStyle (juce::Slider::TextBoxRight, false, 62, 20);
-        sl->onDragStart = [this]
+        auto& pr = params[k];
+        pr.field = specs[k].field;
+        pr.scale = specs[k].scale;
+        pr.neutral = specs[k].neutral;
+        pr.label.setText (TRANS (specs[k].name), juce::dontSendNotification);
+        pr.slider.setSliderStyle (juce::Slider::LinearHorizontal);
+        pr.slider.setRange (specs[k].lo, specs[k].hi, specs[k].step);
+        pr.slider.setTextValueSuffix (specs[k].suffix);
+        pr.slider.setDoubleClickReturnValue (true, specs[k].neutral);
+        pr.slider.setTooltip (TRANS (specs[k].tip));
+        pr.slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 62, 20);
+        pr.slider.onDragStart = [this]
         {
             sliderDragging = true;
             app.project.checkpoint();
             if (auto* c = clip(); c != nullptr && c->edits.empty())
                 c->edits = detected;
         };
-        sl->onDragEnd = [this]
+        pr.slider.onDragEnd = [this]
         {
             sliderDragging = false;
             app.project.sendClips();
         };
-        sl->onValueChange = [this, sl]
+        pr.slider.onValueChange = [this, k]
         {
             if (selected.empty())
                 return;
-            const auto apply = [this, sl] (std::vector<NoteEdit>& edits)
+            const auto apply = [this, k] (std::vector<NoteEdit>& edits)
             {
                 for (int i : selected)
                     if ((size_t) i < edits.size())
-                    {
-                        if (sl == &vibrato)
-                            edits[(size_t) i].vibrato = vibrato.getValue() / 100.0;
-                        else
-                            edits[(size_t) i].gainDb = gain.getValue();
-                    }
+                        edits[(size_t) i].*params[k].field = params[k].slider.getValue() / params[k].scale;
             };
             if (sliderDragging)
             {
@@ -143,13 +149,11 @@ PitchEditor::PitchEditor (AppState& a, const juce::Uuid& id) : app (a)
             else
                 edit (apply);   // typed into the box
         };
+        addAndMakeVisible (pr.label);
+        addAndMakeVisible (pr.slider);
     }
-    for (auto* l : { &vibratoLabel, &gainLabel })
-        addAndMakeVisible (l);
-    for (auto* b : { &selectTool, &splitTool, &snap, &join, &remove, &reset })
+    for (auto* b : { &selectTool, &splitTool, &timeTool, &snap, &join, &remove, &reset })
         addAndMakeVisible (b);
-    addAndMakeVisible (vibrato);
-    addAndMakeVisible (gain);
     info.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (info);
     setWantsKeyboardFocus (true);
@@ -177,8 +181,36 @@ void PitchEditor::setClip (const juce::Uuid& id)
 
 const std::vector<NoteEdit>& PitchEditor::list() const
 {
+    if (previewing && edgeDrag == Edge::boundary)
+        return previewEdits;
     auto* c = clip();
     return c != nullptr && ! c->edits.empty() ? c->edits : detected;
+}
+
+const Clip* PitchEditor::viewClip() const
+{
+    return previewing && edgeDrag == Edge::time && previewClip != nullptr ? previewClip.get() : clip();
+}
+
+std::pair<double, double> PitchEditor::noteTimes (size_t i) const
+{
+    const auto& n = list()[i];
+    if (auto* c = viewClip())
+        return { c->posAt (n.start), c->posAt (n.end) };
+    return { n.start, n.end };
+}
+
+PitchEditor::Zone PitchEditor::zoneAt (size_t note, juce::Point<int> p) const
+{
+    const auto b = blob (note);
+    if (! b.expanded (0.0f, 3.0f).contains (p.toFloat()))
+        return Zone::none;
+    const float edge = juce::jmin (6.0f, b.getWidth() / 3.0f);
+    if (p.x < b.getX() + edge)
+        return Zone::start;
+    if (p.x > b.getRight() - edge)
+        return Zone::end;
+    return Zone::body;
 }
 
 void PitchEditor::clipsChanged()
@@ -260,7 +292,7 @@ void PitchEditor::timerCallback()
 float PitchEditor::cursorX() const
 {
     auto* c = clip();
-    return c != nullptr ? xAtTime (from + app.engine->getPositionSeconds() - c->start) : -1.0f;
+    return c != nullptr ? xAtTime (app.engine->getPositionSeconds() - c->start) : -1.0f;
 }
 
 void PitchEditor::fit()
@@ -278,14 +310,15 @@ void PitchEditor::fit()
     }
     const int rows = juce::jmax (8, (int) ((float) graph().getHeight() / rowHeight));
     topMidi = std::ceil (juce::jmin (127.0f, (hi + lo) * 0.5f + (float) rows * 0.5f));
-    scrollSec = from;
-    pps = juce::jmax (10.0, (double) (getWidth() - keyWidth - 10) / (to - from));
+    scrollSec = 0.0;
+    pps = juce::jmax (10.0, (double) (getWidth() - keyWidth - 10) / juce::jmax (0.1, clip() != nullptr ? clip()->length : to - from));
 }
 
 void PitchEditor::resized()
 {
-    auto r = getLocalBounds().removeFromTop (toolbarHeight).reduced (4);
-    for (auto* b : { &selectTool, &splitTool })
+    auto all = getLocalBounds().removeFromTop (toolbarHeight);
+    auto r = all.removeFromTop (toolbarHeight / 2).reduced (4, 2);
+    for (auto* b : { &selectTool, &splitTool, &timeTool })
     {
         b->setBounds (r.removeFromLeft (62));
         r.removeFromLeft (2);
@@ -296,12 +329,14 @@ void PitchEditor::resized()
         b->setBounds (r.removeFromLeft (b == &reset ? 84 : 62));
         r.removeFromLeft (2);
     }
-    r.removeFromLeft (12);
-    vibratoLabel.setBounds (r.removeFromLeft (52));
-    vibrato.setBounds (r.removeFromLeft (190));
-    r.removeFromLeft (10);
-    gainLabel.setBounds (r.removeFromLeft (36));
-    gain.setBounds (r.removeFromLeft (170));
+    r = all.reduced (4, 2);
+    const int each = juce::jmax (120, r.getWidth() / 5);
+    for (size_t k = 0; k < 5; ++k)
+    {
+        auto cell = r.removeFromLeft (each);
+        params[k].label.setBounds (cell.removeFromLeft (52));
+        params[k].slider.setBounds (cell.reduced (2, 0));
+    }
     info.setBounds (getLocalBounds().removeFromBottom (statusHeight).reduced (6, 0));
     if (analysed)
         fit();
@@ -312,6 +347,7 @@ void PitchEditor::setTool (Tool t)
     tool = t;
     selectTool.setToggleState (t == Tool::select, juce::dontSendNotification);
     splitTool.setToggleState (t == Tool::split, juce::dontSendNotification);
+    timeTool.setToggleState (t == Tool::time, juce::dontSendNotification);
     splitAt = -1.0;
     setMouseCursor (t == Tool::split ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor);
     repaint();
@@ -322,16 +358,17 @@ void PitchEditor::selectionChanged()
     const auto& l = list();
     const int first = selected.empty() ? -1 : *selected.begin();
     const bool one = first >= 0 && (size_t) first < l.size();
-    vibrato.setEnabled (! selected.empty());
-    gain.setEnabled (! selected.empty());
-    vibrato.setValue (one ? l[(size_t) first].vibrato * 100.0 : 100.0, juce::dontSendNotification);
-    gain.setValue (one ? l[(size_t) first].gainDb : 0.0, juce::dontSendNotification);
+    for (size_t k = 0; k < 5; ++k)
+    {
+        params[k].slider.setEnabled (! selected.empty());
+        params[k].slider.setValue (one ? l[(size_t) first].*params[k].field * params[k].scale : params[k].neutral, juce::dontSendNotification);
+    }
     join.setEnabled (selected.size() > 1);
     remove.setEnabled (! selected.empty());
     repaint();
 }
 
-void PitchEditor::edit (const std::function<void (std::vector<NoteEdit>&)>& change)
+void PitchEditor::editClip (const std::function<void (Clip&)>& change)
 {
     auto* c = clip();
     if (c == nullptr)
@@ -339,9 +376,14 @@ void PitchEditor::edit (const std::function<void (std::vector<NoteEdit>&)>& chan
     app.project.checkpoint();
     if (c->edits.empty())
         c->edits = detected;
-    change (c->edits);
+    change (*c);
     app.project.sendClips();
     repaint();
+}
+
+void PitchEditor::edit (const std::function<void (std::vector<NoteEdit>&)>& change)
+{
+    editClip ([&change] (Clip& c) { change (c.edits); });
 }
 
 void PitchEditor::forSelected (const std::function<void (NoteEdit&)>& f)
@@ -405,7 +447,8 @@ juce::Rectangle<float> PitchEditor::blob (size_t i) const
 {
     const auto& n = list()[i];
     const double m = (double) n.midi + shiftOf (i);
-    const float x0 = xAtTime (n.start), x1 = xAtTime (n.end), y = yAtMidi (m + 0.5);   // row of a note is centred on its number
+    const auto times = noteTimes (i);
+    const float x0 = xAtTime (times.first), x1 = xAtTime (times.second), y = yAtMidi (m + 0.5);   // row of a note is centred on its number
     return { x0, y + 2.0f, juce::jmax (4.0f, x1 - x0), rowHeight - 4.0f };
 }
 
@@ -455,7 +498,7 @@ void PitchEditor::paint (juce::Graphics& g)
                 open = false;
                 continue;
             }
-            const float x = xAtTime (f.time), y = yAtMidi ((double) f.midi + 0.5) + rowHeight * 0.5f;
+            const float x = xAtTime (viewClip()->posAt (f.time)), y = yAtMidi ((double) f.midi + 0.5) + rowHeight * 0.5f;
             if (! open)
                 curve.startNewSubPath (x, y);
             else
@@ -498,6 +541,12 @@ void PitchEditor::paint (juce::Graphics& g)
                 auto label = noteName ((int) std::lround ((double) n.midi + shift));
                 if (std::abs (n.vibrato - 1.0) > 1.0e-6)
                     label << " v" << juce::String (juce::roundToInt (n.vibrato * 100.0));
+                if (std::abs (n.tremolo - 1.0) > 1.0e-6)
+                    label << " t" << juce::String (juce::roundToInt (n.tremolo * 100.0));
+                if (n.drift > 1.0e-6)
+                    label << " d" << juce::String (juce::roundToInt (n.drift * 100.0));
+                if (n.glide > 1.0e-3)
+                    label << " g" << juce::String (juce::roundToInt (n.glide * 1000.0));
                 if (std::abs (n.gainDb) > 1.0e-6)
                     label << " " << juce::String (n.gainDb, 1) << "dB";
                 g.setColour (juce::Colours::white.withAlpha (0.95f));
@@ -570,12 +619,46 @@ void PitchEditor::mouseDown (const juce::MouseEvent& e)
     {
         if (hit < 0)
             return;
-        const double at = timeAtX ((float) e.x);
+        const double at = viewClip()->sourceAt (timeAtX ((float) e.x));
         edit ([this, hit, at] (std::vector<NoteEdit>& edits) { splitEdit (edits, (size_t) hit, at, frames); });
         selected.clear();
         selectionChanged();
         return;
     }
+
+    if (tool == Tool::time && hit >= 0)   // move the note in time, or stretch it by an edge
+    {
+        const auto z = zoneAt ((size_t) hit, e.getPosition());
+        if (auto* c = clip())
+        {
+            previewClip = std::make_unique<Clip> (*c);
+            if (previewClip->edits.empty())
+                previewClip->edits = detected;
+            edgeDrag = Edge::time;
+            edgeZone = z;
+            editNoteIndex = hit;
+            const auto t = noteTimes ((size_t) hit);
+            edgeStartPos = t.first;
+            edgeEndPos = t.second;
+            previewing = false;
+            selected = { hit };
+            selectionChanged();
+        }
+        return;
+    }
+
+    if (tool == Tool::select && hit >= 0 && ! (e.mods.isShiftDown() || e.mods.isCtrlDown()))
+        if (const auto z = zoneAt ((size_t) hit, e.getPosition()); z == Zone::start || z == Zone::end)   // an edge: the note's boundary
+        {
+            previewEdits = list();
+            edgeDrag = Edge::boundary;
+            edgeZone = z;
+            editNoteIndex = hit;
+            previewing = false;
+            selected = { hit };
+            selectionChanged();
+            return;
+        }
 
     if (hit < 0)   // empty ground: a rectangle; a plain click puts the cursor there
     {
@@ -611,8 +694,24 @@ void PitchEditor::mouseDown (const juce::MouseEvent& e)
     dragY0 = (float) e.y;
 }
 
+void PitchEditor::updateCursor (juce::Point<int> p)
+{
+    auto cursor = tool == Tool::split ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor;
+    if (tool != Tool::split && p.x >= keyWidth && graph().contains (p))
+        if (const int hit = hitNote (p); hit >= 0)
+        {
+            const auto z = zoneAt ((size_t) hit, p);
+            if (z == Zone::start || z == Zone::end)
+                cursor = juce::MouseCursor::LeftRightResizeCursor;
+            else if (tool == Tool::time)
+                cursor = juce::MouseCursor::DraggingHandCursor;
+        }
+    setMouseCursor (cursor);
+}
+
 void PitchEditor::mouseMove (const juce::MouseEvent& e)
 {
+    updateCursor (e.getPosition());
     if (tool != Tool::split)
         return;
     const int hit = e.x >= keyWidth && graph().contains (e.getPosition()) ? hitNote (e.getPosition()) : -1;
@@ -637,8 +736,35 @@ void PitchEditor::mouseDrag (const juce::MouseEvent& e)
 {
     if (panning)
     {
-        scrollSec = juce::jlimit (from - 1.0, juce::jmax (from, to - 1.0), panScroll - (double) (e.position.x - panFrom.x) / pps);
+        scrollSec = juce::jlimit (-1.0, juce::jmax (0.0, length() - 1.0), panScroll - (double) (e.position.x - panFrom.x) / pps);
         topMidi = juce::jlimit (12.0, 127.0, panTop + (double) (e.position.y - panFrom.y) / rowHeight);
+        repaint();
+        return;
+    }
+    if (edgeDrag != Edge::none)
+    {
+        auto* c = clip();
+        if (c == nullptr)
+            return;
+        previewing = true;
+        const double t = timeAtX ((float) e.x), grab = timeAtX ((float) e.getMouseDownX());
+        const auto i = (size_t) editNoteIndex;
+        if (edgeDrag == Edge::boundary)
+        {
+            previewEdits = std::vector<NoteEdit> (c->edits.empty() ? detected : c->edits);
+            const double file = c->sourceAt (t);
+            const auto& n = previewEdits[i];
+            setNoteBounds (previewEdits, i, edgeZone == Zone::start ? file : n.start, edgeZone == Zone::end ? file : n.end, frames);
+        }
+        else
+        {
+            *previewClip = *c;
+            if (previewClip->edits.empty())
+                previewClip->edits = detected;
+            const double move = t - grab;
+            timeNote (*previewClip, i, edgeZone == Zone::end ? edgeStartPos : edgeStartPos + (edgeZone == Zone::body ? move : move),
+                      edgeZone == Zone::start ? edgeEndPos : edgeEndPos + (edgeZone == Zone::body ? move : move));
+        }
         repaint();
         return;
     }
@@ -680,12 +806,36 @@ void PitchEditor::mouseUp (const juce::MouseEvent& e)
         setMouseCursor (tool == Tool::split ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor);
         return;
     }
+    if (edgeDrag != Edge::none)
+    {
+        const auto kind = edgeDrag;
+        const bool changed = previewing;
+        edgeDrag = Edge::none;
+        previewing = false;
+        if (changed)
+        {
+            if (kind == Edge::boundary)
+            {
+                auto done = std::move (previewEdits);
+                editClip ([&done] (Clip& c) { c.edits = std::move (done); });
+            }
+            else if (previewClip != nullptr)
+            {
+                auto markers = previewClip->stretch;
+                editClip ([&markers] (Clip& c) { c.stretch = std::move (markers); });
+            }
+        }
+        previewClip.reset();
+        previewEdits.clear();
+        repaint();
+        return;
+    }
     if (banding)
     {
         banding = false;
         if (! bandMoved)   // a click on empty ground
             if (auto* c = clip(); c != nullptr && e.x >= keyWidth)
-                app.engine->setPosition (c->start + juce::jmax (0.0, timeAtX ((float) e.x) - from));
+                app.engine->setPosition (c->start + juce::jmax (0.0, timeAtX ((float) e.x)));
         repaint();
         return;
     }
@@ -741,7 +891,7 @@ void PitchEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
         scrollSec -= (double) (w.deltaY + w.deltaX) * 300.0 / pps;
     else
         topMidi = juce::jlimit (12.0, 127.0, topMidi + (w.deltaY > 0 ? 2.0 : -2.0));
-    scrollSec = juce::jlimit (from - 1.0, juce::jmax (from, to - 1.0), scrollSec);
+    scrollSec = juce::jlimit (-1.0, juce::jmax (0.0, length() - 1.0), scrollSec);
     repaint();
 }
 
@@ -769,6 +919,8 @@ bool PitchEditor::keyPressed (const juce::KeyPress& k)
         setTool (Tool::select);
     else if (plain && (code == 'S' || code == 's'))
         setTool (Tool::split);
+    else if (plain && (code == 'T' || code == 't'))
+        setTool (Tool::time);
     else if (plain && (code == 'J' || code == 'j'))
         joinNotes();
     else

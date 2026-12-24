@@ -119,8 +119,9 @@ static juce::AudioBuffer<float> shiftedSound (const juce::AudioBuffer<float>& sr
     {
         // the level every 10 ms (natural log of the RMS of 20 ms), and its distance from the slow trend
         std::vector<std::pair<double, double>> pts;
-        const int win = (int) (0.02 * rate), hop = (int) (0.01 * rate);
-        for (int at = (int) std::llround (e.start * rate); at + win < (int) std::llround (e.end * rate); at += hop)
+        const int win = juce::jmax (1, (int) (0.02 * rate)), hop = juce::jmax (1, (int) (0.01 * rate));
+        const int first = (int) juce::jlimit (0.0, (double) src.getNumSamples(), e.start * rate), last = (int) juce::jlimit (0.0, (double) src.getNumSamples(), e.end * rate);
+        for (int at = first; at + win < last; at += hop)
         {
             double sum = 0.0;
             for (int i = 0; i < win; ++i)

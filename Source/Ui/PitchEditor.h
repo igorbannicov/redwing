@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <set>
 #include "AppState.h"
 #include "Core/PitchTrack.h"
@@ -8,8 +9,9 @@
 namespace daw
 {
 // The pitch editor of one audio clip with a single voice or instrument (one note at a time): the notes found in it are drawn as
-// blobs on a pitch grid. Notes can be selected (click, rectangle), moved in pitch, made louder or softer, given less or more
-// vibrato, deleted, cut in two and joined. The edits live in Clip::edits.
+// blobs on a pitch grid (the horizontal axis is the clip's time). Notes can be selected (click, rectangle), moved in pitch, made louder
+// or softer, given less or more vibrato, tremolo and drift, glided into, deleted, cut in two, joined, have their edges dragged and be
+// moved or stretched in time. The edits live in Clip::edits (and the stretch markers for time).
 class PitchEditor : public juce::Component,
                     private Project::Listener,
                     private juce::Timer
@@ -36,16 +38,21 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
-    enum class Tool { select, split };
+    enum class Tool { select, split, time };
 
-    static constexpr int toolbarHeight = 34, statusHeight = 22, keyWidth = 44;
+    static constexpr int toolbarHeight = 64, statusHeight = 22, keyWidth = 44;
     float rowHeight = 14.0f;   // pixels per semitone
 
     void clipsChanged() override;
     void timerCallback() override;
     void analyse();
     Clip* clip() const { return app.project.findClip (clipId); }
-    const std::vector<NoteEdit>& list() const;           // the clip's notes, or (before any edit) the ones found
+    double length() const { auto* c = clip(); return c != nullptr ? c->length : 0.0; }
+    const std::vector<NoteEdit>& list() const;           // the clip's notes, or (before any edit) the ones found; a drag in progress shows its preview
+    const Clip* viewClip() const;                        // the clip as shown: with the stretch markers of a time drag in progress
+    std::pair<double, double> noteTimes (size_t i) const;   // start and end of a note on the clip's time axis
+    enum class Zone { none, body, start, end };
+    Zone zoneAt (size_t note, juce::Point<int>) const;
     juce::Rectangle<int> graph() const { return getLocalBounds().withTrimmedTop (toolbarHeight).withTrimmedBottom (statusHeight); }
     float xAtTime (double t) const { return (float) (keyWidth + (t - scrollSec) * pps); }
     double timeAtX (float x) const { return scrollSec + (x - keyWidth) / pps; }
@@ -56,9 +63,11 @@ private:
     void fit();
     float cursorX() const;
     void setTool (Tool);
+    void updateCursor (juce::Point<int>);
     void selectionChanged();
 
     // Every edit: one undo step, the notes stored in the clip, the clip sent to the engine
+    void editClip (const std::function<void (Clip&)>&);
     void edit (const std::function<void (std::vector<NoteEdit>&)>&);
     void forSelected (const std::function<void (NoteEdit&)>&);
     void snapNotes();
@@ -68,10 +77,18 @@ private:
 
     AppState& app;
     juce::Uuid clipId;
-    juce::TextButton selectTool { TRANS ("Select") }, splitTool { TRANS ("Split") }, snap { TRANS ("Snap") }, join { TRANS ("Join") },
+    juce::TextButton selectTool { TRANS ("Select") }, splitTool { TRANS ("Split") }, timeTool { TRANS ("Time") }, snap { TRANS ("Snap") }, join { TRANS ("Join") },
                      remove { TRANS ("Delete") }, reset { TRANS ("Reset all") };
-    juce::Slider vibrato, gain;
-    juce::Label vibratoLabel { {}, TRANS ("Vibrato") }, gainLabel { {}, TRANS ("Gain") }, info;
+    // one slider per number of a note that the toolbar edits; the slider shows field * scale
+    struct Param
+    {
+        juce::Label label;
+        juce::Slider slider;
+        double NoteEdit::*field = nullptr;
+        double scale = 1.0, neutral = 0.0;
+    };
+    std::array<Param, 6> params;
+    juce::Label info;
     bool sliderDragging = false;
 
     std::vector<NoteEdit> detected;   // the notes found in the sound
@@ -92,6 +109,15 @@ private:
     bool panning = false;
     juce::Point<float> panFrom;
     double panScroll = 0.0, panTop = 0.0;
+
+    // drags that change a note's edge or its time keep a preview until the button is released
+    std::vector<NoteEdit> previewEdits;
+    std::unique_ptr<Clip> previewClip;
+    bool previewing = false;
+    int editNoteIndex = -1;
+    enum class Edge { none, boundary, time } edgeDrag = Edge::none;
+    Zone edgeZone = Zone::none;
+    double edgeStartPos = 0.0, edgeEndPos = 0.0;   // the note's times on the clip axis when the drag began
 
     int dragNote = -1;                         // the note under the pointer of a drag that moves the selection
     std::vector<std::pair<int, double>> dragStart;   // selected notes and their shifts when the drag began
