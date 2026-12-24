@@ -2669,6 +2669,159 @@ int runChecks (const juce::File& logFile)
                    "click: 2+2+3 is heard in 7/8 (" + juce::String (pitch (0)) + ", " + juce::String (pitch (1)) + ", " + juce::String (pitch (2)) + ")");
     }
 
+    // 4/4 over 7/8: the metronome plays both, and every beat is heard wherever the blocks fall
+    {
+        Project p;
+        p.reset (work.getChildFile ("polyclick"));
+        p.bpm = 133.7;
+        p.timeSigNum = 7;
+        p.timeSigDen = 8;
+        p.polyNum = 4;
+        p.polyDen = 4;
+        const double sr = 48000.0;
+        auto starts = [&] (const TempoMapRT& map, bool second, double from, double seconds, int step)   // the samples clicks begin at, with their pitch
+        {
+            std::vector<std::pair<juce::int64, int>> found;
+            ClickVoice voice (second);
+            const auto first = (juce::int64) std::llround (from * sr);
+            juce::AudioBuffer<float> b (1, (int) (seconds * sr) / step * step);
+            b.clear();
+            for (int at = 0; at < b.getNumSamples(); at += step)
+            {
+                float* out[] { b.getWritePointer (0, at) };
+                voice.render (&map, first + at, step, 1, true, 1.0f, out, 1);
+            }
+            const auto* d = b.getReadPointer (0);
+            for (int i = 1, quiet = 1000; i + 480 < b.getNumSamples(); ++i, ++quiet)
+                if (d[i] != 0.0f)
+                {
+                    if (quiet > 100)
+                    {
+                        int crossings = 0;
+                        for (int k = i + 1; k < i + 480; ++k)
+                            crossings += (d[k] > 0.0f) != (d[k - 1] > 0.0f) ? 1 : 0;
+                        found.push_back ({ first + i - 1, crossings });   // a sine begins at nought
+                    }
+                    quiet = 0;
+                }
+            return found;
+        };
+        const auto map = makeTempoMap (p, sr);
+        const double eighth = 60.0 / 133.7 / 2.0;
+        auto exact = [&] (const std::vector<std::pair<juce::int64, int>>& clicks, double beat, int bar)
+        {
+            bool ok = (int) clicks.size() >= (int) (59.0 / beat);
+            for (size_t i = 0; ok && i < clicks.size(); ++i)
+                ok = clicks[i].first == std::llround ((double) i * beat * sr) && (clicks[i].second > clicks[1].second) == ((int) i % bar == 0);
+            return ok;
+        };
+        rep.check (exact (starts (*map, false, 0.0, 60.0, 64), eighth, 7) && exact (starts (*map, false, 0.0, 60.0, 512), eighth, 7), "click: no beat is lost, the bar of 7/8 is accented");
+        rep.check (exact (starts (*map, true, 0.0, 60.0, 64), eighth * 2.0, 4), "click: the second signature counts its own bars");
+
+        // accents of the second signature, and different ones for the same signature in two parts of the song
+        {
+            Project a;
+            a.reset (work.getChildFile ("accents"));
+            a.bpm = 120.0;
+            a.timeSigNum = 7;
+            a.timeSigDen = 8;
+            a.polyNum = 5;
+            a.polyDen = 8;
+            a.clickGroups = "2+2+3";
+            a.clickPolyGroups = "4+4, 3+2";
+            a.tempoMarkers = { { 1.75 * 2, 120.0, 7, 8, false, "3+2+2" }, { 1.75 * 4, 120.0, 7, 8 }, { 1.75 * 6, 120.0, 7, 8, false, "7" } };
+            auto pattern = [&] (bool second, double from, int beats)   // 2 the bar, 1 a group, 0 the rest
+            {
+                const auto c = starts (*makeTempoMap (a, sr), second, from, beats * 0.25 + 0.02, 64);
+                juce::String s;
+                for (int i = 0; i < juce::jmin (beats, (int) c.size()); ++i)
+                    s << (c[(size_t) i].second > (second ? 34 : 64) ? 2 : c[(size_t) i].second > (second ? 28 : 54) ? 1 : 0);
+                return s;
+            };
+            const auto parts = pattern (false, 0.0, 14) + " " + pattern (false, 3.5, 7) + " " + pattern (false, 7.0, 7) + " " + pattern (false, 10.5, 7);
+            rep.check (parts == "20101002010100 2001010 2010100 2000000", "accents: a tempo change brings its own, an empty one goes back to the metronome's (" + parts + ")");
+            const auto poly = pattern (true, 0.0, 10);
+            rep.check (poly == "2001020010", "accents: the second signature has its own (" + poly + ")");
+            a.startGroups = "3+4";
+            rep.check (pattern (false, 0.0, 7) == "2001000", "accents: the start of the project has its own too");
+            a.checkpoint();
+            a.startGroups = "1+6";
+            a.tempoMarkers.clear();
+            rep.check (a.undo() && a.startGroups == "3+4" && a.tempoMarkers.size() == 3 && a.tempoMarkers[0].groups == "3+2+2", "accents: undo");
+            a.save();
+            Project b;
+            rep.check (b.load (a.projectFile()) && b.startGroups == "3+4" && b.clickPolyGroups == a.clickPolyGroups && b.tempoMarkers.size() == 3 && b.tempoMarkers[0].groups == "3+2+2"
+                           && b.tempoMarkers[1].groups.isEmpty(),
+                       "accents: saved with the session");
+            rep.check (a.glideTempo (1.75 * 2, 1.75 * 4, 90.0, 0) && a.tempoAt (1.75 * 2 + 0.6).groups == "3+2+2" && a.tempoAt (30.0).groups == "7", "accents: a gradual change keeps them");
+        }
+
+        // through a gradual change the second signature goes on counting, then starts again
+        const double bar = eighth * 7.0;
+        rep.check (p.glideTempo (bar * 2.0, bar * 10.0, 90.0, 0), "click: a gradual change to try");
+        const auto glide = makeTempoMap (p, sr);
+        const auto segs = p.tempoSegments();
+        const double to = segs.back().start;
+        auto quarters = [&] (double s)   // from the start of the gradual change
+        {
+            double q = 0.0;
+            for (auto& g : segs)
+                if (g.start >= bar * 2.0 - 1.0e-6)
+                    q += juce::jmax (0.0, juce::jmin (s, g.end) - g.start) * g.bpm / 60.0;
+            return q;
+        };
+        const auto inside = starts (*glide, true, bar * 2.0, to - bar * 2.0 + 4.0, 64);
+        bool counted = ! inside.empty();
+        int n = 0, after = 0;
+        for (auto& [sample, pitch] : inside)
+        {
+            const double t = (double) sample / sr;
+            if (t < to - 0.001)
+                counted = counted && std::abs (quarters (t) - n++) < 1.0e-3;
+            else
+                counted = counted && std::abs (t - to - after++ * 60.0 / 90.0) < 1.0e-3;
+        }
+        rep.check (counted && n == (int) std::ceil (quarters (to) - 1.0e-6) && after >= 5, "click: the second signature through a gradual change (" + juce::String (n) + ", " + juce::String (after) + ")");
+
+        // in the engine it is a switch, and the count goes to the click's outputs
+        auto play = [&]
+        {
+            Engine e (p, plugins, pool);
+            p.sendStructure();
+            p.sendSettings();
+            juce::AudioBuffer<float> o (2, 512);
+            e.setPosition (0.0);
+            e.togglePlay();
+            juce::AudioBuffer<float> heard (1, 90 * 512);
+            for (int i = 0; i < 90; ++i)
+            {
+                e.audioDeviceIOCallbackWithContext (nullptr, 0, o.getArrayOfWritePointers(), 2, 512, {});
+                heard.copyFrom (0, i * 512, o, 0, 0, 512);
+            }
+            e.stop();
+            return heard;
+        };
+        p.metronome = true;
+        auto rest = play();
+        p.clickPoly = true;
+        const auto both = play();
+        const bool heardOne = rest.getMagnitude (0, rest.getNumSamples()) > 0.05f;
+        ClickVoice alone (true);
+        const auto own = makeTempoMap (p, Engine (p, plugins, pool).getSampleRate());
+        for (int at = 0; at < rest.getNumSamples(); at += 512)   // the first signature and this together must be what was played
+        {
+            float* out[] { rest.getWritePointer (0, at) };
+            alone.render (own.get(), at, 512, p.clickSound, p.clickAccent, juce::Decibels::decibelsToGain (p.clickDb), out, 1);
+        }
+        float off = 0.0f;
+        for (int i = 0; i < rest.getNumSamples(); ++i)
+            off = juce::jmax (off, std::abs (rest.getSample (0, i) - both.getSample (0, i)));
+        rep.check (heardOne && off < 1.0e-5f, "click: the second signature is heard when it is switched on");
+        p.save();
+        Project q;
+        rep.check (q.load (p.projectFile()) && q.clickPoly, "click: the switch is saved");
+    }
+
     // a gradual tempo change
     {
         Project p;
@@ -2936,6 +3089,23 @@ int runChecks (const juce::File& logFile)
             }
 
             call ("session.new");
+            {
+                call ("project.set", Obj().set ("bpm", 120).set ("timeSigNum", 3).set ("timeSigDen", 4));
+                const auto made = call ("track.addClick", Obj().set ("from", 1.0).set ("to", 3.0));
+                auto& t = *state.project.tracks.back();
+                Rendered wav;
+                rep.check (made["name"].toString() == "Click" && t.clips.size() == 1 && std::abs (t.clips[0].start - 1.0) < 1.0e-9 && std::abs (t.clips[0].length - 2.0) < 1.0e-9
+                               && t.clips[0].file.isAChildOf (state.project.mediaFolder()) && read (t.clips[0].file, state.media.formatManager(), wav)
+                               && wav.peak (0, 0.0, 0.02) > 0.3f && wav.peak (0, 0.1, 0.45) == 0.0f && wav.peak (0, 0.5, 0.52) > 0.3f,
+                           "click track: an audio clip with a click on each beat of the range");
+                // the beat at 1.0 s is the third of a bar of 3/4, the next one starts a bar
+                rep.check (wav.zeroCrossings (0.5005, 0.5105) > wav.zeroCrossings (0.0005, 0.0105), "click track: the bars are those of the project");
+                call ("edit.undo");
+                rep.check (state.project.tracks.empty(), "click track: one undo");
+                call ("track.addClick");
+                rep.check (std::abs (state.project.length() - 300.0) < 0.01, "click track: five minutes in an empty project");
+                call ("session.new");
+            }
             const auto track = call ("track.add", Obj().set ("name", "Guitar"));
             rep.check (track["name"].toString() == "Guitar" && state.project.tracks.size() == 1, "api: track.add");
             const auto renamed = call ("session.rename", Obj().set ("name", "My Song"));

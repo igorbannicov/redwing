@@ -268,6 +268,12 @@ Changing the tempo there moves everything with it: clips keep their bars, audio 
 
 **Accents and the click's output.** Right-click the **Metronome** button. **Accents inside the bar...** takes the grouping of the beats, for example `2+2+3` for 7/8: the first beat of each group sounds higher than the others, the first beat of the bar highest. Give several with commas (`2+2+3, 3+2`) and each time signature takes the one that fills its bar. **Click output** sends the click to a pair of hardware outputs of its own, for the drummer's headphones, so that it is not in the main mix.
 
+**Accents that change along the song.** When the verse in 7/8 goes `2+2+3` and the chorus `3+2+2`, give the accents with the tempo change: right-click the ruler, choose **Tempo / time signature change here...** and fill in **Accents**. They hold up to the next change; left empty, the bars there follow the metronome's setting. The second time signature has a field of its own under **Accents inside the bar...**.
+
+**Two time signatures.** With a **2nd time signature** on, the metronome plays the first one only. Right-click the **Metronome** button and switch on **Click the 2nd time signature too**: its beats sound lower, the first beat of its bar a little higher than the rest, and where beats of both fall together you hear both. The count-in keeps to the first.
+
+**A click track.** The **+** button, or a right-click below the last track, has **Click track**: a new track with the metronome's clicks as an ordinary audio clip, over the time selection or the whole project (five minutes when the project is empty). It follows the tempo changes and the accents, and includes the second time signature if one is on. Send it to any output, change its level, render it for the drummer. It is made for the tempo of the moment: after changing the tempo, delete it and make a new one.
+
 ## Tempo changes
 
 Right-click the ruler, or press <kbd>Shift</kbd>+<kbd>C</kbd>, to change the tempo and the time signature from any point. Clips can stay in time (they keep their place), move with the tempo, or move and stretch to fit. A time selection limits the change to that part.

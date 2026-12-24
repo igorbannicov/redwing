@@ -139,6 +139,7 @@ public:
     void freezeTrack (const juce::Uuid& track);     // renders the track (clips and plugins, before the fader) to a file; it plays that from then on
     void unfreezeTrack (const juce::Uuid& track);
     void stackTrack (const juce::Uuid& track);   // a summing stack: a new folder track where the track is, with the track inside it
+    Track* addClickTrack (double start, double end);   // a new track with the metronome's clicks as an audio clip, the second time signature included; end 0: to the end of the project
     void bounceInPlace (const juce::Uuid& track);   // renders the track (the time selection, or all its clips) with its plugins to a new track next to it; the original is muted
     // The mix doctor: renders the master and every track with clips (before its fader) and measures them. Asks for a render, so it
     // takes a moment; the time selection, or the whole project. Returns an error text, empty when done.

@@ -313,6 +313,20 @@ void registerEditMethods (Api& api)
         return oneTrack (*self, *t);
     });
 
+    api.add ("track.addClick", "A new track with the metronome's clicks as an audio clip: tempo changes, accents and the second time signature, if there is one. params: from, to (seconds; default the whole project, or five minutes when it is empty). Returns the track",
+             [self] (const juce::var& p)
+    {
+        const double from = juce::jmax (0.0, Api::num (p, "from", 0.0)), to = Api::num (p, "to", 0.0);
+        if (Api::has (p, "to") && to <= from)
+            throw ApiError ("to must be after from");
+        if (to - from > 36000.0)
+            throw ApiError ("The range is longer than ten hours");
+        auto* t = self->app.addClickTrack (from, to);
+        if (t == nullptr)
+            throw ApiError ("The click could not be written");
+        return oneTrack (*self, *t);
+    });
+
     api.add ("track.set", "Changes a track (the master takes volumeDb only). params: track, and any of: name, type, colour, volumeDb (-60..12), pan (-1..1), mute, solo, armed, inputChannel, inputStereo, moreInputs (a list of {channel, stereo}: further inputs summed into the take, up to 7), autoMode (0 trim/read, 1 read, 2 touch, 3 latch, 4 write), editGroup (1..8: clips of the tracks with the same number that begin and end together are edited together; 0 none), takeLanes, collapsed, halfFolded (the tracks inside at half height)",
              [self] (const juce::var& p)
     {

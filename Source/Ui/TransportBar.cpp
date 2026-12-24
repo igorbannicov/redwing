@@ -379,6 +379,7 @@ void TransportBar::showMetronomeMenu()
     menu.addSeparator();
     menu.addItem (400, TRANS ("Accent the first beat of a bar"), true, p.clickAccent);
     menu.addItem (401, TRANS ("Accents inside the bar...") + (p.clickGroups.isNotEmpty() ? "  (" + p.clickGroups + ")" : juce::String()), true, p.accentMask (p.timeSigNum) != 0);
+    menu.addItem (402, TRANS ("Click the 2nd time signature too") + (p.polyNum > 0 ? "  (" + juce::String (p.polyNum) + "/" + juce::String (p.polyDen) + ")" : juce::String()), p.polyNum > 0, p.clickPoly);
     juce::PopupMenu outputs;
     outputs.addItem (500, TRANS ("With the master"), true, p.clickOut < 0);
     const auto names = app.outputNames();
@@ -396,6 +397,8 @@ void TransportBar::showMetronomeMenu()
             pr.clickDb = r == 300 ? -18.0f : r == 301 ? -9.0f : -3.0f;
         else if (r == 400)
             pr.clickAccent = ! pr.clickAccent;
+        else if (r == 402)
+            pr.clickPoly = ! pr.clickPoly;
         else if (r >= 500)
             pr.clickOut = r - 501;
         else if (r == 401)
@@ -403,6 +406,7 @@ void TransportBar::showMetronomeMenu()
             auto* w = new juce::AlertWindow (TRANS ("Accents inside the bar"), TRANS ("How the beats of a bar are grouped, for example 2+2+3 for 7/8. Several, with commas: each time signature takes the one that fills its bar."),
                                              juce::MessageBoxIconType::NoIcon);
             w->addTextEditor ("groups", pr.clickGroups, TRANS ("Groups"));
+            w->addTextEditor ("poly", pr.clickPolyGroups, TRANS ("Groups of the 2nd time signature"));
             w->addButton (TRANS ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
             w->addButton (TRANS ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
             w->enterModalState (true, juce::ModalCallbackFunction::create ([this, w, safe = juce::Component::SafePointer<TransportBar> (this)] (int ok)
@@ -410,6 +414,7 @@ void TransportBar::showMetronomeMenu()
                 if (safe == nullptr || ok != 1)
                     return;
                 app.project.clickGroups = w->getTextEditorContents ("groups").trim();
+                app.project.clickPolyGroups = w->getTextEditorContents ("poly").trim();
                 app.project.sendSettings();
             }), true);
             return;

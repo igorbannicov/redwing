@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
@@ -345,6 +346,7 @@ struct TempoMarker
     double bpm = 120.0;
     int num = 4, den = 4;
     bool glide = false;    // the tempo before it moves to this one beat by beat, from the previous change (or the start) up to here
+    juce::String groups {};   // accents inside the bars from here on, "3+2+2"; empty: as the project says (clickGroups)
 };
 
 // A stretch of the project with one tempo and time signature. A gradual change is a row of them, one per beat
@@ -357,6 +359,7 @@ struct TempoSegment
     int firstBeat = 0;          // the beat of that bar it begins on: not 0 only inside a gradual change
     bool glide = false;         // one beat of a gradual change
     bool joined = false;        // it goes on from the one before: no tempo change was put here
+    juce::String groups {};     // its own accents inside the bar, see TempoMarker
 
     double secondsPerBeat() const { return 60.0 / bpm * 4.0 / (double) den; }
     double secondsPerBar() const { return secondsPerBeat() * (double) num; }
@@ -389,6 +392,7 @@ public:
     juce::String name { "Untitled" };
     double bpm = 120.0;                  // quarter notes per minute
     int timeSigNum = 4, timeSigDen = 4;   // beats per bar, and the note value of a beat (1, 2, 4, 8, 16)
+    juce::String startGroups;             // accents inside the bar from time 0 to the first change, see TempoMarker
     float masterDb = 0.0f;
     std::vector<EqBand> masterEq;
     int masterOut = 0;                   // first of the two device output channels the master plays on
@@ -409,8 +413,11 @@ public:
     float clickDb = -9.0f;
     bool clickAccent = true;             // a higher click on the first beat of a bar
     int clickOut = -1;                   // the first device output of the click's own pair; -1: with the master
+    bool clickPoly = false;              // the beats of the second time signature are heard too
     juce::String clickGroups;            // accents inside the bar, "2+2+3, 3+2": the first one that fills a bar of the signature is used
-    juce::uint32 accentMask (int beats) const;   // the beats (bit 1: the second) of a bar of so many beats that begin a group
+    juce::String clickPolyGroups;        // the same for the second time signature
+    juce::uint32 accentMask (int beats, const juce::String& own = {}) const;   // the beats (bit 1: the second) of a bar of so many beats that begin a group. own: goes before clickGroups if it fills the bar
+    static std::optional<juce::uint32> beatGroups (const juce::String& groups, int beats);   // none: no group in the list fills a bar of so many beats
     std::vector<TempoMarker> tempoMarkers;   // changes after time 0, in time order
     std::vector<Marker> markers;             // in time order
 
@@ -560,6 +567,7 @@ private:
         std::vector<Marker> markers;
         double bpm = 120.0, loopStart = 0.0, loopEnd = 0.0;
         int num = 4, den = 4;
+        juce::String startGroups;
         // Only when the checkpoint asked for it (the mix doctor): the faders, pans and EQ cuts, and the master's. Other undo steps leave
         // the mix as it is now.
         bool mix = false;

@@ -601,6 +601,7 @@ void MainComponent::showAddMenu (const juce::PopupMenu::Options& options, double
     juce::PopupMenu m;
     m.addItem (1, TRANS ("New track"));
     m.addItem (2, TRANS ("New drum kit (folder with a track for each drum)"));
+    m.addItem (5, app.hasTimeSelection() ? TRANS ("Click track over the selected range") : TRANS ("Click track"));
     m.addItem (3, TRANS ("Import audio or MIDI files..."));
     if (pasteAt >= 0.0)
     {
@@ -617,6 +618,8 @@ void MainComponent::showAddMenu (const juce::PopupMenu::Options& options, double
             importFiles();
         else if (r == 4)
             app.paste (pasteAt);
+        else if (r == 5)
+            app.addClickTrack (app.hasTimeSelection() ? app.selStart : 0.0, app.hasTimeSelection() ? app.selEnd : 0.0);
     });
 }
 
