@@ -217,9 +217,10 @@ void Strip::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
     }
     if (auto* t = tap.load())
         for (int ch = 0; ch < juce::jmin (2, buffer.getNumChannels(), t->getNumChannels()); ++ch)
-            t->copyFrom (ch, 0, buffer, ch, 0, juce::jmin (n, t->getNumSamples()));
-    const float v = (overrideVolume.load() ? 1.0f : volume.load()) * audible.load() * autoGain.load() * (autoMute.load() > 0.5f ? 0.0f : 1.0f);
-    const float p = juce::jlimit (-1.0f, 1.0f, overridePan.load() ? autoPan.load() : pan.load() + autoPan.load());
+            if (const int at = tapOffset.load(); at < t->getNumSamples())
+                t->copyFrom (ch, at, buffer, ch, 0, juce::jmin (n, t->getNumSamples() - at));
+    const float v = (overrideVolume.load() ? 1.0f : volume.load()) * audible.load() * autoGain.load() * modGain.load() * (autoMute.load() > 0.5f ? 0.0f : 1.0f);
+    const float p = juce::jlimit (-1.0f, 1.0f, (overridePan.load() ? autoPan.load() : pan.load() + autoPan.load()) + modPan.load());
     const float gl = v * (p > 0.0f ? 1.0f - p : 1.0f);
     const float gr = v * (p < 0.0f ? 1.0f + p : 1.0f);
 
@@ -229,9 +230,15 @@ void Strip::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
     lastL = gl;
     lastR = gr;
 
-    peakL.store (juce::jmax (peakL.load(), buffer.getMagnitude (0, 0, n)));
+    float loudest = buffer.getMagnitude (0, 0, n);
+    peakL.store (juce::jmax (peakL.load(), loudest));
     if (buffer.getNumChannels() > 1)
-        peakR.store (juce::jmax (peakR.load(), buffer.getMagnitude (1, 0, n)));
+    {
+        const float right = buffer.getMagnitude (1, 0, n);
+        peakR.store (juce::jmax (peakR.load(), right));
+        loudest = juce::jmax (loudest, right);
+    }
+    blockPeak.store (juce::jmax (blockPeak.load(), loudest));
 
     if (const float limit = fuse.load(); limit > 0.0f && (blown.load() || overLimit (buffer, limit)))
     {

@@ -16,7 +16,8 @@ class AppState;
 
 // A MIDI controller driving the app: a note or a controller number is tied to a target.
 // Targets: "cmd:<command>" (a menu/shortcut command; a note-on, or a controller crossing the middle, runs it),
-//          "vol:<track id | master>", "pan:<track id>", "mute:<track id>", "solo:<track id>" (a controller sets the value; a note toggles).
+//          "vol:<track id | master>", "pan:<track id>", "mute:<track id>", "solo:<track id>" (a controller sets the value; a note toggles),
+//          "plugin:<slot id>:<parameter index>" (any parameter of any plugin; the same).
 // The bindings are saved in the settings. Learn: the next note or controller received is tied to the chosen target.
 class MidiControl
 {
@@ -38,7 +39,7 @@ public:
     void load (juce::PropertiesFile*);
     std::vector<Binding> bindings() const;
     juce::String describe (const juce::String& target) const;   // "CC 7", "Note 36 (ch 10)", or empty
-    void bind (const Binding&);   // replaces the earlier binding of the target and any other target on the same control
+    void bind (const Binding&);   // replaces the earlier binding of the target and any other target on the same control (but not plugins of other sessions)
     void unbind (const juce::String& target);
     void learn (const juce::String& target) { const std::lock_guard<std::mutex> l (lock); learning = target; }
     void cancelLearn() { learn ({}); }

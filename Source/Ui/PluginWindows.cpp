@@ -273,6 +273,11 @@ private:
         auto* t = app.project.findTrack (trackId);
         if (t == nullptr || row < 0 || row >= (int) t->plugins.size())
             return;
+        if (e.mods.isPopupMenu())
+        {
+            pluginmenu::showSlotMenu (app, trackId, t->plugins[(size_t) row].id, nullptr);
+            return;
+        }
         if (e.x < 28)   // the dot: bypass
         {
             app.engine->setBypassed (t->plugins[(size_t) row].id, app.engine->isSlotOn (t->plugins[(size_t) row]));

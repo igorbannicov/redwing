@@ -850,6 +850,50 @@ int runChecks (const juce::File& logFile)
             engine.removePlugin (hostTrack.id, hostTrack.plugins[0].id);
             rep.check (hostTrack.plugins.empty(), "plugin removed");
 
+            // an LFO on a plugin's parameter switches within a few dozen samples: the plugin runs in pieces
+            juce::PluginDescription utility;
+            for (auto& d : known.getTypes())
+                if (d.name == "Utility")
+                    utility = d;
+            engine.addPlugin (hostTrack.id, utility);
+            for (int i = 0; i < 300 && engine.getPluginInstance (hostTrack.plugins[0].id) == nullptr; ++i)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+            if (engine.getPluginInstance (hostTrack.plugins[0].id) != nullptr)
+            {
+                Modulator gainLfo;
+                gainLfo.target = "plugin:" + hostTrack.plugins[0].id.toString() + ":0";
+                gainLfo.name = "Utility: Gain";
+                gainLfo.shape = 3;
+                gainLfo.rate = 1.0;
+                gainLfo.depth = 0.25;
+                gainLfo.center = 0.5;
+                hostTrack.modulators.push_back (gainLfo);
+                project.sendAutomation();
+                // the plugin smooths its gain over 20 ms, so the edge is found by how far it moves when the LFO is shifted by 100 samples
+                const auto fall = [&] (double phase)
+                {
+                    hostTrack.modulators[0].phase = phase;
+                    project.sendAutomation();
+                    Rendered swing;
+                    engine.renderToFile (out, 1.0, 2.0, 0.0, {});   // the track plays from a second on; the square wave switches at 1.5
+                    read (out, pool.formatManager(), swing);
+                    const float loud = swing.peak (0, 0.1, 0.3);
+                    const int half = (int) std::llround (0.5 * swing.rate), window = (int) (swing.rate / 1000.0 * 1.2);
+                    for (int i = half - 400; i < half + 6000; ++i)   // where the level starts to fall
+                        if (swing.data.getMagnitude (0, i, window) < 0.97f * loud)
+                            return i;
+                    return -1;
+                };
+                const int first = fall (0.0), second = fall (100.0 / 48000.0);
+                rep.check (first > 0 && second > 0 && std::abs ((first - second) - 100) <= 40,
+                           "an LFO on a plugin parameter moves with the sample position, not the block: 100 samples earlier came " + juce::String (first - second) + " earlier");
+                hostTrack.modulators.clear();
+                project.sendAutomation();
+                engine.removePlugin (hostTrack.id, hostTrack.plugins[0].id);
+            }
+            else
+                rep.check (false, "VST3 loads: Utility for the LFO");
+
             // a plugin that changes its latency while loaded: the engine lines the graph up again
             juce::PluginDescription pitch;
             for (auto& d : known.getTypes())
@@ -1587,6 +1631,148 @@ int runChecks (const juce::File& logFile)
                            + juce::String (absolute.peak (0, 0.2, 0.8), 3) + " without)");
         }
 
+        // LFO: the waves, a volume LFO on a rendered track (in seconds and in beats), and the saved copy
+        {
+            Modulator m;
+            m.target = "pan";
+            m.depth = 1.0;
+            m.shape = 0;
+            bool waves = std::abs (m.wave (0.25) - 1.0) < 1.0e-9 && std::abs (m.wave (0.75) + 1.0) < 1.0e-9 && std::abs (m.wave (0.0)) < 1.0e-9;
+            m.shape = 1;
+            waves = waves && std::abs (m.wave (0.25) - 1.0) < 1.0e-9 && std::abs (m.wave (0.5)) < 1.0e-9 && std::abs (m.wave (0.75) + 1.0) < 1.0e-9;
+            m.shape = 2;
+            waves = waves && std::abs (m.wave (0.0) + 1.0) < 1.0e-9 && std::abs (m.wave (0.5)) < 1.0e-9;
+            m.shape = 3;
+            waves = waves && m.wave (0.25) == 1.0 && m.wave (0.75) == -1.0;
+            m.shape = 4;
+            waves = waves && m.wave (2.5) == m.wave (2.9) && m.wave (2.5) != m.wave (3.5) && std::abs (m.wave (7.1)) <= 1.0;
+            m.shape = 0;
+            m.phase = 0.25;
+            waves = waves && std::abs (m.wave (0.0) - 1.0) < 1.0e-9;
+            rep.check (waves, "LFO waves: sine, triangle, saw, square, random steps and the phase");
+
+            Project p5;
+            p5.reset (work.getChildFile ("Lfo"));
+            Engine e5 (p5, plugins, pool);
+            auto& lt = p5.addTrack();
+            Clip lc;
+            lc.file = sine;
+            lc.length = 2.0;
+            lt.clips.push_back (lc);
+            Modulator vol;
+            vol.target = "volume";
+            vol.name = "Volume";
+            vol.shape = 3;
+            vol.rate = 1.0;
+            vol.depth = 6.0;
+            lt.modulators.push_back (vol);
+            p5.sendClips();
+            p5.sendAutomation();
+            Rendered lfo;
+            const auto lfoFile = work.getChildFile ("lfo-out.wav");
+            const auto okL = e5.renderToFile (lfoFile, 0.0, 2.0, 0.0, {});
+            rep.check (okL.ok && read (lfoFile, pool.formatManager(), lfo) && lfo.peak (0, 0.1, 0.4) > 3.0f * lfo.peak (0, 0.6, 0.9) && lfo.peak (0, 1.1, 1.4) > 3.0f * lfo.peak (0, 1.6, 1.9),
+                       "a square LFO on the volume swings the rendered track by 12 dB, cycle after cycle");
+
+            lt.modulators[0].sync = true;   // one beat a cycle: a quarter of a second at 120 BPM
+            lt.modulators[0].rate = 1.0;
+            lt.modulators[0].depth = 6.0;   // as before
+            p5.sendAutomation();
+            Rendered beats;
+            e5.renderToFile (work.getChildFile ("lfo-beats.wav"), 0.0, 1.0, 0.0, {});
+            read (work.getChildFile ("lfo-beats.wav"), pool.formatManager(), beats);
+            const double beat = 60.0 / p5.bpm;
+            rep.check (beats.peak (0, 0.1 * beat, 0.4 * beat) > 3.0f * beats.peak (0, 0.6 * beat, 0.9 * beat) && beats.peak (0, 1.1 * beat, 1.4 * beat) > 3.0f * beats.peak (0, 1.6 * beat, 1.9 * beat),
+                       "an LFO that follows the tempo runs one cycle a beat");
+
+            // sample accuracy: a 1 Hz square wave on the volume switches at half a second, not at the next block (blocks are 512 samples)
+            lt.modulators[0].sync = false;
+            lt.modulators[0].rate = 1.0;
+            lt.modulators[0].depth = 12.0;
+            lt.modulators[0].phase = 0.0;
+            p5.sendAutomation();
+            Rendered edge;
+            e5.renderToFile (work.getChildFile ("lfo-edge.wav"), 0.0, 1.0, 0.0, {});
+            read (work.getChildFile ("lfo-edge.wav"), pool.formatManager(), edge);
+            const int half = (int) std::llround (0.5 * edge.rate);
+            int found = -1;
+            for (int i = half - 600; i < half + 600 && found < 0; ++i)
+                if (edge.data.getMagnitude (0, i, (int) (edge.rate / 1000.0 * 1.2)) < 0.3f * edge.data.getMagnitude (0, half - 400, 64) && i > half - 200)
+                    found = i;
+            rep.check (found >= half - 10 && found <= half + 100,
+                       "an LFO switches within 100 samples of where it should (found at " + juce::String (found - half) + " samples from the half second)");
+
+            // another track's loudness moves a control: a track that plays for the first half second ducks the volume of a second one
+            {
+                Project p6;
+                p6.reset (work.getChildFile ("Follow"));
+                Engine e6 (p6, plugins, pool);
+                auto& loud = p6.addTrack();
+                auto& follower = p6.addTrack();
+                Clip c1;
+                c1.file = sine;
+                c1.length = 0.5;
+                loud.clips.push_back (c1);
+                loud.out.kind = Output::Kind::none;
+                Clip c2;
+                c2.file = sine;
+                c2.length = 1.5;
+                follower.clips.push_back (c2);
+                Modulator duck;
+                duck.target = "volume";
+                duck.name = "Volume";
+                duck.source = loud.id.toString();
+                duck.invert = true;
+                duck.depth = 24.0;
+                duck.attack = 1.0;
+                duck.release = 1.0;
+                follower.modulators.push_back (duck);
+                p6.sendStructure();
+                p6.sendClips();
+                p6.sendAutomation();
+                Rendered ducked;
+                const auto duckFile = work.getChildFile ("duck.wav");
+                e6.renderToFile (duckFile, 0.0, 1.0, 0.0, {});
+                read (duckFile, pool.formatManager(), ducked);
+                rep.check (ducked.peak (0, 0.1, 0.4) * 8.0f < ducked.peak (0, 0.7, 0.95),
+                           "a track's loudness ducks another: " + juce::String (ducked.peak (0, 0.1, 0.4), 3) + " while it plays, " + juce::String (ducked.peak (0, 0.7, 0.95), 3) + " after");
+
+                follower.modulators[0].invert = false;
+                follower.modulators[0].depth = 0.0;   // no depth: no effect at all
+                p6.sendAutomation();
+                Rendered plain;
+                e6.renderToFile (work.getChildFile ("duck-off.wav"), 0.0, 1.0, 0.0, {});
+                read (work.getChildFile ("duck-off.wav"), pool.formatManager(), plain);
+                rep.check (std::abs (plain.peak (0, 0.1, 0.4) - plain.peak (0, 0.7, 0.95)) < 0.02f, "a follower with no depth changes nothing");
+            }
+
+            lt.modulators[0].on = false;
+            p5.sendAutomation();
+            Rendered off;
+            e5.renderToFile (work.getChildFile ("lfo-off.wav"), 0.0, 1.0, 0.0, {});
+            read (work.getChildFile ("lfo-off.wav"), pool.formatManager(), off);
+            rep.check (std::abs (off.peak (0, 0.1, 0.4) - off.peak (0, 0.6, 0.9)) < 0.02f, "an LFO that is off changes nothing");
+
+            lt.modulators[0].on = true;
+            lt.modulators[0].shape = 2;
+            lt.modulators[0].rate = 3.0;
+            lt.modulators.push_back (vol);
+            lt.modulators.back().target = "plugin:x:7";
+            lt.modulators.back().center = 0.3;
+            lt.modulators.back().source = "0123456789abcdef0123456789abcdef";
+            lt.modulators.back().invert = true;
+            lt.modulators.back().attack = 25.0;
+            lt.modulators.back().release = 400.0;
+            p5.save();
+            Project again5;
+            again5.load (p5.projectFile());
+            auto& lt2 = *again5.tracks[0];
+            rep.check (lt2.modulators.size() == 2 && ! lt2.modulators[0].sync && lt2.modulators[0].shape == 2 && lt2.modulators[0].rate == 3.0 && lt2.modulators[0].depth == 12.0
+                           && lt2.modulators[1].target == "plugin:x:7" && std::abs (lt2.modulators[1].center - 0.3) < 1.0e-9
+                           && lt2.modulators[1].source == "0123456789abcdef0123456789abcdef" && lt2.modulators[1].invert && lt2.modulators[1].attack == 25.0 && lt2.modulators[1].release == 400.0,
+                       "LFOs are saved with the session");
+        }
+
         // freeze: the track before its fader is rendered to a file, which then plays in place of the clips
         {
             Project p4;
@@ -1728,7 +1914,7 @@ int runChecks (const juce::File& logFile)
                     if (helpers == -2)
                         wide.processBlock (out, none);
                     else
-                        runner.process (out);
+                        runner.process (out, 0, false);
                     sound.insert (sound.end(), out.getReadPointer (0), out.getReadPointer (0) + 480);
                 }
                 return juce::Time::getMillisecondCounterHiRes() - start;
@@ -2903,6 +3089,19 @@ int runChecks (const juce::File& logFile)
             call ("automation.set", Obj().set ("track", "Guitar").set ("target", "volume")
                                         .set ("points", juce::Array<juce::var> { juce::var (juce::Array<juce::var> { 0.0, 99.0 }) }));
             rep.check (std::abs (state.project.tracks[0]->envelopes[0].points[0].value - 12.0) < 1.0e-9, "api: automation values are clamped to the envelope's range");
+            {
+                auto& mods = state.project.tracks[0]->modulators;
+                const auto got = call ("modulator.set", Obj().set ("track", "Guitar").set ("target", "volume").set ("shape", "square").set ("depth", 99.0).set ("rate", 0.001));
+                rep.check (mods.size() == 1 && mods[0].shape == 3 && mods[0].depth == 24.0 && mods[0].rate == 0.01 && (double) got["depth"] == 24.0,
+                           "api: modulator.set makes an LFO and keeps its numbers in range");
+                const bool refused = fails ("modulator.set", Obj().set ("track", "Guitar").set ("target", "mute"))
+                                     && fails ("modulator.set", Obj().set ("track", "Guitar").set ("target", "pan").set ("shape", "zigzag"));
+                rep.check (refused && mods.size() == 1, "api: modulator.set refuses the mute and a wrong shape, and changes nothing");
+                call ("modulator.set", Obj().set ("track", "Guitar").set ("target", "volume").set ("sync", true).set ("rate", 100.0));
+                rep.check (mods[0].sync && mods[0].rate == 64.0 && mods[0].shape == 3, "api: modulator.set changes only what is given; the rate range follows sync");
+                call ("modulator.remove", Obj().set ("track", "Guitar").set ("target", "volume"));
+                rep.check (mods.empty() && call ("modulator.get", Obj().set ("track", "Guitar")).size() == 0, "api: modulator.remove deletes the LFO");
+            }
             const auto tracksBefore = state.project.tracks.size();
             const auto twin = call ("track.duplicate", Obj().set ("track", "Guitar"));
             auto& pt = state.project.tracks;
@@ -2997,6 +3196,56 @@ int runChecks (const juce::File& logFile)
                 call ("edit.undo");
                 rep.check (added && state.project.masterTrack.plugins.size() == onMaster, "api: an FX chain loads on the master, and undo takes it off");
                 AppState::chainsFolder().getChildFile ("redwing-check-chain.apchain").deleteFile();
+
+                // a MIDI controller on a parameter of a plugin
+                {
+                    const auto slot = from.plugins[0].id;
+                    auto& params = state.engine->getPluginInstance (slot)->getParameters();
+                    int index = -1;
+                    for (int i = 0; index < 0 && i < params.size(); ++i)
+                        if (params[i]->isAutomatable() && ! params[i]->isDiscrete() && ! params[i]->isBoolean())
+                            index = i;
+                    rep.check (index >= 0, "midi control: the plugin has a parameter to learn");
+                    if (index >= 0)
+                    {
+                        auto* param = params[index];
+                        const float was = param->getValue();
+                        const auto target = AppState::paramTarget (slot, index);
+                        const juce::String other = "plugin:" + juce::Uuid().toString() + ":0";   // a plugin of another session
+                        param->beginChangeGesture();
+                        param->endChangeGesture();
+                        rep.check (state.engine->lastTouchedParam (slot) == index && state.engine->lastTouchedParam (to.plugins[0].id) < 0, "midi control: the parameter touched last is known");
+                        call ("midi.control.bind", Obj().set ("target", other).set ("cc", 21).set ("channel", 1));
+                        state.midiControl.learn (target);
+                        call ("midi.control.send", Obj().set ("cc", 21).set ("value", 5));
+                        rep.check (state.midiControl.describe (target) == "CC 21 (ch 1)" && state.midiControl.describe (other).isNotEmpty(),
+                                   "midi control: a plugin parameter is learned, a plugin of another session keeps its control");
+                        call ("midi.control.send", Obj().set ("cc", 21).set ("value", 127));
+                        const float high = param->getValue();
+                        call ("midi.control.send", Obj().set ("cc", 21).set ("value", 0));
+                        rep.check (std::abs (high - 1.0f) < 1.0e-4f && param->getValue() < 1.0e-4f, "midi control: a controller moves a plugin parameter over its whole range");
+
+                        // Touch: the move is written to an envelope, also after the control was grabbed with the mouse
+                        from.autoMode = 2;
+                        juce::MessageManager::getInstance()->runDispatchLoopUntil (1500);   // the plugin's controls are watched from here
+                        param->beginChangeGesture();
+                        param->endChangeGesture();
+                        state.engine->togglePlay();
+                        juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+                        call ("midi.control.send", Obj().set ("cc", 21).set ("value", 100));
+                        juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+                        state.engine->stop();
+                        const auto env = std::find_if (from.envelopes.begin(), from.envelopes.end(), [&] (auto& e) { return e.target == target; });
+                        rep.check (env != from.envelopes.end() && std::any_of (env->points.begin(), env->points.end(), [] (auto& p) { return std::abs (p.value - 100.0 / 127.0) < 0.01; }),
+                                   "midi control: Touch writes the move of a plugin parameter to its envelope");
+                        while (std::any_of (from.envelopes.begin(), from.envelopes.end(), [&] (auto& e) { return e.target == target; }))
+                            call ("edit.undo");   // the passes above
+                        from.autoMode = 0;
+                        for (auto& t : { target, other })
+                            call ("midi.control.unbind", Obj().set ("target", t));
+                        param->setValueNotifyingHost (was);
+                    }
+                }
                 call ("edit.undo");   // chain.load
                 call ("edit.undo");   // track.add
                 call ("edit.undo");   // template.add

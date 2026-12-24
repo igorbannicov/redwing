@@ -667,6 +667,188 @@ void TrackHeader::showMenu()
     });
 }
 
+namespace
+{
+// The LFO of one thing of a track in a call-out: it changes the project as you move a control. Its source is a wave or the loudness
+// of another track.
+class LfoBox : public juce::Component
+{
+public:
+    using Sources = std::vector<std::pair<juce::String, juce::String>>;   // track id, name
+
+    LfoBox (Modulator start, const Sources& others, std::function<void (const Modulator&)> change, std::function<void()> removeIt)
+        : m (std::move (start)), tracks (others), onChange (std::move (change)), onRemove (std::move (removeIt))
+    {
+        const bool volume = m.target == "volume";
+        source.addItem (TRANS ("Wave"), 1);
+        for (size_t i = 0; i < tracks.size(); ++i)
+            source.addItem (TRANS ("Loudness of ") + tracks[i].second, (int) i + 2);
+        int chosen = 1;
+        for (size_t i = 0; i < tracks.size(); ++i)
+            if (tracks[i].first == m.source)
+                chosen = (int) i + 2;
+        source.setSelectedId (chosen, juce::dontSendNotification);
+        source.setTooltip (TRANS ("What moves it: a wave, or how loud another track is"));
+        source.onChange = [this]
+        {
+            const int id = source.getSelectedId();
+            m.source = id >= 2 ? tracks[(size_t) id - 2].first : juce::String();
+            layout();
+            push();
+        };
+        shape.addItemList ({ TRANS ("Sine"), TRANS ("Triangle"), TRANS ("Saw"), TRANS ("Square"), TRANS ("Random steps") }, 1);
+        shape.setSelectedId (m.shape + 1, juce::dontSendNotification);
+        shape.onChange = [this] { m.shape = shape.getSelectedId() - 1; push(); };
+        sync.setButtonText (TRANS ("Follow the tempo"));
+        sync.setToggleState (m.sync, juce::dontSendNotification);
+        sync.onClick = [this]
+        {
+            m.sync = sync.getToggleState();
+            m.rate = 1.0;
+            setupRate();
+            push();
+        };
+        invert.setButtonText (TRANS ("Louder lowers it"));
+        invert.setToggleState (m.invert, juce::dontSendNotification);
+        invert.onClick = [this] { m.invert = invert.getToggleState(); push(); };
+        setup (rate, rateLabel, TRANS ("Rate"), 0.0, 1.0, 0.0, "");
+        setupRate();
+        setup (depth, depthLabel, TRANS ("Depth"), 0.0, volume ? 24.0 : 100.0, volume ? m.depth : m.depth * 100.0, volume ? " dB" : " %");
+        depth.setNumDecimalPlacesToDisplay (volume ? 1 : 0);
+        setup (center, centerLabel, TRANS ("Centre"), 0.0, 100.0, m.center * 100.0, " %");
+        setup (phase, phaseLabel, TRANS ("Phase"), 0.0, 100.0, m.phase * 100.0, " %");
+        setup (attack, attackLabel, TRANS ("Attack"), 1.0, 2000.0, m.attack, " ms");
+        setup (release, releaseLabel, TRANS ("Release"), 1.0, 5000.0, m.release, " ms");
+        attack.setSkewFactorFromMidPoint (100.0);
+        release.setSkewFactorFromMidPoint (400.0);
+        rate.onValueChange = [this] { m.rate = rate.getValue(); push(); };
+        depth.onValueChange = [this, volume] { m.depth = volume ? depth.getValue() : depth.getValue() / 100.0; push(); };
+        center.onValueChange = [this] { m.center = center.getValue() / 100.0; push(); };
+        phase.onValueChange = [this] { m.phase = phase.getValue() / 100.0; push(); };
+        attack.onValueChange = [this] { m.attack = attack.getValue(); push(); };
+        release.onValueChange = [this] { m.release = release.getValue(); push(); };
+        on.setButtonText (TRANS ("On"));
+        on.setToggleState (m.on, juce::dontSendNotification);
+        on.onClick = [this] { m.on = on.getToggleState(); push(); };
+        removeButton.setButtonText (TRANS ("Remove"));
+        removeButton.onClick = [this]
+        {
+            onRemove();
+            if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+                box->dismiss();
+        };
+        title.setText (TRANS ("LFO") + ": " + m.name, juce::dontSendNotification);
+        title.setColour (juce::Label::textColourId, ink);
+        title.setFont (title.getFont().boldened());
+        for (auto* c : std::initializer_list<juce::Component*> { &title, &source, &shape, &sync, &invert, &on, &removeButton })
+            addAndMakeVisible (c);
+        layout();
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (10);
+        title.setBounds (r.removeFromTop (24));
+        r.removeFromTop (4);
+        if (tracks.size() > 0)
+        {
+            source.setBounds (r.removeFromTop (26));
+            r.removeFromTop (4);
+        }
+        const bool follows = m.source.isNotEmpty();
+        auto row = [&r] (juce::Label& l, juce::Slider& s)
+        {
+            auto line = r.removeFromTop (26);
+            l.setBounds (line.removeFromLeft (62));
+            s.setBounds (line);
+            r.removeFromTop (2);
+        };
+        if (! follows)
+        {
+            shape.setBounds (r.removeFromTop (26));
+            r.removeFromTop (4);
+            sync.setBounds (r.removeFromTop (24));
+            r.removeFromTop (4);
+            row (rateLabel, rate);
+        }
+        else
+        {
+            invert.setBounds (r.removeFromTop (24));
+            r.removeFromTop (4);
+        }
+        row (depthLabel, depth);
+        if (m.isParam())
+            row (centerLabel, center);
+        if (! follows)
+            row (phaseLabel, phase);
+        else
+        {
+            row (attackLabel, attack);
+            row (releaseLabel, release);
+        }
+        r.removeFromTop (4);
+        auto bottom = r.removeFromTop (28);
+        removeButton.setBounds (bottom.removeFromRight (90));
+        on.setBounds (bottom);
+    }
+
+private:
+    // what shows depends on the source; the box is as tall as it needs
+    void layout()
+    {
+        const bool follows = m.source.isNotEmpty(), param = m.isParam();
+        source.setVisible (! tracks.empty());
+        for (auto* c : std::initializer_list<juce::Component*> { &shape, &sync, &rateLabel, &rate, &phaseLabel, &phase })
+            c->setVisible (! follows);
+        for (auto* c : std::initializer_list<juce::Component*> { &invert, &attackLabel, &attack, &releaseLabel, &release })
+            c->setVisible (follows);
+        center.setVisible (param);
+        centerLabel.setVisible (param);
+        int rows = 1 + (param ? 1 : 0);   // depth, centre
+        int height = 20 + 24 + 4 + (tracks.empty() ? 0 : 30) + 4 + 28;
+        if (follows)
+            height += 28 + 28 * (rows + 2);
+        else
+            height += 30 + 28 + 28 * (rows + 2);
+        setSize (320, height);
+    }
+
+    void setup (juce::Slider& s, juce::Label& l, const juce::String& text, double lo, double hi, double value, const juce::String& suffix)
+    {
+        s.setSliderStyle (juce::Slider::LinearHorizontal);
+        s.setTextBoxStyle (juce::Slider::TextBoxRight, false, 72, 20);
+        s.setRange (lo, hi, hi > 50.0 ? 1.0 : 0.01);
+        s.setValue (value, juce::dontSendNotification);
+        s.setTextValueSuffix (suffix);
+        l.setText (text, juce::dontSendNotification);
+        l.setColour (juce::Label::textColourId, ink);
+        addAndMakeVisible (s);
+        addAndMakeVisible (l);
+    }
+
+    void setupRate()
+    {
+        rate.setRange (m.minRate(), m.maxRate(), m.sync ? 0.0625 : 0.01);
+        rate.setSkewFactorFromMidPoint (m.sync ? 4.0 : 2.0);
+        rate.setTextValueSuffix (m.sync ? TRANS (" beats") : " Hz");
+        rate.setValue (m.rate, juce::dontSendNotification);
+        rate.setTooltip (m.sync ? TRANS ("Beats in one cycle") : TRANS ("Cycles in a second"));
+    }
+
+    void push() { onChange (m); }
+
+    Modulator m;
+    Sources tracks;
+    std::function<void (const Modulator&)> onChange;
+    std::function<void()> onRemove;
+    juce::Label title, rateLabel, depthLabel, centerLabel, phaseLabel, attackLabel, releaseLabel;
+    juce::ComboBox source, shape;
+    juce::ToggleButton sync, invert, on;
+    juce::Slider rate, depth, center, phase, attack, release;
+    juce::TextButton removeButton;
+};
+}
+
 void TrackHeader::showEnvelopeMenu()
 {
     auto* t = track();
@@ -708,9 +890,97 @@ void TrackHeader::showEnvelopeMenu()
                 menu.addSubMenu (slot.desc.name, sub);
         }
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&env), [this, id = trackId, items] (int result)
+    // the same things again, for an LFO
+    std::vector<Item> lfoItems;
+    auto lfoOn = [t] (const juce::String& target)
+    {
+        auto it = std::find_if (t->modulators.begin(), t->modulators.end(), [&] (auto& m) { return m.target == target; });
+        return it != t->modulators.end() && it->on;
+    };
+    menu.addSectionHeader (TRANS ("LFO"));
+    for (auto& [target, name] : { std::pair<const char*, juce::String> { "volume", TRANS ("Volume") }, { "pan", TRANS ("Pan") } })
+    {
+        lfoItems.push_back ({ target, name });
+        menu.addItem (10000 + (int) lfoItems.size(), name, true, lfoOn (target));
+    }
+    for (auto& slot : t->plugins)
+        if (auto* instance = app.engine->getPluginInstance (slot.id))
+        {
+            juce::PopupMenu sub;
+            auto& params = instance->getParameters();
+            for (int i = 0; i < params.size(); ++i)
+                if (params[i]->isAutomatable())
+                {
+                    const auto target = "plugin:" + slot.id.toString() + ":" + juce::String (i);
+                    lfoItems.push_back ({ target, slot.desc.name + ": " + params[i]->getName (40) });
+                    sub.addItem (10000 + (int) lfoItems.size(), params[i]->getName (40), true, lfoOn (target));
+                }
+            if (sub.getNumItems() > 0)
+                menu.addSubMenu (slot.desc.name + " (LFO)", sub);
+        }
+
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&env), [this, id = trackId, items, lfoItems] (int result)
     {
         auto* tr = app.project.findTrack (id);
+        if (tr != nullptr && result > 10000 && result - 10001 < (int) lfoItems.size())
+        {
+            const auto& item = lfoItems[(size_t) result - 10001];
+            Modulator start;
+            if (auto it = std::find_if (tr->modulators.begin(), tr->modulators.end(), [&] (auto& m) { return m.target == item.target; }); it != tr->modulators.end())
+                start = *it;
+            else
+            {
+                start.target = item.target;
+                start.name = item.name;
+                start.depth = item.target == "volume" ? 3.0 : 0.25;
+                if (start.isParam())
+                {
+                    const auto parts = juce::StringArray::fromTokens (item.target, ":", "");
+                    if (auto* instance = app.engine->getPluginInstance (juce::Uuid (parts[1])); instance != nullptr && parts[2].getIntValue() < instance->getParameters().size())
+                        start.center = instance->getParameters()[parts[2].getIntValue()]->getValue();
+                }
+            }
+            auto started = std::make_shared<bool> (false);   // one undo step for the whole sitting with the box
+            LfoBox::Sources others;
+            for (auto& o : app.project.tracks)
+                if (o->id != id && ! app.project.isFolder (o->id))
+                    others.emplace_back (o->id.toString(), o->name);
+            juce::CallOutBox::launchAsynchronously (std::make_unique<LfoBox> (start, others,
+                [this, id, started] (const Modulator& m)
+                {
+                    auto* x = app.project.findTrack (id);
+                    if (x == nullptr)
+                        return;
+                    if (! *started)
+                    {
+                        app.project.checkpoint();
+                        *started = true;
+                    }
+                    auto at = std::find_if (x->modulators.begin(), x->modulators.end(), [&] (auto& o) { return o.target == m.target; });
+                    if (at == x->modulators.end())
+                    {
+                        x->modulators.push_back (m);
+                        x->modulators.back().id = juce::Uuid();
+                    }
+                    else
+                    {
+                        const auto keep = at->id;
+                        *at = m;
+                        at->id = keep;
+                    }
+                    app.project.sendAutomation();
+                },
+                [this, id, target = item.target]
+                {
+                    if (auto* x = app.project.findTrack (id))
+                    {
+                        app.project.checkpoint();
+                        std::erase_if (x->modulators, [&] (auto& o) { return o.target == target; });
+                        app.project.sendAutomation();
+                    }
+                }), env.getScreenBounds(), nullptr);
+            return;
+        }
         if (tr != nullptr && result == 6000)
         {
             tr->takeLanes = ! tr->takeLanes;

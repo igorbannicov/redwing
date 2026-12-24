@@ -18,7 +18,7 @@ struct Step
     juce::AudioProcessorGraph::Node::Ptr node;   // keeps the processor alive while this is in use
     bool isOutput = false;
     juce::AudioBuffer<float> audio;
-    juce::MidiBuffer midi;
+    juce::MidiBuffer midi, piece, pieceOut;   // piece, pieceOut: the MIDI of one piece of a block that a sink cuts up
     std::vector<Input> inputs;
     std::vector<int> next;   // the steps fed by this one, each once
     int numSources = 0;
@@ -37,6 +37,9 @@ struct GraphRunner::Plan
     std::unique_ptr<std::atomic<int>[]> ready;   // a queue of step + 1
     mutable std::atomic<int> head { 0 }, tail { 0 }, remaining { 0 };
     mutable int numSamples = 0;
+    mutable const ModTable* modulation = nullptr;   // for this block
+    mutable juce::int64 position = 0;
+    mutable bool playing = false;
 
     void push (int step) const { ready[(size_t) tail.fetch_add (1)].store (step + 1); }
 
@@ -132,6 +135,8 @@ void GraphRunner::update (const juce::AudioProcessorGraph& graph, int maxBlock, 
         step->audio.setSize (juce::jmax (p->getTotalNumInputChannels(), p->getTotalNumOutputChannels()), maxBlock);
         step->audio.clear();
         step->midi.ensureSize (8192);
+        step->piece.ensureSize (8192);
+        step->pieceOut.ensureSize (8192);
         indexOf[node->nodeID.uid] = (int) plan->steps.size();
         plan->steps.push_back (std::move (step));
     }
@@ -230,7 +235,34 @@ int GraphRunner::runStep (const Plan& plan, int index)
         else
         {
             const juce::ScopedLock lock (processor.getCallbackLock());
-            processor.processBlock (view, step.midi);
+            ModSink* sink = nullptr;
+            if (plan.modulation != nullptr && plan.playing)
+                for (auto& e : plan.modulation->entries)
+                    if (e.processor == &processor)
+                    {
+                        sink = e.sink.get();
+                        break;
+                    }
+            if (sink == nullptr)
+                processor.processBlock (view, step.midi);
+            else
+            {
+                const bool midiOut = processor.producesMidi();
+                step.pieceOut.clear();
+                for (int at = 0; at < n; at += modulationStep)
+                {
+                    const int len = juce::jmin (modulationStep, n - at);
+                    sink->apply (plan.position, at, n);
+                    juce::AudioBuffer<float> piece (view.getArrayOfWritePointers(), view.getNumChannels(), at, len);
+                    step.piece.clear();
+                    step.piece.addEvents (step.midi, at, len, -at);
+                    processor.processBlock (piece, step.piece);
+                    if (midiOut)
+                        step.pieceOut.addEvents (step.piece, 0, len, at);
+                }
+                if (midiOut)
+                    step.midi.swapWith (step.pieceOut);
+            }
         }
     }
 
@@ -247,7 +279,7 @@ int GraphRunner::runStep (const Plan& plan, int index)
     return mine;
 }
 
-void GraphRunner::process (juce::AudioBuffer<float>& out)
+void GraphRunner::process (juce::AudioBuffer<float>& out, juce::int64 pos, bool playing)
 {
     out.clear();
     const Plan* plan = plans.acquire();
@@ -257,6 +289,12 @@ void GraphRunner::process (juce::AudioBuffer<float>& out)
 
     // no helper is inside here: the last block waited for them to leave
     plan->numSamples = n;
+    plan->modulation = modulation.acquire();
+    plan->position = pos;
+    plan->playing = playing;
+    if (plan->modulation != nullptr && ! playing)
+        for (auto& e : plan->modulation->entries)
+            e.sink->idle();
     plan->head = 0;
     plan->tail = 0;
     plan->remaining = (int) plan->steps.size();
@@ -286,6 +324,10 @@ void GraphRunner::process (juce::AudioBuffer<float>& out)
     open = false;
     while (inside.load() > 0)
         std::this_thread::yield();
+
+    if (plan->modulation != nullptr && playing)
+        for (auto& e : plan->modulation->entries)
+            e.sink->endBlock (n);
 
     if (plan->output >= 0)
     {

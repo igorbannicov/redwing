@@ -326,6 +326,10 @@ Each track has an automation **mode**:
 
 Moves of the fader, the pan knob and the plugin controls are recorded in Touch, Latch and Write.
 
+**LFO.** An LFO moves the volume, the pan or one parameter of a plugin on its own, all the time the project plays, without an envelope. Click **Env** on a track and choose the thing under **LFO**: a box opens where you set the **shape** (sine, triangle, saw, square, random steps), the **rate** (in Hz, or in beats when **Follow the tempo** is on), the **depth**, the **phase** and, for a plugin parameter, the **centre** it moves around. Changes are heard at once; **Remove** deletes the LFO. The volume LFO is added to the fader in dB, the pan LFO to the pan knob; an LFO on a parameter that also has an envelope takes over from the envelope. The controls are set every 32 samples while the project plays, so the wave follows the music to within a millisecond; a plugin that smooths its own controls still smooths the steps. While the project is stopped nothing moves, so a control you touch by hand stays where you put it, but while it plays the LFO overrides your hand.
+
+**Following another track.** With more than one track, the first list in the box offers **Loudness of …** besides **Wave**. The loudness of that track (after its fader, from -60 dB to 0 dB) then moves the control in place of the wave: the louder the track, the further the control goes from its centre, up to **Depth**. **Louder lowers it** turns that round, which ducks a pad under a voice. **Attack** and **Release** set how fast the level is followed. The level is read a block late, about 5 to 10 ms, so use this for ducking and swells, not for gating. A track cannot follow itself.
+
 # MIDI and the piano roll
 
 A MIDI track holds MIDI clips and an instrument plugin. Arm it and record from a connected keyboard, or double-click an empty place on a MIDI track to create a clip. **Double-click a MIDI clip** to open it in the piano roll.
@@ -1499,6 +1503,7 @@ A MIDI controller (knobs, faders, pads, a foot pedal) can drive Redwing. Enable 
 
 - **Any action.** Open **Options → Shortcuts**, select the action, press **MIDI learn** and move a knob or press a key or pad. The action now shows a second cap, for example *CC 64* or *Note 36*. A key or pad runs it when pressed; a knob or pedal runs it once each time it crosses the middle. **Remove MIDI** takes the binding away.
 - **Faders, pan, mute and solo.** Right-click a mixer strip (its name or the empty space) and choose **MIDI learn: volume**, **pan**, **mute** or **solo**, then move the control. A knob sets the value (the fader runs from −∞ to +12 dB, pan from left to right); a key or pad toggles mute and solo. The master strip has volume.
+- **Any parameter of any plugin.** Move the control in the plugin's window, then right-click the plugin in the mixer strip or in the plugin list: the parameter you moved last is at the top as **MIDI learn: …**. The **MIDI learn** submenu has all the parameters, also of plugins that do not report their moves. Then move the knob. A knob covers the whole range of the parameter; a key or pad toggles it between the ends. In Touch, Latch and Write the moves are written to the envelope. **Remove the MIDI controls of this plugin** takes the bindings away.
 - A control is tied to one thing: binding it again moves it. A binding made on one MIDI channel hears only that channel; learning from the controller ties it to the channel it sent on.
 - The bindings are saved with the program settings, not with the session. The remote control has `midi.control.*` methods for them.
 

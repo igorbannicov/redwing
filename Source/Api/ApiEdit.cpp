@@ -189,6 +189,29 @@ Envelope* findEnvelope (Track& t, const juce::String& target)
     return nullptr;
 }
 
+// The name of a plugin parameter target: "Plugin: Parameter"
+juce::String envelopeName (Api& api, Track& t, const juce::String& target)
+{
+    juce::String name = "Plugin";
+    const auto parts = juce::StringArray::fromTokens (target, ":", "");
+    if (parts.size() == 3)
+        if (auto* slot = [&]() -> PluginSlot* { for (auto& s : t.plugins) if (s.id.toString() == parts[1]) return &s; return nullptr; }())
+        {
+            name = slot->desc.name;
+            if (auto* inst = api.app.engine->getPluginInstance (slot->id); inst != nullptr && parts[2].getIntValue() < inst->getParameters().size())
+                name << ": " << inst->getParameters()[parts[2].getIntValue()]->getName (40);
+        }
+    return name;
+}
+
+juce::var modulatorJson (const Modulator& m)
+{
+    static const char* const shapes[] { "sine", "triangle", "saw", "square", "hold" };
+    return juce::var (Obj().set ("id", m.id.toString()).set ("target", m.target).set ("name", m.name).set ("shape", juce::String (shapes[juce::jlimit (0, 4, m.shape)]))
+                          .set ("on", m.on).set ("sync", m.sync).set ("rate", m.rate).set ("depth", m.depth).set ("center", m.center).set ("phase", m.phase)
+                          .set ("source", m.source).set ("invert", m.invert).set ("attack", m.attack).set ("release", m.release));
+}
+
 Envelope& makeEnvelope (Api& api, Track& t, const juce::String& target)
 {
     if (auto* e = findEnvelope (t, target))
@@ -205,17 +228,7 @@ Envelope& makeEnvelope (Api& api, Track& t, const juce::String& target)
     else if (target == "mute")
         e.name = "Mute";
     else
-    {
-        const auto parts = juce::StringArray::fromTokens (target, ":", "");
-        e.name = "Plugin";
-        if (parts.size() == 3)
-            if (auto* slot = [&]() -> PluginSlot* { for (auto& s : t.plugins) if (s.id.toString() == parts[1]) return &s; return nullptr; }())
-            {
-                e.name = slot->desc.name;
-                if (auto* inst = api.app.engine->getPluginInstance (slot->id); inst != nullptr && parts[2].getIntValue() < inst->getParameters().size())
-                    e.name << ": " << inst->getParameters()[parts[2].getIntValue()]->getName (40);
-            }
-    }
+        e.name = envelopeName (api, t, target);
     t.envelopes.push_back (std::move (e));
     return t.envelopes.back();
 }
@@ -1169,7 +1182,7 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
-    api.add ("midi.control.list", "The MIDI controller bindings: each {channel (0 any), kind (\"cc\" or \"note\"), number, target}. Targets: \"cmd:<menu command number>\", \"vol:<track id or master>\", \"pan:<track id>\", \"mute:<track id>\", \"solo:<track id>\"", [self] (const juce::var&)
+    api.add ("midi.control.list", "The MIDI controller bindings: each {channel (0 any), kind (\"cc\" or \"note\"), number, target}. Targets: \"cmd:<menu command number>\", \"vol:<track id or master>\", \"pan:<track id>\", \"mute:<track id>\", \"solo:<track id>\", \"plugin:<slot id>:<parameter index>\"", [self] (const juce::var&)
     {
         juce::Array<juce::var> out;
         for (auto& b : self->app.midiControl.bindings())
@@ -1177,10 +1190,10 @@ void registerEditMethods (Api& api)
         return juce::var (out);
     });
 
-    api.add ("midi.control.bind", "Ties a MIDI note or controller to a target (see midi.control.list). params: target, cc or note (the number), channel (1..16, default any)", [self] (const juce::var& p)
+    api.add ("midi.control.bind", "Ties a MIDI note or controller to a target (see midi.control.list). params: target (or track, slot and param: an index or a name), cc or note (the number), channel (1..16, default any)", [self] (const juce::var& p)
     {
-        const auto target = Api::str (p, "target");
-        if (! (target.startsWith ("cmd:") || target.startsWith ("vol:") || target.startsWith ("pan:") || target.startsWith ("mute:") || target.startsWith ("solo:")))
+        const auto target = Api::has (p, "param") ? envelopeTarget (*self, p) : Api::str (p, "target");
+        if (! (target.startsWith ("plugin:") || target.startsWith ("cmd:") || target.startsWith ("vol:") || target.startsWith ("pan:") || target.startsWith ("mute:") || target.startsWith ("solo:")))
             throw ApiError ("Unknown target");
         const bool note = Api::has (p, "note");
         if (! note && ! Api::has (p, "cc"))
@@ -1507,6 +1520,102 @@ void registerEditMethods (Api& api)
             throw ApiError ("The track has no such envelope");
         pr.checkpoint();
         std::erase_if (t.envelopes, [&] (auto& e) { return e.target == target; });
+        pr.sendAutomation();
+        return Api::ok();
+    });
+
+    // ---------------------------------------------------------------- LFOs
+
+    api.add ("modulator.get", "The LFOs of a track. params: track, target (optional: volume, pan, plugin:<slot>:<index>)", [self] (const juce::var& p)
+    {
+        auto& t = self->realTrack (p);
+        juce::Array<juce::var> list;
+        for (auto& m : t.modulators)
+            if (! Api::has (p, "target") || m.target == Api::str (p, "target"))
+                list.add (modulatorJson (m));
+        return juce::var (list);
+    });
+
+    api.add ("modulator.set", "Makes or changes the LFO of the volume, the pan or one plugin parameter of a track; it runs while the project plays. params: track, target (\"volume\", \"pan\") or slot + param (index or name), shape (sine, triangle, saw, square, hold), rate (Hz; with sync: beats per cycle), sync (bool), depth (volume: dB 0..24, pan and parameters: 0..1), center (parameters: 0..1, the value it moves around), phase (0..1), on (bool). Instead of the wave another track\'s loudness can move it (louder: further from the centre, up to depth): source (a track id, name or index; \"none\" goes back to the wave), invert (bool: louder moves it the other way, for ducking), attack and release (ms, how fast the level is followed). Only what is given changes",
+             [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        auto& t = self->realTrack (p);
+        const auto target = envelopeTarget (*self, p);
+        if (target == "mute")
+            throw ApiError ("The mute cannot have an LFO");
+        int shape = -1;
+        if (Api::has (p, "shape"))
+        {
+            static const juce::StringArray names { "sine", "triangle", "saw", "square", "hold" };
+            shape = names.indexOf (Api::str (p, "shape"));
+            if (shape < 0)
+                throw ApiError ("shape is sine, triangle, saw, square or hold");
+        }
+        juce::String source;
+        const bool haveSource = Api::has (p, "source");
+        if (haveSource)
+        {
+            const auto named = p["source"].toString().trim();
+            if (named.isNotEmpty() && ! named.equalsIgnoreCase ("none"))
+            {
+                auto& other = self->realTrack (p, "source");
+                if (&other == &t)
+                    throw ApiError ("A track cannot follow itself");
+                source = other.id.toString();
+            }
+        }
+        for (auto key : { "rate", "depth", "center", "phase", "attack", "release" })
+            if (Api::has (p, key) && ! std::isfinite (Api::needNum (p, key)))
+                throw ApiError (juce::String (key) + " is not a usable number");
+        auto it = std::find_if (t.modulators.begin(), t.modulators.end(), [&] (auto& m) { return m.target == target; });
+        if (it == t.modulators.end() && t.modulators.size() >= 64)
+            throw ApiError ("Too many LFOs on this track");
+        pr.checkpoint();
+        if (it == t.modulators.end())
+        {
+            Modulator m;
+            m.id = juce::Uuid();
+            m.target = target;
+            m.name = target == "volume" ? "Volume" : target == "pan" ? "Pan" : envelopeName (*self, t, target);
+            m.depth = target == "volume" ? 3.0 : 0.25;
+            t.modulators.push_back (std::move (m));
+            it = t.modulators.end() - 1;
+        }
+        auto& m = *it;
+        if (shape >= 0)
+            m.shape = shape;
+        if (haveSource)
+            m.source = source;
+        m.invert = Api::flag (p, "invert", m.invert);
+        m.sync = Api::flag (p, "sync", m.sync);
+        m.on = Api::flag (p, "on", m.on);
+        auto number = [&] (const char* key, double& field, double lo, double hi)
+        {
+            if (! Api::has (p, key))
+                return;
+            field = juce::jlimit (lo, hi, Api::needNum (p, key));
+        };
+        number ("rate", m.rate, m.minRate(), m.maxRate());
+        m.rate = juce::jlimit (m.minRate(), m.maxRate(), m.rate);   // the range follows sync
+        number ("depth", m.depth, 0.0, m.maxDepth());
+        number ("center", m.center, 0.0, 1.0);
+        number ("phase", m.phase, 0.0, 1.0);
+        number ("attack", m.attack, 1.0, 2000.0);
+        number ("release", m.release, 1.0, 5000.0);
+        pr.sendAutomation();
+        return modulatorJson (m);
+    });
+
+    api.add ("modulator.remove", "Deletes an LFO. params: track, target or slot + param", [self] (const juce::var& p)
+    {
+        auto& pr = self->app.project;
+        auto& t = self->realTrack (p);
+        const auto target = envelopeTarget (*self, p);
+        if (std::none_of (t.modulators.begin(), t.modulators.end(), [&] (auto& m) { return m.target == target; }))
+            throw ApiError ("The track has no LFO there");
+        pr.checkpoint();
+        std::erase_if (t.modulators, [&] (auto& m) { return m.target == target; });
         pr.sendAutomation();
         return Api::ok();
     });

@@ -53,9 +53,14 @@ juce::String MidiControl::describe (const juce::String& target) const
 
 void MidiControl::bind (const Binding& b)
 {
+    // The bindings are for all sessions: one of a plugin that is not in this session stays
+    auto elsewhere = [this] (const juce::String& target)
+    {
+        return target.startsWith ("plugin:") && app.engine->getPluginInstance (juce::Uuid (target.fromFirstOccurrenceOf (":", false, false).upToFirstOccurrenceOf (":", false, false))) == nullptr;
+    };
     {
         const std::lock_guard<std::mutex> l (lock);
-        std::erase_if (list, [&] (auto& o) { return o.target == b.target || (o.note == b.note && o.number == b.number && o.channel == b.channel); });
+        std::erase_if (list, [&] (auto& o) { return o.target == b.target || (o.note == b.note && o.number == b.number && o.channel == b.channel && ! elsewhere (o.target)); });
         list.push_back (b);
     }
     save();
@@ -143,6 +148,14 @@ void MidiControl::apply (const Binding& b, const juce::MidiMessage& m)
     {
         if (runCommand)
             runCommand (what.getIntValue());
+        return;
+    }
+    if (kind == "plugin")
+    {
+        const juce::Uuid slot (what.upToFirstOccurrenceOf (":", false, false));
+        const int index = what.fromFirstOccurrenceOf (":", false, false).getIntValue();
+        if (auto* instance = app.engine->getPluginInstance (slot); instance != nullptr && index >= 0 && index < instance->getParameters().size())
+            app.moveParam (slot, index, ! note ? (float) value / 127.0f : instance->getParameters()[index]->getValue() < 0.5f ? 1.0f : 0.0f);
         return;
     }
     const bool master = what == "master";

@@ -139,6 +139,10 @@ public:
     std::atomic<juce::AudioBuffer<float>*> tap { nullptr };   // a render copies what comes in here (before the fader) to this
     std::atomic<bool> overrideVolume { false }, overridePan { false };           // ... or instead of it (Read, Touch, Latch, Write)
     std::atomic<float> peakL { 0.0f }, peakR { 0.0f };
+    // The LFOs of the track (the engine's modulation sinks write them between the pieces of a block): on top of the fader and the pan knob
+    std::atomic<float> modGain { 1.0f }, modPan { 0.0f };
+    std::atomic<int> tapOffset { 0 };            // where in the block the piece being processed starts, for the tap
+    std::atomic<float> blockPeak { 0.0f };       // the loudest sample since the engine last took it: what other tracks follow
     // The safety fuse: a level (linear, 0 = off) above which the strip goes silent and stays so until blown is cleared
     std::atomic<float> fuse { 0.0f };
     std::atomic<bool> blown { false };
