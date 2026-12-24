@@ -1,7 +1,7 @@
 ---
 title: Redwing
 subtitle: Un studio de înregistrare multipistă cu efecte și instrumente proprii: audio, MIDI și pluginuri VST3 într-o singură fereastră liniștită și aerisită.
-version: 0.15.0-beta
+version: 0.16.0-beta
 accent: #9a1713
 cover: img/main.png
 kind: Manualul utilizatorului
@@ -426,6 +426,30 @@ Ambele rulează pe propriul calculator; nimic din audio dvs. nu este trimis nic�
 
 !!! note "Modelul de stems se descarcă"
     Modelul de stems nu face parte din Redwing. Prima dată când separați stems, Redwing îl descarcă o dată (110 sau 170 MB, în `Documents/Redwing/Models`) și îl verifică. Aceasta are nevoie de programul `curl`, pe care Windows 10 și mai noi îl includ, iar Ubuntu îl are ca pachet. Ponderile acestui model provin de la Demucs al Meta, a cărui licență pentru ele nu este clară, așa că folosiți separarea stems doar pentru lucru necomercial.
+
+# Editor de înălțime
+
+Pentru o înregistrare cu **o singură voce sau un singur instrument odată** (o voce, un solo, un bas), Redwing găsește notele și te lasă să editezi fiecare notă, asemănător cu Melodyne. Dă dublu clic pe un clip audio sau alege din meniul lui **Pitch editor (move single notes)...**. Panoul de jos trece la editorul de înălțime (are propriul tab și o intrare în meniul View și poate fi detașat într-o fereastră ca celelalte panouri). Arată o grilă de înălțime: fiecare notă găsită este un bloc, iar linia subțire deasupra este înălțimea așa cum a fost cântată. Axa orizontală este timpul clipului. Editorul lucrează cu o singură voce odată: acordurile și mixurile dense nu sunt citite corect.
+
+![Editorul de înălțime: note ca blocuri pe o grilă de înălțime, modificările arătate cu un contur acolo unde era nota.](img/pitch-editor.png)
+
+**Unealta Select** (<kbd>V</kbd>)
+
+- Un clic selectează o notă, <kbd>Shift</kbd> sau <kbd>Ctrl</kbd> adaugă la selecție, un dreptunghi tras peste spațiul gol selectează tot ce atinge. <kbd>Ctrl</kbd>+<kbd>A</kbd> selectează tot, <kbd>Esc</kbd> anulează selecția. Un clic pe spațiul gol pune cursorul de redare acolo.
+- **Trage o notă în sus sau în jos** ca să-i muți înălțimea; toate notele selectate se mișcă împreună. Ea se așază pe o notă din tonalitate; cu <kbd>Alt</kbd> se mișcă liber. Săgețile mută selecția cu un semiton (<kbd>Shift</kbd>: o octavă). Conturul arată unde era nota.
+- **Dublu clic** pe o notă o aduce la cea mai apropiată notă din tonalitate; încă un dublu clic o pune la loc (și readuce o notă ștearsă).
+- **Trage marginea stângă sau dreaptă** a unei note ca să schimbi unde începe sau unde se termină. O notă vecină care o atinge urmează marginea.
+- **Snap** apropie notele selectate (toate, dacă nu e selectată niciuna) de cea mai apropiată notă din tonalitate.
+
+**Key** și **Strength** (al doilea rând al barei) stabilesc spre ce trag Snap și dublu clic: o tonică și o scară (cromatică, major, minor, pentatonică majoră sau minoră) și cât de tare, de la 0 la 100 %. Rândurile din afara tonalității sunt întunecate, iar notele trase se așază pe note din tonalitate. Cu **Audition** pornit, un clic pe o notă o redă.
+
+**Unealta Split** (<kbd>S</kbd>) taie în două nota de sub cursor, acolo unde faci clic. **Join** (<kbd>J</kbd>) face o singură notă din notele selectate. **Delete** (<kbd>Delete</kbd>) amuțește notele selectate (rămân ca un bloc punctat; ștergerea încă o dată le readuce).
+
+**Unealta Time** (<kbd>T</kbd>): trage o notă ca s-o muți în timp, sau marginea ei ca s-o întinzi. Sunetul din jur este întins ca să facă loc; se face cu markere de întindere, pe care le poți ajusta apoi pe timeline. Cu mai multe note selectate, tragerea le mută pe toate.
+
+**Cursoarele** acționează asupra notelor selectate: **Vibrato** (100 % cum a fost cântat, 0 % drept, 200 % de două ori mai adânc), **Tremolo** (la fel pentru variația volumului), **Drift** (cât din deriva lentă a înălțimii dintr-o notă este eliminată), **Glide** (cât durează nota să alunece spre înălțimea ei de la nota dinainte, ca o notă mutată să nu sară) și **Gain**. Dublu clic pe un cursor îl resetează. **Reset all** renunță la toate modificările notelor clipului.
+
+Vederea se mută cu rotița mouse-ului (înălțime), <kbd>Shift</kbd>+rotiță (timp), <kbd>Ctrl</kbd>+rotiță (zoom pe timp), <kbd>Alt</kbd>+rotiță (zoom pe înălțime) sau trăgând cu butonul din mijloc. Fiecare modificare este un pas de anulare (<kbd>Ctrl</kbd>+<kbd>Z</kbd>). Rezultatul se calculează în fundal, ca la întindere, și se redă împreună cu clipul. Notele mutate își păstrează durata și vocala (formanții se păstrează); mutările foarte mari sună mai puțin natural.
 
 # Control de la distanță
 

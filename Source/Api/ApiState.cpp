@@ -1,5 +1,6 @@
 #include "Api.h"
 #include "Ui/Theme.h"
+#include "Ui/PitchEditor.h"
 #include "Ui/TroubleSpotWindow.h"
 
 namespace daw
@@ -817,11 +818,24 @@ void registerStateMethods (Api& api)
         return Api::ok();
     });
 
-    api.add ("ui.screenshot", "A picture of the main window. params: file (full path, default a temp file), window (\"troubleSpot\" for that window instead). Returns the path", [self] (const juce::var& p)
+    api.add ("ui.pitchEditor", "Opens the pitch editor for an audio clip and waits until it has found the notes. params: clip", [self] (const juce::var& p)
+    {
+        auto& c = self->clip (p);
+        if (c.type != Clip::Type::audio)
+            throw ApiError ("That is not an audio clip");
+        self->waitForMedia();
+        PitchEditor::show (self->app, c.id);
+        for (int i = 0; i < 100 && ! PitchEditor::ready(); ++i)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+        return Api::ok();
+    });
+
+    api.add ("ui.screenshot", "A picture of the main window. params: file (full path, default a temp file), window (\"troubleSpot\" or \"pitchEditor\" for that window instead). Returns the path", [self] (const juce::var& p)
     {
         if (! self->hooks.screenshot)
             throw ApiError ("No window");
-        auto image = Api::has (p, "window") && Api::str (p, "window") == "troubleSpot" ? TroubleSpotWindow::snapshot() : self->hooks.screenshot();
+        const auto window = Api::str (p, "window");
+        auto image = window == "troubleSpot" ? TroubleSpotWindow::snapshot() : window == "pitchEditor" ? PitchEditor::snapshot() : self->hooks.screenshot();
         if (! image.isValid())
             throw ApiError ("Cannot take a picture of the window");
         const auto f = Api::has (p, "file") ? self->file (p) : juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("redwing-shot-" + juce::String (juce::Time::currentTimeMillis()) + ".png");

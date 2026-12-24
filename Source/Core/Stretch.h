@@ -4,8 +4,8 @@
 
 namespace daw
 {
-// Renders the audio of a clip with its stretch markers applied (the pitch is kept: WSOLA, one overlap-add pass over the whole
-// clip). The result has clip.length seconds at the sample rate of the source and starts at the clip start.
+// Renders the audio of a clip with its stretch markers applied (the pitch is kept, or moved by clip.pitch with the length kept: Rubber Band, offline, one
+// pass over the whole clip). The result has clip.length seconds at the sample rate of the source and starts at the clip start.
 juce::AudioBuffer<float> stretchRender (const juce::AudioBuffer<float>& source, double rate, const Clip& clip);
 
 // A start of a sound in a file

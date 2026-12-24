@@ -1,4 +1,7 @@
 #include "Stretch.h"
+#include <map>
+#include <rubberband/RubberBandStretcher.h>
+#include "PitchTrack.h"
 
 namespace daw
 {
@@ -20,38 +23,210 @@ std::vector<float> monoOf (const juce::AudioBuffer<float>& b)
 }
 }
 
-juce::AudioBuffer<float> stretchRender (const juce::AudioBuffer<float>& src, double rate, const Clip& clip)
+// A note's sound with its pitch curve and loudness edited. The sung pitch's distance from the note's median (dev, semitones, every
+// 10 ms) gives the pitch residual r = (vibrato - 1) * dev - drift * slow(dev) + the glide from the note before; it is taken out (or
+// doubled) by reading the sound at a speed that follows it, rescaled so the note keeps its length: exact, and the formants move by
+// a few cents only. The loudness wobble (dev of the level from its slow trend) is scaled by tremolo. Then, if the note is moved, one
+// offline Rubber Band pass over the result. prevOffset is how far the note before (when it touches) is moved, or NaN.
+// Returns the sound of [from, to) of the file.
+static juce::AudioBuffer<float> shiftedSound (const juce::AudioBuffer<float>& src, double rate, const NoteEdit& e, int from, int to, double prevOffset)
 {
-    if (std::abs (clip.pitch) > 1.0e-6)
+    using RB = RubberBand::RubberBandStretcher;
+    const int channels = src.getNumChannels(), n = to - from;
+    juce::AudioBuffer<float> got (channels, n);
+    for (int ch = 0; ch < channels; ++ch)
+        got.copyFrom (ch, 0, src, ch, from, n);
+
+    auto slowMean = [] (const std::vector<std::pair<double, double>>& pts, double window)   // each point's mean over +-window
     {
-        // pitch by a ratio p with the length kept: stretch by p, then play p times faster (resampling)
-        const double p = std::pow (2.0, juce::jlimit (-24.0, 24.0, clip.pitch) / 12.0);
-        Clip longer = clip;
-        longer.pitch = 0.0;
-        longer.length = clip.length * p;
-        for (auto& m : longer.stretch)
-            m.pos *= p;
-        const auto big = stretchRender (src, rate, longer);
-        const int nOut = (int) std::llround (clip.length * rate);
-        juce::AudioBuffer<float> out (big.getNumChannels(), juce::jmax (1, nOut));
-        out.clear();
-        for (int ch = 0; ch < out.getNumChannels(); ++ch)
+        std::vector<double> m (pts.size(), 0.0);
+        for (size_t k = 0; k < pts.size(); ++k)
         {
-            auto* in = big.getReadPointer (ch);
-            auto* o = out.getWritePointer (ch);
-            for (int i = 0; i < nOut; ++i)
+            double sum = 0.0;
+            int count = 0;
+            for (auto& q : pts)
+                if (std::abs (q.first - pts[k].first) <= window)
+                {
+                    sum += q.second;
+                    ++count;
+                }
+            m[k] = count > 0 ? sum / count : 0.0;
+        }
+        return m;
+    };
+    // a curve given at points (time in the file, value) as one value per sample of [from, to); no value across gaps over 30 ms
+    auto perSample = [&] (const std::vector<std::pair<double, double>>& pts, const std::vector<double>& values)
+    {
+        std::vector<double> out ((size_t) n, 0.0);
+        for (size_t k = 0; k + 1 < pts.size(); ++k)
+        {
+            if (pts[k + 1].first - pts[k].first > 0.03)
+                continue;
+            const int i0 = juce::jmax (0, (int) std::floor (pts[k].first * rate) - from), i1 = juce::jmin (n, (int) std::floor (pts[k + 1].first * rate) - from);
+            for (int i = i0; i < i1; ++i)
             {
-                const double at = (double) i * p;
-                const int i0 = (int) at;
-                if (i0 + 2 >= big.getNumSamples())
-                    break;
-                const float f = (float) (at - i0), a = in[juce::jmax (0, i0 - 1)], b = in[i0], c = in[i0 + 1], d = in[i0 + 2];
-                o[i] = b + 0.5f * f * (c - a + f * (2.0f * a - 5.0f * b + 4.0f * c - d + f * (3.0f * (b - c) + d - a)));   // cubic
+                const double u = (((double) (from + i)) / rate - pts[k].first) / (pts[k + 1].first - pts[k].first);
+                out[(size_t) i] = values[k] + u * (values[k + 1] - values[k]);
             }
         }
         return out;
+    };
+
+    const bool glides = e.glide > 1.0e-3 && std::isfinite (prevOffset) && std::abs (prevOffset - e.semitones) > 1.0e-6;
+    if (std::abs (e.vibrato - 1.0) > 1.0e-6 || e.drift > 1.0e-6 || glides)
+    {
+        std::vector<double> r ((size_t) n, 0.0);
+        if (std::abs (e.vibrato - 1.0) > 1.0e-6 || e.drift > 1.0e-6)
+        {
+            std::vector<std::pair<double, double>> pts;   // time in the file, deviation in semitones
+            for (auto& f : trackPitch (src, rate, e.start, e.end))
+                if (f.voiced)
+                    pts.push_back ({ f.time, (double) f.midi - (double) e.midi });
+            const auto slow = slowMean (pts, 0.15);
+            std::vector<double> values (pts.size());
+            for (size_t k = 0; k < pts.size(); ++k)
+                values[k] = (e.vibrato - 1.0) * pts[k].second - e.drift * slow[k];
+            r = perSample (pts, values);
+        }
+        if (glides)
+            for (int i = 0; i < n; ++i)
+            {
+                const double u = ((double) (from + i) / rate - e.start) / e.glide;
+                if (u >= 0.0 && u < 1.0)
+                    r[(size_t) i] += (prevOffset - e.semitones) * (1.0 - u * u * (3.0 - 2.0 * u));
+            }
+
+        std::vector<double> pos ((size_t) n, 0.0);   // where in the sound each output sample reads
+        for (int i = 1; i < n; ++i)
+            pos[(size_t) i] = pos[(size_t) i - 1] + std::pow (2.0, r[(size_t) i] / 12.0);
+        const double scale = pos[(size_t) n - 1] > 0.0 ? (double) (n - 1) / pos[(size_t) n - 1] : 1.0;
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            auto* d = got.getWritePointer (ch);
+            auto* in = src.getReadPointer (ch) + from;
+            auto at = [&] (int i) { return in[juce::jlimit (0, n - 1, i)]; };
+            for (int i = 0; i < n; ++i)   // Catmull-Rom between the samples
+            {
+                const double p = pos[(size_t) i] * scale;
+                const int k = (int) std::floor (p);
+                const float t = (float) (p - k), y0 = at (k - 1), y1 = at (k), y2 = at (k + 1), y3 = at (k + 2);
+                d[i] = y1 + 0.5f * t * (y2 - y0 + t * (2.0f * y0 - 5.0f * y1 + 4.0f * y2 - y3 + t * (3.0f * (y1 - y2) + y3 - y0)));
+            }
+        }
     }
 
+    if (std::abs (e.tremolo - 1.0) > 1.0e-6)
+    {
+        // the level every 10 ms (natural log of the RMS of 20 ms), and its distance from the slow trend
+        std::vector<std::pair<double, double>> pts;
+        const int win = juce::jmax (1, (int) (0.02 * rate)), hop = juce::jmax (1, (int) (0.01 * rate));
+        const int first = (int) juce::jlimit (0.0, (double) src.getNumSamples(), e.start * rate), last = (int) juce::jlimit (0.0, (double) src.getNumSamples(), e.end * rate);
+        for (int at = first; at + win < last; at += hop)
+        {
+            double sum = 0.0;
+            for (int i = 0; i < win; ++i)
+                for (int ch = 0; ch < src.getNumChannels(); ++ch)
+                    sum += (double) src.getSample (ch, at + i) * src.getSample (ch, at + i);
+            const double level = std::sqrt (sum / (win * src.getNumChannels()));
+            if (level > 1.0e-4)
+                pts.push_back ({ (double) (at + win / 2) / rate, std::log (level) });
+        }
+        const auto slow = slowMean (pts, 0.2);
+        std::vector<double> values (pts.size());
+        for (size_t k = 0; k < pts.size(); ++k)
+            values[k] = (e.tremolo - 1.0) * (pts[k].second - slow[k]);
+        const auto g = perSample (pts, values);
+        for (int ch = 0; ch < channels; ++ch)
+            for (int i = 0; i < n; ++i)
+                got.setSample (ch, i, got.getSample (ch, i) * (float) std::exp (juce::jlimit (-1.4, 1.4, g[(size_t) i])));
+    }
+
+    if (std::abs (e.semitones) > 1.0e-6)
+    {
+        RB rb ((size_t) std::llround (rate), (size_t) channels,
+               RB::OptionProcessOffline | RB::OptionEngineFiner | RB::OptionChannelsTogether | RB::OptionPitchHighQuality | RB::OptionFormantPreserved);
+        rb.setPitchScale (std::pow (2.0, e.semitones / 12.0));
+        rb.setExpectedInputDuration ((size_t) n);
+        std::vector<const float*> in ((size_t) channels);
+        std::vector<float*> dst ((size_t) channels);
+        for (int ch = 0; ch < channels; ++ch)
+            in[(size_t) ch] = got.getReadPointer (ch);
+        rb.study (in.data(), (size_t) n, true);
+        rb.process (in.data(), (size_t) n, true);
+        juce::AudioBuffer<float> moved (channels, n);
+        moved.clear();
+        int written = 0;
+        while (rb.available() > 0 && written < n)
+        {
+            for (int ch = 0; ch < channels; ++ch)
+                dst[(size_t) ch] = moved.getWritePointer (ch) + written;
+            written += (int) rb.retrieve (dst.data(), (size_t) juce::jmin (rb.available(), n - written));
+        }
+        return moved;
+    }
+    return got;
+}
+
+// The recording with its edited notes applied. Each note is made on its own (shiftedSound, silence for a deleted one, then its gain)
+// and put in with 10 ms crossfades, so its length and place stay. Notes that touch cross into each other instead of the original.
+static juce::AudioBuffer<float> editNotes (const juce::AudioBuffer<float>& src, double rate, const std::vector<NoteEdit>& edits)
+{
+    juce::AudioBuffer<float> out;
+    out.makeCopyOf (src);
+    const int total = src.getNumSamples(), channels = src.getNumChannels();
+    const int context = (int) (0.06 * rate), fade = juce::jmax (1, (int) (0.01 * rate));
+
+    std::vector<const NoteEdit*> active;
+    for (auto& e : edits)
+        if (e.active())
+            active.push_back (&e);
+
+    for (size_t k = 0; k < active.size(); ++k)
+    {
+        const auto& e = *active[k];
+        const int a = juce::jlimit (0, total, (int) std::llround (e.start * rate)), b = juce::jlimit (0, total, (int) std::llround (e.end * rate));
+        if (b - a < 2 * fade)
+            continue;
+        const bool touchesPrev = k > 0 && std::abs (active[k - 1]->end - e.start) < 0.001;
+        const bool touchesNext = k + 1 < active.size() && std::abs (active[k + 1]->start - e.end) < 0.001;
+
+        const int from = juce::jmax (0, a - context), to = juce::jmin (total, b + context);
+        juce::AudioBuffer<float> got;
+        if (e.deleted)
+        {
+            got.setSize (channels, to - from);
+            got.clear();
+        }
+        else
+        {
+            const auto index = (size_t) (&e - edits.data());
+            const bool after = index > 0 && ! edits[index - 1].deleted && std::abs (edits[index - 1].end - e.start) < 0.05;
+            got = shiftedSound (src, rate, e, from, to, after ? edits[index - 1].semitones : std::numeric_limits<double>::quiet_NaN());
+        }
+        const float gain = juce::Decibels::decibelsToGain ((float) e.gainDb);
+
+        // a note that touches the one before starts its fade early, over the end of that note
+        const int begin = touchesPrev ? juce::jmax (0, a - fade) : a;
+        for (int i = begin; i < b; ++i)
+        {
+            const float in = juce::jmin (1.0f, (float) (i - begin) / (float) fade);
+            const float outg = touchesNext ? 1.0f : juce::jmin (1.0f, (float) (b - 1 - i) / (float) fade);
+            const float w = juce::jmin (in, outg);
+            for (int ch = 0; ch < channels; ++ch)
+                out.setSample (ch, i, out.getSample (ch, i) * (1.0f - w) + got.getSample (ch, i - from) * gain * w);
+        }
+    }
+    return out;
+}
+
+juce::AudioBuffer<float> stretchRender (const juce::AudioBuffer<float>& src, double rate, const Clip& clip)
+{
+    if (std::any_of (clip.edits.begin(), clip.edits.end(), [] (auto& n) { return n.active(); }))
+    {
+        Clip plain = clip;
+        plain.edits.clear();
+        return stretchRender (editNotes (src, rate, clip.edits), rate, plain);
+    }
     const int channels = src.getNumChannels();
     const int total = src.getNumSamples();
     // A clip is never stretched past twice its source (plus a minute of tail); anything longer is a damaged or hostile file
@@ -63,115 +238,83 @@ juce::AudioBuffer<float> stretchRender (const juce::AudioBuffer<float>& src, dou
     if (nOut <= 0 || total <= 0)
         return out;
 
-    const int N = 2 * juce::jmax (64, (int) (rate * 0.02));   // a frame of about 40 ms, overlapped by half
-    const int H = N / 2;
-    const int tol = juce::jmax (8, (int) (rate * 0.012));      // how far a frame may slide to find the best join
-    constexpr int D = 4;                                       // the coarse search runs on a signal decimated by this
-    const int pad = ((N + tol + 64 + D - 1) / D) * D;
+    // The part of the file the clip plays, as whole samples; before the start of the file it is silence
+    const double firstD = clip.sourceAt (0.0) * rate, lastD = clip.sourceAt (clip.length) * rate;
+    const double limit = 2.0 * (double) total + 60.0 * rate;   // a damaged session must not ask for a huge buffer
+    if (! std::isfinite (firstD) || ! std::isfinite (lastD) || std::abs (firstD) > limit || std::abs (lastD) > limit)
+        return out;
+    const long long first = (long long) std::floor (firstD);
+    const long long last = juce::jmax (first + 1, (long long) std::ceil (lastD));
+    if ((double) (last - first) > limit)
+        return out;
+    const auto inLength = (size_t) (last - first);
+    juce::AudioBuffer<float> in (channels, (int) inLength);
+    in.clear();
+    for (int ch = 0; ch < channels; ++ch)
+        for (long long i = juce::jmax (0LL, first); i < juce::jmin ((long long) total, last); ++i)
+            in.setSample (ch, (int) (i - first), src.getSample (ch, (int) i));
 
-    // the source as one channel with silence around it, and a decimated copy of that
-    std::vector<float> mono ((size_t) total + 2 * (size_t) pad, 0.0f);
+    // The sound is not stretched: it plays as it is
+    if (clip.stretch.empty() && std::abs (clip.pitch) < 1.0e-6 && std::abs ((double) inLength - (double) nOut) < 1.5)
     {
-        const auto m = monoOf (src);
-        std::copy (m.begin(), m.end(), mono.begin() + pad);
-    }
-    std::vector<float> dec (mono.size() / D, 0.0f);
-    for (size_t i = 0; i < dec.size(); ++i)
-    {
-        float s = 0.0f;
-        for (int k = 0; k < D; ++k)
-            s += mono[i * D + (size_t) k];
-        dec[i] = s / (float) D;
-    }
-
-    std::vector<float> window ((size_t) N);
-    for (int i = 0; i < N; ++i)
-        window[(size_t) i] = 0.5f * (1.0f - std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) N));
-
-    // how well the frame starting at a (file samples) continues what the previous frame left, which starts at ref
-    auto coarse = [&] (int a, int ref)
-    {
-        const int L = H / D;
-        const int ai = (a + pad) / D, ri = (ref + pad) / D;
-        if (ai < 0 || ri < 0 || (size_t) (ai + L) > dec.size() || (size_t) (ri + L) > dec.size())
-            return -2.0f;
-        float dot = 0.0f, ea = 1.0e-9f, er = 1.0e-9f;
-        for (int i = 0; i < L; ++i)
-        {
-            const float x = dec[(size_t) (ai + i)], y = dec[(size_t) (ri + i)];
-            dot += x * y;
-            ea += x * x;
-            er += y * y;
-        }
-        return dot / std::sqrt (ea * er);
-    };
-    auto fine = [&] (int a, int ref)
-    {
-        if (a + pad < 0 || ref + pad < 0 || (size_t) (a + pad + H) > mono.size() || (size_t) (ref + pad + H) > mono.size())
-            return -2.0f;
-        float dot = 0.0f, ea = 1.0e-9f, er = 1.0e-9f;
-        for (int i = 0; i < H; i += 2)
-        {
-            const float x = mono[(size_t) (a + pad + i)], y = mono[(size_t) (ref + pad + i)];
-            dot += x * y;
-            ea += x * x;
-            er += y * y;
-        }
-        return dot / std::sqrt (ea * er);
-    };
-
-    int prev = 0;
-    bool first = true;
-    for (int outPos = -H; outPos < nOut; outPos += H)
-    {
-        const double centreOut = (double) (outPos + H) / rate;   // seconds after the clip start
-        int target = (int) std::llround (clip.sourceAt (centreOut) * rate) - H;
-        target = juce::jlimit (-H, total, target);
-
-        int s = target;
-        if (! first)
-        {
-            const int ref = prev + H;
-            int bestS = target;
-            float best = -3.0f;
-            for (int d = -tol / D; d <= tol / D; ++d)
-            {
-                const int a = target + d * D;
-                const float score = coarse (a, ref) - 1.0e-4f * (float) std::abs (d * D) / (float) tol;   // on a tie, stay near the target
-                if (score > best)
-                {
-                    best = score;
-                    bestS = a;
-                }
-            }
-            best = -3.0f;
-            for (int d = -D; d <= D; ++d)
-            {
-                const int a = bestS + d;
-                const float score = fine (a, ref) - 1.0e-4f * (float) std::abs (a - target) / (float) tol;
-                if (score > best)
-                {
-                    best = score;
-                    s = a;
-                }
-            }
-        }
-
-        const int from = juce::jmax (0, -outPos), to = juce::jmin (N, nOut - outPos);
         for (int ch = 0; ch < channels; ++ch)
-        {
-            auto* o = out.getWritePointer (ch);
-            auto* in = src.getReadPointer (ch);
-            for (int i = from; i < to; ++i)
-            {
-                const int si = s + i;
-                if (si >= 0 && si < total)
-                    o[outPos + i] += window[(size_t) i] * in[si];
-            }
-        }
-        prev = s;
-        first = false;
+            out.copyFrom (ch, 0, in, ch, 0, juce::jmin (nOut, (int) inLength));
+        return out;
     }
+
+    using RB = RubberBand::RubberBandStretcher;
+    RB rb ((size_t) std::llround (rate), (size_t) channels,
+           RB::OptionProcessOffline | RB::OptionEngineFiner | RB::OptionChannelsTogether | RB::OptionPitchHighQuality);
+    rb.setTimeRatio ((double) nOut / (double) inLength);
+    rb.setPitchScale (std::pow (2.0, juce::jlimit (-24.0, 24.0, clip.pitch) / 12.0));
+    rb.setExpectedInputDuration (inLength);
+
+    // the stretch markers say which input frame lands on which output frame
+    std::map<size_t, size_t> keys;
+    double prevFrom = 0.0, prevTo = 0.0;   // key frames rise in both, and no segment is stretched more than 16 times either way
+    for (auto& m : clip.stretch)
+    {
+        const double from = std::round (m.src * rate - (double) first), to = std::round (m.pos * rate);
+        if (! (from >= 1.0 && from < (double) inLength && to >= 1.0 && to < (double) nOut) || from <= prevFrom || to <= prevTo)
+            continue;
+        const double ratio = (to - prevTo) / (from - prevFrom);
+        if (ratio < 1.0 / 16.0 || ratio > 16.0)
+            continue;
+        keys[(size_t) from] = (size_t) to;
+        prevFrom = from;
+        prevTo = to;
+    }
+    if (! keys.empty())
+        rb.setKeyFrameMap (keys);
+
+    constexpr int block = 4096;
+    std::vector<const float*> ptr ((size_t) channels);
+    auto feed = [&] (auto&& pass)
+    {
+        for (int at = 0; at < (int) inLength; at += block)
+        {
+            const int n = juce::jmin (block, (int) inLength - at);
+            for (int ch = 0; ch < channels; ++ch)
+                ptr[(size_t) ch] = in.getReadPointer (ch) + at;
+            pass (ptr.data(), (size_t) n, at + n >= (int) inLength);
+        }
+    };
+    feed ([&] (const float* const* p, size_t n, bool final) { rb.study (p, n, final); });
+
+    int written = 0;
+    std::vector<float*> dst ((size_t) channels);
+    auto collect = [&]
+    {
+        while (rb.available() > 0 && written < nOut)
+        {
+            const int n = juce::jmin (rb.available(), nOut - written);
+            for (int ch = 0; ch < channels; ++ch)
+                dst[(size_t) ch] = out.getWritePointer (ch) + written;
+            written += (int) rb.retrieve (dst.data(), (size_t) n);
+        }
+    };
+    feed ([&] (const float* const* p, size_t n, bool final) { rb.process (p, n, final); collect(); });
+    collect();
     return out;
 }
 

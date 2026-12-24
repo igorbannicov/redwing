@@ -146,6 +146,37 @@ juce::var markersToVar (const std::vector<StretchMarker>& markers)
     return a;
 }
 
+juce::var editsToVar (const std::vector<NoteEdit>& edits)
+{
+    juce::Array<juce::var> a;
+    for (auto& n : edits)
+        a.add (juce::var (juce::Array<juce::var> { n.start, n.end, (double) n.midi, n.semitones, n.gainDb, n.vibrato, n.tremolo, n.drift, n.glide, n.deleted ? 1 : 0 }));
+    return a;
+}
+
+std::vector<NoteEdit> editsFromVar (const juce::var& v)
+{
+    std::vector<NoteEdit> edits;
+    if (auto* a = v.getArray())
+        for (auto& e : *a)
+            if (auto* t = e.getArray(); t != nullptr && t->size() == 10 && edits.size() < 4096)
+            {
+                double v[9];
+                bool ok = true;
+                for (int k = 0; k < 9; ++k)
+                {
+                    v[k] = (*t)[k];
+                    ok = ok && std::isfinite (v[k]);
+                }
+                if (ok && v[0] >= 0.0 && v[1] > v[0])
+                    edits.push_back ({ v[0], v[1], (float) juce::jlimit (0.0, 127.0, v[2]), juce::jlimit (-24.0, 24.0, v[3]), juce::jlimit (-24.0, 24.0, v[4]),
+                                       juce::jlimit (0.0, 2.0, v[5]), juce::jlimit (0.0, 2.0, v[6]), juce::jlimit (0.0, 1.0, v[7]), juce::jlimit (0.0, 0.5, v[8]),
+                                       (int) (*t)[9] != 0 });
+            }
+    std::sort (edits.begin(), edits.end(), [] (auto& x, auto& y) { return x.start < y.start; });
+    return edits;
+}
+
 std::vector<StretchMarker> markersFromVar (const juce::var& v)
 {
     std::vector<StretchMarker> markers;
@@ -154,11 +185,16 @@ std::vector<StretchMarker> markersFromVar (const juce::var& v)
             if (auto* p = m.getArray(); p != nullptr && p->size() == 2)
             {
                 const double src = (*p)[0], pos = (*p)[1];
-                if (std::isfinite (src) && std::isfinite (pos) && src >= 0.0 && pos > 0.0 && markers.size() < 4096)
+                if (std::isfinite (src) && std::isfinite (pos) && src >= 0.0 && pos > 0.0 && src < 1.0e6 && pos < 1.0e6 && markers.size() < 4096)
                     markers.push_back ({ src, pos });
             }
     std::sort (markers.begin(), markers.end(), [] (auto& x, auto& y) { return x.pos < y.pos; });
     return markers;
+}
+
+double finiteOr (double x, double fallback)
+{
+    return std::isfinite (x) ? x : fallback;
 }
 
 juce::var clipToVar (const Clip& c, const juce::File& folder)
@@ -186,6 +222,8 @@ juce::var clipToVar (const Clip& c, const juce::File& folder)
         o->setProperty ("stretch", markersToVar (c.stretch));
     if (std::abs (c.pitch) > 1.0e-6)
         o->setProperty ("pitch", c.pitch);
+    if (! c.edits.empty())
+        o->setProperty ("edits", editsToVar (c.edits));
     if (! c.chords.empty())
     {
         juce::Array<juce::var> chords;
@@ -208,6 +246,8 @@ juce::var clipToVar (const Clip& c, const juce::File& folder)
                     to->setProperty ("stretch", markersToVar (t.stretch));
                 if (std::abs (t.pitch) > 1.0e-6)
                     to->setProperty ("pitch", t.pitch);
+                if (! t.edits.empty())
+                    to->setProperty ("edits", editsToVar (t.edits));
                 takes.add (juce::var (to));
             }
             o->setProperty ("takes", takes);
@@ -245,8 +285,8 @@ Clip clipFromVar (const juce::var& v, const juce::File& folder)
     c.type = v["type"].toString() == "midi" ? Clip::Type::midi : Clip::Type::audio;
     c.name = v["name"].toString();
     c.start = v["start"];
-    c.length = v["length"];
-    c.offset = v["offset"];
+    c.length = juce::jlimit (0.0, 1.0e6, finiteOr ((double) v["length"], 0.0));   // seconds; a damaged session must not hold absurd values
+    c.offset = juce::jlimit (0.0, 1.0e6, finiteOr ((double) v["offset"], 0.0));
     const double loopLength = v["loopLength"], loopOrigin = v["loopOrigin"];
     c.loopLength = std::isfinite (loopLength) && loopLength >= 0.02 ? loopLength : 0.0;   // a session file is not trusted
     c.loopOrigin = c.loopLength > 0.0 && std::isfinite (loopOrigin) ? juce::jlimit (-1.0e6, 1.0e6, loopOrigin) : 0.0;
@@ -264,12 +304,13 @@ Clip clipFromVar (const juce::var& v, const juce::File& folder)
             if (auto* a = m.getArray(); a != nullptr && a->size() == 4 && std::isfinite ((double) (*a)[1]) && std::isfinite ((double) (*a)[2]))
                 c.chords.push_back ({ (*a)[0].toString().isEmpty() ? juce::File() : resolvePath ((*a)[0].toString(), folder), (double) (*a)[1], (double) (*a)[2], (*a)[3].toString() });
     c.pitch = std::isfinite ((double) v["pitch"]) ? juce::jlimit (-24.0, 24.0, (double) v["pitch"]) : 0.0;
+    c.edits = editsFromVar (v["edits"]);
     if (c.type == Clip::Type::audio)
     {
         c.file = resolvePath (v["file"].toString(), folder);
         if (auto* takes = v["takes"].getArray())
             for (auto& t : *takes)
-                c.takes.push_back ({ resolvePath (t["file"].toString(), folder), (double) t["offset"], markersFromVar (t["stretch"]), juce::jlimit (-24.0, 24.0, (double) t["pitch"]) });
+                c.takes.push_back ({ resolvePath (t["file"].toString(), folder), juce::jlimit (0.0, 1.0e6, finiteOr ((double) t["offset"], 0.0)), markersFromVar (t["stretch"]), juce::jlimit (-24.0, 24.0, (double) t["pitch"]), editsFromVar (t["edits"]) });
     }
     else if (auto* ccs = v["cc"].getArray(); c.cc.empty() && ccs != nullptr && ccs->size() < 200000)
     {
@@ -434,6 +475,11 @@ juce::File Project::stretchFile (const Clip& c) const
     for (auto& m : c.stretch)
         key << "|" << juce::String (m.src, 6) << ":" << juce::String (m.pos, 6);
     key << "|p" << juce::String (c.pitch, 3);
+    for (auto& n : c.edits)
+        if (n.active())
+            key << "|n" << juce::String (n.start, 4) << ":" << juce::String (n.end, 4) << ":" << juce::String (n.semitones, 3) << ":"
+                << juce::String (n.gainDb, 2) << ":" << juce::String (n.vibrato, 2) << ":" << juce::String (n.tremolo, 2) << ":" << juce::String (n.drift, 2)
+                << ":" << juce::String (n.glide, 3) << ":" << (n.deleted ? "d" : "k");
     return folder.getChildFile ("Cache").getChildFile ("stretch-" + c.id.toString().substring (0, 8) + "-" + juce::String::toHexString (key.hashCode64()) + ".wav");
 }
 

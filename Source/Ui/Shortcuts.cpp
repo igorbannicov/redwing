@@ -82,6 +82,7 @@ Shortcuts::Shortcuts()
     add (miHideDock, "View", "Hide the bottom panel", K {});
     add (miMasterTrack, "View", "Master track in the track list", K {});
     add (miKeyboard, "View", "Show the MIDI keyboard", K {});
+    add (miPitchEditor, "View", "Show the pitch editor", K {});
     add (miDetachPanel, "View", "Bottom panel into its own window", K {});
 
     for (auto& i : infos)

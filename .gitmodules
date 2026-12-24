@@ -5,3 +5,6 @@
 [submodule "plugins/NAM"]
 	path = plugins/NAM
 	url = https://github.com/sdatkinson/NeuralAmpModelerCore.git
+[submodule "libs/rubberband"]
+	path = libs/rubberband
+	url = https://github.com/breakfastquay/rubberband.git

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(Redwing VERSION 0.15.0 LANGUAGES C CXX)
-set(REDWING_VERSION "0.15.0-beta")   # shown to people (About, API, package); PROJECT_VERSION is the numeric part the plugin formats need
+project(Redwing VERSION 0.16.0 LANGUAGES C CXX)
+set(REDWING_VERSION "0.16.0-beta")   # shown to people (About, API, package); PROJECT_VERSION is the numeric part the plugin formats need
 
 # Redwing: a multitrack DAW (audio + MIDI + VST3 hosting) on JUCE 8, with the same soft look as our plugins.
 set(CMAKE_CXX_STANDARD 20)
@@ -25,6 +25,10 @@ juce_add_gui_app(Redwing
     ICON_BIG "${CMAKE_SOURCE_DIR}/Resources/icon.png")
 
 target_sources(Redwing PRIVATE ${DAW_SOURCES})
+
+# Rubber Band (time stretch and pitch shift), built from its single-file unit, see THIRD-PARTY.md
+target_sources(Redwing PRIVATE libs/rubberband/single/RubberBandSingle.cpp)
+set_source_files_properties(libs/rubberband/single/RubberBandSingle.cpp PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>")
 
 # Noto Sans (OFL) is built in, so the text looks the same on every system
 set(DAW_ASIO_LOGO)
@@ -73,7 +77,7 @@ endif()
 if(MSVC)
     target_compile_options(Redwing PRIVATE /utf-8)
 endif()
-target_include_directories(Redwing PRIVATE Source libs/onnxruntime/include)
+target_include_directories(Redwing PRIVATE Source libs/onnxruntime/include libs/rubberband)
 
 target_link_libraries(Redwing PRIVATE
     DawFonts

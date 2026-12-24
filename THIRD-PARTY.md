@@ -7,6 +7,7 @@ Redwing itself is under the AGPLv3 (see `LICENSE`). It builds on, bundles or dow
 |---|---|---|
 | [JUCE](https://github.com/juce-framework/JUCE) 8 (includes the VST3 SDK headers) | `libs/JUCE` (submodule) | AGPLv3 (JUCE also offers a commercial license; Redwing uses the AGPLv3 one) |
 | [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore) and its dependencies (Eigen and others, see their own license files) | `plugins/NAM` (submodule) | MIT |
+| [Rubber Band](https://breakfastquay.com/rubberband/) 4.0 (Breakfast Quay), built from its single-file unit | `libs/rubberband` (submodule) | GPL-2.0-or-later (used here under the AGPLv3) |
 | [pugixml](https://pugixml.org) | `plugins/libs/pugixml` | MIT |
 | [Noto Sans](https://github.com/notofonts) | `Resources/fonts` | SIL Open Font License 1.1 |
 | [Basic Pitch](https://github.com/spotify/basic-pitch) model (Spotify), ONNX form | `Resources/models/basic-pitch.onnx` | Apache License 2.0 |

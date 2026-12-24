@@ -8,7 +8,7 @@ namespace daw
 class PictureButton : public juce::Button
 {
 public:
-    enum Icon { mixer, pianoRoll, routing, keyboard, add, trash, up, down, quantize, humanize };
+    enum Icon { mixer, pianoRoll, routing, keyboard, add, trash, up, down, quantize, humanize, pitch };
 
     PictureButton (Icon i, const juce::String& tip = {}) : juce::Button ({}), icon (i) { setTooltip (tip); }
 
@@ -57,6 +57,10 @@ private:
                     line (x, 8.0f, x, 13.0f);
                     p.addRectangle (x - 1.0f, 3.0f, 2.0f, 5.0f);
                 }
+                break;
+            case pitch:
+                for (int i = 0; i < 3; ++i)
+                    p.addRoundedRectangle (1.5f + 4.0f * (float) i, 9.0f - 3.0f * (float) (i == 1 ? 2 : i == 2 ? 1 : 0), 4.0f, 2.6f, 1.0f);
                 break;
             case add:
                 line (8.0f, 2.0f, 8.0f, 14.0f);
