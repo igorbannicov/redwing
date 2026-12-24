@@ -94,6 +94,10 @@ public:
     void setBypassed (const juce::Uuid& slotId, bool bypassed);
     bool isSlotOn (const PluginSlot& slot) const;   // not bypassed, and for our plugins their own Power switch is on
     juce::AudioPluginInstance* getPluginInstance (const juce::Uuid& slotId) const;
+    // The parameter whose control was grabbed last in a plugin's window, when that plugin is this one; -1: none
+    int lastTouchedParam (const juce::Uuid& slotId) const;
+    // Envelope targets ("plugin:...") being written now: their envelopes do not play, or they would undo the moves. Set, then Project::sendAutomation()
+    std::set<juce::String> writtenParams;
     int connectionsInto (const juce::Uuid& slotId) const;   // wires that end in the plugin's inputs (the self-check counts them)
     // The extra outputs of the track's instrument: element 0 is fedBus 1. Empty when it has none (or is not loaded yet).
     juce::StringArray extraOutputs (const juce::Uuid& trackId) const;
@@ -206,6 +210,7 @@ private:
     void loadPlugin (const PluginSlot&);
     // A plugin changed its latency (Pitch Correction's Voice): the graph lines the tracks up again
     void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor* plugin, int index) override { touchedPlugin = plugin; touchedParam = index; }
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& details) override { if (details.latencyChanged) triggerAsyncUpdate(); }
     void handleAsyncUpdate() override;
     void connectAudio (const Node::Ptr& src, const Node::Ptr& dst, int dstChannel = 0);
@@ -232,6 +237,8 @@ private:
     std::map<juce::String, TrackNodes> trackNodes;
     std::map<juce::String, Node::Ptr> pluginNodes, sendNodes;
     std::set<juce::String> loadingPlugins, failedPlugins;
+    std::atomic<juce::AudioProcessor*> touchedPlugin { nullptr };   // only compared, never used
+    std::atomic<int> touchedParam { -1 };
 
     juce::AudioBuffer<float> scratch;
     std::vector<float> silence;

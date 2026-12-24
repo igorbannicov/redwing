@@ -973,6 +973,7 @@ countries: de at ch
 "MIDI learn: mute" = "MIDI learn: Mute"
 "MIDI learn: solo" = "MIDI learn: Solo"
 "Remove the MIDI controls of this strip" = "MIDI-Steuerung dieses Kanals entfernen"
+"Remove the MIDI controls of this plugin" = "MIDI-Steuerung dieses Plugins entfernen"
 "Move a knob or press a key on your MIDI controller" = "Drehen Sie einen Regler oder drücken Sie eine Taste am MIDI-Controller"
 "The latest messages: click for the list" = "Die letzten Meldungen: Klick für die Liste"
 "No messages yet" = "Noch keine Meldungen"

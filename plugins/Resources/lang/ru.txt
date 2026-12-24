@@ -1042,6 +1042,7 @@ countries: ru md
 "MIDI learn: mute" = "MIDI learn: mute"
 "MIDI learn: solo" = "MIDI learn: solo"
 "Remove the MIDI controls of this strip" = "Убрать MIDI-управление этой полосы"
+"Remove the MIDI controls of this plugin" = "Убрать MIDI-управление этого плагина"
 "Move a knob or press a key on your MIDI controller" = "Покрутите ручку или нажмите клавишу на MIDI-контроллере"
 "The latest messages: click for the list" = "Последние сообщения: щёлкните, чтобы увидеть список"
 "No messages yet" = "Сообщений пока нет"

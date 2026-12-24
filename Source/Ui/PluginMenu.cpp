@@ -158,12 +158,34 @@ void showSlotMenu (AppState& app, const juce::Uuid& trackId, const juce::Uuid& s
     if (slot == nullptr)
         return;
 
+    constexpr int firstParam = 1000;
     juce::PopupMenu menu;
     menu.addItem (1, TRANS ("Open editor"), app.engine->getPluginInstance (slotId) != nullptr);
     menu.addItem (2, TRANS ("Bypass"), true, ! app.engine->isSlotOn (*slot));
     menu.addItem (3, TRANS ("Move up"));
     menu.addItem (4, TRANS ("Move down"));
     menu.addSeparator();
+    const int touched = app.engine->lastTouchedParam (slotId);
+    if (auto* instance = app.engine->getPluginInstance (slotId))
+    {
+        auto& params = instance->getParameters();
+        juce::PopupMenu learnMenu;
+        bool anyBound = false;
+        for (int i = 0; i < params.size(); ++i)
+        {
+            const auto paramId = AppState::paramTarget (slotId, i);
+            const auto bound = app.midiControl.describe (paramId);
+            const auto text = params[i]->getName (40) + (bound.isNotEmpty() ? "  (" + bound + ")" : juce::String());
+            anyBound = anyBound || bound.isNotEmpty();
+            if (i == touched)   // the control moved last in the plugin's window
+                menu.addItem (firstParam + i, TRANS ("MIDI learn") + ": " + text, true, app.midiControl.isLearning (paramId));
+            if (params[i]->isAutomatable())
+                learnMenu.addItem (firstParam + i, text, true, app.midiControl.isLearning (paramId));
+        }
+        menu.addSubMenu (TRANS ("MIDI learn"), learnMenu, learnMenu.getNumItems() > 0);
+        menu.addItem (6, TRANS ("Remove the MIDI controls of this plugin"), anyBound);
+        menu.addSeparator();
+    }
     menu.addItem (5, TRANS ("Remove"));
 
     menu.showMenuAsync (optionsFor (target), [&app, trackId, slotId] (int result)
@@ -195,6 +217,24 @@ void showSlotMenu (AppState& app, const juce::Uuid& trackId, const juce::Uuid& s
             if (app.closePluginWindows)
                 app.closePluginWindows (trackId);
             app.engine->removePlugin (trackId, slotId);
+        }
+        else if (result == 6)
+        {
+            for (auto& b : app.midiControl.bindings())
+                if (b.target.startsWith ("plugin:" + slotId.toString() + ":"))
+                    app.midiControl.unbind (b.target);
+        }
+        else if (result >= firstParam)
+        {
+            const auto paramId = AppState::paramTarget (slotId, result - firstParam);
+            if (app.midiControl.isLearning (paramId))
+                app.midiControl.cancelLearn();
+            else
+            {
+                app.midiControl.learn (paramId);
+                if (app.notify)
+                    app.notify (TRANS ("Move a knob or press a key on your MIDI controller"));
+            }
         }
     });
 }

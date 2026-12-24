@@ -1182,7 +1182,7 @@ void registerEditMethods (Api& api)
         return Api::ok();
     });
 
-    api.add ("midi.control.list", "The MIDI controller bindings: each {channel (0 any), kind (\"cc\" or \"note\"), number, target}. Targets: \"cmd:<menu command number>\", \"vol:<track id or master>\", \"pan:<track id>\", \"mute:<track id>\", \"solo:<track id>\"", [self] (const juce::var&)
+    api.add ("midi.control.list", "The MIDI controller bindings: each {channel (0 any), kind (\"cc\" or \"note\"), number, target}. Targets: \"cmd:<menu command number>\", \"vol:<track id or master>\", \"pan:<track id>\", \"mute:<track id>\", \"solo:<track id>\", \"plugin:<slot id>:<parameter index>\"", [self] (const juce::var&)
     {
         juce::Array<juce::var> out;
         for (auto& b : self->app.midiControl.bindings())
@@ -1190,10 +1190,10 @@ void registerEditMethods (Api& api)
         return juce::var (out);
     });
 
-    api.add ("midi.control.bind", "Ties a MIDI note or controller to a target (see midi.control.list). params: target, cc or note (the number), channel (1..16, default any)", [self] (const juce::var& p)
+    api.add ("midi.control.bind", "Ties a MIDI note or controller to a target (see midi.control.list). params: target (or track, slot and param: an index or a name), cc or note (the number), channel (1..16, default any)", [self] (const juce::var& p)
     {
-        const auto target = Api::str (p, "target");
-        if (! (target.startsWith ("cmd:") || target.startsWith ("vol:") || target.startsWith ("pan:") || target.startsWith ("mute:") || target.startsWith ("solo:")))
+        const auto target = Api::has (p, "param") ? envelopeTarget (*self, p) : Api::str (p, "target");
+        if (! (target.startsWith ("plugin:") || target.startsWith ("cmd:") || target.startsWith ("vol:") || target.startsWith ("pan:") || target.startsWith ("mute:") || target.startsWith ("solo:")))
             throw ApiError ("Unknown target");
         const bool note = Api::has (p, "note");
         if (! note && ! Api::has (p, "cc"))
