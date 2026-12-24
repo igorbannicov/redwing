@@ -24,7 +24,7 @@ Audio and MIDI tracks, a mixer, a piano roll, VST3 hosting, and a set of plugins
   <img src="docs/manual/img/main.png" alt="Redwing: the timeline with a mixer below" width="900">
 </p>
 
-> **Beta.** Redwing is young. Recording from an audio input, a live MIDI keyboard and instrument plugins have not been tested on much hardware yet. Keep backups of sessions you care about, and please [report what breaks](../../issues).
+> **Beta.** Redwing is young. Instrument plugins have not been tested on much hardware yet. Keep backups of sessions you care about, and please [report what breaks](../../issues).
 
 ## Highlights
 - **A full multitrack timeline**: audio and MIDI clips, takes with swipe comping, fades and crossfades, markers and regions, tempo and time-signature changes, stretch markers, ripple editing, track freeze, folders, templates.
