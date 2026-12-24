@@ -2486,6 +2486,7 @@ int runChecks (const juce::File& logFile)
         const auto apiSine = makeSine (dir, 44100.0, 2.0, 1000.0, 0.5f);
         {
             AppState state;
+            state.engine->deviceManager.closeAudioDevice();   // the checks never make a sound on the real device: the MIDI control one plays a loud tone
             Api api (state, {});
             auto call = [&] (const char* method, juce::var params = {}) { return api.call (method, params); };
             auto fails = [&] (const char* method, juce::var params)
