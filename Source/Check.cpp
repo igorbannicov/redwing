@@ -1383,6 +1383,16 @@ int runChecks (const juce::File& logFile)
                 oc.edits.back().vibrato = 0.0;
                 rep.check (stretchRender (mel, rate, oc).getNumSamples() == mel.getNumSamples(), "a note edit past the end of the recording is cut to it");
 
+                // a hostile marker (source frame 1 mapped far away) and a huge offset render without trouble
+                Clip hc;
+                hc.length = 2.0;
+                hc.stretch.push_back ({ 1.0 / rate, 1.9 });
+                rep.check (stretchRender (mel, rate, hc).getNumSamples() == mel.getNumSamples(), "a marker with an extreme stretch ratio is ignored");
+                Clip hc2;
+                hc2.length = 2.0;
+                hc2.offset = 1.0e12;
+                rep.check (stretchRender (mel, rate, hc2).getNumSamples() == mel.getNumSamples(), "a clip with a huge offset renders silence");
+
                 // tremolo and drift of a plain tone: a 5 Hz level wobble and a slow half-semitone rise
                 juce::AudioBuffer<float> wob (1, (int) (rate * 1.2));
                 double wp = 0.0;

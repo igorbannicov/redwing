@@ -239,8 +239,14 @@ juce::AudioBuffer<float> stretchRender (const juce::AudioBuffer<float>& src, dou
         return out;
 
     // The part of the file the clip plays, as whole samples; before the start of the file it is silence
-    const long long first = (long long) std::floor (clip.sourceAt (0.0) * rate);
-    const long long last = juce::jmax (first + 1, (long long) std::ceil (clip.sourceAt (clip.length) * rate));
+    const double firstD = clip.sourceAt (0.0) * rate, lastD = clip.sourceAt (clip.length) * rate;
+    const double limit = 2.0 * (double) total + 60.0 * rate;   // a damaged session must not ask for a huge buffer
+    if (! std::isfinite (firstD) || ! std::isfinite (lastD) || std::abs (firstD) > limit || std::abs (lastD) > limit)
+        return out;
+    const long long first = (long long) std::floor (firstD);
+    const long long last = juce::jmax (first + 1, (long long) std::ceil (lastD));
+    if ((double) (last - first) > limit)
+        return out;
     const auto inLength = (size_t) (last - first);
     juce::AudioBuffer<float> in (channels, (int) inLength);
     in.clear();
@@ -265,11 +271,18 @@ juce::AudioBuffer<float> stretchRender (const juce::AudioBuffer<float>& src, dou
 
     // the stretch markers say which input frame lands on which output frame
     std::map<size_t, size_t> keys;
+    double prevFrom = 0.0, prevTo = 0.0;   // key frames rise in both, and no segment is stretched more than 16 times either way
     for (auto& m : clip.stretch)
     {
-        const double from = m.src * rate - (double) first, to = m.pos * rate;
-        if (from > 0.0 && from < (double) inLength && to > 0.0 && to < (double) nOut)
-            keys[(size_t) std::llround (from)] = (size_t) std::llround (to);
+        const double from = std::round (m.src * rate - (double) first), to = std::round (m.pos * rate);
+        if (! (from >= 1.0 && from < (double) inLength && to >= 1.0 && to < (double) nOut) || from <= prevFrom || to <= prevTo)
+            continue;
+        const double ratio = (to - prevTo) / (from - prevFrom);
+        if (ratio < 1.0 / 16.0 || ratio > 16.0)
+            continue;
+        keys[(size_t) from] = (size_t) to;
+        prevFrom = from;
+        prevTo = to;
     }
     if (! keys.empty())
         rb.setKeyFrameMap (keys);
