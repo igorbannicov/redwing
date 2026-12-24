@@ -513,7 +513,8 @@ void ChannelStrip::resized()
     const bool showPan = ! isMaster() && fits (hardware() ? 44 : 33);
     const bool showDb = fits (18);
     const bool showRouting = fits (21);
-    const bool showList = fits (18 * (int) slots.size());
+    const int listRows = juce::jmax ((int) slots.size(), chainRows);
+    const bool showList = fits (18 * listRows);
 
     chainFolded = ! showList && ! slots.empty();
     addFx.setButtonText (chainFolded ? "FX " + juce::String ((int) slots.size()) : TRANS ("+ plugin"));
@@ -529,6 +530,8 @@ void ChannelStrip::resized()
     addFx.setVisible (showFx);
     if (showFx)
         addFx.setBounds (r.removeFromTop (18).reduced (0, 1));
+    if (showList)
+        r.removeFromTop (18 * (listRows - (int) slots.size()));   // the room a longer chain on another strip takes
 
     pan.setVisible (showPan);
     outBtn.setVisible (showRouting);
@@ -735,7 +738,18 @@ void MixerView::rebuild()
         addAndMakeVisible (*master);
     }
     master->refresh();   // its plugin chain changes with the project too
+    alignChains();
     resized();
+}
+
+void MixerView::alignChains()
+{
+    int rows = master->slotCount();
+    for (auto& s : strips)
+        rows = juce::jmax (rows, s->slotCount());
+    for (auto& s : strips)
+        s->setChainRows (rows);
+    master->setChainRows (rows);
 }
 
 void MixerView::structureChanged() { rebuild(); }
@@ -745,6 +759,7 @@ void MixerView::mixChanged()
     for (auto& s : strips)
         s->refresh();
     master->refresh();
+    alignChains();
 }
 
 void MixerView::timerCallback()
