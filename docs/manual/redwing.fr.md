@@ -330,6 +330,10 @@ Chaque piste a un **mode** d'automation :
 
 Les mouvements du fader, du bouton de panoramique et des commandes des plugins sont enregistrés en Touch, Latch et Write.
 
+**LFO.** Un LFO déplace tout seul le volume, le panoramique ou un paramètre d'un plugin pendant la lecture du projet, sans enveloppe. Cliquez sur **Env** sur une piste et choisissez la cible sous **LFO** : une fenêtre s'ouvre avec la **forme** (sinus, triangle, dent de scie, carré, paliers aléatoires), la **vitesse** (en Hz, ou en temps si **Suivre le tempo** est activé), la **profondeur**, la **phase** et, pour un paramètre de plugin, le **centre** autour duquel il bouge. Les changements s'entendent tout de suite ; **Remove** supprime le LFO. Le LFO du volume s'ajoute au fader en dB, celui du panoramique au bouton de pan ; un LFO sur un paramètre qui a aussi une enveloppe prend la main. Pendant la lecture, les commandes sont réglées tous les 32 échantillons : l'onde suit la musique à la milliseconde près ; un plugin qui lisse lui-même ses commandes lisse aussi ces marches. À l'arrêt rien ne bouge, une commande touchée à la main reste où vous l'avez mise ; pendant la lecture, le LFO écrase la main.
+
+**Suivre une autre piste.** Avec plus d'une piste, la première liste de la fenêtre propose **Volume de …** en plus de **Onde**. Le volume de cette piste (après son fader, de -60 dB à 0 dB) déplace alors la commande à la place de l'onde : plus la piste est forte, plus la commande s'éloigne de son centre, jusqu'à la **Profondeur**. **Plus fort, plus bas** inverse cela et baisse par exemple un pad sous une voix. **Attaque** et **Relâchement** règlent la vitesse de suivi du niveau. Le niveau est lu avec un bloc de retard, environ 5 à 10 ms : bon pour le ducking et les crescendos, pas pour une porte. Une piste ne peut pas se suivre elle-même.
+
 # MIDI et piano roll
 
 Une piste MIDI contient des clips MIDI et un plugin instrument. Armez-la et enregistrez depuis un clavier connecté, ou double-cliquez sur un endroit vide d'une piste MIDI pour créer un clip. **Double-cliquez sur un clip MIDI** pour l'ouvrir dans le piano roll.

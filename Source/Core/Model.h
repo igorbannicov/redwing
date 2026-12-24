@@ -239,6 +239,35 @@ struct Envelope
     double valueAt (double t) const;   // neutral() when there are no points
 };
 
+// A low frequency oscillator on one thing of a track, as Reaper's parameter modulation: it moves the volume (dB, added to the
+// fader), the pan (added to the knob) or one parameter of a plugin of the track (around a centre, 0..1) all the time the project
+// plays. It runs in seconds (rate in Hz) or in beats (sync: rate is the beats of one cycle), so it needs no envelope.
+struct Modulator
+{
+    juce::Uuid id;
+    juce::String target;   // "volume", "pan" or "plugin:<slot id>:<parameter index>"
+    juce::String name;
+    int shape = 0;         // 0 sine, 1 triangle, 2 saw, 3 square, 4 sample and hold
+    bool on = true, sync = false;
+    double rate = 1.0;     // Hz, or beats per cycle when sync
+    double depth = 0.0;    // dB for the volume, -1..1 units for the pan, 0..1 of the range for a parameter
+    double center = 0.5;   // a parameter: the value the wave moves around
+    double phase = 0.0;    // 0..1 of a cycle
+    // Instead of the wave, the loudness of another track moves it: depth * level (0 silent .. 1 at 0 dB, 60 dB range), added to
+    // the centre of a parameter, to the fader (dB) or to the pan knob. invert turns it round (ducking); attack and release smooth it.
+    juce::String source;   // the id of that track; empty: the wave
+    bool invert = false;
+    double attack = 10.0, release = 150.0;   // ms
+
+    bool isParam() const { return target.startsWith ("plugin:"); }
+    double maxDepth() const { return target == "volume" ? 24.0 : 1.0; }
+    double minRate() const { return sync ? 0.0625 : 0.01; }
+    double maxRate() const { return sync ? 64.0 : 50.0; }
+    double wave (double cycles) const;   // -1..1 at this many cycles (the phase is added here)
+    double valueAt (double cycles) const;   // what is applied: dB, pan offset or the parameter value
+    double fromLevel (double level) const;   // the same, for a source track's smoothed level 0..1
+};
+
 // One kind of track, as in Reaper: it holds audio and MIDI clips, a plugin chain, and records from an audio input or from MIDI
 struct Track
 {
@@ -294,6 +323,7 @@ struct Track
     std::vector<Clip> clips;
     std::vector<PluginSlot> plugins;
     std::vector<Envelope> envelopes;
+    std::vector<Modulator> modulators;
     std::vector<EqBand> eq;                   // built-in bell cuts before the fader (mix doctor)
 };
 

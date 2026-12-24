@@ -1133,6 +1133,106 @@ void Engine::structureChanged()
     updateMix();
 }
 
+namespace
+{
+// The loudness of a track as another track's LFO follows it: the loudest sample of each block, 0 (-60 dB) .. 1 (0 dB)
+struct FollowerSink : ModSink
+{
+    explicit FollowerSink (juce::AudioProcessorGraph::Node::Ptr n) : node (std::move (n)), strip (static_cast<Strip*> (node->getProcessor())) {}
+
+    void apply (juce::int64, int, int) override {}
+    void idle() override { previous = current = 0.0f; strip->blockPeak = 0.0f; }
+    void endBlock (int) override
+    {
+        const float peak = strip->blockPeak.exchange (0.0f);
+        previous = current;
+        current = peak > 1.0e-6f ? juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (peak) + 60.0f) / 60.0f) : 0.0f;
+    }
+
+    juce::AudioProcessorGraph::Node::Ptr node;
+    Strip* strip;
+    float previous = 0.0f, current = 0.0f;   // the last two blocks' levels: a block ramps from one to the other
+};
+
+// One LFO (or follower) setting one control between the pieces of a block
+struct TargetSink : ModSink
+{
+    TargetSink (const Modulator& modulator, juce::AudioProcessorGraph::Node::Ptr n, int paramIndex_, double rate, const std::atomic<const TempoMapRT*>& tempoMap,
+                std::shared_ptr<FollowerSink> f)
+        : m (modulator), node (std::move (n)), paramIndex (paramIndex_), sampleRate (rate), tempo (tempoMap), follower (std::move (f))
+    {
+        if (m.isParam())
+            instance = dynamic_cast<juce::AudioPluginInstance*> (node->getProcessor());
+        else
+            strip = static_cast<Strip*> (node->getProcessor());
+    }
+
+    void apply (juce::int64 blockStart, int offset, int blockSamples) override
+    {
+        double v;
+        if (follower != nullptr)
+        {
+            const double level = follower->previous + (follower->current - follower->previous) * ((double) offset / (double) juce::jmax (1, blockSamples));
+            const double ms = level > smoothed ? m.attack : m.release;
+            smoothed += (level - smoothed) * (1.0 - std::exp (-(double) GraphRunner::modulationStep / (sampleRate * ms * 0.001)));
+            v = m.fromLevel (smoothed);
+        }
+        else
+        {
+            const auto pos = blockStart + offset;
+            double cycles = (double) pos / sampleRate * m.rate;
+            if (m.sync)
+                if (auto* map = tempo.load(); map != nullptr)
+                {
+                    size_t si = 0;
+                    while (si + 1 < map->segs.size() && map->segs[si + 1].startSample <= pos)
+                        ++si;
+                    auto& s = map->segs[si];
+                    cycles = (s.startPpq + (double) (pos - s.startSample) / sampleRate * s.bpm / 60.0) / m.rate;
+                }
+            v = m.valueAt (cycles);
+        }
+
+        if (instance != nullptr)
+        {
+            auto& params = instance->getParameters();
+            if (paramIndex >= 0 && paramIndex < params.size())
+                if (auto* p = params[paramIndex]; std::abs (p->getValue() - (float) v) > 1.0e-5f)
+                    p->setValue ((float) v);
+        }
+        else if (strip != nullptr)
+        {
+            if (m.target == "volume")
+                strip->modGain = juce::Decibels::decibelsToGain ((float) v, -59.5f);
+            else
+                strip->modPan = (float) v;
+            strip->tapOffset = offset;
+        }
+    }
+
+    void idle() override
+    {
+        if (strip != nullptr)
+        {
+            strip->modGain = 1.0f;
+            strip->modPan = 0.0f;
+            strip->tapOffset = 0;
+        }
+        smoothed = 0.0;
+    }
+
+    Modulator m;
+    juce::AudioProcessorGraph::Node::Ptr node;
+    juce::AudioPluginInstance* instance = nullptr;
+    Strip* strip = nullptr;
+    int paramIndex = 0;
+    double sampleRate;
+    const std::atomic<const TempoMapRT*>& tempo;
+    std::shared_ptr<FollowerSink> follower;
+    double smoothed = 0.0;
+};
+}
+
 void Engine::rebuildAutomation()
 {
     auto a = std::make_shared<AutoRT>();
@@ -1174,6 +1274,56 @@ void Engine::rebuildAutomation()
             a->tracks.push_back (std::move (ta));
     }
     automation.publish (a);
+
+    // the LFOs: a strip's LFO is cleared first, so that one that is gone stops
+    for (auto& [id, tn] : trackNodes)
+    {
+        tn.s->modGain = 1.0f;
+        tn.s->modPan = 0.0f;
+        tn.s->tapOffset = 0;
+    }
+    auto table = std::make_shared<ModTable>();
+    std::map<juce::String, std::shared_ptr<FollowerSink>> followers;
+    for (auto& t : project.tracks)
+        for (auto& m : t->modulators)
+        {
+            if (! m.on || m.depth <= 0.0)
+                continue;
+            juce::AudioProcessorGraph::Node::Ptr node;
+            int paramIndex = 0;
+            if (m.target == "volume" || m.target == "pan")
+            {
+                if (auto it = trackNodes.find (t->id.toString()); it != trackNodes.end())
+                    node = it->second.strip;
+            }
+            else if (m.isParam())
+            {
+                const auto parts = juce::StringArray::fromTokens (m.target, ":", "");
+                if (auto found = parts.size() == 3 ? pluginNodes.find (parts[1]) : pluginNodes.end(); found != pluginNodes.end())
+                {
+                    node = found->second;
+                    paramIndex = parts[2].getIntValue();
+                }
+            }
+            if (node == nullptr)
+                continue;
+            std::shared_ptr<FollowerSink> follower;
+            if (m.source.isNotEmpty())
+            {
+                auto src = trackNodes.find (m.source);
+                if (src == trackNodes.end() || m.source == t->id.toString())   // gone, or itself: nothing to follow
+                    continue;
+                auto& shared = followers[m.source];
+                if (shared == nullptr)
+                {
+                    shared = std::make_shared<FollowerSink> (src->second.strip);
+                    table->entries.push_back ({ nullptr, shared });
+                }
+                follower = shared;
+            }
+            table->entries.push_back ({ node->getProcessor(), std::make_shared<TargetSink> (m, node, paramIndex, sampleRate, blockTempo, std::move (follower)) });
+        }
+    runner.setModulation (std::move (table));
 }
 
 void Engine::applyAutomation (juce::int64 pos, bool playing)
@@ -1379,6 +1529,11 @@ void Engine::movePlugin (const juce::Uuid& from, const juce::Uuid& slotId, const
             if (belongs (e))
                 target->envelopes.push_back (e);
         std::erase_if (source->envelopes, belongs);
+        auto modBelongs = [&] (auto& m) { return m.target.startsWith (prefix); };
+        for (auto& m : source->modulators)
+            if (modBelongs (m))
+                target->modulators.push_back (m);
+        std::erase_if (source->modulators, modBelongs);
     }
     project.sendStructure();
     rebuildAutomation();
@@ -1616,7 +1771,7 @@ void Engine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn
         view.clear();
         applyAutomation (pos, playing);
         blockTempo = hostTempo.acquire();
-        runner.process (view);
+        runner.process (view, pos, playing);
         if (countingIn)
             view.clear();
 
@@ -1798,7 +1953,7 @@ Engine::RenderResult Engine::renderToFile (const juce::File& outFile, double sta
             juce::AudioBuffer<float> view (buf.getArrayOfWritePointers(), numOutputs, 0, n);
             applyAutomation (pos, true);
             blockTempo = hostTempo.acquire();
-            runner.process (view);
+            runner.process (view, pos, true);
             juce::AudioBuffer<float> mix (tapStrip != nullptr ? tapBuffer.getArrayOfWritePointers() : buf.getArrayOfWritePointers() + masterPair.load(), 2, 0, n);   // the master's channels, or the tapped track
             const int skip = (int) juce::jlimit ((juce::int64) 0, (juce::int64) n, first + late - pos);
             result.peak = juce::jmax (result.peak, mix.getMagnitude (skip, n - skip));

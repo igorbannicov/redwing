@@ -330,6 +330,10 @@ Jede Spur hat einen Automations-**Modus**:
 
 Bewegungen des Faders, des Pan-Reglers und der Plugin-Regler werden in Touch, Latch und Write aufgezeichnet.
 
+**LFO.** Ein LFO bewegt die Lautstärke, das Panorama oder einen Parameter eines Plugins von selbst, solange das Projekt spielt, ohne Hüllkurve. Klicken Sie auf einer Spur auf **Env** und wählen Sie das Ziel unter **LFO**: Es öffnet sich ein Fenster mit **Form** (Sinus, Dreieck, Sägezahn, Rechteck, Zufallsstufen), **Rate** (in Hz oder in Schlägen, wenn **Dem Tempo folgen** an ist), **Tiefe**, **Phase** und bei einem Plugin-Parameter der **Mitte**, um die er sich bewegt. Änderungen sind sofort zu hören; **Remove** löscht den LFO. Der Lautstärke-LFO wird in dB zum Fader addiert, der Panorama-LFO zum Pan-Regler; ein LFO auf einem Parameter mit Hüllkurve übernimmt die Steuerung. Solange das Projekt spielt, werden die Regler alle 32 Samples gesetzt, die Welle folgt der Musik also auf eine Millisekunde genau; ein Plugin, das seine Regler selbst glättet, glättet auch diese Stufen. Steht das Projekt, bewegt sich nichts, ein von Hand berührter Regler bleibt dort, beim Spielen überschreibt der LFO die Hand.
+
+**Einer anderen Spur folgen.** Gibt es mehr als eine Spur, bietet die erste Liste im Fenster neben **Welle** auch **Lautstärke von …**. Dann bewegt die Lautstärke dieser Spur (nach ihrem Fader, von -60 dB bis 0 dB) den Regler statt der Welle: je lauter die Spur, desto weiter geht der Regler von seiner Mitte weg, bis zur **Tiefe**. **Lauter senkt es** dreht das um und senkt zum Beispiel ein Pad unter einer Stimme ab. **Attack** und **Release** bestimmen, wie schnell dem Pegel gefolgt wird. Der Pegel wird einen Block spät gelesen, etwa 5 bis 10 ms; das taugt für Ducking und Swells, nicht für ein Gate. Eine Spur kann sich nicht selbst folgen.
+
 # MIDI und die Piano Roll
 
 Eine MIDI-Spur enthält MIDI-Clips und ein Instrument-Plugin. Schalten Sie sie scharf und nehmen Sie von einem angeschlossenen Keyboard auf, oder doppelklicken Sie auf eine leere Stelle einer MIDI-Spur, um einen Clip zu erzeugen. **Doppelklicken Sie auf einen MIDI-Clip**, um ihn in der Piano Roll zu öffnen.

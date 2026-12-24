@@ -53,6 +53,7 @@ The answer is `{"ok": true, "result": ..., "messages": [...]}` (`messages` are t
 | MIDI | `midi.addClip`, `midi.notes.get/set/add/remove`, `midi.transpose`, `midi.quantize`, `midi.cc.get/set`, `midi.send` (live) |
 | Plugins | `plugin.list/scan/folders/add/remove/move/bypass/get/params/setParam/setParams/programs/setProgram/preset.save/preset.load/editor` |
 | Automation | `automation.get/set/addPoint/remove` (volume, pan, mute, any plugin parameter) |
+| LFO | `modulator.get/set/remove` (volume, pan, any plugin parameter; a wave in Hz or beats, or the loudness of another track) |
 | Mix | `mix.analyze`, `mix.balance`, `mix.reference` (compare, match EQ), `mix.addMarkers`, `mix.troubleSpot`, `file.analyze` |
 | Session | `session.info/save/saveAs/rename/new/open/package/list/backups`, `template.list/save/add`, `chain.list/save/load`, `branch.list/create/switch/rename/delete/merge`, `render` |
 | Audio device | `audio.get/devices/set` |
