@@ -24,7 +24,7 @@ Pistes audio et MIDI, console de mixage, piano roll, hébergement VST3 et un ens
   <img src="docs/manual/img/main.png" alt="Redwing : la timeline avec la console en dessous" width="900">
 </p>
 
-> **Beta.** Redwing est encore jeune. L'enregistrement depuis une entrée audio, un clavier MIDI en direct et les plugins instruments ont été peu testés sur du matériel réel. Gardez des sauvegardes de vos sessions importantes et [signalez ce qui ne va pas](../../issues).
+> **Beta.** Redwing est encore jeune. Les plugins instruments ont été peu testés sur du matériel réel. Gardez des sauvegardes de vos sessions importantes et [signalez ce qui ne va pas](../../issues).
 
 ## Points forts
 - **Une timeline multipiste complète** : clips audio et MIDI, prises avec comping par balayage, fondus et fondus enchaînés, marqueurs et régions, changements de tempo et de mesure, marqueurs d'étirement, édition ripple, gel de pistes, dossiers, modèles.

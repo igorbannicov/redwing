@@ -24,7 +24,7 @@ Pistas de audio y MIDI, mezclador, piano roll, alojamiento de VST3 y un conjunto
   <img src="docs/manual/img/main.png" alt="Redwing: la línea de tiempo con el mezclador debajo" width="900">
 </p>
 
-> **Alfa.** Redwing es todavía joven. La grabación desde una entrada de audio, un teclado MIDI en vivo y los plugins de instrumento se han probado con poco hardware. Haga copias de seguridad de las sesiones importantes y [informe de lo que falle](../../issues).
+> **Alfa.** Redwing es todavía joven. Los plugins de instrumento se han probado con poco hardware. Haga copias de seguridad de las sesiones importantes y [informe de lo que falle](../../issues).
 
 ## Lo más destacado
 - **Una línea de tiempo multipista completa**: clips de audio y MIDI, tomas con comping por deslizamiento, fundidos y fundidos cruzados, marcadores y regiones, cambios de tempo y compás, marcadores de estiramiento, edición ripple, congelado de pistas, carpetas, plantillas.

@@ -24,7 +24,7 @@ Audio- und MIDI-Spuren, Mixer, Piano Roll, VST3-Hosting und eine Reihe mitgelief
   <img src="docs/manual/img/main.png" alt="Redwing: die Timeline mit dem Mixer darunter" width="900">
 </p>
 
-> **Beta.** Redwing ist noch jung. Aufnahme von einem Audioeingang, eine MIDI-Tastatur live und Instrument-Plugins wurden bisher auf wenig Hardware getestet. Sichern Sie wichtige Sessions und [melden Sie bitte, was kaputtgeht](../../issues).
+> **Beta.** Redwing ist noch jung. Instrument-Plugins wurden bisher auf wenig Hardware getestet. Sichern Sie wichtige Sessions und [melden Sie bitte, was kaputtgeht](../../issues).
 
 ## Highlights
 - **Eine vollständige Mehrspur-Timeline**: Audio- und MIDI-Clips, Takes mit Swipe-Comping, Fades und Crossfades, Marker und Regionen, Tempo- und Taktwechsel, Stretch-Marker, Ripple-Editing, Spur-Freeze, Ordner, Vorlagen.

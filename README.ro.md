@@ -24,7 +24,7 @@ Piste audio și MIDI, mixer, piano roll, găzduire VST3 și un set de plugin-uri
   <img src="docs/manual/img/main.png" alt="Redwing: timeline-ul cu mixerul dedesubt" width="900">
 </p>
 
-> **Beta.** Redwing este încă tânăr. Înregistrarea de la o intrare audio, claviatura MIDI live și plugin-urile instrument au fost testate pe puțin hardware. Păstrați copii de siguranță ale sesiunilor importante și, vă rugăm, [raportați ce nu funcționează](../../issues).
+> **Beta.** Redwing este încă tânăr. Plugin-urile instrument au fost testate pe puțin hardware. Păstrați copii de siguranță ale sesiunilor importante și, vă rugăm, [raportați ce nu funcționează](../../issues).
 
 ## Puncte forte
 - **Un timeline multipist complet**: clipuri audio și MIDI, take-uri cu comping prin glisare, fade-uri și crossfade-uri, markere și regiuni, schimbări de tempo și de măsură, markere de stretch, editare ripple, înghețarea pistelor, foldere, șabloane.
