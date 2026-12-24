@@ -1408,6 +1408,17 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
                 auto m = app.media.get (rendered ? stretched : c.file);
                 if (m->ready)
                 {
+                    const bool spectral = app.project.clipSpectrum;
+                    if (spectral)
+                        app.media.needSpectrogram (m);
+                    const bool spectrumReady = spectral && m->specState == 2;
+                    auto drawMedia = [&] (juce::Graphics& gg, juce::Rectangle<int> area, double from, double to, float gain)
+                    {
+                        if (spectrumReady)
+                            m->drawSpectrum (gg, area, from, to, gain);
+                        else
+                            m->draw (gg, area, from, to, gain);
+                    };
                     g.setColour ((dark ? colour.brighter (0.5f) : colour.darker (0.55f)).withAlpha (0.9f));
                     if (c.audioLoops())   // the file again and again: each repeat drawn from its start, with a mark where it begins
                     {
@@ -1420,7 +1431,7 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
                             const double b = juce::jmin (dt1, wrap);
                             const float x0 = xAtTime (c.start + a), x1 = xAtTime (c.start + b);
                             if (x1 - x0 >= 0.5f)
-                                m->draw (g, juce::Rectangle<float> (x0, body.getY(), x1 - x0, body.getHeight()).toNearestInt(),
+                                drawMedia (g, juce::Rectangle<float> (x0, body.getY(), x1 - x0, body.getHeight()).toNearestInt(),
                                          (c.offset + a - k * period) * m->rate, (c.offset + b - k * period) * m->rate, juce::jmin (c.gain, 8.0f));
                             if (wrap < dt1 && wrap < c.length)
                                 g.fillRect (xAtTime (c.start + wrap), body.getY(), 1.0f, body.getHeight());
@@ -1434,7 +1445,7 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
                         const double base = rendered ? 0.0 : c.offset;
                         const double from = (base + (timeAtX (xa) - c.start)) * m->rate;
                         const double to = (base + (timeAtX (xb) - c.start)) * m->rate;
-                        m->draw (g, juce::Rectangle<float> (xa, body.getY(), xb - xa, body.getHeight()).toNearestInt(), from, to,
+                        drawMedia (g, juce::Rectangle<float> (xa, body.getY(), xb - xa, body.getHeight()).toNearestInt(), from, to,
                                  juce::jmin (c.gain, 8.0f));
                     }
                     else   // not rendered yet: the original, warped section by section to follow the markers
@@ -1448,7 +1459,7 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
                             const float x0 = juce::jmax (xa, xAtTime (c.start + edges[i])), x1 = juce::jmin (xb, xAtTime (c.start + edges[i + 1]));
                             if (x1 - x0 < 1.0f)
                                 continue;
-                            m->draw (g, juce::Rectangle<float> (x0, body.getY(), x1 - x0, body.getHeight()).toNearestInt(),
+                            drawMedia (g, juce::Rectangle<float> (x0, body.getY(), x1 - x0, body.getHeight()).toNearestInt(),
                                      c.sourceAt (timeAtX (x0) - c.start) * m->rate, c.sourceAt (timeAtX (x1) - c.start) * m->rate, juce::jmin (c.gain, 8.0f));
                         }
                     }

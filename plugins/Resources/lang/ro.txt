@@ -1141,3 +1141,4 @@ countries: ro md
 "How long the selected notes take to slide into their pitch from the note before" = "Cât durează notele selectate să alunece spre înălțimea lor de la nota dinainte"
 "Level of the selected notes" = "Nivelul notelor selectate"
 "Show the pitch editor" = "Arată editorul de înălțime"
+"Spectrogram in audio clips" = "Spectrogramă în clipurile audio"

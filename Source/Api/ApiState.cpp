@@ -910,6 +910,14 @@ void registerStateMethods (Api& api)
         return juce::var (Obj().set ("show", self->app.project.showMasterTrack));
     });
 
+    api.add ("ui.spectrogram", "Audio clips show their spectrogram instead of the waveform. params: show (bool); without it, tells whether they do", [self] (const juce::var& p)
+    {
+        const bool show = Api::flag (p, "show", self->app.project.clipSpectrum);
+        if (show != self->app.project.clipSpectrum && self->hooks.menuCommand)
+            self->hooks.menuCommand (miSpectrogram);
+        return juce::var (Obj().set ("show", self->app.project.clipSpectrum));
+    });
+
     api.add ("ui.theme", "The dark or the light look. params: dark (bool), or mode (\"light\", \"dark\", \"system\": follow the desktop, \"vatra\": the grey skin with dark knobs, \"lumen\": the pale skin with black knobs and pastel caps, \"linen\": warm paper with white cards, \"ember\": near-black with thin orange lines, \"porcelain\": white and calm with thin dark lines, or \"classicLight\" or \"classicDark\": the old Light and Dark looks)", [self] (const juce::var& p)
     {
         if (Api::has (p, "mode"))

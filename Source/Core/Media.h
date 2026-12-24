@@ -43,6 +43,19 @@ public:
     // Draws the waveform of source samples [from, to) into the area, one pixel column at a time
     void draw (juce::Graphics& g, juce::Rectangle<int> area, double from, double to, float gain) const;
 
+    // The spectrogram: the level (dB, -100..0 in 0..255) of log spaced bands, frame after frame. Made on a background thread when a
+    // view asks for it (MediaPool::needSpectrogram).
+    static constexpr int specBands = 192;
+    static constexpr double specLowHz = 30.0;
+    std::atomic<int> specState { 0 };   // 0 not asked for, 1 being made, 2 ready
+    int specHop = 512;
+    void computeSpectrogram();
+    double bandHz (int band) const;   // the centre of a band
+    float bandDb (juce::int64 frame, int band) const;
+    juce::int64 specFrames() const { return (juce::int64) spec.size() / specBands; }
+    // Draws the spectrogram of source samples [from, to) into the area: time across, pitch up (log), level as colour
+    void drawSpectrum (juce::Graphics& g, juce::Rectangle<int> area, double from, double to, float gain) const;
+
     const juce::File file;
     std::atomic<bool> ready { false };
     std::atomic<bool> failed { false };
@@ -54,6 +67,8 @@ public:
 
 private:
     std::vector<float> binMin, binMax;
+    std::vector<juce::uint8> spec;
+    double bandTop() const { return juce::jmin (20000.0, 0.98 * rate * 0.5); }
 };
 
 class MediaPool
@@ -67,6 +82,8 @@ public:
 
     // Returns the media for a file and starts loading it on first use
     std::shared_ptr<Media> get (const juce::File& file);
+    // Starts making the spectrogram of loaded media (once); onLoaded is called when it is done
+    void needSpectrogram (const std::shared_ptr<Media>&);
     juce::AudioFormatManager& formatManager() { return formats; }
 
     std::function<void()> onLoaded;   // message thread

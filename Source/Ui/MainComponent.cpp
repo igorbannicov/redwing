@@ -728,6 +728,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             addMenuItem (m, miHideDock, TRANS ("Hide the bottom panel"), sc (miHideDock), true, dock == Dock::hidden);
             addMenuItem (m, miDetachPanel, TRANS ("Bottom panel into its own window"), sc (miDetachPanel), dock != Dock::hidden);
             addMenuItem (m, miMasterTrack, TRANS ("Master track in the track list"), sc (miMasterTrack), true, p.showMasterTrack);
+            addMenuItem (m, miSpectrogram, TRANS ("Spectrogram in audio clips"), sc (miSpectrogram), true, p.clipSpectrum);
             m.addSeparator();
             addMenuItem (m, miZoomIn, TRANS ("Zoom in"), sc (miZoomIn));
             addMenuItem (m, miZoomOut, TRANS ("Zoom out"), sc (miZoomOut));
@@ -894,6 +895,7 @@ void MainComponent::menuItemSelected (int id, int)
         case miThemeClassicLight: setClassic (false); break;
         case miThemeClassicDark: setClassic (true); break;
         case miMasterTrack: p.showMasterTrack = ! p.showMasterTrack; p.sendSettings(); break;
+        case miSpectrogram: p.clipSpectrum = ! p.clipSpectrum; p.sendSettings(); break;
         case miMetronome: p.metronome = ! p.metronome; p.sendSettings(); break;
         case miLoop: p.loopOn = ! p.loopOn; p.sendSettings(); break;
         case miPunch:

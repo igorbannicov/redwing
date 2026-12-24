@@ -1159,3 +1159,4 @@ countries: ru md
 "How long the selected notes take to slide into their pitch from the note before" = "За какое время выделенные ноты скользят к своей высоте от предыдущей"
 "Level of the selected notes" = "Уровень выделенных нот"
 "Show the pitch editor" = "Показать редактор высоты тона"
+"Spectrogram in audio clips" = "Спектрограмма в аудиоклипах"

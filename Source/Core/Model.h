@@ -365,6 +365,7 @@ public:
     bool snap = true, metronome = false, monitor = true;
     int gridDiv = 0;                     // timeline grid as 1/gridDiv of a whole note (2..64); 0 = follows the zoom
     int polyNum = 0, polyDen = 4;        // a second time signature laid over the first, at the same tempo (4/4 over 7/8); polyNum 0 = off
+    bool clipSpectrum = false;           // audio clips show their spectrogram instead of the waveform
     bool showMasterTrack = false;        // the master channel (volume, plugins) pinned under the timeline ruler
     int rippleMode = 0;                  // 0 off; 1 deleting or shortening a clip pulls the later clips of its track back; 2 all tracks
     int countInBars = 0;                 // recording starts after this many bars of clicks (0 = at once)
