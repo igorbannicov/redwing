@@ -1,7 +1,7 @@
 ---
 title: Redwing
 subtitle: A multitrack recording studio with its own effects and instruments: audio, MIDI and VST3 plugins in one soft, uncluttered window.
-version: 0.14.0-beta
+version: 0.16.0-beta
 accent: #9a1713
 cover: img/main.png
 ---
@@ -574,6 +574,25 @@ Slowly raises quiet passages and lowers loud ones towards a target loudness, the
 !!! tip "A voice chain"
     For speech or singing put these on one track, in this order: **High Pass**, **Denoiser**, **Noise Gate**, **De-Esser**, an EQ, **Leveler**, **Compressor**, **Saturator**, **Reverb** or **Delay**, **Limiter**.
 
+## Vocal Rider
+
+Rides the vocal fader for you: brings the voice to a target level, and no further than the range you allow. Below **Floor** (pauses, breaths) the fader stands still. **Leveler** does this with one knob; here you set each part yourself. The **RIDE** bar shows where the fader is now.
+
+![Vocal Rider.](img/fx-vocalrider.png)
+
+| Control | Range | Default |
+|---|---|---|
+| **Target** | -40 to -6 dB | -18 dB |
+| **Above Music** | -12 to 12 dB | 0 dB |
+| **Range** | 0 to 12 dB | 6 dB |
+| **Speed** | 0 to 100 % | 50 % |
+| **Floor** | -70 to -20 dB | -45 dB |
+| **Output** | -12 to 12 dB | 0 dB |
+
+**Follow music** holds the voice not at a fixed level but **Above Music** from the level of the music, so it rises with a loud chorus. Send the music without the voice to the **sidechain** input of the vocal track. With nothing on the sidechain, **Target** applies.
+
+Put it before the compressor: the compressor then gets an even voice and works less.
+
 ## Overdrive
 
 A TS808 style overdrive, with the clipping in the feedback loop.
@@ -842,6 +861,21 @@ A resonant band-pass filter that follows your playing: the harder the pick attac
 | **Direction** | Up, Down | Up |
 | **Mix** | 0 to 100 % | 100 % |
 
+## Clipper
+
+Cuts the peaks off at a ceiling, instantly, with no attack or release. On a drum bus it takes the tips off the hits, so the drums get louder without the pumping of a limiter. **Softness** bends the curve in below the ceiling: at 0 % it is a hard clip, higher is rounder and starts earlier.
+
+![Clipper.](img/fx-clipper.png)
+
+| Control | Range | Default |
+|---|---|---|
+| **Drive** | 0 to 24 dB | 0 dB |
+| **Ceiling** | -24 to 0 dB | -1 dB |
+| **Softness** | 0 to 100 % | 25 % |
+| **Output** | -12 to 12 dB | 0 dB |
+
+The clipper runs at four times the sample rate to keep it clean. **CUT** shows how much comes off the peaks. **Match level** takes the drive back off the output, so you compare the sound and not the loudness.
+
 ## Limiter
 
 A brick-wall limiter with a 1 ms lookahead.
@@ -970,6 +1004,24 @@ The small jobs on any track or bus.
 | **Invert L**, **Invert R** | flip the phase of one side | off |
 
 The phase is inverted before the width and mono, so you can mend an out-of-phase recording and then fold it to mono.
+
+## Imager
+
+The stereo width of the lows, mids and highs, each on its own. 0 % is mono, 100 % leaves the band as it is, 200 % doubles the sides. A usual start: lows narrow, highs wider. The mono sum does not change at any width.
+
+![Imager.](img/fx-imager.png)
+
+| Control | Range | Default |
+|---|---|---|
+| **Low Width** | 0 to 200 % | 100 % |
+| **Mid Width** | 0 to 200 % | 100 % |
+| **High Width** | 0 to 200 % | 100 % |
+| **Low / Mid** | 40 to 800 Hz | 150 Hz |
+| **Mid / High** | 1000 to 12000 Hz | 4000 Hz |
+
+**Solo** under a width knob plays that band alone, which helps to set the crossovers. A second click brings the others back.
+
+**CORRELATION** near +1 is close to mono, 0 is very wide; below 0 much of the sound disappears when played in mono. On a mono recording the plugin has nothing to widen: use **Doubler** first.
 
 ## Meter
 

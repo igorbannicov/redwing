@@ -12,7 +12,7 @@ Piste audio și MIDI, mixer, piano roll, găzduire VST3 și un set de plugin-uri
 
 <p align="center">
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
-  <img alt="Version 0.14.0-beta" src="https://img.shields.io/badge/version-0.14.0--beta-blue">
+  <img alt="Version 0.16.0-beta" src="https://img.shields.io/badge/version-0.16.0--beta-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -31,7 +31,7 @@ Piste audio și MIDI, mixer, piano roll, găzduire VST3 și un set de plugin-uri
 - **Unelte de mixaj**: mixer cu send-uri și graf de rutare, automatizare (Trim / Read / Touch / Latch / Write), **Mix doctor** (măsoară volumul, vârfurile, faza și mascarea și propune corecții reversibile), auto-balans, comparare cu o referință.
 - **Găzduire VST3**: efecte și instrumente pe orice pistă, fereastră de lanț FX în stil Reaper, starea se salvează în sesiune.
 - **Inteligență audio, local**: detectarea acordurilor, audio în MIDI (Basic Pitch), separare în stem-uri (Demucs), Smart Tempo. Nimic nu pleacă de pe calculatorul dvs.
-- **Plugin-uri proprii**: 35 de efecte și instrumente cu același aspect moale, folosibile în orice gazdă VST3 (vezi mai jos).
+- **Plugin-uri proprii**: 47 de efecte și instrumente cu același aspect moale, folosibile în orice gazdă VST3 (vezi mai jos).
 - **Control de la distanță**: `redwing --api` permite unui script sau unui asistent AI să controleze totul printr-un API HTTP local, protejat cu token ([docs/API.md](docs/API.md)).
 - **Teme deschisă și închisă**, scurtăturile implicite din Reaper (toate redefinibile), sesiuni care sunt simple foldere.
 
@@ -67,9 +67,9 @@ Construite împreună cu Redwing și instalate odată cu el, ca VST3 obișnuite 
 |---|---|
 | **Instrumente** | Synth, Drums (sampler cu mai multe microfoane și mixer propriu), Bass, Guitar, Piano |
 | **Amplificatoare și distorsiune** | Amp Sim (modele NAM), Tube Amp (patru amplificatoare high-gain cu circuite modelate), Cab Sim, Overdrive, Fuzz, Tuner |
-| **Dinamică și egalizare** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
+| **Dinamică și egalizare** | Noise Gate, Compressor, Multiband Comp, Clipper, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Vocal Rider, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
 | **Spațiu și modulație** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer, Pitch Correction |
-| **Altele** | Mastering (egalizor, multiband, imager, limiter, măsurători de sonoritate și un asistent), Saturator, Utility, Meter, Bit Crusher, Lo-Fi |
+| **Altele** | Mastering (egalizor, multiband, imager, limiter, măsurători de sonoritate și un asistent), Saturator, Utility, Imager, Meter, Bit Crusher, Lo-Fi |
 
 Sample-urile Guitar, Bass și Piano și modelele de amplificator și boxă nu sunt incluse: plugin-urile se oferă să descarce seturi gratuite cu licențe deschise, sau indicați propriul dosar.
 
@@ -77,7 +77,7 @@ Sample-urile Guitar, Bass și Piano și modelele de amplificator și boxă nu su
 Descărcați `.deb` de pe pagina [Releases](../../releases) (construit și testat pe Ubuntu 26.04; sunetul trece prin JACK, pe PipeWire prin `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.14.0.beta_amd64.deb
+sudo apt install ./redwing_0.16.0.beta_amd64.deb
 redwing
 ```
 

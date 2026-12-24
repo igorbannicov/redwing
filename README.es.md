@@ -12,7 +12,7 @@ Pistas de audio y MIDI, mezclador, piano roll, alojamiento de VST3 y un conjunto
 
 <p align="center">
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-orange">
-  <img alt="Version 0.14.0-beta" src="https://img.shields.io/badge/version-0.14.0--beta-blue">
+  <img alt="Version 0.16.0-beta" src="https://img.shields.io/badge/version-0.16.0--beta-blue">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPLv3-green"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=white">
   <img alt="Built with JUCE 8" src="https://img.shields.io/badge/built%20with-JUCE%208-8A2BE2">
@@ -31,7 +31,7 @@ Pistas de audio y MIDI, mezclador, piano roll, alojamiento de VST3 y un conjunto
 - **Herramientas de mezcla**: mezclador con envíos y grafo de enrutamiento, automatización (Trim / Read / Touch / Latch / Write), un **Mix doctor** que mide sonoridad, picos, fase y enmascaramiento y propone correcciones reversibles, autobalance, comparación con una referencia.
 - **Alojamiento de VST3**: efectos e instrumentos en cualquier pista, ventana de cadena de FX al estilo Reaper, el estado se guarda con la sesión.
 - **Inteligencia de audio, en local**: detección de acordes, audio a MIDI (Basic Pitch), separación en stems (Demucs), Smart Tempo. Nada sale de su equipo.
-- **Plugins propios**: 35 efectos e instrumentos con el mismo aspecto suave, utilizables en cualquier host VST3 (véase abajo).
+- **Plugins propios**: 47 efectos e instrumentos con el mismo aspecto suave, utilizables en cualquier host VST3 (véase abajo).
 - **Control remoto**: `redwing --api` permite que un script o un asistente de IA controle todo mediante una API HTTP local protegida con token ([docs/API.md](docs/API.md)).
 - **Temas claro y oscuro**, los atajos por defecto de Reaper (todos reasignables), sesiones que son simples carpetas.
 
@@ -67,9 +67,9 @@ Construidos con Redwing e instalados con él, como VST3 normales (cualquier otro
 |---|---|
 | **Instrumentos** | Synth, Drums (sampler multimicrófono con su propio mezclador), Bass, Guitar, Piano |
 | **Amplificadores y saturación** | Amp Sim (modelos NAM), Tube Amp (cuatro cabezales de alta ganancia con circuitos modelados), Cab Sim, Overdrive, Fuzz, Tuner |
-| **Dinámica y ecualizadores** | Noise Gate, Compressor, Multiband Comp, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
+| **Dinámica y ecualizadores** | Noise Gate, Compressor, Multiband Comp, Clipper, Limiter, Transient Shaper, Denoiser, De-Esser, Leveler, Vocal Rider, Graphic EQ, Parametric EQ, Spectra EQ, High / Low / Band Pass |
 | **Espacio y modulación** | Delay, Reverb, Shimmer, Chorus, Flanger, Phaser, Tremolo, Ring Mod, Harmonizer, Pitch Correction |
-| **Otros** | Mastering (ecualizador, multibanda, imager, limitador, medidores de volumen sonoro y un asistente), Saturator, Utility, Meter, Bit Crusher, Lo-Fi |
+| **Otros** | Mastering (ecualizador, multibanda, imager, limitador, medidores de volumen sonoro y un asistente), Saturator, Utility, Imager, Meter, Bit Crusher, Lo-Fi |
 
 Las muestras de Guitar, Bass y Piano y los modelos de amplificador y pantalla no se incluyen: los plugins ofrecen descargar conjuntos gratuitos con licencias abiertas, o puede indicar su propia carpeta.
 
@@ -77,7 +77,7 @@ Las muestras de Guitar, Bass y Piano y los modelos de amplificador y pantalla no
 Descargue el `.deb` de la página [Releases](../../releases) (compilado y probado en Ubuntu 26.04; el audio pasa por JACK, en PipeWire mediante `pipewire-jack`):
 
 ```bash
-sudo apt install ./redwing_0.14.0.beta_amd64.deb
+sudo apt install ./redwing_0.16.0.beta_amd64.deb
 redwing
 ```
 

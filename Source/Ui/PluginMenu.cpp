@@ -18,13 +18,13 @@ juce::String groupOf (const juce::PluginDescription& d)
         return d.manufacturerName.isEmpty() ? juce::String ("Other") : d.manufacturerName;
     static const std::pair<const char*, const char*> groups[] {
         { "Guitar", "Amp Sim,Tube Amp,Cab Sim,Overdrive,Fuzz" },
-        { "Dynamics", "Noise Gate,Compressor,De-Esser,Leveler,Limiter,Multiband Comp,Transient Shaper" },
+        { "Dynamics", "Noise Gate,Compressor,De-Esser,Leveler,Vocal Rider,Clipper,Limiter,Multiband Comp,Transient Shaper" },
         { "EQ and filters", "Graphic EQ,Parametric EQ,Mid-Side EQ,Spectra EQ,High Pass,Low Pass,Band Pass" },
         { "Distortion", "Saturator,Bit Crusher,Lo-Fi" },
         { "Modulation", "Chorus,Flanger,Doubler,Phaser,Tremolo,Ring Mod,Auto-Wah" },
         { "Delay and reverb", "Delay,Reverb,Shimmer" },
         { "Pitch", "Pitch Correction,Harmonizer" },
-        { "Utility", "Tuner,Denoiser,Utility,Meter" } };
+        { "Utility", "Tuner,Denoiser,Utility,Imager,Meter" } };
     for (auto& [group, names] : groups)
         if (juce::StringArray::fromTokens (names, ",", {}).contains (d.name))
             return group;

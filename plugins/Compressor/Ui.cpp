@@ -1,5 +1,5 @@
 #include "Compressor.h"
-#include "../Shared/FxUi.h"
+#include "../Shared/FxRow.h"
 
 std::unique_ptr<Effect> createEffect() { return std::make_unique<CompressorFx>(); }
 
@@ -9,34 +9,6 @@ using Fx = CompressorFx;
 
 // The window of each mode; the graph, the power switch and the mode buttons move with it
 constexpr int simpleWidth = 520, simpleHeight = 536, fullWidth = FX_WIDTH, fullHeight = FX_HEIGHT - 16;
-
-// A button that is lit while its parameter has `value`; a click sets it (an on/off parameter: turns it over)
-class ParamButton final : public TextButton
-{
-public:
-    ParamButton (std::string caption, FxPlugin& p, int parameter, float valueIn = 1.0f)
-        : TextButton (std::move (caption)), plug (p), param (parameter), value (valueIn)
-    {
-        textSize = 12.0f;
-        update();
-        onClick = [this] { plug.set (param, plug.param (param).isBoolean() && lit() ? 0.0f : value); };
-    }
-
-protected:
-    bool poll() override
-    {
-        update();
-        return TextButton::poll();
-    }
-
-private:
-    bool lit() const { return cx::roundInt (plug.value (param)) == cx::roundInt (value); }
-    void update() { textColour = lit() ? Hud::orange : Hud::text; }
-
-    FxPlugin& plug;
-    int param;
-    float value;
-};
 
 float yForDb (const Rect& plot, float db) { return plot.T - cx::clamp (-60.0f, 0.0f, db) / 60.0f * plot.H(); }
 

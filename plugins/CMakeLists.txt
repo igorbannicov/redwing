@@ -143,7 +143,8 @@ endfunction()
 
 foreach(_dir NoiseGate Compressor Overdrive AmpSim TubeAmp CabSim Filter GraphicEQ Harmonizer Delay Reverb Shimmer Tuner
             BitCrusher Fuzz ParametricEQ Modulation Phaser Tremolo RingMod Limiter Multiband SpectraEQ Denoiser DeEsser
-            Leveler Saturator Utility Meter PitchCorrection Doubler AutoWah MidSideEQ)
+            Leveler Saturator Utility Meter PitchCorrection Doubler AutoWah MidSideEQ
+            Clipper VocalRider Imager)
     add_subdirectory(${_dir})
 endforeach()
 

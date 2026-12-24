@@ -1,7 +1,7 @@
 ---
 title: Redwing
 subtitle: Un studio d'enregistrement multipiste avec ses propres effets et instruments : audio, MIDI et plugins VST3 dans une seule fenêtre douce et sobre.
-version: 0.14.0-beta
+version: 0.16.0-beta
 accent: #9a1713
 cover: img/main.png
 kind: Manuel de l'utilisateur
@@ -581,6 +581,25 @@ Remonte lentement les passages faibles et baisse les passages forts vers un volu
 !!! tip "Une chaîne de voix"
     Pour la parole ou le chant, mettez ceux-ci sur une même piste, dans cet ordre : **High Pass**, **Denoiser**, **Noise Gate**, **De-Esser**, un égaliseur, **Leveler**, **Compressor**, **Saturator**, **Reverb** ou **Delay**, **Limiter**.
 
+## Vocal Rider
+
+Tient le fader de la voix à votre place : amène la voix à un niveau cible, sans sortir de la plage permise. Sous **Floor** (pauses, respirations), le fader ne bouge pas. **Leveler** le fait avec un seul bouton ; ici vous réglez chaque partie. La barre **RIDE** montre où se trouve le fader.
+
+![Vocal Rider.](img/fx-vocalrider.png)
+
+| Commande | Plage | Par défaut |
+|---|---|---|
+| **Target** | -40 à -6 dB | -18 dB |
+| **Above Music** | -12 à 12 dB | 0 dB |
+| **Range** | 0 à 12 dB | 6 dB |
+| **Speed** | 0 à 100 % | 50 % |
+| **Floor** | -70 à -20 dB | -45 dB |
+| **Output** | -12 à 12 dB | 0 dB |
+
+**Follow music** tient la voix non pas à un niveau fixe, mais à **Above Music** du niveau de la musique : elle monte donc avec un refrain fort. Envoyez la musique sans la voix vers l'entrée **sidechain** de la piste de voix. Sans rien sur le sidechain, c'est **Target** qui s'applique.
+
+Placez-le avant le compresseur : celui-ci reçoit une voix régulière et travaille moins.
+
 ## Overdrive
 
 Une overdrive de style TS808, avec l'écrêtage dans la boucle de contre-réaction.
@@ -849,6 +868,21 @@ Un filtre passe-bande résonant qui suit votre jeu : plus l’attaque est forte,
 | **Direction** | Up, Down | Up |
 | **Mix** | 0 à 100 % | 100 % |
 
+## Clipper
+
+Coupe les crêtes à un plafond, instantanément, sans attaque ni relâchement. Sur un bus de batterie, il enlève la pointe des coups : la batterie devient plus forte sans le pompage d'un limiteur. **Softness** courbe le signal avant le plafond : 0 % est un écrêtage dur ; plus haut, c'est plus rond et cela commence plus tôt.
+
+![Clipper.](img/fx-clipper.png)
+
+| Commande | Plage | Par défaut |
+|---|---|---|
+| **Drive** | 0 à 24 dB | 0 dB |
+| **Ceiling** | -24 à 0 dB | -1 dB |
+| **Softness** | 0 à 100 % | 25 % |
+| **Output** | -12 à 12 dB | 0 dB |
+
+Le clipper travaille à quatre fois la fréquence d'échantillonnage pour rester propre. **CUT** montre combien est coupé des crêtes. **Match level** retire le drive à la sortie, pour comparer le son et non le volume.
+
 ## Limiter
 
 Un limiteur brick-wall avec 1 ms d'anticipation (lookahead).
@@ -977,6 +1011,24 @@ Les petits travaux sur n'importe quelle piste ou bus.
 | **Invert L**, **Invert R** | inversent la phase d'un côté | désactivé |
 
 La phase est inversée avant Width et Mono, de sorte que vous pouvez réparer un enregistrement en opposition de phase puis le ramener en mono.
+
+## Imager
+
+La largeur stéréo des graves, des médiums et des aigus, chacune à part. 0 % est mono, 100 % laisse la bande telle quelle, 200 % double le signal latéral. Un point de départ courant : graves étroits, aigus plus larges. La somme mono ne change à aucune largeur.
+
+![Imager.](img/fx-imager.png)
+
+| Commande | Plage | Par défaut |
+|---|---|---|
+| **Low Width** | 0 à 200 % | 100 % |
+| **Mid Width** | 0 à 200 % | 100 % |
+| **High Width** | 0 à 200 % | 100 % |
+| **Low / Mid** | 40 à 800 Hz | 150 Hz |
+| **Mid / High** | 1000 à 12000 Hz | 4000 Hz |
+
+**Solo** sous un bouton de largeur fait entendre cette bande seule, ce qui aide à régler les fréquences de coupure. Un second clic ramène les autres.
+
+**CORRELATION** proche de +1 est presque mono, 0 est très large ; sous 0, une grande partie du son disparaît en écoute mono. Sur un enregistrement mono il n'y a rien à élargir : utilisez d'abord **Doubler**.
 
 ## Meter
 
