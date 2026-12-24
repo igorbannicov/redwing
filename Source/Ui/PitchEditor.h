@@ -4,6 +4,7 @@
 #include <set>
 #include "AppState.h"
 #include "Core/PitchTrack.h"
+#include "PictureButton.h"
 #include "Theme.h"
 
 namespace daw
@@ -35,6 +36,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void lookAndFeelChanged() override { paintColours(); }   // the palette may have changed
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
@@ -47,7 +49,7 @@ public:
 private:
     enum class Tool { select, split, time };
 
-    static constexpr int toolbarHeight = 90, statusHeight = 22, keyWidth = 44;
+    static constexpr int toolbarHeight = 36, statusHeight = 22, keyWidth = 44;
     float rowHeight = 14.0f;   // pixels per semitone
 
     void clipsChanged() override;
@@ -84,22 +86,23 @@ private:
     void deleteNotes();
     void joinNotes();
     void nudge (double semitones);
+    void paintColours();
 
     AppState& app;
     juce::Uuid clipId;
-    juce::TextButton selectTool { TRANS ("Select") }, splitTool { TRANS ("Split") }, timeTool { TRANS ("Time") }, snap { TRANS ("Snap") }, join { TRANS ("Join") },
-                     remove { TRANS ("Delete") }, reset { TRANS ("Reset all") };
-    // one slider per number of a note that the toolbar edits; the slider shows field * scale
+    PictureButton selectTool { PictureButton::squareSelect }, splitTool { PictureButton::split }, timeTool { PictureButton::timeMove }, snap { PictureButton::snap },
+                  join { PictureButton::join }, remove { PictureButton::trash }, reset { PictureButton::reset };
+    // one button per number of a note that the toolbar edits; its call-out shows field * scale
     struct Param
     {
-        juce::Label label;
-        juce::Slider slider;
+        std::unique_ptr<PictureButton> button;
         double NoteEdit::*field = nullptr;
-        double scale = 1.0, neutral = 0.0;
+        double lo = 0.0, hi = 1.0, step = 1.0, scale = 1.0, neutral = 0.0;
+        juce::String name, suffix;
+        PictureButton::Icon icon = PictureButton::gain;
     };
-    std::array<Param, 6> params;
+    std::array<Param, 5> params;
     juce::Label info;
-    bool sliderDragging = false;
 
     static inline PitchTuning tuning;   // shared by every editor window and kept while the program runs
     juce::ToggleButton auditionBox { TRANS ("Audition") };
