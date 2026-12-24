@@ -3390,7 +3390,9 @@ int runChecks (const juce::File& logFile)
                 }
                 rep.check (gpOk, "guitar pro 3: notes, a chord, rests and a tie read from the binary format; a Windows-1251 name is read as Russian");
                 {
+                    call ("session.save");
                     AppState fresh;
+                    fresh.project.reset (dir.getChildFile ("fresh"));   // it opened the last session, the one above: with its clips, if they are saved by now
                     Api freshApi (fresh, {});
                     freshApi.call ("clip.importGuitarPro", Obj().set ("file", gpFile.getFullPathName()));
                     rep.check (std::abs (fresh.project.bpm - 100.0) < 0.01, "guitar pro: an empty project takes the tempo of the file");
