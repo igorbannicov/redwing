@@ -92,12 +92,12 @@ bool waitForMedia (MediaPool& pool, const juce::File& file)
 }
 
 // One HTTP POST to the remote control; the whole answer (head and body)
-juce::String httpPost (int port, const juce::String& token, const juce::String& body)
+juce::String httpPost (int port, const juce::String& token, const juce::String& body, const juce::String& host = {})
 {
     juce::StreamingSocket s;
     if (! s.connect ("127.0.0.1", port, 5000))
         return "connect failed";
-    const auto request = "POST /call HTTP/1.1\r\nHost: 127.0.0.1:" + juce::String (port) + "\r\n"
+    const auto request = "POST /call HTTP/1.1\r\nHost: " + (host.isNotEmpty() ? host : "127.0.0.1:" + juce::String (port)) + "\r\n"
                          + (token.isNotEmpty() ? "Authorization: Bearer " + token + "\r\n" : juce::String())
                          + "Content-Type: application/json\r\nContent-Length: " + juce::String ((int) body.getNumBytesAsUTF8())
                          + "\r\nConnection: close\r\n\r\n" + body;
@@ -198,6 +198,35 @@ int runChecks (const juce::File& logFile)
         engine.renderToFile (out, 0.0, 3.0, 0.0, {});
         read (out, pool.formatManager(), r);
         rep.check (std::abs (r.peak (0, 0.6, 0.85) - 0.5f) < 0.02f, "with loopLength the file starts again past its end");
+        {   // the repeat is seamless: no sample is dropped where the file starts again. A steady file shows a dropped sample as a 0
+            const auto dcFile = work.getChildFile ("Media").getChildFile ("dc.wav");
+            {
+                auto writer = makeAudioWriter (dcFile, 44100.0, 1);
+                juce::AudioBuffer<float> dc (1, 44100);
+                dc.clear();
+                for (int i = 0; i < dc.getNumSamples(); ++i)
+                    dc.setSample (0, i, 0.5f);
+                writer->writeFromAudioSampleBuffer (dc, 0, dc.getNumSamples());
+            }
+            waitForMedia (pool, dcFile);
+            auto& d = project.addTrack();
+            const auto dId = d.id;
+            Clip steady;
+            steady.file = dcFile;
+            steady.offset = 0.5;   // the file starts again at 0.5 s
+            steady.length = 0.9;
+            steady.loopLength = 1.0;
+            d.clips.push_back (steady);
+            project.sendClips();
+            engine.renderToFile (out, 0.0, 1.0, 0.0, {});
+            Rendered looped2;
+            read (out, pool.formatManager(), looped2);
+            int zeros = 0;
+            for (int i = (int) (0.05 * looped2.rate); i < (int) (0.85 * looped2.rate); ++i)
+                zeros += looped2.data.getSample (0, i) == 0.0f ? 1 : 0;
+            rep.check (zeros == 0, "a looped clip drops no sample where the file starts again (" + juce::String (zeros) + " samples missing)");
+            project.removeTrack (dId);
+        }
         project.removeTrack (bId);
 
         Clip pattern;   // MIDI: the notes of the first bar repeat to fill the clip, and bakeLoop makes them real
@@ -3373,7 +3402,7 @@ int runChecks (const juce::File& logFile)
             // the HTTP door: a request with the secret is answered, one without is not
             juce::String error;
             rep.check (api.startServer (0, error) && api.serverPort() > 0 && api.infoFile().existsAsFile(), "api: the server starts and writes api.json " + error);
-            struct Replies { std::atomic<bool> done { false }; juce::String good, bad, wrongHost; };
+            struct Replies { std::atomic<bool> done { false }; juce::String good, bad, wrongHost, localhost; };
             auto replies = std::make_shared<Replies>();
             const int port = api.serverPort();
             const auto token = api.token();
@@ -3381,12 +3410,16 @@ int runChecks (const juce::File& logFile)
             {
                 replies->good = httpPost (port, token, "{\"method\":\"transport.get\"}");
                 replies->bad = httpPost (port, {}, "{\"method\":\"transport.get\"}");
+                replies->wrongHost = httpPost (port, token, "{\"method\":\"transport.get\"}", "127.0.0.1.evil.example:" + juce::String (port));
+                replies->localhost = httpPost (port, token, "{\"method\":\"transport.get\"}", "localhost:" + juce::String (port));
                 replies->done = true;
             });
             for (int i = 0; i < 1000 && ! replies->done; ++i)
                 juce::MessageManager::getInstance()->runDispatchLoopUntil (10);   // the request is handed to this thread
             rep.check (replies->good.contains ("\"ok\": true") && replies->good.contains ("\"position\""), "api: a request with the secret is answered");
             rep.check (replies->bad.contains ("401") && ! replies->bad.contains ("position"), "api: a request without the secret is refused");
+            rep.check (replies->wrongHost.contains ("401") && ! replies->wrongHost.contains ("position"), "api: a Host that only starts like 127.0.0.1 is refused, even with the secret");
+            rep.check (replies->localhost.contains ("\"position\""), "api: Host localhost with the port is answered");
             api.stopServer();
             rep.check (! api.infoFile().existsAsFile(), "api: api.json goes when the server stops");
         }
