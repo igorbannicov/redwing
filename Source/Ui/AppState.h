@@ -64,6 +64,7 @@ public:
 
     // Callbacks the main window fills in
     std::function<void (const juce::Uuid& clipId)> openPianoRoll;
+    std::function<void (const juce::Uuid& clipId)> openPitchEditor;   // the pitch editor panel
     std::function<void (int)> showNotation;   // the piano roll shows its notes as a roll (0), a score (1) or a tab (2)
     std::function<void (const juce::Uuid& trackId, const juce::Uuid& slotId)> openPluginEditor;
     std::function<void (const juce::Uuid& slotId)> releasePluginEditor;   // before a plugin goes to another chain

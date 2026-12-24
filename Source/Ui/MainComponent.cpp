@@ -37,7 +37,7 @@ private:
     juce::TooltipWindow tips { this, 600 };
 };
 
-MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), roll (app), routing (app), plugins (app), keyboard (app)
+MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), roll (app), routing (app), plugins (app), keyboard (app), pitchEditor (app)
 {
     {
         auto* settings = app.props.getUserSettings();
@@ -64,6 +64,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
     addChildComponent (roll);
     addChildComponent (routing);
     addChildComponent (keyboard);
+    addChildComponent (pitchEditor);
     addAndMakeVisible (divider);
     for (auto* b : { &bottomIcon, &detachIcon })
         addAndMakeVisible (*b);   // after the menu bar: they sit on its right end
@@ -71,7 +72,7 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
     bottomIcon.onClick = [this] { setDock (dock == Dock::hidden ? firstDocked() : Dock::hidden); };
     detachIcon.setTooltip (TRANS ("Open the shown panel in a window of its own; close the window to dock it back"));
     detachIcon.onClick = [this] { detach (dock); };
-    constexpr PictureButton::Icon viewIcons[] { PictureButton::mixer, PictureButton::pianoRoll, PictureButton::routing, PictureButton::keyboard };   // as the Dock values
+    constexpr PictureButton::Icon viewIcons[] { PictureButton::mixer, PictureButton::pianoRoll, PictureButton::routing, PictureButton::keyboard, PictureButton::pitch };   // as the Dock values
     for (int v = 0; v < viewCount; ++v)
     {
         tabs[v] = std::make_unique<PictureButton> (viewIcons[v], viewName ((Dock) v));
@@ -141,6 +142,12 @@ MainComponent::MainComponent() : transport (app), timeline (app), mixer (app), r
     };
     app.remoteControlPort = [this] { return api != nullptr ? api->serverPort() : 0; };
     app.showNotation = [this] (int mode) { roll.setNotationShown (mode); };
+    app.openPitchEditor = [this] (const juce::Uuid& id)
+    {
+        pitchEditor.setClip (id);
+        dockHeight = juce::jmax (dockHeight, 400);   // the toolbar needs room
+        setDock (Dock::pitch);
+    };
     app.openPianoRoll = [this] (const juce::Uuid& id)
     {
         roll.setClip (id);
@@ -237,7 +244,7 @@ void MainComponent::startApi (int port)
 {
     Api::Hooks hooks;
     hooks.menuCommand = [this] (int command) { menuItemSelected (command, 0); };
-    static const juce::StringArray viewIds { "mixer", "roll", "routing", "keyboard", "hidden" };   // as the Dock values
+    static const juce::StringArray viewIds { "mixer", "roll", "routing", "keyboard", "pitch", "hidden" };   // as the Dock values
     hooks.setDock = [this] (const juce::String& d)
     {
         setDock ((Dock) viewIds.indexOf (d));
@@ -329,19 +336,19 @@ void MainComponent::paint (juce::Graphics& g)
 
 juce::Component& MainComponent::panelOf (Dock d)
 {
-    juce::Component* views[] { &mixer, &roll, &routing, &keyboard };   // as the Dock values
+    juce::Component* views[] { &mixer, &roll, &routing, &keyboard, &pitchEditor };   // as the Dock values
     return *views[(int) d];
 }
 
 juce::String MainComponent::viewName (Dock d) const
 {
-    const juce::String names[] { TRANS ("Mixer"), TRANS ("Piano roll"), TRANS ("Routing"), TRANS ("Keyboard") };
+    const juce::String names[] { TRANS ("Mixer"), TRANS ("Piano roll"), TRANS ("Routing"), TRANS ("Keyboard"), TRANS ("Pitch editor") };
     return names[(int) d];
 }
 
 MainComponent::Dock MainComponent::firstDocked() const
 {
-    for (int v = 0; v <= (int) Dock::keyboard; ++v)
+    for (int v = 0; v < viewCount; ++v)
         if (floating[v] == nullptr)
             return (Dock) v;
     return Dock::hidden;
@@ -399,7 +406,7 @@ void MainComponent::applyPanels()
     detachIcon.setEnabled (dock != Dock::hidden);
     for (int v = 0; v < viewCount; ++v)
         tabs[v]->setToggleState (dock == (Dock) v, juce::dontSendNotification);
-    app.props.getUserSettings()->setValue ("panels", juce::String ((int) dock) + " " + juce::String (dockHeight));
+    app.props.getUserSettings()->setValue ("panels", juce::String (dock == Dock::hidden ? 4 : dock == Dock::pitch ? 5 : (int) dock) + " " + juce::String (dockHeight));
     resized();
 }
 
@@ -408,7 +415,8 @@ void MainComponent::restorePanels()
     const auto saved = juce::StringArray::fromTokens (app.props.getUserSettings()->getValue ("panels"), " ", "");
     if (saved.size() == 2)
     {
-        dock = (Dock) juce::jlimit (0, viewCount, saved[0].getIntValue());
+        const int d = juce::jlimit (0, 5, saved[0].getIntValue());   // 4 was always "hidden"; the pitch editor is 5
+        dock = d == 4 ? Dock::hidden : d == 5 ? Dock::pitch : (Dock) d;
         dockHeight = juce::jlimit (160, 2000, saved[1].getIntValue());
     }
     applyPanels();
@@ -465,7 +473,7 @@ void MainComponent::resized()
     transport.setBounds (r.removeFromTop (28));
 
     auto bar = r.removeFromBottom (30).reduced (8, 3);
-    for (auto d : { Dock::roll, Dock::mixer, Dock::routing, Dock::keyboard })
+    for (auto d : { Dock::roll, Dock::mixer, Dock::routing, Dock::keyboard, Dock::pitch })
     {
         tabs[(int) d]->setBounds (bar.removeFromLeft (32));
         bar.removeFromLeft (4);

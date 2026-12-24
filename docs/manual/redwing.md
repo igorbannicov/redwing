@@ -423,7 +423,7 @@ Both run on your own computer; none of your audio is sent anywhere. Long files t
 
 # Pitch editor
 
-For a recording of **one voice or one instrument at a time** (a vocal, a solo line, a bass), Redwing finds the notes and lets you edit each of them, like Melodyne. Double-click an audio clip, or right-click it and choose **Pitch editor (move single notes)...**. A window opens with a pitch grid; every note found is a block, and the thin line over them is the pitch as it was sung. The horizontal axis is the clip's own time. It works on one voice at a time: chords and noisy mixes are not read correctly.
+For a recording of **one voice or one instrument at a time** (a vocal, a solo line, a bass), Redwing finds the notes and lets you edit each of them, like Melodyne. Double-click an audio clip, or right-click it and choose **Pitch editor (move single notes)...**. The bottom panel switches to the pitch editor (it has its own tab, and can be detached into a window like the other panels). It shows a pitch grid; every note found is a block, and the thin line over them is the pitch as it was sung. The horizontal axis is the clip's own time. It works on one voice at a time: chords and noisy mixes are not read correctly.
 
 ![The pitch editor: notes as blocks on a pitch grid, edits shown with an outline where the note was.](img/pitch-editor.png)
 

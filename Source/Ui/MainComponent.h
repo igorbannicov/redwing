@@ -5,6 +5,7 @@
 #include "KeyboardPanel.h"
 #include "Mixer.h"
 #include "PianoRoll.h"
+#include "PitchEditor.h"
 #include "PluginWindows.h"
 #include "RoutingView.h"
 #include "Theme.h"
@@ -41,7 +42,7 @@ public:
     void startApi (int port);
 
 private:
-    enum class Dock { mixer, roll, routing, keyboard, hidden };   // the views a panel can hold
+    enum class Dock { mixer, roll, routing, keyboard, pitch, hidden };   // the views a panel can hold
     static constexpr int viewCount = (int) Dock::hidden;
 
     // The edge a panel is sized by
@@ -147,6 +148,7 @@ private:
     RoutingView routing;
     PluginWindows plugins;
     KeyboardPanel keyboard;
+    PitchEditor pitchEditor;
     Divider divider { [this] (juce::Point<int> p) { setDockHeight (getHeight() - p.y - 30); } };
     StatusLine statusLine { *this };   // right of the panel buttons: hints and messages
     std::unique_ptr<PictureButton> tabs[viewCount];   // the views of the bottom panel

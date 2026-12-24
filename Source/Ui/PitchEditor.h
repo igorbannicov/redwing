@@ -28,7 +28,7 @@ public:
     static juce::Image snapshot();   // of the open window's content, empty without one
     static bool ready();             // the open window has found the notes
 
-    PitchEditor (AppState&, const juce::Uuid& clipId);
+    explicit PitchEditor (AppState&);
     ~PitchEditor() override;
 
     void setClip (const juce::Uuid& id);

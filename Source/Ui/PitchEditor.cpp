@@ -6,7 +6,7 @@ using namespace theme;
 
 namespace
 {
-juce::DocumentWindow* openWindow = nullptr;
+PitchEditor* instance = nullptr;
 
 bool isBlack (int note)
 {
@@ -19,48 +19,22 @@ juce::String noteName (int note)
     static const char* names[] { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     return juce::String (names[((note % 12) + 12) % 12]) + juce::String (note / 12 - 1);
 }
-
-class Window : public juce::DocumentWindow
-{
-public:
-    Window (AppState& a, const juce::Uuid& id)
-        : juce::DocumentWindow (TRANS ("Pitch editor"), bodyTop, juce::DocumentWindow::allButtons), app (a)
-    {
-        setUsingNativeTitleBar (true);
-        setContentOwned (new PitchEditor (app, id), false);
-        setResizable (true, false);
-        setResizeLimits (520, 260, 4000, 2000);
-        centreWithSize (1000, 460);
-        setVisible (true);
-    }
-    ~Window() override { openWindow = nullptr; }
-    void closeButtonPressed() override { delete this; }
-    bool keyPressed (const juce::KeyPress& k) override { return app.transportKey && app.transportKey (k); }
-
-private:
-    AppState& app;
-};
 }
 
 void PitchEditor::show (AppState& app, const juce::Uuid& id)
 {
-    if (openWindow == nullptr)
-        openWindow = new Window (app, id);
-    else if (auto* e = dynamic_cast<PitchEditor*> (openWindow->getContentComponent()))
-        e->setClip (id);
-    openWindow->toFront (true);
+    if (app.openPitchEditor)
+        app.openPitchEditor (id);
 }
 
 juce::Image PitchEditor::snapshot()
 {
-    auto* c = openWindow != nullptr ? openWindow->getContentComponent() : nullptr;
-    return c != nullptr ? c->createComponentSnapshot (c->getLocalBounds(), true, 1.0f) : juce::Image();
+    return instance != nullptr ? instance->createComponentSnapshot (instance->getLocalBounds(), true, 1.0f) : juce::Image();
 }
 
 bool PitchEditor::ready()
 {
-    auto* e = openWindow != nullptr ? dynamic_cast<PitchEditor*> (openWindow->getContentComponent()) : nullptr;
-    return e != nullptr && e->analysed;
+    return instance != nullptr && instance->analysed;
 }
 
 namespace
@@ -73,13 +47,13 @@ const std::vector<ScaleDef>& scales()
                                               { "Minor pentatonic", { 0, 3, 5, 7, 10 } } };
     return list;
 }
-}
 
-static bool inScale (int note, int root, int scale)
+bool inScale (int note, int root, int scale)
 {
     const int pc = ((note - root) % 12 + 12) % 12;
     const auto& steps = scales()[(size_t) scale].steps;
     return std::find (steps.begin(), steps.end(), pc) != steps.end();
+}
 }
 
 double PitchEditor::nearestInScale (double midi) const
@@ -100,8 +74,9 @@ double PitchEditor::snapOffset (double midi) const
     return tuning.strength * (nearestInScale (midi) - midi);
 }
 
-PitchEditor::PitchEditor (AppState& a, const juce::Uuid& id) : app (a)
+PitchEditor::PitchEditor (AppState& a) : app (a)
 {
+    instance = this;
     app.project.listeners.add (this);
 
     selectTool.setClickingTogglesState (true);
@@ -220,13 +195,14 @@ PitchEditor::PitchEditor (AppState& a, const juce::Uuid& id) : app (a)
     info.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (info);
     setWantsKeyboardFocus (true);
-    setClip (id);
     selectionChanged();
     startTimerHz (30);
 }
 
 PitchEditor::~PitchEditor()
 {
+    if (instance == this)
+        instance = nullptr;
     *alive = false;
     app.project.listeners.remove (this);
 }
