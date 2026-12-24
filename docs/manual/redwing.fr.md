@@ -240,6 +240,12 @@ Clic droit sur la piste → **Show take lanes**. Ensuite :
 
 **Render as a new take** fige une prise avec ses marqueurs d'étirement et sa hauteur dans un nouveau fichier audio et l'ajoute comme une autre prise. Sur un clip, le menu de l'élément propose **Render item as a new take** : la prise rendue devient celle qui joue. Le gain du clip et les fondus ne sont pas incorporés, ils ne sont donc jamais appliqués deux fois.
 
+## Groupes d'édition
+
+Une batterie enregistrée avec plusieurs micros doit être éditée comme un tout. Clic droit sur chacune de ses pistes et choisissez le même numéro sous **Edit group**. Les clips de ces pistes qui commencent et finissent ensemble sont alors sélectionnés, déplacés, rognés, fondus, coupés et étirés ensemble, et choisir une prise, ou une partie de prise, la choisit sur toutes. **Split at transients** et **Auto stretch** cherchent les frappes sur toutes les pistes du groupe et utilisent les mêmes endroits sur chacune.
+
+Les coupes gardent les micros exactement en phase. L'étirement traite chaque fichier séparément : écoutez les overheads après un étirement important. Ajouter ou retirer à la main un seul marqueur d'étirement n'agit que sur un clip.
+
 # Freeze, bounce et stacks
 
 ## Freeze
@@ -266,9 +272,13 @@ Réglez le tempo du projet et la signature rythmique à côté de l'affichage de
 
 Changer le tempo ici déplace tout avec lui : les clips gardent leurs mesures, l'audio et les prises sont étirés (la hauteur reste), et les contrôleurs MIDI, l'automation et les marqueurs bougent aussi. L'annulation ramène tout.
 
+**Accents et sortie du métronome.** Clic droit sur le bouton **Metronome**. **Accents inside the bar...** reçoit le groupement des temps, par exemple `2+2+3` pour 7/8 : le premier temps de chaque groupe sonne plus aigu que les autres, et le premier temps de la mesure est le plus aigu. Donnez-en plusieurs avec des virgules (`2+2+3, 3+2`) et chaque signature prend celui qui remplit sa mesure. **Click output** envoie le clic vers sa propre paire de sorties matérielles, pour le casque de la batterie, si bien qu'il n'est pas dans le mix principal.
+
 ## Changements de tempo
 
 Faites un clic droit sur la règle, ou appuyez sur <kbd>Shift</kbd>+<kbd>C</kbd>, pour changer le tempo et la signature rythmique à partir de n'importe quel point. Les clips peuvent rester en place (ils gardent leur position), suivre le tempo, ou bouger et s'étirer pour s'adapter. Une sélection de temps limite le changement à cette partie.
+
+**Un changement progressif** (accelerando, ritardando) : faites une sélection temporelle sur les mesures, clic droit sur la règle, puis **Gradual tempo change over the selected range...**. Le tempo change un peu à chaque temps, de celui du début à celui que vous tapez, et y reste. Dans un clip MIDI qui traverse un tel changement, la grille du piano roll garde le tempo du début du clip. Pour retirer le changement, supprimez-le à sa fin.
 
 ## Smart Tempo
 
@@ -305,6 +315,14 @@ Cliquez sur **+ plugin** (ou sur le bouton **FX** d'un en-tête de piste) pour a
 **Marche et arrêt.** Le bypass dans Redwing et l'interrupteur **POWER** des plugins propres à Redwing sont un seul et même interrupteur : vert quand c'est allumé, rouge quand c'est éteint. Un plugin qui ne se charge pas est marqué et n'arrête pas le projet.
 
 Pour un instrument à plusieurs sorties (comme Drums), faites un clic droit sur sa piste → **New track for an instrument output** : une piste MIDI joue l'instrument, et chaque sortie reçoit une piste avec son propre fader et ses propres plugins.
+
+## Inserts matériels
+
+**Hardware Insert**, dans le menu **+ plugin**, place dans la chaîne un compresseur externe, une pédale ou un ampli de guitare. Réglez **Send to output** et **Return from input** sur les canaux où l'appareil est branché (une paire, ou un seul canal en mono), ainsi que les niveaux dans les deux sens.
+
+Le son met du temps à sortir et à revenir. Redwing commence avec ce qu'indique le périphérique audio ; pour le nombre exact, activez **Measure the latency** : un clic passe par l'appareil et Redwing attend son retour. Baissez d'abord les moniteurs. Les autres pistes sont alors retardées d'autant.
+
+Un rendu, un freeze ou un bounce à travers un insert matériel se fait en temps réel, à la fréquence d'échantillonnage du périphérique audio. Gelez la piste quand le son vous convient, et l'appareil est libre pour la suivante.
 
 ## Routage et départs
 

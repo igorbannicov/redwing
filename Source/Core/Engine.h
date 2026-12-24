@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GraphRunner.h"
+#include "HardwareInsert.h"
 #include "Media.h"
 #include "Model.h"
 #include "Nodes.h"
@@ -17,6 +18,8 @@ struct TempoMapRT
         juce::int64 startSample = 0;
         double bpm = 120.0, startPpq = 0.0;   // quarter notes from the start of the project at the segment's start
         int num = 4, den = 4;
+        int firstBeat = 0;              // of its bar
+        juce::uint32 accents = 0;       // beats inside the bar that begin a group (bit 1: the second beat)
     };
     std::vector<Seg> segs;   // never empty
 };
@@ -110,7 +113,7 @@ public:
     // Used to glue clips. Returns false when a file is missing or cannot be written.
     bool renderClips (const std::vector<Clip>& clips, double startSec, double endSec, const juce::File& out);
 
-    struct RenderResult { bool ok = false; float peak = 0.0f; };
+    struct RenderResult { bool ok = false; float peak = 0.0f; juce::String error; };   // error: why it failed; empty when it was cancelled
     struct RenderFormat
     {
         double sampleRate = 0.0;   // 0: the one the audio device runs at
@@ -118,6 +121,7 @@ public:
         juce::Uuid tapTrack;       // not null: render this track before its fader (a freeze) instead of the master mix
     };
     // Bounces start..end (+ tail) of the whole project to a WAV, or a FLAC when the file is named so. progress gets 0..1 and returns false to cancel.
+    // With a hardware insert on the way it runs in real time through the audio device, else as fast as it can.
     RenderResult renderToFile (const juce::File& out, double startSec, double endSec, double tailSec,
                                const std::function<bool (float)>& progress, RenderFormat format);
     // an overload, not a default argument: GCC cannot default a nested struct with member initialisers
@@ -136,6 +140,7 @@ public:
     void pollFuses();   // message thread (the timer): mutes the tracks whose fuse blew
     void resetOutputFuse() { outputBlown = false; outputReported = false; }
     bool outputFuseBlown() const { return outputBlown.load(); }
+    std::function<void (const juce::String& text)> onInsertMeasured;   // what a hardware insert found when it measured its latency
     std::function<void (const juce::String& trackName)> onFuse;   // empty name: the output
 
     // AudioIODeviceCallback
@@ -194,6 +199,8 @@ private:
 
     void prepare (double sr, int blockSize);
     void rebuildGraph();
+    std::vector<HardwareInsert*> insertsInto (const Node::Ptr& node) const;   // the hardware inserts in use on the way to it
+    RenderResult renderLive (const juce::File& out, double startSec, double endSec, const std::function<bool (float)>& progress, const RenderFormat& format);
     int latencyInto (const Node::Ptr& node) const;   // how late the sound is at its input: the slowest way there
     void rebuildSnapshots();
     void rebuildAutomation();
@@ -247,7 +254,7 @@ private:
     std::atomic<bool> outputBlown { false };
     bool outputReported = false;
     std::atomic<bool> loopOn { false }, metronome { false }, clickAccent { true };
-    std::atomic<int> clickSound { 0 };
+    std::atomic<int> clickSound { 0 }, clickOut { -1 };
     std::atomic<float> clickGain { 0.35f };
     std::atomic<juce::int64> loopStart { 0 }, loopEnd { 0 };
     RtSnapshot<AutoRT> automation;
@@ -256,12 +263,28 @@ private:
     mutable RtSnapshot<TempoMapRT> metronomeTempo, hostTempo;   // two readers: the click and the plugins' play head
     std::atomic<const TempoMapRT*> blockTempo { nullptr };   // hostTempo of this block: the plugins ask from several threads
     RtSnapshot<juce::AudioBuffer<float>> auditioned;
+    RtSnapshot<std::vector<Node::Ptr>> inserts;   // the hardware inserts, for the audio thread
     const juce::AudioBuffer<float>* lastAudition = nullptr;
     int auditionPos = 0;
     int clickLeft = 0, clickTotal = 0;
     float clickFreq = 1000.0f;
 
     juce::TimeSliceThread writerThread { "Redwing writer" };
+
+    // A render that runs in real time: the audio thread hands the mix over as it plays
+    struct LiveRender
+    {
+        std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> writer;
+        juce::int64 first = 0, last = 0;              // what to write, as positions of the late mix
+        Strip* tapStrip = nullptr;                    // null: the master
+        mutable juce::AudioBuffer<float> tap, mix;
+        bool dithered = false;
+        mutable juce::Random dither;
+        mutable std::atomic<float> peak { 0.0f };
+        mutable std::atomic<bool> taken { false }, stop { false }, done { false }, lost { false };   // taken: the audio thread has it; lost: the disk was too slow
+    };
+    RtSnapshot<LiveRender> liveRender;
+    void capture (const LiveRender&, const juce::AudioBuffer<float>& view, juce::int64 pos);
     juce::CriticalSection recLock, midiLock;
     std::vector<std::pair<juce::Uuid, TrackPlayer*>> armedMidi;   // under midiLock
     std::vector<std::unique_ptr<Recorder>> recorders;

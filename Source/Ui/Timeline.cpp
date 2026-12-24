@@ -571,6 +571,10 @@ void TrackHeader::showMenu()
             folders.addItem (300 + (int) (&other - &app.project.tracks[0]), other->name, true, t->parent == other->id);
     if (app.project.tracks.size() > 1)
         menu.addSubMenu (TRANS ("Move into folder"), folders);
+    juce::PopupMenu editGroups;
+    for (int i = 0; i <= 8; ++i)
+        editGroups.addItem (7000 + i, i == 0 ? TRANS ("None") : TRANS ("Group ") + juce::String (i), true, t->editGroup == i);
+    menu.addSubMenu (TRANS ("Edit group (clips cut, moved and comped together)"), editGroups);
     if (! t->parent.isNull())
         menu.addItem (5, TRANS ("Take out of folder"));
     menu.addSeparator();
@@ -594,6 +598,14 @@ void TrackHeader::showMenu()
         }
         else if (result >= 8000)
             app.project.addOutputTrack (id, result - 8000 + 1, outputs[result - 8000]);
+        else if (result >= 7000)
+        {
+            app.project.checkpoint();
+            for (auto& member : group)
+                if (auto* x = app.project.findTrack (member))
+                    x->editGroup = result - 7000;
+            app.project.sendMix();
+        }
         else if (result == 1)
             nameLabel.showEditor();
         else if (result >= 10 && result < 17)
@@ -1165,7 +1177,12 @@ double TimelineView::gridStep (double at) const
     const auto seg = app.project.tempoAt (at);
     const double spb = seg.secondsPerBeat();
     if (app.project.gridDiv > 0)
-        return spb * (double) seg.den / (double) app.project.gridDiv;
+    {
+        const double step = spb * (double) seg.den / (double) app.project.gridDiv;
+        return seg.glide ? juce::jmin (step, spb) : step;   // every beat of a gradual change has its own tempo
+    }
+    if (seg.glide)
+        return spb * (0.125 * spb * pps >= 14.0 ? 0.125 : 0.25 * spb * pps >= 14.0 ? 0.25 : 0.5 * spb * pps >= 14.0 ? 0.5 : 1.0);
     for (double beats : { 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0 })
         if (beats * spb * pps >= 14.0)
             return beats * spb;
@@ -1180,7 +1197,7 @@ double TimelineView::snapped (double t, bool bypass) const
     const auto seg = app.project.tempoAt (t);
     const double from = seg.start;   // the grid starts again at every tempo change
     auto best = from + std::round ((t - from) / step) * step;
-    if (app.project.polyNum > 0)   // the second signature: its beats run from the start of the tempo segment
+    if (app.project.polyNum > 0 && ! seg.glide)   // the second signature: its beats run from the start of the tempo segment
     {
         const double beat = app.project.polyBeat (seg);
         const auto other = from + std::round ((t - from) / beat) * beat;
@@ -1341,6 +1358,8 @@ void TimelineView::paintGrid (juce::Graphics& g, juce::Rectangle<int> area)
         const double pxBeat = pps * spb;
         const double num = (double) seg.num;
         const double stepBeats = pxBeat >= 10.0 ? 1.0 : pxBeat * num >= 10.0 ? num : pxBeat * num * 4.0 >= 10.0 ? num * 4.0 : num * 16.0;
+        if (seg.glide && stepBeats > 1.0 && (seg.firstBeat != 0 || seg.firstBar % (juce::int64) (stepBeats / num) != 0))
+            continue;   // no line on this beat of a gradual change
         const auto first = (juce::int64) std::floor ((juce::jmax (t0, seg.start) - seg.start) / spb / stepBeats);
         const auto last = (juce::int64) std::ceil ((juce::jmin (t1, seg.end) - seg.start) / spb / stepBeats);
 
@@ -1351,7 +1370,7 @@ void TimelineView::paintGrid (juce::Graphics& g, juce::Rectangle<int> area)
             if (time >= seg.end - 1.0e-9)
                 break;
             const float x = xAtTime (time);
-            const bool bar = std::fmod (beat, num) == 0.0;
+            const bool bar = std::fmod (beat + (double) seg.firstBeat, num) == 0.0;
             g.setColour (ink.withAlpha (bar ? 0.16f : 0.06f));
             g.fillRect (x, (float) area.getY(), 1.0f, (float) area.getHeight());
             const int div = app.project.gridDiv;
@@ -1373,7 +1392,7 @@ void TimelineView::paintGrid (juce::Graphics& g, juce::Rectangle<int> area)
             }
         }
 
-        if (app.project.polyNum > 0)   // the second time signature: its bars strong, its beats light when there is room
+        if (app.project.polyNum > 0 && ! seg.glide)   // the second time signature: its bars strong, its beats light when there is room
         {
             const double beat = app.project.polyBeat (seg);
             const bool beats = beat * pps >= 6.0;
@@ -1939,6 +1958,15 @@ void TimelineView::paintRuler (juce::Graphics& g)
         int step = 1;
         while (pxBeat * beatsPerBar * step < 60.0)
             step *= 2;
+        if (seg.glide && (seg.firstBeat != 0 || seg.firstBar % step != 0))
+        {
+            if (pxBeat >= 12.0 && step == 1)
+            {
+                g.setColour (ink.withAlpha (0.3f));
+                g.fillRect (xAtTime (seg.start), (float) rulerHeight - 7.0f, 1.0f, 6.0f);
+            }
+            continue;
+        }
         const auto firstBar = (juce::int64) std::floor ((juce::jmax (t0, seg.start) - seg.start) / barSec / step) * step;
         for (auto b = firstBar; seg.start + (double) b * barSec <= juce::jmin (t1, seg.end - 1.0e-9); b += step)
         {
@@ -1953,7 +1981,7 @@ void TimelineView::paintRuler (juce::Graphics& g)
             g.setColour (inkDim);
             g.setFont (font (9.0f));
             g.drawText (juce::String (secs / 60) + ":" + juce::String (secs % 60).paddedLeft ('0', 2), (int) x + 3, 12, 50, 10, juce::Justification::centredLeft, false);
-            if (pxBeat >= 12.0 && step == 1)
+            if (pxBeat >= 12.0 && step == 1 && ! seg.glide)
                 for (int q = 1; q < beatsPerBar; ++q)
                 {
                     g.setColour (ink.withAlpha (0.3f));
@@ -1961,7 +1989,7 @@ void TimelineView::paintRuler (juce::Graphics& g)
                 }
         }
 
-        if (seg.start > 0.0)   // a tempo change: a flag with the new tempo and time signature
+        if (seg.start > 0.0 && ! seg.joined)   // a tempo change: a flag with the new tempo and time signature
         {
             const float x = xAtTime (seg.start);
             const auto text = juce::String (seg.bpm, seg.bpm == std::floor (seg.bpm) ? 0 : 1) + "  " + juce::String (seg.num) + "/" + juce::String (seg.den);
@@ -2413,7 +2441,10 @@ void TimelineView::mouseDrag (const juce::MouseEvent& e)
             }
             const double lo = (stretchIndex > 0 ? c->stretch[(size_t) stretchIndex - 1].pos : 0.0) + 0.02;
             const double hi = juce::jmin (stretchIndex + 1 < (int) c->stretch.size() ? c->stretch[(size_t) stretchIndex + 1].pos - 0.02 : 1.0e9, c->length - 0.02);
-            c->stretch[(size_t) stretchIndex].pos = juce::jlimit (lo, juce::jmax (lo, hi), snapped (t, e.mods.isAltDown()) - c->start);
+            const double was = c->stretch[(size_t) stretchIndex].pos, now = juce::jlimit (lo, juce::jmax (lo, hi), snapped (t, e.mods.isAltDown()) - c->start);
+            for (auto& id : app.groupClips (primary))   // the same marker of the clips edited together
+                if (auto* o = app.project.findClip (id); o != nullptr && stretchIndex < (int) o->stretch.size() && std::abs (o->stretch[(size_t) stretchIndex].pos - was) < 0.001)
+                    o->stretch[(size_t) stretchIndex].pos = now;
             app.project.sendClips();
             break;
         }
@@ -2428,31 +2459,43 @@ void TimelineView::mouseDrag (const juce::MouseEvent& e)
                 app.project.checkpoint();
                 checkpointed = true;
             }
+            const auto together = app.groupClips (primary);
             double delta = snapped (t, e.mods.isAltDown()) - po->start;
-            delta = juce::jmax (delta, -po->start);
-            if (c->type == Clip::Type::audio)
-                delta = juce::jmax (delta, -po->offset);
-            delta = juce::jmin (delta, po->length - 0.02);
-            c->start = po->start + delta;
-            c->length = po->length - delta;
-            if (c->type == Clip::Type::audio)
+            for (auto& id : together)
+                if (auto* o = find (id))
+                {
+                    delta = juce::jmax (delta, -o->start);
+                    if (c->type == Clip::Type::audio)
+                        delta = juce::jmax (delta, -o->offset);
+                    delta = juce::jmin (delta, o->length - 0.02);
+                }
+            for (auto& id : together)
             {
-                Clip before;   // the clip as it was, cut at the new start: its own offset and markers
-                before.length = po->length;
-                before.offset = po->offset;
-                before.stretch = po->stretch;
-                before.trimStart (delta);
-                c->offset = before.offset;
-                c->stretch = std::move (before.stretch);
-            }
-            else
-            {
-                const auto offsetBefore = c->offset;
-                c->offset = po->offset + delta;   // for the chords
-                c->loopOrigin -= c->offset - offsetBefore;   // the pattern of a looping clip stays where it was
-                c->notes = po->notes;
-                for (auto& n : c->notes)
-                    n.start -= delta;
+                po = find (id);
+                c = app.project.findClip (id);
+                if (po == nullptr || c == nullptr)
+                    continue;
+                c->start = po->start + delta;
+                c->length = po->length - delta;
+                if (c->type == Clip::Type::audio)
+                {
+                    Clip before;   // the clip as it was, cut at the new start: its own offset and markers
+                    before.length = po->length;
+                    before.offset = po->offset;
+                    before.stretch = po->stretch;
+                    before.trimStart (delta);
+                    c->offset = before.offset;
+                    c->stretch = std::move (before.stretch);
+                }
+                else
+                {
+                    const auto offsetBefore = c->offset;
+                    c->offset = po->offset + delta;   // for the chords
+                    c->loopOrigin -= c->offset - offsetBefore;   // the pattern of a looping clip stays where it was
+                    c->notes = po->notes;
+                    for (auto& n : c->notes)
+                        n.start -= delta;
+                }
             }
             app.project.sendClips();
             break;
@@ -2468,10 +2511,13 @@ void TimelineView::mouseDrag (const juce::MouseEvent& e)
                 app.project.checkpoint();
                 checkpointed = true;
             }
-            if (drag == Drag::fadeIn)
-                c->fadeIn = juce::jlimit (0.001, juce::jmax (0.001, c->length - c->fadeOut), t - c->start - 5.0 / pps);
-            else
-                c->fadeOut = juce::jlimit (0.001, juce::jmax (0.001, c->length - c->fadeIn), c->end() - t - 5.0 / pps);
+            for (auto& id : app.groupClips (primary))
+                if (c = app.project.findClip (id); c == nullptr)
+                    continue;
+                else if (drag == Drag::fadeIn)
+                    c->fadeIn = juce::jlimit (0.001, juce::jmax (0.001, c->length - c->fadeOut), t - c->start - 5.0 / pps);
+                else
+                    c->fadeOut = juce::jlimit (0.001, juce::jmax (0.001, c->length - c->fadeIn), c->end() - t - 5.0 / pps);
             app.project.sendClips();
             break;
         }
@@ -2487,26 +2533,31 @@ void TimelineView::mouseDrag (const juce::MouseEvent& e)
                 app.project.checkpoint();
                 checkpointed = true;
             }
-            double len = snapped (t, e.mods.isAltDown()) - po->start;
-            len = juce::jmax (0.02, len);
-            if (c->type == Clip::Type::midi && c->loopLength <= 0.0)   // from now on pulling the clip out repeats what it holds
+            const auto together = app.groupClips (primary);
+            double len = juce::jmax (0.02, snapped (t, e.mods.isAltDown()) - po->start);
+            for (auto& id : together)   // stretched sound ends with its file: the shortest one of the group counts
+                if (auto* o = app.project.findClip (id); o != nullptr && o->type == Clip::Type::audio && o->processed())
+                    if (auto m = app.media.get (o->file); m->ready)
+                        len = juce::jmin (len, o->stretch.empty() ? (double) m->length / m->rate - o->offset : o->stretch.back().pos + (double) m->length / m->rate - o->stretch.back().src);
+            for (auto& id : together)
             {
-                c->loopLength = po->length;
-                c->loopOrigin = 0.0;
+                po = find (id);
+                c = app.project.findClip (id, &owner);
+                if (po == nullptr || c == nullptr)
+                    continue;
+                if (c->type == Clip::Type::midi && c->loopLength <= 0.0)   // from now on pulling the clip out repeats what it holds
+                {
+                    c->loopLength = po->length;
+                    c->loopOrigin = 0.0;
+                }
+                if (c->type == Clip::Type::audio && ! c->processed())
+                    if (auto m = app.media.get (c->file); m->ready)   // past the end of the file the sound starts again
+                        c->loopLength = len > (double) m->length / m->rate - c->offset + 1.0e-6 ? (double) m->length / m->rate : 0.0;
+                const double oldEnd = c->end();
+                c->length = len;
+                if (id == primary || app.project.rippleMode == 1)
+                    app.project.ripple (owner->id, oldEnd, c->end() - oldEnd, together);   // ripple editing moves what follows
             }
-            if (c->type == Clip::Type::audio)
-            {
-                auto m = app.media.get (c->file);
-                if (m->ready && ! c->processed())   // past the end of the file the sound starts again
-                    c->loopLength = len > (double) m->length / m->rate - c->offset + 1.0e-6 ? (double) m->length / m->rate : 0.0;
-                else if (m->ready && c->stretch.empty())
-                    len = juce::jmin (len, (double) m->length / m->rate - c->offset);
-                else if (m->ready)   // after the last marker the sound plays at its own speed
-                    len = juce::jmin (len, c->stretch.back().pos + (double) m->length / m->rate - c->stretch.back().src);
-            }
-            const double oldEnd = c->end();
-            c->length = len;
-            app.project.ripple (owner->id, oldEnd, c->end() - oldEnd, { c->id });   // ripple editing moves what follows
             app.project.sendClips();
             break;
         }
@@ -2894,9 +2945,7 @@ void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipI
 void TimelineView::showTempoMenu (const juce::MouseEvent& e)
 {
     const double t = timeAtX ((float) e.x);
-    const auto seg = app.project.tempoAt (t);
-    const double bar = std::round ((t - seg.start) / seg.secondsPerBar());   // a change starts a new bar
-    const double at = seg.start + juce::jmax (0.0, bar) * seg.secondsPerBar();
+    const double at = app.project.nearestBarLine (t);   // a change starts a new bar
 
     int hit = -1;   // an existing change under the mouse
     for (size_t i = 0; i < app.project.tempoMarkers.size(); ++i)
@@ -2912,6 +2961,7 @@ void TimelineView::showTempoMenu (const juce::MouseEvent& e)
     else
         menu.addItem (1, TRANS ("Tempo / time signature change here..."));
     menu.addItem (3, TRANS ("Tempo / time signature for the selected range..."), app.hasTimeSelection());
+    menu.addItem (4, TRANS ("Gradual tempo change over the selected range..."), app.hasTimeSelection());
 
     const double hitTime = hit >= 0 ? app.project.tempoMarkers[(size_t) hit].time : at;
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea ({ e.getScreenX(), e.getScreenY(), 1, 1 }),
@@ -2923,6 +2973,8 @@ void TimelineView::showTempoMenu (const juce::MouseEvent& e)
             editTempo (hitTime);
         else if (r == 3)
             insertTempoAtPlayhead();   // the selected range
+        else if (r == 4)
+            editGlide (app.project.nearestBarLine (app.selStart), app.project.nearestBarLine (app.selEnd));
         else if (hit >= 0 && hit < (int) app.project.tempoMarkers.size())
         {
             app.project.tempoMarkers.erase (app.project.tempoMarkers.begin() + hit);
@@ -2939,21 +2991,14 @@ bool box0Follows (juce::AlertWindow* w)
     auto* box = w->getComboBoxComponent ("follow");
     return box != nullptr && box->getSelectedItemIndex() > 0;
 }
-
-// The bar line of the project nearest to a time
-double nearestBar (const Project& p, double t)
-{
-    const auto seg = p.tempoAt (t);
-    return seg.start + juce::jmax (0.0, std::round ((t - seg.start) / seg.secondsPerBar())) * seg.secondsPerBar();
-}
 }
 
 void TimelineView::insertTempoAtPlayhead()
 {
     if (app.hasTimeSelection())
-        editTempo (nearestBar (app.project, app.selStart), nearestBar (app.project, app.selEnd));
+        editTempo (app.project.nearestBarLine (app.selStart), app.project.nearestBarLine (app.selEnd));
     else
-        editTempo (nearestBar (app.project, playhead()));
+        editTempo (app.project.nearestBarLine (playhead()));
 }
 
 void TimelineView::editTempo (double time, double end)
@@ -2966,8 +3011,14 @@ void TimelineView::editTempo (double time, double end)
         return;
     }
     const auto seg = app.project.tempoAt (time);
+    if (seg.glide)
+    {
+        if (app.notify)
+            app.notify (TRANS ("The tempo changes gradually here: delete that change (at its end) first"));
+        return;
+    }
     const auto after = app.project.tempoAt (end);   // what the tempo was where the range ends: it comes back there
-    auto barOf = [&] (double t) { const auto s = app.project.tempoAt (t); return s.firstBar + (juce::int64) std::llround ((t - s.start) / s.secondsPerBar()) + 1; };
+    auto barOf = [&] (double t) { const auto s = app.project.tempoAt (t); return s.firstBar + (juce::int64) std::llround ((t - s.barOrigin()) / s.secondsPerBar()) + 1; };
     auto* w = new juce::AlertWindow (TRANS ("Tempo and time signature"), range ? TRANS ("From bar ") + juce::String (barOf (time)) + TRANS (" to bar ") + juce::String (barOf (end))
                                                                         : TRANS ("From bar ") + juce::String (barOf (time)) + TRANS (" on"), juce::MessageBoxIconType::NoIcon);
     w->addTextEditor ("bpm", juce::String (seg.bpm, 2), TRANS ("Tempo (BPM)"));
@@ -3013,7 +3064,7 @@ void TimelineView::editTempo (double time, double end)
                 std::sort (p.tempoMarkers.begin(), p.tempoMarkers.end(), [] (auto& a, auto& b) { return a.time < b.time; });
             }
             else
-                *it = { time, bpm, num, den };
+                *it = { time, bpm, num, den, it->glide };
         }
         if (range)   // the old tempo comes back where the range ends
         {
@@ -3028,6 +3079,26 @@ void TimelineView::editTempo (double time, double end)
                 *it = back;
         }
         p.sendSettings();
+    }), true);
+}
+
+void TimelineView::editGlide (double time, double end)
+{
+    const auto seg = app.project.tempoAt (time + 1.0e-6);
+    auto* w = new juce::AlertWindow (TRANS ("Gradual tempo change"), TRANS ("The tempo moves a little on every beat of the selected bars, starting from ") + juce::String (seg.bpm, 2) + " BPM", juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("bpm", juce::String (seg.bpm, 2), TRANS ("Tempo at the end (BPM)"));
+    w->addComboBox ("follow", { TRANS ("Stay where they are (in time)"), TRANS ("Move with the tempo (keep their bars and beats)"), TRANS ("Move with the tempo and stretch the audio to fit") },
+                    TRANS ("Clips from here on (when the tempo changes)"));
+    w->getComboBoxComponent ("follow")->setSelectedItemIndex (1);
+    w->addButton (TRANS ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton (TRANS ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([this, safe = juce::Component::SafePointer<TimelineView> (this), w, time, end] (int r)
+    {
+        if (safe == nullptr || r != 1)
+            return;
+        const double bpm = juce::jlimit (20.0, 400.0, w->getTextEditorContents ("bpm").getDoubleValue());
+        if (! app.project.glideTempo (time, end, bpm, w->getComboBoxComponent ("follow")->getSelectedItemIndex()) && app.notify)
+            app.notify (TRANS ("Select at least one bar without other tempo changes, and give a different tempo"));
     }), true);
 }
 

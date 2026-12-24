@@ -46,7 +46,7 @@ The answer is `{"ok": true, "result": ..., "messages": [...]}` (`messages` are t
 | Area | Methods |
 |---|---|
 | App | `api.version`, `api.methods`, `api.log` (messages of background jobs), `app.quit` |
-| Project | `project.get` (everything), `project.set`, `tempo.add/remove/follow`, `marker.add/set/remove/goTo`, `time.convert` |
+| Project | `project.get` (everything), `project.set`, `tempo.add/remove/follow/glide`, `marker.add/set/remove/goTo`, `time.convert` |
 | Transport | `transport.get/play/stop/seek/record`, `meters.get` |
 | Tracks | `track.add/set/remove/move/output/addOutput/setOutputSource/freeze/unfreeze/stack/bounce`, `send.add/set/remove`, `drumkit.add`, `eq.add/clear` |
 | Clips | `clip.importAudio/importMidi/set/trim/split/delete/duplicate/copy/cut/paste/glue/heal/normalize/properties/stems/audioToMidi`, takes and stretch (`clip.takes/useTake/moveTake/nextTake/combineTakes/renderTake/stretchMarker/autoStretch/reverseAsTake`), `clip.detectTempo`, pitch editor (`clip.pitchNotes/editNote/noteBounds/moveNote/splitNote/joinNotes`, `ui.pitchEditor`), chords: `track.detectChords`, `clip.setChord` |

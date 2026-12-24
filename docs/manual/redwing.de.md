@@ -240,6 +240,12 @@ Rechtsklick auf die Spur → **Show take lanes**. Dann:
 
 **Render as a new take** backt einen Take samt seinen Stretch-Markern und seiner Tonhöhe in eine neue Audiodatei und fügt sie als weiteren Take hinzu. Bei einem Clip hat das Item-Menü **Render item as a new take**: Der gerenderte Take wird zu dem, der spielt. Clip-Gain und Fades werden nicht eingebacken, damit sie nie doppelt angewendet werden.
 
+## Bearbeitungsgruppen
+
+Ein mit mehreren Mikrofonen aufgenommenes Schlagzeug muss als Ganzes bearbeitet werden. Klicken Sie mit der rechten Maustaste auf jede seiner Spuren und wählen Sie unter **Edit group** dieselbe Nummer. Clips auf diesen Spuren, die zusammen beginnen und enden, werden dann gemeinsam ausgewählt, verschoben, getrimmt, geblendet, geteilt und gedehnt, und die Wahl eines Takes oder eines Teils davon gilt für alle. **Split at transients** und **Auto stretch** finden die Schläge auf allen Spuren der Gruppe und verwenden auf jeder dieselben Stellen.
+
+Schnitte halten die Mikrofone genau in Phase. Das Dehnen behandelt jede Datei für sich; hören Sie sich deshalb nach einer starken Dehnung die Overheads an. Das Setzen oder Entfernen eines einzelnen Stretch-Markers von Hand wirkt nur auf einen Clip.
+
 # Freeze, Bounce und Stacks
 
 ## Freeze
@@ -266,9 +272,13 @@ Stellen Sie das Projekttempo und die Taktart neben der Positionsanzeige ein. Jed
 
 Wenn Sie das Tempo dort ändern, bewegt sich alles mit: Clips behalten ihre Takte, Audio und Takes werden gedehnt (die Tonhöhe bleibt), und MIDI-Controller, Automation und Marker wandern ebenfalls mit. Undo bringt alles zurück.
 
+**Betonungen und der Ausgang des Klicks.** Rechtsklick auf die Schaltfläche **Metronome**. **Accents inside the bar...** nimmt die Gruppierung der Schläge, zum Beispiel `2+2+3` für 7/8: Der erste Schlag jeder Gruppe klingt höher als die anderen, der erste Schlag des Taktes am höchsten. Geben Sie mehrere mit Kommas an (`2+2+3, 3+2`), dann nimmt jede Taktart die, die ihren Takt füllt. **Click output** schickt den Klick auf ein eigenes Paar von Hardware-Ausgängen, etwa für den Kopfhörer am Schlagzeug, sodass er nicht im Hauptmix ist.
+
 ## Tempoänderungen
 
 Rechtsklick auf das Lineal oder <kbd>Shift</kbd>+<kbd>C</kbd> ändern Tempo und Taktart ab einem beliebigen Punkt. Clips können im Takt bleiben (sie behalten ihren Platz), sich mit dem Tempo bewegen oder sich bewegen und dehnen, um zu passen. Eine Zeitauswahl begrenzt die Änderung auf diesen Teil.
+
+**Ein allmählicher Wechsel** (Accelerando, Ritardando): Wählen Sie die Zeit über den Takten aus, klicken Sie mit der rechten Maustaste auf das Lineal und wählen Sie **Gradual tempo change over the selected range...**. Das Tempo ändert sich auf jedem Schlag ein wenig, vom Tempo am Anfang bis zum eingegebenen, und bleibt dort. In einem MIDI-Clip, der über einen solchen Wechsel läuft, behält das Raster der Piano Roll das Tempo vom Anfang des Clips. Um den Wechsel zu entfernen, löschen Sie ihn an seinem Ende.
 
 ## Smart Tempo
 
@@ -305,6 +315,14 @@ Klicken Sie auf **+ plugin** (oder auf die Schaltfläche **FX** im Spurkopf), um
 **Ein und aus.** Der Bypass in Redwing und der Schalter **POWER** der eigenen Plugins von Redwing sind ein und derselbe Schalter: grün, wenn ein, rot, wenn aus. Ein Plugin, das nicht lädt, wird markiert und hält das Projekt nicht auf.
 
 Bei einem Instrument mit mehreren Ausgängen (wie Drums) wählen Sie per Rechtsklick auf seine Spur → **New track for an instrument output**: Eine MIDI-Spur spielt das Instrument, und jeder Ausgang bekommt eine Spur mit eigenem Fader und eigenen Plugins.
+
+## Hardware-Inserts
+
+**Hardware Insert** im Menü **+ plugin** setzt einen externen Kompressor, ein Pedal oder einen Gitarrenverstärker in die Kette. Stellen Sie **Send to output** und **Return from input** auf die Kanäle, an denen das Gerät angeschlossen ist (ein Paar oder ein einzelner Kanal für Mono), und die Pegel in beide Richtungen.
+
+Der Klang braucht Zeit für den Weg hinaus und zurück. Redwing beginnt mit dem Wert, den das Audiogerät meldet; für die genaue Zahl schalten Sie **Measure the latency** ein: Ein Klick geht durch das Gerät, und Redwing wartet auf seine Rückkehr. Drehen Sie vorher die Monitore leiser. Die anderen Spuren werden dann passend verzögert.
+
+Rendern, Freeze und Bounce durch ein Hardware-Insert laufen in Echtzeit, mit der Abtastrate des Audiogeräts. Frieren Sie die Spur ein, wenn der Klang stimmt, und das Gerät ist frei für die nächste.
 
 ## Routing und Sends
 

@@ -240,6 +240,12 @@ Clic derecho en la pista → **Show take lanes**. Después:
 
 **Render as a new take** hornea una toma junto con sus marcadores de estiramiento y su tono en un archivo de audio nuevo y lo añade como otra toma. En un clip, el menú del elemento tiene **Render item as a new take**: la toma renderizada pasa a ser la que suena. La ganancia del clip y los fundidos no se hornean, así que nunca se aplican dos veces.
 
+## Grupos de edición
+
+Una batería grabada con varios micrófonos debe editarse como una sola cosa. Haga clic derecho en cada una de sus pistas y elija el mismo número en **Edit group**. Los clips de esas pistas que empiezan y terminan juntos se seleccionan, mueven, recortan, funden, dividen y estiran juntos, y elegir una toma, o una parte de ella, la elige en todas. **Split at transients** y **Auto stretch** buscan los golpes en todas las pistas del grupo y usan los mismos lugares en cada una.
+
+Los cortes mantienen los micrófonos exactamente en fase. El estiramiento trata cada archivo por separado, así que escuche los overheads después de un estiramiento fuerte. Añadir o quitar a mano un solo marcador de estiramiento afecta a un único clip.
+
 # Freeze, bounce y stacks
 
 ## Freeze
@@ -266,9 +272,13 @@ Ajuste el tempo del proyecto y el compás junto al indicador de posición. Sirve
 
 Cambiar el tempo ahí mueve todo con él: los clips conservan sus compases, el audio y las tomas se estiran (el tono se mantiene), y los controladores MIDI, la automatización y los marcadores se mueven también. Deshacer lo devuelve todo.
 
+**Acentos y salida del metrónomo.** Clic derecho en el botón **Metronome**. **Accents inside the bar...** recibe la agrupación de los tiempos, por ejemplo `2+2+3` para 7/8: el primer tiempo de cada grupo suena más agudo que los demás, y el primero del compás, el más agudo. Indique varias con comas (`2+2+3, 3+2`) y cada compás toma la que lo llena. **Click output** envía el clic a un par propio de salidas de hardware, para los auriculares de la batería, de modo que no está en la mezcla principal.
+
 ## Cambios de tempo
 
 Haga clic derecho en la regla, o pulse <kbd>Shift</kbd>+<kbd>C</kbd>, para cambiar el tempo y el compás desde cualquier punto. Los clips pueden mantenerse en tiempo (conservan su lugar), moverse con el tempo, o moverse y estirarse para encajar. Una selección de tiempo limita el cambio a esa parte.
+
+**Un cambio gradual** (accelerando, ritardando): haga una selección de tiempo sobre los compases, clic derecho en la regla y elija **Gradual tempo change over the selected range...**. El tempo cambia un poco en cada tiempo, desde el inicial hasta el que escriba, y se queda ahí. En un clip MIDI que atraviesa un cambio así, la cuadrícula del piano roll mantiene el tempo del inicio del clip. Para quitar el cambio, elimínelo en su final.
 
 ## Smart Tempo
 
@@ -305,6 +315,14 @@ Haga clic en **+ plugin** (o en el botón **FX** de un encabezado de pista) para
 **Encendido y apagado.** El bypass en Redwing y el interruptor **POWER** de los plugins propios de Redwing son un único interruptor: verde cuando está encendido, rojo cuando está apagado. Un plugin que no se carga se marca y no detiene el proyecto.
 
 Para un instrumento con varias salidas (como Drums), haga clic derecho en su pista → **New track for an instrument output**: una pista MIDI toca el instrumento y cada salida recibe una pista con su propio fader y plugins.
+
+## Insertos de hardware
+
+**Hardware Insert**, en el menú **+ plugin**, pone en la cadena un compresor externo, un pedal o un amplificador de guitarra. Ponga **Send to output** y **Return from input** en los canales a los que está conectado el equipo (un par, o un solo canal para mono), y los niveles en ambos sentidos.
+
+El sonido tarda en salir y volver. Redwing empieza con lo que informa el dispositivo de audio; para el número exacto active **Measure the latency**: envía un clic por el equipo y espera su regreso. Baje antes los monitores. Las demás pistas se retrasan para coincidir.
+
+Un renderizado, un freeze o un bounce a través de un inserto de hardware va en tiempo real, a la frecuencia de muestreo del dispositivo de audio. Congele la pista cuando le guste el sonido y el equipo queda libre para la siguiente.
 
 ## Enrutamiento y envíos
 

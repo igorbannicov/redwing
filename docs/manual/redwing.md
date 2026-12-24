@@ -234,6 +234,12 @@ Right-click the track → **Show take lanes**. Then:
 
 **Render as a new take** bakes a take together with its stretch markers and pitch into a new audio file and adds it as another take. On a clip, the item menu has **Render item as a new take**: the rendered take becomes the one that plays. Clip gain and fades are not baked in, so they are never applied twice.
 
+## Edit groups
+
+A drum kit recorded with several microphones has to be edited as one. Right-click each of its tracks and choose the same number under **Edit group**. Clips on these tracks that begin and end together are then selected, moved, trimmed, faded, split and stretched together, and choosing a take, or a part of one, chooses it on all of them. **Split at transients** and **Auto stretch** find the hits on all the tracks of the group and use the same places on each.
+
+Cuts keep the microphones exactly in phase. Stretching treats each file on its own, so listen to the overheads after a strong stretch. Adding or removing a single stretch marker by hand works on one clip only.
+
 # Freeze, bounce and stacks
 
 ## Freeze
@@ -260,9 +266,13 @@ Set the project tempo and the time signature next to the position display. Any s
 
 Changing the tempo there moves everything with it: clips keep their bars, audio and takes are stretched (the pitch stays), and MIDI controllers, automation and markers move too. Undo brings it all back.
 
+**Accents and the click's output.** Right-click the **Metronome** button. **Accents inside the bar...** takes the grouping of the beats, for example `2+2+3` for 7/8: the first beat of each group sounds higher than the others, the first beat of the bar highest. Give several with commas (`2+2+3, 3+2`) and each time signature takes the one that fills its bar. **Click output** sends the click to a pair of hardware outputs of its own, for the drummer's headphones, so that it is not in the main mix.
+
 ## Tempo changes
 
 Right-click the ruler, or press <kbd>Shift</kbd>+<kbd>C</kbd>, to change the tempo and the time signature from any point. Clips can stay in time (they keep their place), move with the tempo, or move and stretch to fit. A time selection limits the change to that part.
+
+**A gradual change** (accelerando, ritardando): make a time selection over the bars, right-click the ruler and choose **Gradual tempo change over the selected range...**. The tempo moves a little on every beat from the one at the start to the one you type, and stays there. In a MIDI clip that runs across such a change the grid of the piano roll keeps the tempo of the clip's start. To take the change away, delete it at its end.
 
 ## Smart Tempo
 
@@ -299,6 +309,14 @@ Click **+ plugin** (or the **FX** button on a track header) to add an effect or 
 **On and off.** Bypass in Redwing and the **POWER** switch of Redwing's own plugins are one switch: green when on, red when off. A plugin that fails to load is marked and does not stop the project.
 
 For an instrument with several outputs (such as Drums), right-click its track → **New track for an instrument output**: one MIDI track plays the instrument, and every output gets a track with its own fader and plugins.
+
+## Hardware inserts
+
+**Hardware Insert**, in the **+ plugin** menu, puts an outboard compressor, a pedal or a guitar amp into the chain. Set **Send to output** and **Return from input** to the channels your gear is plugged into (a pair, or a single channel for mono), and the levels both ways.
+
+The sound needs time to go out and come back. Redwing starts with what the audio device reports; for the exact number switch on **Measure the latency**: it sends one click through the gear and listens for it. Turn the monitors down first. The other tracks are then delayed to match.
+
+A render, a freeze or a bounce through a hardware insert runs in real time, at the sample rate of the audio device. Freeze the track when you are happy with the sound, and the gear is free for the next one.
 
 ## Routing and sends
 
