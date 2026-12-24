@@ -596,11 +596,27 @@ void MainComponent::addDrumKit()
     app.selectTrack (app.project.addDrumKit().id);
 }
 
+juce::PopupMenu MainComponent::templateMenu()
+{
+    templateFiles = AppState::templatesFolder().findChildFiles (juce::File::findFiles, false, "*.aptrack");
+    juce::PopupMenu templates;
+    const auto factory = AppState::factoryTemplates();
+    for (int i = 0; i < factory.size(); ++i)
+        templates.addItem (7900 + i, factory[i]);
+    templates.addSeparator();
+    for (int i = 0; i < templateFiles.size(); ++i)
+        templates.addItem (7000 + i, templateFiles[i].getFileNameWithoutExtension());
+    if (templateFiles.isEmpty())
+        templates.addItem (7999, TRANS ("No templates yet: right click a track to save one"), false);
+    return templates;
+}
+
 void MainComponent::showAddMenu (const juce::PopupMenu::Options& options, double pasteAt)
 {
     juce::PopupMenu m;
     m.addItem (1, TRANS ("New track"));
     m.addItem (2, TRANS ("New drum kit (folder with a track for each drum)"));
+    m.addSubMenu (TRANS ("New track from a template"), templateMenu());
     m.addItem (5, app.hasTimeSelection() ? TRANS ("Click track over the selected range") : TRANS ("Click track"));
     m.addItem (3, TRANS ("Import audio or MIDI files..."));
     if (pasteAt >= 0.0)
@@ -620,6 +636,8 @@ void MainComponent::showAddMenu (const juce::PopupMenu::Options& options, double
             app.paste (pasteAt);
         else if (r == 5)
             app.addClickTrack (app.hasTimeSelection() ? app.selStart : 0.0, app.hasTimeSelection() ? app.selEnd : 0.0);
+        else if (r >= 7000)
+            menuItemSelected (r, 0);
     });
 }
 
@@ -706,19 +724,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addSeparator();
             addMenuItem (m, miNewTrack, TRANS ("New track"), sc (miNewTrack));
             addMenuItem (m, miNewDrumKit, TRANS ("New drum kit (folder)"), sc (miNewDrumKit));
-            {
-                templateFiles = AppState::templatesFolder().findChildFiles (juce::File::findFiles, false, "*.aptrack");
-                juce::PopupMenu templates;
-                const auto factory = AppState::factoryTemplates();
-                for (int i = 0; i < factory.size(); ++i)
-                    templates.addItem (7900 + i, factory[i]);
-                templates.addSeparator();
-                for (int i = 0; i < templateFiles.size(); ++i)
-                    templates.addItem (7000 + i, templateFiles[i].getFileNameWithoutExtension());
-                if (templateFiles.isEmpty())
-                    templates.addItem (7999, TRANS ("No templates yet: right click a track to save one"), false);
-                m.addSubMenu (TRANS ("New track from a template"), templates);
-            }
+            m.addSubMenu (TRANS ("New track from a template"), templateMenu());
             addMenuItem (m, miDuplicateTrack, app.trackSelection().size() > 1 ? TRANS ("Duplicate the selected tracks") : TRANS ("Duplicate the selected track"), sc (miDuplicateTrack), ! app.trackSelection().empty());
             addMenuItem (m, miRemoveTrack, app.trackSelection().size() > 1 ? TRANS ("Remove the selected tracks") : TRANS ("Remove the selected track"), sc (miRemoveTrack), ! app.trackSelection().empty());
             break;

@@ -120,6 +120,7 @@ private:
     void showAddMenu (const juce::PopupMenu::Options&, double pasteAt = -1.0);   // pasteAt >= 0 adds TRANS ("Paste here")
     void importFiles();
     juce::StringArray recentFiles;           // the recent sessions the menu showed last
+    juce::PopupMenu templateMenu();   // its choices go to menuItemSelected
     juce::Array<juce::File> templateFiles;   // the track templates the menu showed last
     void renderMix (const juce::Uuid& region = {});   // the render options, then the file
     void addTrack();

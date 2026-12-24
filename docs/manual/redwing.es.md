@@ -84,7 +84,7 @@ Active el **Metronome** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) para ten
 
 ## Plantillas de pista
 
-**Edit → New track from a template** añade la pista (o pistas) guardada antes con **Save as a track template…** en el menú de un encabezado de pista. Una plantilla conserva los plugins con sus ajustes, el volumen, el panorama, el color y el enrutamiento entre las pistas guardadas: salidas hacia otra pista, envíos, salidas de instrumentos y carpetas. Lo que apuntaba a una pista que no se guardó, y las salidas de dispositivo, vuelven al master.
+**Edit → New track from a template** añade la pista (o pistas) guardada antes con **Save as a track template…** en el menú de un encabezado de pista. Una plantilla conserva los plugins con sus ajustes, el volumen, el panorama, el color y el enrutamiento entre las pistas guardadas: salidas hacia otra pista, envíos, salidas de instrumentos y carpetas. Lo que apuntaba a una pista que no se guardó, y las salidas de dispositivo, vuelven al master. La misma lista está en el menú del botón **+** y en el menú del clic derecho debajo de la última pista.
 
 Tres cadenas de voz vienen con Redwing, al principio del mismo menú: **Voiceover**, **Podcast** y **Vocal**. Cada una añade una pista con nuestros plugins ya ajustados (filtro paso alto, reductor de ruido, de-esser, EQ, compresor, limitador y más); tome los ajustes como punto de partida y ajuste el gate y el compresor de oído.
 

@@ -84,7 +84,7 @@ Activez le **Metronome** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) pour av
 
 ## Modèles de pistes
 
-**Edit → New track from a template** ajoute la ou les pistes enregistrées plus tôt avec **Save as a track template…** dans le menu d'un en-tête de piste. Un modèle conserve les plugins avec leurs réglages, le volume, le panoramique, la couleur et le routage entre les pistes enregistrées : sorties vers une autre piste, départs, sorties d'instruments et dossiers. Ce qui pointait vers une piste non enregistrée, et les sorties vers un périphérique, retournent au master.
+**Edit → New track from a template** ajoute la ou les pistes enregistrées plus tôt avec **Save as a track template…** dans le menu d'un en-tête de piste. Un modèle conserve les plugins avec leurs réglages, le volume, le panoramique, la couleur et le routage entre les pistes enregistrées : sorties vers une autre piste, départs, sorties d'instruments et dossiers. Ce qui pointait vers une piste non enregistrée, et les sorties vers un périphérique, retournent au master. La même liste se trouve dans le menu du bouton **+** et dans le menu du clic droit sous la dernière piste.
 
 Trois chaînes de voix sont fournies avec Redwing, en haut du même menu : **Voiceover**, **Podcast** et **Vocal**. Chacune ajoute une piste avec nos plugins déjà réglés (filtre passe-haut, réducteur de bruit, de-esser, égaliseur, compresseur, limiteur et d'autres) ; prenez les réglages comme point de départ et réglez le gate et le compresseur à l'oreille.
 
