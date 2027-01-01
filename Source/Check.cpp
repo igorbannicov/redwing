@@ -3011,6 +3011,125 @@ int runChecks (const juce::File& logFile)
                        "api: session.saveAs takes the session out of /tmp");
             call ("session.new");
 
+            // the razor area: only the part inside it is edited
+            {
+                for (auto* name : { "A", "B", "C" })
+                    call ("track.add", Obj().set ("name", name));
+                auto& tracks = state.project.tracks;
+                const auto fill = [&]
+                {
+                    for (size_t i = 0; i < 3; ++i)
+                    {
+                        Clip c;
+                        c.type = i == 1 ? Clip::Type::midi : Clip::Type::audio;
+                        c.start = 1.0;
+                        c.length = 4.0;
+                        if (i == 1)
+                            for (int n = 0; n < 4; ++n)
+                                c.notes.push_back ({ n + 0.25, 0.5, 60 + n, 100 });
+                        else
+                            c.file = apiSine;
+                        tracks[i]->clips = { c };
+                    }
+                };
+                // the clips of a track as "start-end" in the order of time
+                const auto at = [&] (size_t i)
+                {
+                    std::vector<std::pair<double, double>> parts;
+                    for (auto& c : tracks[i]->clips)
+                        parts.push_back ({ c.start, c.end() });
+                    std::sort (parts.begin(), parts.end());
+                    juce::StringArray text;
+                    for (auto& [a, b] : parts)
+                        text.add (juce::String (a, 2) + "-" + juce::String (b, 2));
+                    return text.joinIntoString (" ");
+                };
+                const auto area = [&] (double from, double to, juce::Array<juce::var> names) { return call ("razor.set", Obj().set ("start", from).set ("end", to).set ("tracks", names)); };
+                const auto says = [&] (const juce::String& what, size_t i, const juce::String& expected) { rep.check (at (i) == expected, "razor: " + what + " (" + at (i) + ")"); };
+
+                fill();
+                area (2.0, 3.0, { "A", "B" });
+                call ("razor.move", Obj().set ("by", 4.0));
+                says ("audio moves out of the middle", 0, "1.00-2.00 3.00-5.00 6.00-7.00");
+                says ("MIDI moves along", 1, "1.00-2.00 3.00-5.00 6.00-7.00");
+                says ("other tracks stay", 2, "1.00-5.00");
+                double offset = -1.0;
+                int pitch = 0;
+                for (auto& c : tracks[0]->clips)
+                    if (c.start > 5.5)
+                        offset = c.offset;
+                for (auto& c : tracks[1]->clips)
+                    if (c.start > 5.5 && c.notes.size() == 1)
+                        pitch = c.notes[0].note;
+                rep.check (std::abs (offset - 1.0) < 1.0e-6 && pitch == 61, "razor: the moved part keeps its own sound and notes");
+                call ("edit.undo");
+                rep.check (at (0) == "1.00-5.00" && at (1) == "1.00-5.00", "razor: a move is one undo");
+
+                area (2.0, 3.0, { "A" });
+                call ("razor.move", Obj().set ("by", 0.5).set ("copy", true));
+                says ("a copy replaces what is under it, its own source too", 0, "1.00-2.50 2.50-3.50 3.50-5.00");
+                call ("edit.undo");
+                area (1.0, 2.0, { "A" });
+                call ("razor.move", Obj().set ("by", 2.0).set ("rows", 2));
+                says ("the source track gives the part away", 0, "2.00-5.00");
+                says ("another track takes it in place of its own", 2, "1.00-3.00 3.00-4.00 4.00-5.00");
+                call ("edit.undo");
+
+                area (1.005, 4.995, { "A" });
+                call ("razor.delete");
+                says ("no slivers are left at the edges", 0, "");
+                call ("edit.undo");
+                area (2.0, 3.0, { "A" });
+                state.project.rippleMode = 1;
+                call ("razor.delete");
+                state.project.rippleMode = 0;
+                says ("delete with ripple closes the gap", 0, "1.00-2.00 2.00-4.00");
+                call ("edit.undo");
+                area (2.0, 3.0, { "A" });
+                call ("razor.split");
+                says ("split cuts at both edges", 0, "1.00-2.00 2.00-3.00 3.00-5.00");
+                call ("edit.undo");
+
+                area (0.5, 2.0, { "A", "B" });
+                call ("razor.copy");
+                call ("clip.paste", Obj().set ("at", 10.0));
+                says ("paste keeps the silence at the start", 0, "1.00-5.00 10.50-11.50");
+                says ("paste goes to every track", 1, "1.00-5.00 10.50-11.50");
+                call ("edit.undo");
+                call ("clip.paste", Obj().set ("at", 2.0));
+                says ("paste replaces, the silence too", 0, "1.00-2.00 2.50-3.50 3.50-5.00");
+                call ("edit.undo");
+
+                tracks[1]->clips[0].loopLength = 1.0;
+                tracks[1]->clips[0].notes = { { 0.25, 0.5, 60, 100 } };
+                area (3.0, 4.0, { "B" });
+                call ("razor.move", Obj().set ("by", 5.0));
+                bool looped = tracks[1]->clips.size() == 3;
+                for (auto& c : tracks[1]->clips)
+                    looped = looped && ! c.notes.empty();
+                rep.check (looped, "razor: a part of a looped MIDI clip keeps its repeats");
+                call ("edit.undo");
+
+                Take take;
+                take.file = apiSine;
+                take.offset = 0.25;
+                tracks[0]->clips[0].takes = { take };
+                area (2.0, 3.0, { "A" });
+                call ("razor.move", Obj().set ("by", 6.0));
+                bool takes = false;
+                for (auto& c : tracks[0]->clips)
+                    takes = takes || (c.start > 7.5 && c.takes.size() == 1 && std::abs (c.takes[0].offset - 1.25) < 1.0e-6);
+                rep.check (takes, "razor: the takes are cut at the same place");
+                call ("edit.undo");
+
+                tracks[0]->editGroup = tracks[2]->editGroup = 1;
+                rep.check (area (2.0, 3.0, { "A" })["tracks"].size() == 2, "razor: the area covers the whole edit group");
+                tracks[2]->frozen = true;
+                rep.check (area (2.0, 3.0, { "A" })["tracks"].size() == 1, "razor: a frozen track is left out");
+                call ("session.new");
+                rep.check (! state.hasRazor(), "razor: a new session has no area");
+            }
+
             // an edit group: what is done to one microphone is done to all of them
             {
                 call ("session.new");

@@ -204,6 +204,23 @@ Cada clip de audio tiene **tiradores de fundido** redondos en sus esquinas super
 
 El menú de clic derecho de un clip tiene **Clip gain** (−3 dB, +3 dB, restablecer) y **Normalize**. **Item properties** (<kbd>F2</kbd>) ajusta la **velocidad** de reproducción (2 es el doble de rápido, 0,5 la mitad; el clip se vuelve más corto o más largo) y el **tono** en semitonos (la duración se mantiene).
 
+## Edición con cuchilla (Razor)
+
+Un área de cuchilla es un tramo de tiempo en una o varias pistas vecinas. La edición toma solo esa parte: los clips se cortan solos en sus bordes.
+
+Pulse el botón **Razor** de la barra y arrastre sobre las pistas, o arrastre con <kbd>Alt</kbd> y el botón derecho, que funciona sin el botón. Con el ajuste activado, los bordes siguen la rejilla.
+
+| Para | Cómo |
+|---|---|
+| Mover la parte, en el tiempo o a otras pistas | Arrastre dentro del área |
+| Copiarla | Mantenga <kbd>Ctrl</kbd> al soltar |
+| Borrar, cortar, copiar | <kbd>Supr</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd> |
+| Pegar en el cursor, con los silencios del área | <kbd>Ctrl</kbd>+<kbd>V</kbd> |
+| Solo dividir los clips en los bordes | <kbd>S</kbd> |
+| Quitar el área | <kbd>Esc</kbd> o un clic fuera |
+
+Lo que haya en el destino se reemplaza. Borrar sigue el modo ripple, mover no. Un área en una pista de un grupo de edición abarca todo el grupo; las pistas congeladas se omiten. La automatización se queda donde está.
+
 ## Edición en cascada (ripple)
 
 Con ripple activado, borrar o acortar un clip echa atrás los clips posteriores. <kbd>Alt</kbd>+<kbd>P</kbd> recorre los modos: desactivado, esta pista, todas las pistas. El modo actual se muestra en el menú Edit.

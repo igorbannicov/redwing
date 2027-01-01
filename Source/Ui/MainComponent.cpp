@@ -546,6 +546,11 @@ bool MainComponent::keyPressed (const juce::KeyPress& k)
         menuItemSelected (*command, 0);
         return true;
     }
+    if (k == juce::KeyPress::escapeKey && app.hasRazor())
+    {
+        app.clearRazor();
+        return true;
+    }
     return false;
 }
 
@@ -830,13 +835,15 @@ void MainComponent::menuItemSelected (int id, int)
         case miQuit: juce::JUCEApplication::getInstance()->systemRequestedQuit(); break;
         case miUndo: if (! p.undo()) transport.setMessage (TRANS ("Nothing to undo")); break;
         case miRedo: if (! p.redo()) transport.setMessage (TRANS ("Nothing to redo")); break;
-        case miCut: app.cutSelected(); break;
-        case miCopy: app.copySelected(); break;
+        case miCut: app.hasRazor() ? app.razorCut() : app.cutSelected(); break;
+        case miCopy: app.hasRazor() ? app.razorCopy() : app.copySelected(); break;
         case miPaste: app.paste (engine.getPositionSeconds()); break;
         case miDuplicate: app.duplicateSelected(); break;
-        case miDelete: app.deleteSelected(); break;
+        case miDelete: app.hasRazor() ? app.razorDelete() : app.deleteSelected(); break;
         case miSplit:
-            if (app.hasTimeSelection())   // at both edges of the time selection
+            if (app.hasRazor())
+                app.razorSplit();
+            else if (app.hasTimeSelection())   // at both edges of the time selection
             {
                 app.splitAt (app.selEnd);
                 app.splitAt (app.selStart);
@@ -855,7 +862,7 @@ void MainComponent::menuItemSelected (int id, int)
         case miSmartTempo: app.smartTempo(); break;
         case miTempoMarker: timeline.insertTempoAtPlayhead(); break;
         case miSelectAll:
-            app.selectedClips.clear();
+            app.clearSelection();
             for (auto& t : p.tracks)
                 for (auto& c : t->clips)
                     app.selectedClips.push_back (c.id);

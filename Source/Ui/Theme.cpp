@@ -507,6 +507,10 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
             }
             g.fillEllipse (c.x + s * 0.66f - 2.8f, c.y - s * 0.66f - 2.8f, 5.6f, 5.6f);
             break;
+        case Icon::razor:   // a blade with its slot
+            g.drawRoundedRectangle (c.x - s, c.y - s * 0.6f, s * 2.0f, s * 1.2f, 2.0f, 1.8f);
+            g.drawLine (c.x - s * 0.5f, c.y, c.x + s * 0.5f, c.y, 1.8f);
+            break;
         case Icon::monitor:
             p.addCentredArc (c.x, c.y + s * 0.2f, s, s, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
             p.clear();

@@ -204,6 +204,23 @@ Jeder Audioclip hat runde **Fade-Griffe** an seinen oberen Ecken; ziehen Sie sie
 
 Das Rechtsklick-Menü eines Clips hat **Clip gain** (−3 dB, +3 dB, zurücksetzen) und **Normalize**. **Item properties** (<kbd>F2</kbd>) stellt die Wiedergabe-**Rate** ein (2 ist doppelt so schnell, 0,5 halbe Geschwindigkeit; der Clip wird kürzer oder länger) und die **Tonhöhe** in Halbtönen (die Länge bleibt).
 
+## Bearbeiten mit der Rasierklinge (Razor)
+
+Ein Razor-Bereich ist ein Zeitabschnitt auf einer oder mehreren benachbarten Spuren. Die Bearbeitung nimmt nur diesen Teil: Die Clips werden an seinen Rändern von selbst geschnitten.
+
+Drücken Sie **Razor** in der Werkzeugleiste und ziehen Sie über die Spuren, oder ziehen Sie mit <kbd>Alt</kbd> und der rechten Maustaste; das geht auch ohne die Taste. Bei eingeschaltetem Raster rasten die Ränder ein.
+
+| Aufgabe | So geht es |
+|---|---|
+| Den Teil verschieben, in der Zeit oder auf andere Spuren | Im Bereich ziehen |
+| Ihn kopieren | Beim Loslassen <kbd>Ctrl</kbd> halten |
+| Löschen, ausschneiden, kopieren | <kbd>Entf</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd> |
+| Am Playhead einfügen, mit den Pausen des Bereichs | <kbd>Ctrl</kbd>+<kbd>V</kbd> |
+| Die Clips nur an den Rändern teilen | <kbd>S</kbd> |
+| Den Bereich aufheben | <kbd>Esc</kbd> oder ein Klick außerhalb |
+
+Was am Ziel liegt, wird ersetzt. Löschen beachtet Ripple, Verschieben nicht. Ein Bereich auf einer Spur einer Bearbeitungsgruppe umfasst die ganze Gruppe; eingefrorene Spuren werden ausgelassen. Die Automation bleibt, wo sie ist.
+
 ## Ripple-Bearbeitung
 
 Bei eingeschaltetem Ripple zieht das Löschen oder Kürzen eines Clips die späteren Clips zurück. <kbd>Alt</kbd>+<kbd>P</kbd> schaltet den Modus durch: aus, diese Spur, alle Spuren. Der aktuelle Modus steht im Menü Edit.

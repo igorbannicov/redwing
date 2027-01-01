@@ -2124,6 +2124,7 @@ void TimelineView::paint (juce::Graphics& g)
 
 void TimelineView::paintOverChildren (juce::Graphics& g)
 {
+    paintRazor (g);
     if (app.hasTimeSelection())
     {
         const float xa = juce::jmax ((float) headerWidth, xAtTime (app.selStart)), xb = juce::jmin ((float) (getWidth() - barSize), xAtTime (app.selEnd));
@@ -2195,6 +2196,8 @@ void TimelineView::mouseDown (const juce::MouseEvent& e)
         drag = Drag::resizeHeader;
         return;
     }
+    if (razorMouseDown (e))
+        return;
     if (belowTracks (p) && e.mods.isPopupMenu())
     {
         if (onEmptyMenu)
@@ -2404,6 +2407,10 @@ void TimelineView::mouseDrag (const juce::MouseEvent& e)
         case Drag::takeSwipe:
             takeMouseDrag (e);
             break;
+        case Drag::razorDraw:
+        case Drag::razorMove:
+            razorMouseDrag (e);
+            break;
         case Drag::trackResize:
             for (int i = 0; i < (int) app.project.tracks.size(); ++i)
                 if (auto& tr = *app.project.tracks[(size_t) i]; tr.id == envTrackId)
@@ -2570,6 +2577,8 @@ void TimelineView::mouseUp (const juce::MouseEvent& e)
         app.props.getUserSettings()->setValue ("headerWidth", headerWidth);
     if (drag == Drag::takeSwipe)
         takeMouseUp (e);
+    if (drag == Drag::razorDraw || drag == Drag::razorMove)
+        razorMouseUp (e);
     if (drag == Drag::move && originals.size() == 1 && e.mouseWasDraggedSinceMouseDown()
         && lanesArea().contains (e.getPosition()) && e.y - lanesTop() + scrollY >= contentHeight())
     {

@@ -422,6 +422,7 @@ bool AppState::isSelected (const juce::Uuid& clip) const
 void AppState::select (const juce::Uuid& clip, bool additive)
 {
     const bool takeOut = additive && isSelected (clip);
+    razor = {};
     if (! additive)
         selectedClips.clear();
     for (auto& id : groupClips (clip))
@@ -487,6 +488,7 @@ juce::StringArray AppState::outputNames() const
 void AppState::clearSelection()
 {
     selectedClips.clear();
+    razor = {};
     selectionChanged.sendChangeMessage();
 }
 
@@ -651,13 +653,10 @@ Track* AppState::importMidiFile (const juce::File& file, double atTime)
 
 // ---------------------------------------------------------------- editing
 
-bool AppState::splitOne (const juce::Uuid& id, double time, juce::Uuid& created)
+// Cuts the clip at a time inside it and returns what follows the cut
+static Clip cutClip (Clip& clip, double time)
 {
-    Track* owner = nullptr;
-    auto* c = project.findClip (id, &owner);
-    if (c == nullptr || time <= c->start + 0.01 || time >= c->end() - 0.01)
-        return false;
-
+    auto* c = &clip;
     if (c->type == Clip::Type::midi)
         c->bakeLoop();   // the repeats become notes, so that both halves keep what they play
     Clip right = *c;
@@ -710,6 +709,16 @@ bool AppState::splitOne (const juce::Uuid& id, double time, juce::Uuid& created)
     }
     c->length = d;
     c->fadeOut = 0.003;
+    return right;
+}
+
+bool AppState::splitOne (const juce::Uuid& id, double time, juce::Uuid& created)
+{
+    Track* owner = nullptr;
+    auto* c = project.findClip (id, &owner);
+    if (c == nullptr || time <= c->start + 0.01 || time >= c->end() - 0.01)
+        return false;
+    auto right = cutClip (*c, time);
     created = right.id;
     owner->clips.push_back (std::move (right));
     return true;
@@ -806,6 +815,7 @@ void AppState::duplicateSelected()
 void AppState::copySelected()
 {
     clipboard.clear();
+    clipboardArea = {};
     for (auto& id : selectedClips)
     {
         Track* owner = nullptr;
@@ -852,6 +862,11 @@ void AppState::paste (double atTime)
 {
     if (clipboard.empty())
         return;
+    if (! clipboardArea.tracks.empty())
+    {
+        pasteRazor (atTime);
+        return;
+    }
     double from = 1.0e12;
     for (auto& [tid, c] : clipboard)
         from = juce::jmin (from, c.start);
@@ -872,6 +887,249 @@ void AppState::paste (double atTime)
         created.push_back (copy.id);
         t->clips.push_back (std::move (copy));
     }
+    selectedClips = created;
+    project.sendClips();
+    selectionChanged.sendChangeMessage();
+}
+
+// ---------------------------------------------------------------- razor area
+
+// Takes the part between two times out of the clips and returns it. A piece shorter than 10 ms that a cut leaves is dropped
+static std::vector<Clip> takeOut (std::vector<Clip>& clips, double from, double to)
+{
+    constexpr double tiny = 1.0e-4, sliver = 0.01;
+    std::vector<Clip> inside, outside;
+    for (auto& clip : clips)
+    {
+        if (clip.end() <= from + tiny || clip.start >= to - tiny)
+        {
+            outside.push_back (std::move (clip));
+            continue;
+        }
+        if (clip.end() > to + tiny)
+            if (auto after = cutClip (clip, to); after.length >= sliver)
+                outside.push_back (std::move (after));
+        if (clip.start < from - tiny)
+        {
+            auto part = cutClip (clip, from);
+            if (clip.length >= sliver)
+                outside.push_back (std::move (clip));
+            if (part.length >= sliver)
+                inside.push_back (std::move (part));
+        }
+        else
+            inside.push_back (std::move (clip));
+    }
+    clips = std::move (outside);
+    return inside;
+}
+
+bool AppState::setRazor (double start, double end, const std::vector<juce::Uuid>& tracks)
+{
+    std::set<int> groups;
+    for (auto& t : project.tracks)
+        if (t->editGroup > 0 && std::find (tracks.begin(), tracks.end(), t->id) != tracks.end())
+            groups.insert (t->editGroup);
+    razor = { juce::jmax (0.0, juce::jmin (start, end)), juce::jmax (0.0, start, end), {} };
+    bool all = true;
+    for (auto& t : project.tracks)
+        if (groups.count (t->editGroup) > 0 || std::find (tracks.begin(), tracks.end(), t->id) != tracks.end())
+        {
+            if (t->frozen)
+                all = false;
+            else
+                razor.tracks.push_back (t->id);
+        }
+    selectedClips.clear();   // the keys act on the area now
+    selectionChanged.sendChangeMessage();
+    return all;
+}
+
+void AppState::clearRazor()
+{
+    razor = {};
+    selectionChanged.sendChangeMessage();
+}
+
+std::vector<juce::Uuid> AppState::razorTargets (int rows) const
+{
+    if (rows == 0)
+        return razor.tracks;
+    std::vector<juce::Uuid> targets;
+    for (auto& id : razor.tracks)
+        for (int i = 0; i < (int) project.tracks.size(); ++i)
+            if (project.tracks[(size_t) i]->id == id)
+            {
+                const int row = project.visibleRow (i), to = row + rows;
+                if (row < 0 || to < 0 || to >= project.visibleCount())
+                    return {};
+                const int index = project.trackAtRow (to);
+                if (index < 0 || project.tracks[(size_t) index]->frozen)
+                    return {};
+                targets.push_back (project.tracks[(size_t) index]->id);
+            }
+    return targets;
+}
+
+bool AppState::razorMove (double delta, const std::vector<juce::Uuid>& targets, bool copy)
+{
+    if (! hasRazor() || targets.size() != razor.tracks.size())
+        return false;
+    delta = juce::jmax (delta, -razor.start);
+    if (std::abs (delta) < 1.0e-9 && targets == razor.tracks)
+        return true;
+    project.checkpoint();
+    std::vector<std::vector<Clip>> parts;   // all of them come out before any goes in: the two places may overlap
+    bool any = false;
+    for (auto& id : razor.tracks)
+    {
+        parts.emplace_back();
+        if (auto* t = project.findTrack (id))
+        {
+            if (copy)
+            {
+                auto clips = t->clips;
+                parts.back() = takeOut (clips, razor.start, razor.end);
+                for (auto& c : parts.back())
+                    c.id = juce::Uuid();
+            }
+            else
+                parts.back() = takeOut (t->clips, razor.start, razor.end);
+        }
+        any = any || ! parts.back().empty();
+    }
+    if (! any)
+    {
+        project.discardCheckpoint();
+        return false;
+    }
+    for (size_t i = 0; i < targets.size(); ++i)
+        if (auto* t = project.findTrack (targets[i]))
+        {
+            takeOut (t->clips, razor.start + delta, razor.end + delta);
+            for (auto& c : parts[i])
+            {
+                c.start += delta;
+                t->clips.push_back (std::move (c));
+            }
+        }
+    razor.start += delta;
+    razor.end += delta;
+    razor.tracks = targets;
+    project.sendClips();
+    selectionChanged.sendChangeMessage();
+    return true;
+}
+
+void AppState::razorDelete()
+{
+    if (! hasRazor())
+        return;
+    project.checkpoint();
+    bool any = project.rippleMode != 0;
+    for (auto& id : razor.tracks)
+        if (auto* t = project.findTrack (id))
+            any = ! takeOut (t->clips, razor.start, razor.end).empty() || any;
+    for (auto& id : razor.tracks)
+    {
+        project.ripple (id, razor.end, razor.start - razor.end);
+        if (project.rippleMode == 2)   // it moved every track already
+            break;
+    }
+    if (any)
+        project.sendClips();
+    else
+        project.discardCheckpoint();
+    clearRazor();
+}
+
+void AppState::razorCopy()
+{
+    if (! hasRazor())
+        return;
+    std::vector<std::pair<juce::Uuid, Clip>> found;
+    for (auto& id : razor.tracks)
+        if (auto* t = project.findTrack (id))
+        {
+            auto clips = t->clips;
+            for (auto& c : takeOut (clips, razor.start, razor.end))
+                found.push_back ({ id, std::move (c) });
+        }
+    if (found.empty())
+    {
+        if (notify)
+            notify (TRANS ("There is nothing in the area"));
+        return;
+    }
+    clipboard = std::move (found);
+    clipboardArea = razor;
+    if (notify)
+        notify (TRANS ("The area is copied"));
+}
+
+void AppState::razorCut()
+{
+    razorCopy();
+    razorDelete();
+}
+
+bool AppState::razorSplit()
+{
+    project.checkpoint();
+    bool any = false;
+    for (auto& id : razor.tracks)
+        if (auto* t = project.findTrack (id))
+            for (double time : { razor.end, razor.start })
+            {
+                std::vector<juce::Uuid> ids;
+                for (auto& c : t->clips)
+                    ids.push_back (c.id);
+                juce::Uuid created;
+                for (auto& clip : ids)
+                    any = splitOne (clip, time, created) || any;
+            }
+    if (any)
+        project.sendClips();
+    else
+        project.discardCheckpoint();
+    return any;
+}
+
+void AppState::pasteRazor (double atTime)
+{
+    const double at = juce::jmax (0.0, atTime), length = clipboardArea.end - clipboardArea.start;
+    const auto target = [this] (const juce::Uuid& from)   // one track goes to the chosen track, several to their own
+    {
+        auto* chosen = clipboardArea.tracks.size() == 1 ? project.findTrack (selectedTrack) : nullptr;
+        auto* t = chosen != nullptr ? chosen : project.findTrack (from);
+        return t != nullptr && ! t->frozen && t->id != project.masterTrackId() ? t : nullptr;
+    };
+    project.checkpoint();
+    bool any = false;
+    for (auto& id : clipboardArea.tracks)
+        if (auto* t = target (id))
+        {
+            takeOut (t->clips, at, at + length);
+            any = true;
+        }
+    if (! any)
+    {
+        project.discardCheckpoint();
+        if (notify)
+            notify (TRANS ("Nowhere to paste: the track is frozen or gone"));
+        return;
+    }
+    std::vector<juce::Uuid> created;
+    for (auto& [id, c] : clipboard)
+        if (auto* t = target (id))
+        {
+            Clip copy = c;
+            copy.id = juce::Uuid();
+            copy.start = at + c.start - clipboardArea.start;
+            created.push_back (copy.id);
+            t->clips.push_back (std::move (copy));
+        }
+    razor = {};
     selectedClips = created;
     project.sendClips();
     selectionChanged.sendChangeMessage();
@@ -3121,6 +3379,7 @@ void AppState::newSession()
     engine->stop();
     engine->setPosition (0.0);
     selectedClips.clear();
+    razor = {};
     selStart = selEnd = 0.0;
     if (closePluginWindows)
         closePluginWindows (juce::Uuid::null());
@@ -3199,6 +3458,7 @@ bool AppState::openSession (const juce::File& file)
     engine->stop();
     engine->setPosition (0.0);
     selectedClips.clear();
+    razor = {};
     selStart = selEnd = 0.0;
     if (closePluginWindows)
         closePluginWindows (juce::Uuid::null());

@@ -204,6 +204,23 @@ Chaque clip audio a des **poignées de fondu** rondes à ses coins supérieurs ;
 
 Le menu clic droit d'un clip propose **Clip gain** (−3 dB, +3 dB, réinitialiser) et **Normalize**. **Item properties** (<kbd>F2</kbd>) règle la **vitesse** de lecture (2 est deux fois plus vite, 0,5 moitié moins vite ; le clip devient plus court ou plus long) et la **hauteur** en demi-tons (la durée reste).
 
+## Édition au rasoir (Razor)
+
+Une zone de rasoir est un intervalle de temps sur une ou plusieurs pistes voisines. L'édition ne prend que cette partie : les clips sont coupés d'eux-mêmes à ses bords.
+
+Appuyez sur le bouton **Razor** de la barre et glissez sur les pistes, ou glissez avec <kbd>Alt</kbd> et le bouton droit, ce qui marche sans le bouton. Les bords suivent la grille quand l'aimantation est active.
+
+| Pour | Comment |
+|---|---|
+| Déplacer la partie, dans le temps ou vers d'autres pistes | Glissez dans la zone |
+| La copier | Tenez <kbd>Ctrl</kbd> en relâchant |
+| Supprimer, couper, copier | <kbd>Suppr</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd> |
+| Coller à la tête de lecture, avec les silences de la zone | <kbd>Ctrl</kbd>+<kbd>V</kbd> |
+| Seulement diviser les clips aux bords | <kbd>S</kbd> |
+| Enlever la zone | <kbd>Échap</kbd> ou un clic en dehors |
+
+Ce qui se trouve à l'arrivée est remplacé. La suppression suit le mode ripple, le déplacement non. Une zone sur une piste d'un groupe d'édition couvre tout le groupe ; les pistes gelées sont laissées de côté. L'automation reste où elle est.
+
 ## Édition en cascade (ripple)
 
 Avec le ripple activé, supprimer ou raccourcir un clip ramène les clips suivants en arrière. <kbd>Alt</kbd>+<kbd>P</kbd> fait défiler les modes : désactivé, cette piste, toutes les pistes. Le mode actuel est indiqué dans le menu Edit.

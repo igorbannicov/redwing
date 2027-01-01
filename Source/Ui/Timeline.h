@@ -157,7 +157,7 @@ private:
         std::vector<StretchMarker> stretch;
         juce::Uuid track;
     };
-    enum class Drag { none, scrub, move, trimLeft, trimRight, resizeHeader, fadeIn, fadeOut, stretchMarker, timeSelect, envPoint, envResize, markerMove, takeSwipe, trackResize };
+    enum class Drag { none, scrub, move, trimLeft, trimRight, resizeHeader, fadeIn, fadeOut, stretchMarker, timeSelect, envPoint, envResize, markerMove, takeSwipe, trackResize, razorDraw, razorMove };
 
     // Project::Listener / ChangeListener / ScrollBar::Listener / Timer
     void structureChanged() override;
@@ -216,6 +216,12 @@ private:
     bool takeMouseDown (const juce::MouseEvent&);
     void takeMouseDrag (const juce::MouseEvent&);   // swipe comping: dragging over a take lane picks that part of the take
     void takeMouseUp (const juce::MouseEvent&);
+    // The razor area (TimelineRazor.cpp)
+    int razorTrackAt (int y) const;   // the visible track at y, its envelope and take lanes included; the nearest one above or below the lanes
+    bool razorMouseDown (const juce::MouseEvent&);
+    void razorMouseDrag (const juce::MouseEvent&);
+    void razorMouseUp (const juce::MouseEvent&);
+    void paintRazor (juce::Graphics&);
     // Markers and regions on the ruler (TimelineMarkers.cpp)
     void paintMarkers (juce::Graphics&);
     bool markerAt (juce::Point<int> p, juce::Uuid& id, bool& atEnd) const;
@@ -274,6 +280,9 @@ private:
     int stretchIndex = -1;   // the marker being dragged
     juce::Uuid markerId;            // the marker being dragged (markerEnd: by the end of a region)
     bool markerEnd = false;
+    int razorTrack = -1;             // the track the razor drag began on
+    double razorShift = 0.0;         // while the area is dragged: how far, in time and in visible tracks
+    int razorRows = 0;
     juce::Uuid swipeClip;           // the clip whose take lane is being swiped
     int swipeLane = 0;
     bool takeCarried = false;        // the take was dragged out of its lane: it is moved, not swiped
