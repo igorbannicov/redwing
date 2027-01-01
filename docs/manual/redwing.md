@@ -1,7 +1,7 @@
 ---
 title: Redwing
 subtitle: A multitrack recording studio with its own effects and instruments: audio, MIDI and VST3 plugins in one soft, uncluttered window.
-version: 0.17.0-rc
+version: 0.18.0-rc
 accent: #9a1713
 cover: img/main.png
 ---
