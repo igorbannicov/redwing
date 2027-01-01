@@ -535,6 +535,10 @@ public:
     juce::File mediaFolder() const { return folder.getChildFile ("Media"); }
     // Where the stretched audio of a clip with markers is kept once it has been rendered (it is made again when it is missing)
     juce::File stretchFile (const Clip&) const;
+    // A subproject is tracks moved into a session of their own, Subprojects/<name>; here they play as a clip of its render.wav
+    juce::File subprojectsFolder() const { return folder.getChildFile ("Subprojects"); }
+    juce::File subprojectOf (const Clip&) const;   // the session behind such a clip, no file for any other clip
+    juce::File parentSession() const;              // the song's session when this one is a subproject, else no file
     juce::File projectFile() const { return folder.getChildFile ("session.redwing"); }
 
     juce::var toVar() const;

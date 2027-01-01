@@ -273,6 +273,19 @@ Les coupes gardent les micros exactement en phase. L'étirement traite chaque fi
 
 **Bounce in place** (clic droit sur l'en-tête de la piste) rend la piste, avec ses plugins, avant le fader, sur une nouvelle piste audio à côté d'elle. Si vous avez une sélection de temps, il fait le bounce de cette partie ; sinon de tous les clips. La piste d'origine est coupée (mute), pas supprimée, donc rien n'est perdu. Les pistes MIDI sont bouncées en audio de la même manière.
 
+## Sous-projets
+
+Un groupe de pistes, par exemple tous les chœurs, peut passer dans une session à part. Dans le morceau il reste une piste avec un seul clip, qui ne coûte aucune puissance de plugins.
+
+1. Enregistrez le morceau. Choisissez les pistes, faites un clic droit sur un en-tête et prenez **Move the chosen tracks to a subproject...**
+2. Donnez un nom. Si les pistes sont reliées à d'autres (envois, sidechains, sorties), la fenêtre énumère ce qui sera coupé.
+3. Un double-clic sur le clip marqué **SUB** ouvre le sous-projet. Les mesures sont les mêmes que dans le morceau.
+4. Cliquez sur le nom du morceau à gauche de la règle (ou **File > Back to the song**). Ce qui a changé est rendu, et tous les clips de ce sous-projet dans le morceau jouent le nouveau son.
+
+Si vous annulez le rendu, le morceau garde l'ancien son. Un clip entier grandit avec le sous-projet ; un bord rogné reste en place.
+
+Bon à savoir : l'historique d'annulation repart de zéro à l'entrée et à la sortie, un changement de tempo ultérieur dans le morceau n'atteint pas le sous-projet, le son est stéréo, et un sous-projet ne peut pas en contenir un autre. Ils sont dans le dossier du morceau, donc **Save as** et le paquet en un fichier les emportent.
+
 ## Dossiers et stacks de sommation
 
 Un **dossier** est une piste contenant d'autres pistes. Les pistes à l'intérieur jouent à travers le dossier : son fader, ses plugins, son mute et son solo agissent sur toutes, et vous pouvez le replier. Le chevron se replie en deux étapes : d'abord les pistes à l'intérieur sont montrées à mi-hauteur (nom, volume, panoramique, FX), puis elles sont masquées ; et on revient de la même façon. Faites glisser un en-tête de piste sur un autre pour la mettre à l'intérieur ; déposez-la entre deux pistes pour la déplacer là.

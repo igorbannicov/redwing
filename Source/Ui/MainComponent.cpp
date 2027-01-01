@@ -668,7 +668,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
         auto& keys = app.shortcuts.keysFor (command);
         return keys.empty() ? juce::String() : Shortcuts::describe (keys.front());
     };
-    const bool hasSelection = ! app.selectedClips.empty();
+    const bool hasSelection = ! app.selectedClips.empty(), inSubproject = p.parentSession() != juce::File();
     switch (index)
     {
         case 0:
@@ -686,10 +686,12 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                     recent.addItem (8000, TRANS ("(none)"), false);
                 m.addSubMenu (TRANS ("Open recent"), recent);
             }
+            if (inSubproject)
+                addMenuItem (m, miBackToSong, TRANS ("Back to the song"), sc (miBackToSong));
             addMenuItem (m, miSave, TRANS ("Save"), sc (miSave));
-            addMenuItem (m, miSaveAs, TRANS ("Save as..."), sc (miSaveAs));
-            addMenuItem (m, miRenameSession, TRANS ("Rename session..."), sc (miRenameSession));
-            addMenuItem (m, miSavePackage, TRANS ("Save as one file (.redwingz)..."), sc (miSavePackage));
+            addMenuItem (m, miSaveAs, TRANS ("Save as..."), sc (miSaveAs), ! inSubproject);
+            addMenuItem (m, miRenameSession, TRANS ("Rename session..."), sc (miRenameSession), ! inSubproject);
+            addMenuItem (m, miSavePackage, TRANS ("Save as one file (.redwingz)..."), sc (miSavePackage), ! inSubproject);
             addMenuItem (m, miRestoreBackup, TRANS ("Restore from a backup..."), sc (miRestoreBackup));
             m.addSeparator();
             addMenuItem (m, miImport, TRANS ("Import audio or MIDI files..."), sc (miImport));
@@ -825,6 +827,7 @@ void MainComponent::menuItemSelected (int id, int)
                 transport.setMessage (TRANS ("Saved"));
             }
             break;
+        case miBackToSong: if (const auto error = app.closeSubproject(); error.isNotEmpty()) transport.setMessage (error); break;
         case miSaveAs: saveAsDialog(); break;
         case miRenameSession: renameSessionDialog(); break;
         case miSavePackage: savePackageDialog(); break;
