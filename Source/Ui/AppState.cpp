@@ -3382,7 +3382,7 @@ void AppState::rememberSession()
     auto* settings = props.getUserSettings();
     const auto path = project.projectFile().getFullPathName();
     settings->setValue ("lastSession", path);
-    if (project.isUntitled())
+    if (project.isUntitled() || project.parentSession() != juce::File())
         return;
     auto list = recentSessions();
     list.removeString (path);
@@ -3415,6 +3415,8 @@ juce::String AppState::saveAs (const juce::File& folder)
 {
     if (engine->isRecording() || mlPool.getNumJobs() > 0)
         return TRANS ("Wait until the recording or processing is finished");
+    if (project.parentSession() != juce::File())
+        return TRANS ("This is a subproject: go back to the song first");
     engine->stop();
     engine->syncPluginStates();
     const auto old = project.folder;
@@ -3455,6 +3457,8 @@ void AppState::discardUntitled()
 
 juce::String AppState::savePackage (const juce::File& dest)
 {
+    if (project.parentSession() != juce::File())
+        return TRANS ("This is a subproject: go back to the song first");
     saveNow();
     return project.savePackage (dest);
 }
@@ -3494,6 +3498,7 @@ bool AppState::openSession (const juce::File& file)
     selectionChanged.sendChangeMessage();
     rememberSession();
     dirty = false;
+    reportOldSubprojects();
     return true;
 }
 

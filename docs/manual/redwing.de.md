@@ -273,6 +273,19 @@ Schnitte halten die Mikrofone genau in Phase. Das Dehnen behandelt jede Datei f�
 
 **Bounce in place** (Rechtsklick auf den Spurkopf) rendert die Spur mit ihren Plugins vor dem Fader auf eine neue Audiospur neben ihr. Mit einer Zeitauswahl wird dieser Teil gebounct, sonst alle Clips. Die ursprüngliche Spur wird stummgeschaltet, nicht gelöscht, es geht also nichts verloren. MIDI-Spuren werden auf dieselbe Weise zu Audio gebounct.
 
+## Unterprojekte
+
+Eine Gruppe von Spuren, etwa alle Backing Vocals, lässt sich in eine eigene Session verschieben. Im Song bleibt eine Spur mit einem Clip, der keine Plugin-Leistung kostet.
+
+1. Den Song speichern. Die Spuren wählen, rechts auf einen Spurkopf klicken und **Move the chosen tracks to a subproject...** nehmen.
+2. Einen Namen geben. Sind die Spuren mit anderen verbunden (Sends, Sidechains, Ausgänge), zeigt das Fenster, was getrennt wird.
+3. Ein Doppelklick auf den Clip mit der Marke **SUB** öffnet das Unterprojekt. Die Takte sind dieselben wie im Song.
+4. Auf den Namen des Songs links im Lineal klicken (oder **File > Back to the song**). Änderungen werden gerendert, und jeder Clip dieses Unterprojekts im Song spielt den neuen Klang.
+
+Wird das Rendern abgebrochen, behält der Song den alten Klang. Ein ganzer Clip wächst mit dem Unterprojekt; eine gekürzte Kante bleibt.
+
+Gut zu wissen: Der Undo-Verlauf beginnt beim Hinein- und Herausgehen neu, ein späterer Tempowechsel im Song erreicht das Unterprojekt nicht, der Klang ist stereo, und ein Unterprojekt kann kein weiteres enthalten. Sie liegen im Ordner des Songs, darum nehmen **Save as** und das Ein-Datei-Paket sie mit.
+
 ## Ordner und Summen-Stacks
 
 Ein **Ordner** ist eine Spur mit anderen Spuren darin. Die Spuren darin spielen durch den Ordner: Sein Fader, seine Plugins, Mute und Solo wirken auf alle, und Sie können ihn zuklappen. Der Pfeil klappt in zwei Schritten: zuerst werden die Spuren darin in halber Höhe gezeigt (Name, Lautstärke, Pan, FX), dann werden sie verborgen; und auf demselben Weg wieder zurück. Ziehen Sie einen Spurkopf auf einen anderen, um ihn hineinzulegen; legen Sie ihn zwischen zwei Spuren ab, um ihn dorthin zu verschieben.

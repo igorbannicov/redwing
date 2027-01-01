@@ -512,6 +512,46 @@ void TrackHeader::mouseUp (const juce::MouseEvent& e)
     collapseOnUp = false;
 }
 
+namespace
+{
+void tell (const AppState& app, const juce::String& error)
+{
+    if (error.isNotEmpty() && app.notify)
+        app.notify (error);
+}
+
+void askSubproject (AppState& app, const std::vector<juce::Uuid>& ids)
+{
+    const auto plan = app.planSubproject (ids);
+    if (plan.error.isNotEmpty())
+    {
+        tell (app, plan.error);
+        return;
+    }
+    auto text = TRANS ("The tracks become a session of their own and play here as one clip. Double-click the clip to open it.");
+    if (! plan.cut.isEmpty())
+    {
+        constexpr int most = 12;
+        text << "\n\n" << TRANS ("These connections to other tracks will be cut:") << "\n" << plan.cut.joinIntoString ("\n", 0, most);
+        if (plan.cut.size() > most)
+            text << "\n... +" << plan.cut.size() - most;
+    }
+    auto* w = new juce::AlertWindow (TRANS ("Move to a subproject"), text, juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("name", app.project.findTrack (plan.tracks.front())->name, TRANS ("Name"));
+    w->addButton (TRANS ("Move"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton (TRANS ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([&app, ids, w] (int r)
+    {
+        if (r != 1)
+            return;
+        juce::MessageManager::callAsync ([&app, ids, name = w->getTextEditorContents ("name")]   // after the window has closed
+        {
+            tell (app, app.makeSubproject (ids, name));
+        });
+    }), true);
+}
+}
+
 void TrackHeader::showMenu()
 {
     auto* t = track();
@@ -528,6 +568,7 @@ void TrackHeader::showMenu()
     menu.addSeparator();
     menu.addItem (6, t->frozen ? TRANS ("Unfreeze track") : TRANS ("Freeze track (render it with its plugins)"));
     menu.addItem (8, TRANS ("Bounce in place (to a new track; the time selection or all the clips)"));
+    menu.addItem (35, group.size() > 1 ? TRANS ("Move the chosen tracks to a subproject...") : TRANS ("Move to a subproject..."));
     menu.addItem (7, group.size() > 1 ? TRANS ("Save the chosen tracks as a template...") : TRANS ("Save as a track template..."));
     menu.addItem (32, TRANS ("Detect chords"), ! t->clips.empty());
     if (std::any_of (t->clips.begin(), t->clips.end(), [] (auto& c) { return c.showChords || ! c.chords.empty(); }))
@@ -651,6 +692,8 @@ void TrackHeader::showMenu()
             app.stackTrack (id);
         else if (result == 34)
             app.duplicateTracks (group);
+        else if (result == 35)
+            askSubproject (app, group);
         else if (result == 8)
             juce::MessageManager::callAsync ([this, id, safe] { if (safe != nullptr) app.bounceInPlace (id); });   // after the menu has closed
         else if (result == 3 || result == 31)
@@ -1077,6 +1120,8 @@ TimelineView::TimelineView (AppState& a) : app (a)
     hBar.addListener (this);
     vBar.addListener (this);
     addChildComponent (masterHeader);
+    addChildComponent (backButton);
+    backButton.onClick = [this] { juce::MessageManager::callAsync ([this, safe = juce::Component::SafePointer<TimelineView> (this)] { if (safe != nullptr) tell (app, app.closeSubproject()); }); };
     addAndMakeVisible (hBar);
     addAndMakeVisible (vBar);
     hBar.setAutoHide (false);
@@ -1250,8 +1295,18 @@ void TimelineView::rebuildHeaders()
     repaint();
 }
 
+void TimelineView::openSubproject (const juce::Uuid& clipId)   // the song goes, so not while a click on its clip is handled
+{
+    juce::MessageManager::callAsync ([this, clipId, safe = juce::Component::SafePointer<TimelineView> (this)]
+    {
+        if (safe != nullptr)
+            tell (app, app.openSubproject (clipId));
+    });
+}
+
 void TimelineView::layoutHeaders()
 {
+    backButton.setBounds (6, 2, juce::jmin (130, headerWidth / 2), rulerHeight - 5);
     const auto lanes = lanesArea();
     masterHeader.setVisible (app.project.showMasterTrack);
     masterHeader.setBounds (0, rulerHeight, headerWidth - 4, masterRowHeight);
@@ -1276,6 +1331,10 @@ void TimelineView::foldersChanged()
 
 void TimelineView::structureChanged()
 {
+    const auto song = app.project.parentSession();
+    backButton.setVisible (song != juce::File());
+    backButton.setButtonText (juce::String::fromUTF8 ("\xe2\x80\xb9 ") + song.getParentDirectory().getFileName());
+    backButton.setTooltip (TRANS ("Back to the song; the subproject is rendered if it changed"));
     rebuildHeaders();
     setScroll (scrollSec, scrollY);
 }
@@ -1943,6 +2002,15 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
             g.setFont (font (12.0f, true));
             label.removeFromLeft (4.0f);
         }
+        if (app.project.subprojectOf (c) != juce::File())
+        {
+            const auto mark = label.removeFromLeft (26.0f).withSizeKeepingCentre (26.0f, 12.0f);
+            g.drawRoundedRectangle (mark, 3.0f, 1.0f);
+            g.setFont (font (9.0f, true));
+            g.drawText ("SUB", mark, juce::Justification::centred, false);
+            g.setFont (font (12.0f, true));
+            label.removeFromLeft (4.0f);
+        }
         g.drawText (c.name, label, juce::Justification::centredLeft, false);
     }
 
@@ -1982,7 +2050,8 @@ void TimelineView::paintRuler (juce::Graphics& g)
 
     g.setColour (inkDim);
     g.setFont (font (12.0f, true));
-    g.drawText (app.project.name, 14, 0, headerWidth - 20, rulerHeight - 2, juce::Justification::centredLeft, true);
+    const int nameX = backButton.isVisible() ? backButton.getRight() + 8 : 14;
+    g.drawText (app.project.name, nameX, 0, headerWidth - 6 - nameX, rulerHeight - 2, juce::Justification::centredLeft, true);
 
     juce::Graphics::ScopedSaveState s (g);
     g.reduceClipRegion (headerWidth, 0, w - headerWidth - barSize, rulerHeight);
@@ -2690,6 +2759,8 @@ void TimelineView::mouseDoubleClick (const juce::MouseEvent& e)
             editChord (clip->id, chord.start, chord.name);
         else if (clip->type == Clip::Type::midi && app.openPianoRoll)
             app.openPianoRoll (clip->id);
+        else if (app.project.subprojectOf (*clip) != juce::File())
+            openSubproject (clip->id);
         else if (clip->type == Clip::Type::audio)
             PitchEditor::show (app, clip->id);
     }
@@ -2810,6 +2881,8 @@ void TimelineView::zoomToFit()
 void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipId, double time, int marker)
 {
     juce::PopupMenu menu;
+    if (const auto* c = app.project.findClip (clipId); c != nullptr && app.project.subprojectOf (*c) != juce::File())
+        menu.addItem (55, TRANS ("Open the subproject"));
     menu.addItem (45, TRANS ("Add a chord here..."));
     menu.addSeparator();
     menu.addItem (1, TRANS ("Split at playhead"));
@@ -2911,6 +2984,7 @@ void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipI
             case 43: app.separateStemsSelected (false); break;
             case 44: app.separateStemsSelected (true); break;
             case 54: if (app.openPluginEditor) app.openPluginEditor (clipId, juce::Uuid::null()); break;
+            case 55: openSubproject (clipId); break;
             case 38: showItemProperties(); break;
             case 39: app.combineAsTakes(); break;
             case 40:

@@ -63,6 +63,7 @@ Shortcuts::Shortcuts()
     add (miNewSession, "File", "New session", K { key ('N', ctrl) });
     add (miOpenSession, "File", "Open session", K { key ('O', ctrl) });
     add (miSave, "File", "Save", K { key ('S', ctrl) });
+    add (miBackToSong, "File", "Back to the song", K {});
     add (miSaveAs, "File", "Save as", K { key ('S', ctrl | shift) });
     add (miRenameSession, "File", "Rename session", K {});
     add (miSavePackage, "File", "Save as one file (.redwingz)", K {});

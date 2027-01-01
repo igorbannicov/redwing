@@ -3213,6 +3213,153 @@ int runChecks (const juce::File& logFile)
                     call ("session.new");
                 }
 
+                // subprojects: tracks in a session of their own, one clip in the song
+                {
+                    const auto says = [&] (bool ok, const juce::String& what) { rep.check (ok, "subprojects: " + what); };
+                    auto& pr = state.project;
+                    auto& engine = *state.engine;
+                    call ("session.new");
+                    const auto add = [&] (const char* name, double at)
+                    {
+                        call ("track.add", Obj().set ("name", name));
+                        call ("clip.importAudio", Obj().set ("file", apiSine.getFullPathName()).set ("track", name).set ("at", at));
+                    };
+                    add ("One", 2.0);
+                    add ("Two", 3.0);
+                    add ("Stays", 0.0);
+                    call ("track.set", Obj().set ("track", "One").set ("volumeDb", -6.0).set ("pan", -0.5));
+                    call ("track.set", Obj().set ("track", "Two").set ("volumeDb", -9.0).set ("pan", 0.7));
+                    call ("track.set", Obj().set ("track", "master").set ("volumeDb", -3.0));
+                    call ("plugin.setParam", Obj().set ("slot", call ("plugin.add", Obj().set ("track", "One").set ("plugin", "Utility"))["id"]).set ("param", "Gain").set ("value", 0.4));
+                    const juce::Array<juce::var> both { "One", "Two" };
+                    says (fails ("subproject.create", Obj().set ("tracks", both).set ("name", "Pair")), "a song that was never saved is refused");
+                    call ("session.saveAs", Obj().set ("name", "SubSong"));
+
+                    const auto wait = [&]
+                    {
+                        for (int i = 0; i < 300 && engine.pluginsLoading(); ++i)
+                            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+                        for (auto& t : pr.tracks)
+                            for (auto& c : t->clips)
+                                waitForMedia (state.media, c.file);
+                    };
+                    const auto render = [&]
+                    {
+                        wait();
+                        Rendered x;
+                        const auto wav = work.getChildFile ("sub.wav");
+                        engine.renderToFile (wav, 0.0, 0.1, 0.0, {});   // the faders settle
+                        engine.renderToFile (wav, 0.0, 12.0, 0.0, {});
+                        read (wav, state.media.formatManager(), x);
+                        return x;
+                    };
+                    const auto worst = [] (const Rendered& a, const Rendered& b)
+                    {
+                        float most = a.data.getNumSamples() == b.data.getNumSamples() && a.data.getNumSamples() > 0 ? 0.0f : 1.0f;
+                        for (int ch = 0; ch < 2; ++ch)
+                            for (int i = 0; i < juce::jmin (a.data.getNumSamples(), b.data.getNumSamples()); ++i)
+                                most = juce::jmax (most, std::abs (a.data.getSample (ch, i) - b.data.getSample (ch, i)));
+                        return most;
+                    };
+
+                    call ("send.add", Obj().set ("track", "Two").set ("to", "Stays"));
+                    const auto cut = call ("subproject.create", Obj().set ("tracks", both).set ("dryRun", true))["cut"];
+                    says (cut.size() == 1 && cut[0].toString().startsWith ("Two") && cut[0].toString().endsWith ("Stays") && pr.tracks.size() == 3, "a send to a track that stays is listed");
+                    call ("edit.undo");
+
+                    const auto before = render();
+                    const auto made = call ("subproject.create", Obj().set ("tracks", both).set ("name", "Pair"));
+                    const juce::Uuid clipId (made["clip"].toString());
+                    const auto folder = pr.subprojectsFolder().getChildFile ("Pair");
+                    const auto wav = folder.getChildFile ("render.wav");
+                    const auto after = render();
+                    says (pr.tracks.size() == 2 && pr.tracks[0]->name == "Pair" && made["cut"].size() == 0 && before.peak (0, 2.1, 2.9) > 0.01f && worst (before, after) < 1.0e-4f,
+                          "the song sounds the same (difference " + juce::String (worst (before, after), 6) + ")");
+                    call ("edit.undo");
+                    says (pr.tracks.size() == 3 && worst (before, render()) < 1.0e-5f, "undo brings the tracks back");
+                    call ("edit.redo");
+                    says (pr.tracks.size() == 2 && pr.findClip (clipId) != nullptr && pr.tracks[0]->clips.size() == 1, "redo moves them again");
+                    if (auto* whole = pr.findClip (clipId); whole != nullptr)
+                    {
+                        Clip part = *whole;   // a second use, trimmed on both sides
+                        part.renew();
+                        part.start = 8.0;
+                        part.offset += 0.5;
+                        part.length = 1.0;
+                        pr.tracks[0]->clips.push_back (part);
+                        pr.sendClips();
+                    }
+                    const auto position = [&] { return std::round (engine.getPositionSeconds() * 100.0) / 100.0; };
+                    const auto open = [&] { call ("subproject.open", Obj().set ("clip", clipId.toString())); };
+
+                    engine.setPosition (2.5);
+                    open();
+                    const auto song = pr.parentSession();
+                    says (pr.folder == folder && pr.tracks.size() == 2 && position() == 2.5 && song.getParentDirectory().getFileName() == "SubSong", "it opens in place of the song, at the same bar");
+                    call ("session.save");
+                    says (folder.getChildFile ("session.redwing").loadFileAsString().contains ("../../Media/") || ! pr.tracks[0]->clips[0].file.isAChildOf (song.getParentDirectory()), "it shares the song's media");
+                    says (! state.recentSessions().contains (pr.projectFile().getFullPathName()), "it is not among the recent sessions");
+                    says (fails ("session.saveAs", Obj().set ("name", "Elsewhere")) && fails ("session.rename", Obj().set ("name", "Elsewhere"))
+                              && fails ("session.package", Obj().set ("file", work.getChildFile ("x.redwingz").getFullPathName()))
+                              && fails ("subproject.create", Obj().set ("track", "One").set ("name", "Inner")), "Save as, rename, the package and nesting are refused inside");
+                    wait();
+                    auto written = wav.getFileIdentifier();
+                    says (call ("subproject.close")["warning"].toString().isEmpty() && pr.projectFile() == song && position() == 2.5 && wav.getFileIdentifier() == written, "back without a change renders nothing");
+                    says (worst (before, render()) > 0.001f && fails ("subproject.create", Obj().set ("track", "Pair").set ("name", "Inner")), "a subproject cannot be moved into another");
+
+                    open();
+                    call ("track.set", Obj().set ("track", "One").set ("mute", true));
+                    call ("clip.importAudio", Obj().set ("file", apiSine.getFullPathName()).set ("track", "Two").set ("at", 1.0));
+                    call ("subproject.close");
+                    {
+                        const auto& clips = pr.tracks[0]->clips;
+                        const auto now = render();
+                        says (clips.size() == 2 && std::abs (clips[0].start - 1.0) < 0.001 && std::abs (clips[0].offset - 1.0) < 0.001 && std::abs (clips[1].start - 8.0) < 0.001 && std::abs (clips[1].length - 1.0) < 0.001,
+                              "after an edit the whole clip grows, the trimmed one stays");
+                        // "Stays" plays until 2.0, only the subproject after it
+                        const float right = now.peak (1, 3.2, 3.8), left = now.peak (0, 3.2, 3.8);
+                        says (right > 0.01f && left < right && now.peak (1, 8.1, 8.4) > 0.01f && std::abs (now.peak (0, 2.1, 2.9) - before.peak (0, 2.1, 2.9)) > 0.01f, "both clips play the new sound");
+                    }
+
+                    // a render that fails: the song keeps the old sound
+                    written = wav.getFileIdentifier();
+                    const auto blocked = folder.getChildFile ("render-new.wav");
+                    blocked.getChildFile ("full").createDirectory();
+                    open();
+                    call ("track.set", Obj().set ("track", "One").set ("mute", false));
+                    says (call ("subproject.close")["warning"].toString().isNotEmpty() && pr.projectFile() == song && wav.getFileIdentifier() == written, "a failed render keeps the old sound");
+                    blocked.deleteRecursively();
+                    juce::String told;
+                    const auto oldNotify = state.notify;
+                    state.notify = [&] (const juce::String& text) { told << text; };
+                    call ("session.open", Obj().set ("file", song.getFullPathName()));
+                    says (told.contains ("Pair"), "opening the song tells that it is out of date");
+                    open();
+                    call ("subproject.close");
+                    told.clear();
+                    call ("session.open", Obj().set ("file", song.getFullPathName()));
+                    says (wav.getFileIdentifier() != written && ! told.contains ("Pair"), "the next way back renders it");
+                    state.notify = oldNotify;
+
+                    open();
+                    for (auto& t : pr.tracks)
+                        t->clips.clear();
+                    pr.sendClips();
+                    says (call ("subproject.close")["warning"].toString().isNotEmpty() && pr.projectFile() == song, "an empty one keeps the old sound");
+
+                    const auto now = render();
+                    call ("session.saveAs", Obj().set ("name", "SubSong copy"));
+                    says (pr.tracks[0]->clips[0].file.isAChildOf (pr.folder) && pr.subprojectOf (pr.tracks[0]->clips[0]).existsAsFile() && worst (now, render()) < 1.0e-5f, "Save as takes it along");
+                    const auto package = work.getChildFile ("Packed.redwingz");
+                    call ("session.package", Obj().set ("file", package.getFullPathName()));
+                    call ("session.open", Obj().set ("file", package.getFullPathName()));
+                    const auto session = pr.subprojectOf (pr.tracks[0]->clips[0]);
+                    says (session.isAChildOf (pr.folder) && session.existsAsFile() && worst (now, render()) < 1.0e-5f, "the one-file package takes it along");
+                    call ("subproject.open", Obj().set ("clip", pr.tracks[0]->clips[0].id.toString()));
+                    says (pr.tracks.size() == 2 && pr.parentSession().existsAsFile(), "it opens from the unpacked song");
+                    call ("session.new");
+                }
+
                 // the plugins of a clip: only its own sound goes through them, and they sleep while it does not play
                 {
                     call ("session.new");

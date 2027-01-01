@@ -275,6 +275,8 @@ private:
 
     std::vector<std::unique_ptr<TrackHeader>> headers;
     MasterHeader masterHeader { app };
+    juce::TextButton backButton;   // in a subproject: back to the song
+    void openSubproject (const juce::Uuid& clipId);
     juce::ScrollBar hBar { false }, vBar { true };
 
     Drag drag = Drag::none;

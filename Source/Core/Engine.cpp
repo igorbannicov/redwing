@@ -47,7 +47,7 @@ juce::AudioProcessorParameter* powerParameter (juce::AudioPluginInstance* p)
 }
 }
 
-Engine::Engine (Project& p, juce::AudioPluginFormatManager& f, MediaPool& m) : project (p), formats (f), media (m)
+Engine::Engine (Project& p, juce::AudioPluginFormatManager& f, MediaPool& m, const juce::KnownPluginList* list) : project (p), formats (f), media (m), knownPlugins (list)
 {
     graph.setPlayConfigDetails (2, 2, sampleRate, blockSize);
     outNode = graph.addNode (std::make_unique<juce::AudioProcessorGraph::AudioGraphIOProcessor> (

@@ -267,6 +267,19 @@ Cuts keep the microphones exactly in phase. Stretching treats each file on its o
 
 **Bounce in place** (right-click the track header) renders the track, with its plugins, before the fader, to a new audio track next to it. If you have a time selection it bounces that part; otherwise all the clips. The original track is muted, not deleted, so nothing is lost. MIDI tracks bounce to audio the same way.
 
+## Subprojects
+
+Move a group of tracks, say all the backing vocals, into a session of their own. In the song they become one track with one clip, which costs no plugin power.
+
+1. Save the song. Choose the tracks, right-click a header and take **Move the chosen tracks to a subproject...**
+2. Give it a name. If the tracks are connected to others (sends, sidechains, outputs), the window lists what will be cut.
+3. Double-click the clip marked **SUB** to open the subproject. The bars are the same as in the song.
+4. Press the song's name at the left end of the ruler (or **File > Back to the song**). What you changed is rendered, and every clip of this subproject in the song plays the new sound.
+
+If you cancel the render, the song keeps the old sound. A whole clip grows with the subproject; an edge you trimmed stays.
+
+Good to know: the undo history starts afresh when you go in or out, a later tempo change in the song does not reach the subproject, the sound is stereo, and a subproject cannot hold another one. They are kept in the song's folder, so **Save as** and the one-file package take them along.
+
 ## Folders and summing stacks
 
 A **folder** is a track with other tracks inside it. The tracks inside play through the folder: its fader, plugins, mute and solo act on all of them, and you can fold it away. The chevron folds in two steps: first the tracks inside are shown at half height (name, volume, pan, FX), then they are hidden; and back the same way. Drag a track header onto another one to put it inside; drop it between two tracks to move it there.

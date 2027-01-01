@@ -125,8 +125,18 @@ std::vector<EqBand> eqFromVar (const juce::var& v)
     return bands;
 }
 
+// The folder of the song that a subproject in this folder belongs to, or no file
+juce::File songFolder (const juce::File& folder)
+{
+    const auto parent = folder.getParentDirectory();
+    const auto song = parent.getParentDirectory();
+    return parent.getFileName() == "Subprojects" && song.getChildFile ("session.redwing").existsAsFile() ? song : juce::File();
+}
+
 juce::String relPath (const juce::File& f, const juce::File& folder)
 {
+    if (const auto song = songFolder (folder); song != juce::File() && f.isAChildOf (song))   // a subproject shares the song's media: "../../Media/..."
+        return f.getRelativePathFrom (folder);
     return f.isAChildOf (folder) ? f.getRelativePathFrom (folder) : f.getFullPathName();
 }
 
@@ -526,6 +536,8 @@ juce::File Project::stretchFile (const Clip& c) const
             key << "|n" << juce::String (n.start, 4) << ":" << juce::String (n.end, 4) << ":" << juce::String (n.semitones, 3) << ":"
                 << juce::String (n.gainDb, 2) << ":" << juce::String (n.vibrato, 2) << ":" << juce::String (n.tremolo, 2) << ":" << juce::String (n.drift, 2)
                 << ":" << juce::String (n.glide, 3) << ":" << (n.deleted ? "d" : "k");
+    if (subprojectOf (c) != juce::File())   // rendered again into the same file
+        key << "|f" << c.file.getLastModificationTime().toMilliseconds();
     return folder.getChildFile ("Cache").getChildFile ("stretch-" + c.id.toString().substring (0, 8) + "-" + juce::String::toHexString (key.hashCode64()) + ".wav");
 }
 
@@ -923,6 +935,18 @@ void Project::moveClipToTrack (const juce::Uuid& clipId, const juce::Uuid& track
     to->clips.push_back (std::move (copy));
 }
 
+juce::File Project::parentSession() const
+{
+    const auto song = songFolder (folder);
+    return song != juce::File() ? song.getChildFile ("session.redwing") : juce::File();
+}
+
+juce::File Project::subprojectOf (const Clip& c) const
+{
+    const auto dir = c.file.getParentDirectory();
+    return c.type == Clip::Type::audio && c.file.getFileName() == "render.wav" && dir.getParentDirectory() == subprojectsFolder() ? dir.getChildFile ("session.redwing") : juce::File();
+}
+
 juce::String Project::savePackage (const juce::File& dest) const
 {
     juce::ZipFile::Builder zip;
@@ -931,6 +955,9 @@ juce::String Project::savePackage (const juce::File& dest) const
         zip.addFile (f, 1, "Media/" + f.getRelativePathFrom (mediaFolder()).replaceCharacter ('\\', '/'));
     for (auto& f : folder.getChildFile ("Cache").findChildFiles (juce::File::findFiles, false, "stretch-*.wav"))   // the stretched sounds
         zip.addFile (f, 1, "Cache/" + f.getFileName());
+    for (auto& f : subprojectsFolder().findChildFiles (juce::File::findFiles, true))
+        if (f.getParentDirectory().getFileName() != "Backups")
+            zip.addFile (f, 1, f.getRelativePathFrom (folder).replaceCharacter ('\\', '/'));
     dest.deleteFile();
     juce::FileOutputStream out (dest);
     if (out.failedToOpen())
@@ -1594,7 +1621,7 @@ void Project::reset (const juce::File& newFolder)
 bool Project::rename (const juce::String& newName)
 {
     const auto trimmed = newName.trim();
-    if (trimmed.isEmpty())
+    if (trimmed.isEmpty() || parentSession() != juce::File())   // the song finds a subproject by its folder
         return false;
     if (trimmed == folder.getFileName())   // no change
     {

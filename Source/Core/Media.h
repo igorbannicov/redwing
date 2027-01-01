@@ -85,6 +85,9 @@ public:
     // Lets go of the audio that nothing uses any more (what is not in used and not held by the engine or a window)
     void trim (const std::set<juce::String>& used);
 
+    // The file has been written again: the next get() reads it anew
+    void forget (const juce::File& file) { items.erase (file.getFullPathName()); }
+
     // Returns the media for a file and starts loading it on first use
     std::shared_ptr<Media> get (const juce::File& file);
     // Starts making the spectrogram of loaded media (once); onLoaded is called when it is done

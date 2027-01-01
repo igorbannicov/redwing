@@ -273,6 +273,19 @@ Los cortes mantienen los micrófonos exactamente en fase. El estiramiento trata 
 
 **Bounce in place** (clic derecho en el encabezado de la pista) renderiza la pista, con sus plugins, antes del fader, a una nueva pista de audio a su lado. Si tiene una selección de tiempo, hace el bounce de esa parte; si no, de todos los clips. La pista original se silencia, no se borra, así que no se pierde nada. Las pistas MIDI se convierten a audio de la misma manera.
 
+## Subproyectos
+
+Un grupo de pistas, por ejemplo todos los coros, puede pasar a una sesión propia. En la canción queda una pista con un solo clip, que no gasta potencia en plugins.
+
+1. Guarda la canción. Elige las pistas, haz clic derecho en una cabecera y toma **Move the chosen tracks to a subproject...**
+2. Ponle un nombre. Si las pistas están conectadas con otras (envíos, sidechains, salidas), la ventana enumera lo que se cortará.
+3. Un doble clic en el clip marcado **SUB** abre el subproyecto. Los compases son los mismos que en la canción.
+4. Pulsa el nombre de la canción a la izquierda de la regla (o **File > Back to the song**). Lo que cambiaste se renderiza, y todos los clips de ese subproyecto en la canción suenan con el nuevo sonido.
+
+Si cancelas el render, la canción conserva el sonido anterior. Un clip entero crece con el subproyecto; un borde recortado se queda donde está.
+
+Conviene saber: el historial de deshacer empieza de nuevo al entrar y al salir, un cambio de tempo posterior en la canción no llega al subproyecto, el sonido es estéreo y un subproyecto no puede contener otro. Están en la carpeta de la canción, así que **Save as** y el paquete de un solo archivo se los llevan.
+
 ## Carpetas y stacks de suma
 
 Una **carpeta** es una pista con otras pistas dentro. Las pistas de dentro suenan a través de la carpeta: su fader, plugins, mute y solo actúan sobre todas, y se puede plegar. La flecha pliega en dos pasos: primero las pistas de dentro se muestran a media altura (nombre, volumen, panorama, FX), luego se ocultan; y de vuelta del mismo modo. Arrastre el encabezado de una pista sobre otra para meterla dentro; suéltela entre dos pistas para moverla allí.

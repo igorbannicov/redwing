@@ -190,6 +190,19 @@ public:
     juce::String matchMasterEq (const SignalMetrics& reference, MixReport& current, MatchResult& result);
     void clearTrackEq (const juce::Uuid& track);
     void changeTrackGain (const juce::Uuid& track, float deltaDb);   // undoable (Ctrl+Z)
+    // Subprojects (Subprojects.cpp): tracks moved into a session of their own, which plays here as one clip (Project::subprojectOf)
+    struct SubprojectPlan
+    {
+        std::vector<juce::Uuid> tracks;   // the chosen ones with the tracks inside them
+        juce::StringArray cut;            // the connections to other tracks that would be lost, for the user
+        juce::String error;               // why it cannot be done
+    };
+    SubprojectPlan planSubproject (const std::vector<juce::Uuid>& ids) const;
+    // These return an error text, empty when done
+    juce::String makeSubproject (const std::vector<juce::Uuid>& ids, const juce::String& name);   // one undo step
+    juce::String openSubproject (const juce::Uuid& clip);   // in place of the song
+    juce::String closeSubproject();   // back to the song; what changed is rendered first. When the render fails the song keeps the old sound
+
     void trimMedia();   // lets go of the audio no clip, take or frozen track uses any more
     // Track templates: tracks with their plugins (and their states), volume, pan, colour and the routing between them (outputs, sends,
     // instrument outputs, folders), without clips, kept in a file
@@ -241,6 +254,9 @@ public:
 
 private:
     bool splitOne (const juce::Uuid& clip, double time, juce::Uuid& created);   // cuts one clip in two; the new right half is returned
+    juce::String renderSubproject (Engine&, Project&);   // the project given is the subproject; it is saved too
+    void reportOldSubprojects() const;                   // tells which subprojects were changed but not rendered since
+    std::pair<juce::File, double> songPosition;          // where the song stood when a subproject of it was opened
     void timerCallback() override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void structureChanged() override { dirty = true; }

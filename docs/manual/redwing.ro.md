@@ -273,6 +273,19 @@ Tăieturile păstrează microfoanele exact în fază. Întinderea tratează fiec
 
 **Bounce in place** (clic dreapta pe antetul pistei) randează pista, cu pluginurile ei, înainte de fader, pe o pistă audio nouă de lângă ea. Dacă aveți o selecție de timp, face bounce pentru acea parte; altfel pentru toate clipurile. Pista originală este pusă pe mute, nu ștearsă, deci nu se pierde nimic. Pistele MIDI se transformă în audio în același fel.
 
+## Subproiecte
+
+Un grup de piste, de exemplu toate vocile de fundal, poate trece într-o sesiune separată. În piesă rămâne o pistă cu un singur clip, care nu consumă putere pentru pluginuri.
+
+1. Salvează piesa. Alege pistele, dă clic dreapta pe un antet și ia **Move the chosen tracks to a subproject...**
+2. Dă-i un nume. Dacă pistele sunt legate de altele (trimiteri, sidechain, ieșiri), fereastra arată ce va fi tăiat.
+3. Un dublu clic pe clipul marcat **SUB** deschide subproiectul. Măsurile sunt aceleași ca în piesă.
+4. Apasă numele piesei din stânga riglei (sau **File > Back to the song**). Ce ai schimbat este randat, iar toate clipurile acestui subproiect din piesă redau sunetul nou.
+
+Dacă anulezi randarea, piesa păstrează sunetul vechi. Un clip întreg crește odată cu subproiectul; o margine tăiată rămâne pe loc.
+
+Bine de știut: istoricul de anulare începe de la zero la intrare și la ieșire, o schimbare ulterioară de tempo în piesă nu ajunge în subproiect, sunetul este stereo, iar un subproiect nu poate conține altul. Ele stau în folderul piesei, așa că **Save as** și pachetul într-un singur fișier le iau cu ele.
+
 ## Foldere și stackuri de însumare
 
 Un **folder** este o pistă cu alte piste înăuntru. Pistele dinăuntru cântă prin folder: fader-ul, pluginurile, mute și solo ale lui acționează asupra tuturor, iar folderul poate fi strâns. Săgeata strânge în doi pași: întâi pistele dinăuntru sunt arătate la jumătate de înălțime (nume, volum, panoramare, FX), apoi sunt ascunse; și înapoi în același fel. Trageți antetul unei piste peste altul pentru a o pune înăuntru; lăsați-o între două piste pentru a o muta acolo.

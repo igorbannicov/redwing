@@ -449,7 +449,60 @@ void registerStateMethods (Api& api)
         auto& pr = self->app.project;
         return juce::var (Obj().set ("name", pr.name).set ("folder", pr.folder.getFullPathName()).set ("file", pr.projectFile().getFullPathName())
                               .set ("saved", pr.projectFile().existsAsFile()).set ("sessionsRoot", Project::sessionsRoot().getFullPathName())
-                              .set ("length", pr.length()));
+                              .set ("length", pr.length()).set ("song", pr.parentSession().getFullPathName()));
+    });
+
+    const auto trackIds = [self] (const juce::var& p)   // params track, or tracks
+    {
+        std::vector<juce::Uuid> ids;
+        if (auto* list = p["tracks"].getArray(); list != nullptr && ! list->isEmpty())
+        {
+            for (auto& one : *list)
+                ids.push_back (self->trackFrom (one).id);
+        }
+        else
+            ids.push_back (self->realTrack (p).id);
+        return ids;
+    };
+
+    api.add ("subproject.create", "Moves tracks (with the tracks inside them) to a subproject: a session of their own in the song's folder, which plays in the song as one clip. The song must be saved. Returns the connections to other tracks that were cut. params: track, or tracks (a list), name, dryRun (true: only tells what would be cut)",
+             [self, trackIds] (const juce::var& p)
+    {
+        const auto ids = trackIds (p);
+        const auto plan = self->app.planSubproject (ids);
+        if (plan.error.isNotEmpty())
+            throw ApiError (plan.error);
+        juce::Array<juce::var> cut;
+        for (auto& line : plan.cut)
+            cut.add (line);
+        Obj o;
+        o.set ("cut", cut);
+        if (! (bool) p["dryRun"])
+        {
+            if (const auto error = self->app.makeSubproject (ids, Api::needStr (p, "name")); error.isNotEmpty())
+                throw ApiError (error);
+            for (auto& t : self->app.project.tracks)
+                if (t->id == self->app.selectedTrack)
+                    o.set ("track", t->id.toString()).set ("clip", t->clips.front().id.toString());
+        }
+        return juce::var (o);
+    });
+
+    api.add ("subproject.open", "Opens the subproject behind a clip in place of the song (clips tell it in `subproject`). params: clip", [self] (const juce::var& p)
+    {
+        if (const auto error = self->app.openSubproject (self->clip (p).id); error.isNotEmpty())
+            throw ApiError (error);
+        return juce::var (Obj().set ("name", self->app.project.name).set ("song", self->app.project.parentSession().getFullPathName()));
+    });
+
+    api.add ("subproject.close", "Goes back to the song. A subproject that changed is rendered first and its clips are updated; warning says why not", [self] (const juce::var&)
+    {
+        if (self->app.project.parentSession() == juce::File())
+            throw ApiError ("The open session is not a subproject");
+        const auto warning = self->app.closeSubproject();
+        if (self->app.project.parentSession() != juce::File())
+            throw ApiError (warning);
+        return juce::var (Obj().set ("name", self->app.project.name).set ("warning", warning));
     });
 
     api.add ("session.save", "Saves the session (the plugin states too)", [self] (const juce::var&)
@@ -538,16 +591,9 @@ void registerStateMethods (Api& api)
         return juce::var (list);
     });
 
-    api.add ("template.save", "Saves tracks with their plugins (and their states) and the routing between them as a template. params: track, or tracks (a list), name", [self] (const juce::var& p)
+    api.add ("template.save", "Saves tracks with their plugins (and their states) and the routing between them as a template. params: track, or tracks (a list), name", [self, trackIds] (const juce::var& p)
     {
-        std::vector<juce::Uuid> ids;
-        if (auto* list = p["tracks"].getArray(); list != nullptr && ! list->isEmpty())
-        {
-            for (auto& one : *list)
-                ids.push_back (self->trackFrom (one).id);
-        }
-        else
-            ids.push_back (self->realTrack (p).id);
+        const auto ids = trackIds (p);
         const auto error = self->app.saveTrackTemplate (ids, Api::needStr (p, "name"));
         if (error.isNotEmpty())
             throw ApiError (error);

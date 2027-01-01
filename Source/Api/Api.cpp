@@ -556,7 +556,11 @@ juce::var trackJson (const Project& project, const Track& t, int index, Engine* 
     {
         juce::Array<juce::var> list;
         for (auto& c : t.clips)
+        {
             list.add (clipJson (c, t, notes));
+            if (const auto sub = project.subprojectOf (c); sub != juce::File())
+                list.getLast().getDynamicObject()->setProperty ("subproject", sub.getParentDirectory().getFileName());
+        }
         o.set ("clips", list);
     }
     return o;
