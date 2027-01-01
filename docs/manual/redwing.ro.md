@@ -204,6 +204,23 @@ Fiecare clip audio are **mânere de fade** rotunde la colțurile de sus; trageț
 
 Meniul clic dreapta al unui clip are **Clip gain** (−3 dB, +3 dB, resetare) și **Normalize**. **Item properties** (<kbd>F2</kbd>) stabilește **viteza** de redare (2 înseamnă de două ori mai repede, 0,5 jumătate de viteză; clipul devine mai scurt sau mai lung) și **înălțimea** în semitonuri (lungimea rămâne).
 
+## Editare cu lama (Razor)
+
+O zonă de lamă este o porțiune de timp pe una sau mai multe piste vecine. Editarea ia doar acea parte: clipurile se taie singure la marginile ei.
+
+Apăsați butonul **Razor** din bară și trageți peste piste, sau trageți cu <kbd>Alt</kbd> și butonul drept, ceea ce merge și fără buton. Cu alinierea pornită, marginile urmează grila.
+
+| Ce faceți | Cum |
+|---|---|
+| Mutați partea, în timp sau pe alte piste | Trageți în interiorul zonei |
+| O copiați | Țineți <kbd>Ctrl</kbd> când eliberați |
+| Ștergeți, decupați, copiați | <kbd>Delete</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd> |
+| Lipiți la cursorul de redare, cu pauzele zonei | <kbd>Ctrl</kbd>+<kbd>V</kbd> |
+| Doar tăiați clipurile la margini | <kbd>S</kbd> |
+| Renunțați la zonă | <kbd>Esc</kbd> sau un clic în afara ei |
+
+Ce se află la destinație este înlocuit. Ștergerea ține cont de ripple, mutarea nu. O zonă pe o pistă dintr-un grup de editare acoperă tot grupul; pistele înghețate sunt lăsate deoparte. Automatizarea rămâne unde este.
+
 ## Editare ripple
 
 Cu ripple pornit, ștergerea sau scurtarea unui clip trage înapoi clipurile următoare. <kbd>Alt</kbd>+<kbd>P</kbd> trece prin moduri: oprit, această pistă, toate pistele. Modul curent este arătat în meniul Edit.

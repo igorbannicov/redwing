@@ -64,6 +64,7 @@ private:
     IconButton loop { IconButton::Icon::loop, theme::blue, TRANS ("Repeat (R); Shift-drag on the ruler sets the region") };
     IconButton punch { IconButton::Icon::punch, theme::red, TRANS ("Punch in/out: record only inside the time selection, the rest plays") };
     IconButton metronome { IconButton::Icon::metronome, theme::amber, TRANS ("Metronome (M)") };
+    IconButton razor { IconButton::Icon::razor, theme::orange, TRANS ("Razor: drag over the tracks to mark an area, then move, copy, cut, delete or split just that part (Alt + right drag does it without the button)") };
     IconButton snap { IconButton::Icon::snap, theme::teal, TRANS ("Snap to grid (hold Alt to bypass)") };
     IconButton monitor { IconButton::Icon::monitor, theme::violet, TRANS ("Monitor the input of armed tracks") };
     juce::TextButton tap { "TAP" };   // click it in time with the music: sets the tempo

@@ -198,6 +198,23 @@ Every audio clip has round **fade handles** at its top corners; drag them to set
 
 The right-click menu of a clip has **Clip gain** (−3 dB, +3 dB, reset) and **Normalize**. **Item properties** (<kbd>F2</kbd>) sets the playback **rate** (2 is twice as fast, 0.5 half speed; the clip becomes shorter or longer) and the **pitch** in semitones (the length stays).
 
+## Razor edits
+
+A razor area is a stretch of time on one or several neighbouring tracks. Edits then take only that part: the clips are cut at its edges for you.
+
+Press the **Razor** button on the toolbar and drag over the tracks, or hold <kbd>Alt</kbd> and drag with the right mouse button, which works without the button. The edges follow the grid when snap is on.
+
+| To do | How |
+|---|---|
+| Move the part, in time or to other tracks | Drag inside the area |
+| Copy it | Hold <kbd>Ctrl</kbd> when you let go |
+| Delete, cut, copy | <kbd>Delete</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd> |
+| Paste at the playhead, with the gaps of the area | <kbd>Ctrl</kbd>+<kbd>V</kbd> |
+| Only cut the clips at the edges | <kbd>S</kbd> |
+| Take the area away | <kbd>Esc</kbd>, or click outside it |
+
+What lies where you move or paste the part is replaced. Deleting follows ripple editing, moving does not. An area on one track of an edit group covers the whole group; frozen tracks are left out. Automation stays where it is.
+
 ## Ripple editing
 
 With ripple on, deleting or shortening a clip pulls the later clips back. <kbd>Alt</kbd>+<kbd>P</kbd> cycles the mode: off, this track, all tracks. The current mode is shown in the Edit menu.

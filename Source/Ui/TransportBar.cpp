@@ -9,10 +9,10 @@ TransportBar::TransportBar (AppState& a) : app (a)
 {
     app.project.listeners.add (this);
 
-    for (auto* b : { &rewind, &play, &stop, &record, &loop, &punch, &metronome, &snap, &monitor })
+    for (auto* b : { &rewind, &play, &stop, &record, &loop, &punch, &metronome, &snap, &razor, &monitor })
         addAndMakeVisible (*b);
     addAndMakeVisible (addButton);
-    for (auto* b : { &loop, &punch, &metronome, &snap, &monitor, &play, &record })
+    for (auto* b : { &loop, &punch, &metronome, &snap, &razor, &monitor, &play, &record })
         b->setClickingTogglesState (false);
 
     rewind.onClick = [this]
@@ -62,6 +62,7 @@ TransportBar::TransportBar (AppState& a) : app (a)
     metronome.setTooltip (TRANS ("Metronome (M). Right click: count-in before recording, sound, volume"));
     metronome.onRightClick = [this] { showMetronomeMenu(); };
     snap.onClick = [this] { app.project.snap = ! app.project.snap; app.project.sendSettings(); };
+    razor.onClick = [this] { app.razorTool = ! app.razorTool; syncButtons(); };
     gridSize.addItem (TRANS ("Auto"), 1);   // item id: the divisor, 1 = follow the zoom
     for (int d = 2; d <= 64; d *= 2)
         gridSize.addItem ("1/" + juce::String (d), d);
@@ -320,6 +321,7 @@ void TransportBar::syncButtons()
     punch.setToggleState (app.project.punchOn, juce::dontSendNotification);
     metronome.setToggleState (app.project.metronome, juce::dontSendNotification);
     snap.setToggleState (app.project.snap, juce::dontSendNotification);
+    razor.setToggleState (app.razorTool, juce::dontSendNotification);
     gridSize.setSelectedId (juce::jmax (1, app.project.gridDiv), juce::dontSendNotification);
     polyGrid.setSelectedId (app.project.polyNum > 0 ? app.project.polyNum * 100 + app.project.polyDen : 1, juce::dontSendNotification);
     monitor.setToggleState (app.project.monitor, juce::dontSendNotification);
@@ -342,14 +344,14 @@ void TransportBar::mouseDown (const juce::MouseEvent& e)
     // right click on the bar: choose which buttons it shows
     auto hidden = juce::StringArray::fromTokens (app.props.getUserSettings()->getValue ("toolbarHidden"), ",", "");
     const std::pair<const char*, juce::String> items[] { { "tempo", TRANS ("Tempo") }, { "timesig", TRANS ("Time signature") }, { "loop", TRANS ("Repeat") }, { "punch", TRANS ("Punch in/out") },
-                                                        { "metronome", TRANS ("Metronome") }, { "snap", TRANS ("Snap") }, { "monitor", TRANS ("Monitor") } };
+                                                        { "metronome", TRANS ("Metronome") }, { "snap", TRANS ("Snap") }, { "razor", TRANS ("Razor") }, { "monitor", TRANS ("Monitor") } };
     juce::PopupMenu menu;
     menu.addSectionHeader (TRANS ("Show in the toolbar"));
-    for (int i = 0; i < 7; ++i)
+    for (int i = 0; i < 8; ++i)
         menu.addItem (1 + i, items[i].second, true, ! hidden.contains (items[i].first));
     menu.showMenuAsync ({}, [this, hidden, items] (int r) mutable
     {
-        if (r < 1 || r > 7)
+        if (r < 1 || r > 8)
             return;
         const juce::String key = items[r - 1].first;
         if (hidden.contains (key))
@@ -514,7 +516,7 @@ void TransportBar::resized()
     branch.setBounds (r.removeFromLeft (110).withSizeKeepingCentre (110, 20));
     r.removeFromLeft (14);
 
-    const std::pair<juce::Button*, const char*> icons[] { { &loop, "loop" }, { &punch, "punch" }, { &metronome, "metronome" }, { &snap, "snap" }, { &monitor, "monitor" } };
+    const std::pair<juce::Button*, const char*> icons[] { { &loop, "loop" }, { &punch, "punch" }, { &metronome, "metronome" }, { &snap, "snap" }, { &razor, "razor" }, { &monitor, "monitor" } };
     for (auto& [b, key] : icons)
     {
         b->setVisible (shown (key));

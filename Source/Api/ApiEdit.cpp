@@ -982,6 +982,95 @@ void registerEditMethods (Api& api)
         return selectedClipsJson (*self);
     });
 
+    // ---------------------------------------------------------------- razor area
+
+    auto razorJson = [self]
+    {
+        auto& r = self->app.razor;
+        juce::Array<juce::var> tracks;
+        for (auto& id : r.tracks)
+            tracks.add (id.toString());
+        return juce::var (Obj().set ("start", r.start).set ("end", r.end).set ("tracks", tracks));
+    };
+    auto needRazor = [self]
+    {
+        if (! self->app.hasRazor())
+            throw ApiError ("There is no area: call razor.set first");
+    };
+
+    api.add ("razor.get", "The razor area: start, end (seconds) and tracks (ids; empty when there is none)", [razorJson] (const juce::var&) { return razorJson(); });
+
+    api.add ("razor.set", "Marks an area on tracks, for the other razor methods. params: start, end (seconds), tracks (a list). Tracks of the same edit groups join in, frozen tracks are left out. Returns the area", [self, razorJson] (const juce::var& p)
+    {
+        const double start = Api::needNum (p, "start"), end = Api::needNum (p, "end");
+        auto* list = p["tracks"].getArray();
+        if (list == nullptr || list->isEmpty())
+            throw ApiError ("Say which tracks: tracks (a list)");
+        if (start < 0.0 || end - start <= 0.001)
+            throw ApiError ("end must be after start, and start not below 0");
+        std::vector<juce::Uuid> ids;
+        for (auto& v : *list)
+        {
+            auto& t = self->trackFrom (v);
+            if (t.id == Project::masterTrackId())
+                throw ApiError ("The master has no clips");
+            ids.push_back (t.id);
+        }
+        self->app.setRazor (start, end, ids);
+        if (! self->app.hasRazor())
+        {
+            self->app.clearRazor();
+            throw ApiError ("These tracks are frozen");
+        }
+        return razorJson();
+    });
+
+    api.add ("razor.clear", "Takes the area away; the clips stay as they are", [self] (const juce::var&)
+    {
+        self->app.clearRazor();
+        return Api::ok();
+    });
+
+    api.add ("razor.move", "Moves what is in the area, the area with it, and replaces what lies there. params: by (seconds, default 0), rows (visible tracks down, negative is up, default 0), copy (true leaves the original). Returns the area", [self, razorJson, needRazor] (const juce::var& p)
+    {
+        needRazor();
+        const auto targets = self->app.razorTargets ((int) Api::num (p, "rows", 0.0));
+        if (targets.empty())
+            throw ApiError ("No room there: a track is missing, hidden or frozen");
+        if (! self->app.razorMove (Api::num (p, "by", 0.0), targets, Api::flag (p, "copy", false)))
+            throw ApiError ("There is nothing in the area");
+        return razorJson();
+    });
+
+    api.add ("razor.delete", "Deletes what is in the area (ripple editing applies)", [self, needRazor] (const juce::var&)
+    {
+        needRazor();
+        self->app.razorDelete();
+        return Api::ok();
+    });
+
+    api.add ("razor.copy", "Copies what is in the area to the clipboard; clip.paste puts it back with its gaps and replaces what lies there", [self, needRazor] (const juce::var&)
+    {
+        needRazor();
+        self->app.razorCopy();
+        return Api::ok();
+    });
+
+    api.add ("razor.cut", "Cuts what is in the area to the clipboard (ripple editing applies)", [self, needRazor] (const juce::var&)
+    {
+        needRazor();
+        self->app.razorCut();
+        return Api::ok();
+    });
+
+    api.add ("razor.split", "Cuts the clips at both edges of the area", [self, needRazor] (const juce::var&)
+    {
+        needRazor();
+        if (! self->app.razorSplit())
+            throw ApiError ("No clip crosses an edge of the area");
+        return Api::ok();
+    });
+
     api.add ("clip.glue", "Renders the clips into one (MIDI clips are merged). params: clips (default the selection). Returns the selection", [self] (const juce::var& p)
     {
         if (self->useClips (p).empty())

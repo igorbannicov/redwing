@@ -49,6 +49,21 @@ public:
     double selStart = 0.0, selEnd = 0.0;   // the time selection (drag on an empty part of the lanes): operations apply to it only
     bool hasTimeSelection() const { return selEnd - selStart > 0.01; }
 
+    // The razor area: a stretch of time on some tracks. The edits below take just that part, cutting the clips at its edges
+    struct RazorArea { double start = 0.0, end = 0.0; std::vector<juce::Uuid> tracks; };   // tracks in the order of the track list
+    RazorArea razor;
+    bool razorTool = false;   // the toolbar button: a left drag over the lanes draws an area
+    bool hasRazor() const { return razor.end - razor.start > 0.001 && ! razor.tracks.empty(); }
+    bool setRazor (double start, double end, const std::vector<juce::Uuid>& tracks);   // with the tracks of their edit groups; false when a frozen track was left out
+    void clearRazor();
+    std::vector<juce::Uuid> razorTargets (int rows) const;   // the area's tracks moved down by so many visible tracks; empty when one has no place to go
+    // The next ones are one undo step each. What lies under the destination of a move, a copy or a paste is replaced
+    bool razorMove (double delta, const std::vector<juce::Uuid>& targets, bool copy);   // false when there is nothing in the area
+    void razorDelete();   // ripple editing closes the gap
+    void razorCopy();
+    void razorCut();
+    bool razorSplit();   // false when no clip crosses an edge
+
     bool isSelected (const juce::Uuid& clip) const;
     void select (const juce::Uuid& clip, bool additive);   // with the clips edited together with it
     // The clip and those of the tracks in its edit group that begin and end where it does
@@ -269,5 +284,7 @@ private:
 
     bool dirty = false;
     std::vector<std::pair<juce::Uuid, Clip>> clipboard;   // source track id, clip
+    void pasteRazor (double atTime);
+    RazorArea clipboardArea;   // where the clipboard was copied from, when that was a razor area
 };
 }
