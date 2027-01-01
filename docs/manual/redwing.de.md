@@ -339,6 +339,10 @@ Klicken Sie auf **+ plugin** (oder auf die Schaltfläche **FX** im Spurkopf), um
 
 Bei einem Instrument mit mehreren Ausgängen (wie Drums) wählen Sie per Rechtsklick auf seine Spur → **New track for an instrument output**: Eine MIDI-Spur spielt das Instrument, und jeder Ausgang bekommt eine Spur mit eigenem Fader und eigenen Plugins.
 
+**Plugins auf einem einzelnen Clip.** Ein Echo auf dem letzten Wort oder ein EQ auf einer misslungenen Aufnahme braucht keine eigene Spur: Zeigen Sie auf einen Audio-Clip und klicken Sie auf **FX** in seiner linken oberen Ecke (oder Rechtsklick auf den Clip → **Clip plugins...**), und fügen Sie die Plugins dann im neuen Fenster hinzu. Auf einem Clip mit Plugins bleibt die Schaltfläche sichtbar. Sein Klang geht durch Pegel und Fades des Clips, seine Plugins, dann durch die Plugins und den Fader der Spur. Echos und Hall klingen nach dem Ende des Clips aus.
+
+Jedes Stück eines geteilten oder kopierten Clips hat eigene Kopien der Plugins mit denselben Einstellungen. Sie laufen nur, solange der Clip spielt und bis sein Ausklang 3 Sekunden still war (höchstens 10 Sekunden); die übrigen kosten Speicher, aber keine CPU. **Glue clips** schreibt Plugins und Ausklang in die neue Datei, bis zum nächsten Clip der Spur. MIDI-Clips, Hardware-Inserts, Automation und LFOs gibt es hier nicht: Dafür ist die Kette der Spur da.
+
 ## Hardware-Inserts
 
 **Hardware Insert** im Menü **+ plugin** setzt einen externen Kompressor, ein Pedal oder einen Gitarrenverstärker in die Kette. Stellen Sie **Send to output** und **Return from input** auf die Kanäle, an denen das Gerät angeschlossen ist (ein Paar oder ein einzelner Kanal für Mono), und die Pegel in beide Richtungen.

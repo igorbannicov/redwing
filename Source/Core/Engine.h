@@ -76,8 +76,14 @@ public:
     std::pair<float, float> takeMasterPeaks();
 
     // Plugins
-    void addPlugin (const juce::Uuid& trackId, const juce::PluginDescription&);
-    void removePlugin (const juce::Uuid& trackId, const juce::Uuid& slotId);
+    // The chains are named by their owner: a track, the master or an audio clip (see Project::findChain). What is done to a clip's
+    // chain is an undo step, as the chain is undone with the clip.
+    void addPlugin (const juce::Uuid& owner, const juce::PluginDescription&);
+    void removePlugin (const juce::Uuid& owner, const juce::Uuid& slotId);
+    void reorderPlugin (const juce::Uuid& owner, const juce::Uuid& slotId, int index);   // its new place in the same chain
+    bool canHost (const juce::Uuid& owner, const juce::PluginDescription&) const;   // a clip takes no hardware insert
+    std::function<void (const juce::Uuid& slotId)> onPluginGoing;   // the plugin is about to be deleted: its editor has to go first
+    const ClipSleep* clipSleep (const juce::Uuid& clipId) const;   // null: the clip has no plugins (for the self-check)
     // Moves (or copies) a plugin with its envelopes to a place in a track's chain; index < 0: the end. One undo step.
     void movePlugin (const juce::Uuid& from, const juce::Uuid& slotId, const juce::Uuid& to, int index, bool copy, bool undoStep = true);
     void moveChain (const juce::Uuid& from, const juce::Uuid& to, bool copy);   // all the plugins of a track, one undo step
@@ -98,7 +104,8 @@ public:
 
     // Renders audio clips (gain, fades, crossfades; no track volume or plugins) from startSec to endSec into a 24-bit stereo WAV.
     // Used to glue clips. Returns false when a file is missing or cannot be written.
-    bool renderClips (const std::vector<Clip>& clips, double startSec, double endSec, const juce::File& out);
+    // The clips' own plugins are in it. tail: when given, the file goes on until they are silent, maxTail seconds at most; returns how long.
+    bool renderClips (const std::vector<Clip>& clips, double startSec, double endSec, const juce::File& out, double maxTail = 0.0, double* tail = nullptr);
 
     struct RenderResult { bool ok = false; float peak = 0.0f; juce::String error; };   // error: why it failed; empty when it was cancelled
     struct RenderFormat
@@ -230,6 +237,19 @@ private:
     Strip* master = nullptr;
     std::map<juce::String, TrackNodes> trackNodes;
     std::map<juce::String, Node::Ptr> pluginNodes, sendNodes;
+    // An audio clip with plugins has a player of its own: player -> its plugins -> the sum of its track -> the track's plugins
+    struct ClipNodes
+    {
+        Node::Ptr player;
+        TrackPlayer* p = nullptr;
+        std::shared_ptr<ClipSleep> sleep;
+    };
+    std::map<juce::String, ClipNodes> clipNodes;
+    std::map<juce::String, Node::Ptr> sumNodes;   // by track
+    juce::String clipChains() const;              // what the graph depends on: which clips have which plugins on which track
+    juce::String builtChains;
+    void syncChain (std::vector<PluginSlot>&) const;   // the live states go into the slots
+    void setUpPlugin (juce::AudioPluginInstance&, PluginSlot&);   // a new instance: its channels and its saved state
     std::set<juce::String> loadingPlugins, failedPlugins;
     std::atomic<juce::AudioProcessor*> touchedPlugin { nullptr };   // only compared, never used
     std::atomic<int> touchedParam { -1 };

@@ -339,6 +339,10 @@ Faceți clic pe **+ plugin** (sau pe butonul **FX** din antetul unei piste) pent
 
 Pentru un instrument cu mai multe ieșiri (cum este Drums), faceți clic dreapta pe pista lui → **New track for an instrument output**: o pistă MIDI cântă instrumentul, iar fiecare ieșire primește o pistă cu fader-ul și pluginurile ei.
 
+**Pluginuri pe un singur clip.** Un ecou pe ultimul cuvânt sau un EQ pe o dublă nereușită nu cere o pistă separată: treceți cu mouse-ul peste un clip audio și apăsați butonul **FX** din colțul lui din stânga sus (sau clic dreapta pe clip → **Clip plugins...**), apoi adăugați-le în fereastra care se deschide. Pe un clip cu pluginuri butonul rămâne vizibil. Sunetul trece prin volumul și fade-urile clipului, pluginurile lui, apoi pluginurile și faderul pistei. Ecourile și reverberația continuă după sfârșitul clipului.
+
+Fiecare bucată a unui clip tăiat sau copiat are propriile copii ale pluginurilor, cu aceleași setări. Ele rulează doar cât clipul se aude și până când coada lui a tăcut 3 secunde (cel mult 10 secunde), așa că celelalte ocupă memorie, dar nu procesor. **Glue clips** scrie pluginurile și coada în fișierul nou, până la clipul următor de pe pistă. Clipurile MIDI, inserturile hardware, automatizarea și LFO-urile nu sunt disponibile aici: folosiți lanțul pistei.
+
 ## Inserturi hardware
 
 **Hardware Insert**, din meniul **+ plugin**, pune în lanț un compresor extern, o pedală sau un amplificator de chitară. Setați **Send to output** și **Return from input** pe canalele la care este conectat aparatul (o pereche, sau un singur canal pentru mono) și nivelurile în ambele sensuri.

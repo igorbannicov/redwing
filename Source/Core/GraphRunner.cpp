@@ -17,6 +17,8 @@ struct Step
 {
     juce::AudioProcessorGraph::Node::Ptr node;   // keeps the processor alive while this is in use
     bool isOutput = false;
+    std::shared_ptr<ClipSleep> sleep;   // the node belongs to the chain of a clip
+    bool sleepFirst = false, sleepLast = false;
     juce::AudioBuffer<float> audio;
     juce::MidiBuffer midi, piece, pieceOut;   // piece, pieceOut: the MIDI of one piece of a block that a sink cuts up
     std::vector<Input> inputs;
@@ -141,6 +143,21 @@ void GraphRunner::update (const juce::AudioProcessorGraph& graph, int maxBlock, 
         plan->steps.push_back (std::move (step));
     }
 
+    for (auto& chain : sleeping)
+    {
+        int latency = 0;
+        for (size_t i = 0; i < chain.nodes.size(); ++i)
+            if (auto it = indexOf.find (chain.nodes[i].uid); it != indexOf.end())
+            {
+                auto& step = *plan->steps[(size_t) it->second];
+                step.sleep = chain.sleep;
+                step.sleepFirst = i == 0;
+                step.sleepLast = i + 1 == chain.nodes.size();
+                latency += step.node->getProcessor()->getLatencySamples();
+            }
+        chain.sleep->latency = latency;
+    }
+
     for (auto& c : graph.getConnections())
     {
         const int from = indexOf.at (c.source.nodeID.uid), to = indexOf.at (c.destination.nodeID.uid);
@@ -230,8 +247,12 @@ int GraphRunner::runStep (const Plan& plan, int index)
     if (! step.isOutput)
     {
         auto& processor = *step.node->getProcessor();
-        if (processor.isSuspended())
+        const bool asleep = step.sleep != nullptr && ! (step.sleepFirst ? step.sleep->begin (plan.position, n, plan.playing) : step.sleep->isRunning());
+        if (asleep || processor.isSuspended())
+        {
             view.clear();
+            step.midi.clear();
+        }
         else
         {
             const juce::ScopedLock lock (processor.getCallbackLock());
@@ -264,6 +285,8 @@ int GraphRunner::runStep (const Plan& plan, int index)
                     step.midi.swapWith (step.pieceOut);
             }
         }
+        if (step.sleepLast && ! asleep)
+            step.sleep->finish (view);
     }
 
     int mine = -1;

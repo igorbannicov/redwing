@@ -11,6 +11,7 @@
 #include "Core/TroubleSpot.h"
 #include "Ui/Shortcuts.h"
 #include "Ui/Theme.h"
+#include "Ui/Timeline.h"
 #include "Core/Mp3.h"
 #include "Core/StemSeparation.h"
 #include "Core/Stretch.h"
@@ -3128,6 +3129,178 @@ int runChecks (const juce::File& logFile)
                 rep.check (area (2.0, 3.0, { "A" })["tracks"].size() == 1, "razor: a frozen track is left out");
                 call ("session.new");
                 rep.check (! state.hasRazor(), "razor: a new session has no area");
+            }
+
+            if (const auto built = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("VST3"); built.isDirectory())
+            {
+                juce::StringArray scanFailed;
+                scanForPlugins (state.formats, state.knownPlugins, { built.getFullPathName() }, work.getChildFile ("pedal.txt"), {}, scanFailed);
+                for (auto& d : state.knownPlugins.getTypes())   // an installed copy has the same name: the ones just built are meant
+                    if (! juce::File (d.fileOrIdentifier).isAChildOf (built))
+                        state.knownPlugins.removeType (d);
+
+                // the plugins of a clip: only its own sound goes through them, and they sleep while it does not play
+                {
+                    call ("session.new");
+                    call ("track.add", Obj().set ("name", "ClipFx"));
+                    const auto fxId = call ("clip.importAudio", Obj().set ("file", apiSine.getFullPathName()).set ("track", "ClipFx").set ("at", 2.0))["id"].toString();
+                    auto& track = *state.project.tracks[0];
+                    auto& engine = *state.engine;
+                    const juce::Uuid clipId (fxId);
+                    {
+                        auto& c = *state.project.findClip (clipId);
+                        c.start = 2.0;
+                        c.length = 1.0;
+                        Clip plain = c;
+                        plain.renew();
+                        plain.start = 5.0;
+                        track.clips.push_back (plain);
+                        state.project.sendClips();
+                    }
+                    const auto plainId = track.clips[1].id;
+                    {   // the FX button that shows while the mouse is over a clip
+                        TimelineView view (state);
+                        view.setSize (1000, 300);
+                        const auto openEditor = state.openPluginEditor;
+                        juce::Uuid opened = juce::Uuid::null();
+                        state.openPluginEditor = [&] (const juce::Uuid& owner, const juce::Uuid&) { opened = owner; };
+                        const auto mouse = [&] (float x, float y, int buttons)
+                        {
+                            const auto now = juce::Time::getCurrentTime();
+                            return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { x, y }, juce::ModifierKeys (buttons), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                                     &view, &view, now, { x, y }, now, 1, false);
+                        };
+                        const auto picture = [&] { return view.createComponentSnapshot (view.getLocalBounds()); };
+                        const auto differ = [] (const juce::Image& one, const juce::Image& two, juce::Rectangle<int> area)
+                        {
+                            for (int y = area.getY(); y < area.getBottom(); ++y)
+                                for (int x = area.getX(); x < area.getRight(); ++x)
+                                    if (one.getPixelAt (x, y) != two.getPixelAt (x, y))
+                                        return true;
+                            return false;
+                        };
+                        const float x = view.xAtTime (2.0) + 29.0f, y = (float) TimelineView::rulerHeight + 12.0f;
+                        const juce::Rectangle<int> spot ((int) x - 11, (int) y - 8, 22, 16);
+                        const auto away = picture();
+                        view.mouseMove (mouse (x + 30.0f, y + 20.0f, 0));
+                        const auto over = picture();
+                        view.mouseMove (mouse (x, y, 0));
+                        const auto onButton = picture();
+                        view.mouseDown (mouse (x, y, juce::ModifierKeys::leftButtonModifier));
+                        const bool clicked = opened == clipId;
+                        view.mouseExit (mouse (x, y, 0));
+                        rep.check (differ (away, over, spot) && differ (over, onButton, spot) && ! differ (away, picture(), spot), "clip plugins: the FX button shows only under the mouse");
+                        opened = juce::Uuid::null();
+                        view.mouseDown (mouse (x + 30.0f, y + 20.0f, juce::ModifierKeys::leftButtonModifier));
+                        rep.check (clicked && opened.isNull(), "clip plugins: a click on the button opens the clip's chain, a click beside it does not");
+                        state.openPluginEditor = openEditor;
+                    }
+                    const auto wav = work.getChildFile ("clipfx.wav");
+                    const auto render = [&]
+                    {
+                        Rendered x;
+                        engine.renderToFile (wav, 0.0, 16.0, 0.0, {});
+                        read (wav, state.media.formatManager(), x);
+                        return x;
+                    };
+                    const auto worst = [] (const Rendered& a, const Rendered& b)
+                    {
+                        float most = a.data.getNumSamples() == b.data.getNumSamples() ? 0.0f : 1.0f;
+                        for (int i = 0; i < juce::jmin (a.data.getNumSamples(), b.data.getNumSamples()); ++i)
+                            most = juce::jmax (most, std::abs (a.data.getSample (0, i) - b.data.getSample (0, i)));
+                        return most;
+                    };
+                    const auto add = [&] (const char* name) { return call ("plugin.add", Obj().set ("clip", fxId).set ("plugin", name))["id"].toString(); };
+                    const auto set = [&] (const juce::String& slot, const char* param, double value) { call ("plugin.setParam", Obj().set ("slot", slot).set ("param", param).set ("value", value)); };
+                    const auto settle = [&] (const Clip& c)
+                    {
+                        for (int i = 0; i < 300 && ! std::all_of (c.plugins.begin(), c.plugins.end(), [&] (auto& s) { return engine.getPluginInstance (s.id) != nullptr; }); ++i)
+                            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+                    };
+                    const auto ran = [&] { auto* s = engine.clipSleep (clipId); return s != nullptr ? s->blocksRun.load() : 0; };
+                    const auto says = [&] (bool ok, const juce::String& what) { rep.check (ok, "clip plugins: " + what); };
+
+                    const auto dry = render();
+                    set (add ("Pitch Correction"), "Amount", 0.0);   // only delays
+                    const auto late = render();
+                    says (dry.peak (0, 2.2, 2.8) > 0.05f && worst (dry, late) < 1.0e-3f, "their latency is lined up (difference " + juce::String (worst (dry, late), 5) + ")");
+                    call ("edit.undo");
+                    says (track.clips[0].plugins.empty() && worst (dry, render()) < 1.0e-6f, "adding one is an undo step");
+
+                    const auto gainSlot = add ("Utility");
+                    set (gainSlot, "Gain", 0.0);   // -24 dB
+                    const int before = ran();
+                    const auto quiet = render();
+                    const double awake = (ran() - before) * 512.0 / 48000.0;
+                    says (quiet.peak (0, 2.2, 2.8) < dry.peak (0, 2.2, 2.8) * 0.1f && std::abs (quiet.peak (0, 5.2, 5.8) - dry.peak (0, 5.2, 5.8)) < 1.0e-4f,
+                          "only the clip that has them is changed");
+                    says (awake > 1.0 && awake < 4.6, "they run while the clip plays and 3 s more, then sleep (" + juce::String (awake, 2) + " s of 16)");
+
+                    call ("clip.split", Obj().set ("time", 2.5).set ("clips", juce::Array<juce::var> { fxId }));
+                    bool own = track.clips.size() == 3;
+                    for (auto& c : track.clips)
+                        if (c.id != plainId)
+                        {
+                            settle (c);
+                            own = own && c.plugins.size() == 1 && engine.getPluginInstance (c.plugins[0].id) != nullptr;
+                        }
+                    own = own && track.clips[0].plugins[0].id != track.clips[2].plugins[0].id;
+                    const auto halves = render();
+                    says (own && halves.peak (0, 2.6, 2.9) < dry.peak (0, 2.2, 2.8) * 0.1f, "a split gives each piece its own, set the same");
+                    call ("clip.heal", Obj().set ("clips", juce::Array<juce::var> { fxId, track.clips[2].id.toString() }));
+                    says (track.clips.size() == 2 && state.project.findClip (clipId)->plugins.size() == 1, "pieces with the same plugins heal");
+
+                    call ("clip.delete", Obj().set ("clips", juce::Array<juce::var> { fxId }));
+                    says (engine.getPluginInstance (juce::Uuid (gainSlot)) == nullptr, "they go with the clip");
+                    call ("edit.undo");
+                    settle (*state.project.findClip (clipId));
+                    says (worst (quiet, render()) < 1.0e-3f, "and come back with their settings");
+
+                    call ("track.add", Obj().set ("name", "Other"));
+                    call ("track.set", Obj().set ("track", "Other").set ("volumeDb", 0.0));
+                    state.project.checkpoint();
+                    state.project.moveClipToTrack (clipId, state.project.tracks[1]->id);
+                    state.project.sendClips();
+                    says (engine.getPluginInstance (juce::Uuid (gainSlot)) != nullptr && worst (quiet, render()) < 1.0e-3f, "they go along to another track");
+                    call ("edit.undo");
+
+                    Project copy;
+                    copy.folder = state.project.folder;
+                    engine.syncPluginStates();
+                    says (copy.fromVar (state.project.toVar()) && copy.findClip (clipId) != nullptr && copy.findClip (clipId)->plugins.size() == 1
+                              && copy.findClip (clipId)->plugins[0].state == state.project.findClip (clipId)->plugins[0].state, "the session file keeps them");
+                    says (! engine.canHost (clipId, HardwareInsert::description()) && engine.canHost (track.id, HardwareInsert::description()), "no hardware insert on a clip");
+                    call ("plugin.remove", Obj().set ("slot", gainSlot));
+
+                    set (add ("Delay"), "Power", 1.0);
+                    const auto echoes = render();
+                    says (dry.peak (0, 3.2, 3.8) < 1.0e-4f && echoes.peak (0, 3.2, 3.8) > 0.005f, "the tail rings on after the clip (peak " + juce::String (echoes.peak (0, 3.2, 3.8), 3) + ")");
+                    call ("track.freeze", Obj().set ("track", "ClipFx"));
+                    waitForMedia (state.media, track.frozenFile);
+                    state.project.sendClips();
+                    render();   // whatever was still ringing is over after this
+                    const int frozenAt = ran();
+                    const auto frozen = render();
+                    says (track.frozen && std::abs (frozen.peak (0, 3.2, 3.8) - echoes.peak (0, 3.2, 3.8)) < 0.005f && ran() - frozenAt < 4, "a freeze has them, and then they sleep (peak " + juce::String (frozen.peak (0, 3.2, 3.8), 3) + ", " + juce::String (ran() - frozenAt) + " blocks)");
+                    call ("track.unfreeze", Obj().set ("track", "ClipFx"));
+                    call ("clip.delete", Obj().set ("clips", juce::Array<juce::var> { plainId.toString() }));
+                    const auto alone = render();
+                    call ("clip.glue", Obj().set ("clips", juce::Array<juce::var> { fxId }));
+                    waitForMedia (state.media, track.clips[0].file);
+                    state.project.sendClips();
+                    const auto glued = render();
+                    float glueDifference = alone.data.getNumSamples() == glued.data.getNumSamples() ? 0.0f : 1.0f;
+                    double glueAt = 0.0;
+                    for (int i = (int) (2.004 * 48000.0); i < juce::jmin (alone.data.getNumSamples(), glued.data.getNumSamples()); ++i)   // after the new clip's own 3 ms fade
+                        if (const float d = std::abs (alone.data.getSample (0, i) - glued.data.getSample (0, i)); d > glueDifference)
+                        {
+                            glueDifference = d;
+                            glueAt = i / 48000.0;
+                        }
+                    says (track.clips.size() == 1 && track.clips[0].plugins.empty() && track.clips[0].length > 1.3 && glueDifference < 0.01f,
+                          "glue puts them and their tail into the file (difference " + juce::String (glueDifference, 4) + " at " + juce::String (glueAt, 4) + " s)");
+                    call ("session.new");
+                }
             }
 
             // an edit group: what is done to one microphone is done to all of them

@@ -118,6 +118,7 @@ countries: ru md
 "Next take" = "Следующий дубль"
 "Previous take" = "Предыдущий дубль"
 "Item properties (rate, pitch)..." = "Свойства клипа (скорость, высота)..."
+"Clip plugins..." = "Плагины клипа..."
 "Ripple editing: off" = "Сдвиг следом (ripple): выкл"
 "Ripple editing: this track" = "Сдвиг следом (ripple): эта дорожка"
 "Ripple editing: all tracks" = "Сдвиг следом (ripple): все дорожки"

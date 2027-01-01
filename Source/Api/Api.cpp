@@ -327,61 +327,67 @@ std::vector<juce::Uuid> Api::useClips (const juce::var& p)
     return ids;
 }
 
-PluginSlot& Api::slot (const juce::var& p, Track** owner, const char* key) const
+PluginSlot& Api::slot (const juce::var& p, juce::Uuid* owner, const char* key) const
 {
-    auto find = [&] (const juce::Uuid& id) -> PluginSlot*
-    {
-        auto look = [&] (Track& t) -> PluginSlot*
-        {
-            for (auto& s : t.plugins)
-                if (s.id == id)
-                {
-                    if (owner != nullptr)
-                        *owner = &t;
-                    return &s;
-                }
-            return nullptr;
-        };
-        if (auto* s = look (app.project.masterTrack))
-            return s;
-        for (auto& t : app.project.tracks)
-            if (auto* s = look (*t))
-                return s;
-        return nullptr;
-    };
-
     if (has (p, key))
     {
         const juce::Uuid id (p[key].toString().trim());
-        if (auto* s = id.isNull() ? nullptr : find (id))
-            return *s;
+        PluginSlot* found = nullptr;
+        const auto look = [&] (const juce::Uuid& chainOwner)
+        {
+            for (auto& s : *app.project.findChain (chainOwner))
+                if (found == nullptr && s.id == id)
+                {
+                    found = &s;
+                    if (owner != nullptr)
+                        *owner = chainOwner;
+                }
+        };
+        if (! id.isNull())
+        {
+            look (Project::masterTrackId());
+            for (auto& t : app.project.tracks)
+            {
+                look (t->id);
+                for (auto& c : t->clips)
+                    if (c.type == Clip::Type::audio)
+                        look (c.id);
+            }
+        }
+        if (found != nullptr)
+            return *found;
         throw ApiError ("No plugin slot with id " + p[key].toString());
     }
-    if (has (p, "track") && has (p, "plugin"))   // by the track and the plugin's place or name in its chain
+    if ((has (p, "track") || has (p, "clip")) && has (p, "plugin"))   // by the track or clip and the plugin's place or name in its chain
     {
-        auto& t = trackFrom (p["track"]);
+        const auto id = chainOwner (p);
+        auto& chain = *app.project.findChain (id);
         const auto& which = p["plugin"];
+        if (owner != nullptr)
+            *owner = id;
         if (which.isInt() || which.isInt64() || which.isDouble())
         {
             const int i = (int) which;
-            if (i >= 0 && i < (int) t.plugins.size())
-            {
-                if (owner != nullptr)
-                    *owner = &t;
-                return t.plugins[(size_t) i];
-            }
-            throw ApiError ("The track has no plugin number " + juce::String (i));
+            if (i >= 0 && i < (int) chain.size())
+                return chain[(size_t) i];
+            throw ApiError ("The chain has no plugin number " + juce::String (i));
         }
-        for (auto& s : t.plugins)
+        for (auto& s : chain)
             if (s.desc.name.equalsIgnoreCase (which.toString()))
-            {
-                if (owner != nullptr)
-                    *owner = &t;
                 return s;
-            }
-        throw ApiError ("The track has no plugin named \"" + which.toString() + "\"");
+        throw ApiError ("The chain has no plugin named \"" + which.toString() + "\"");
     }
-    throw ApiError (juce::String ("Missing \"") + key + "\" (a plugin slot id), or \"track\" and \"plugin\" (its name or index)");
+    throw ApiError (juce::String ("Missing \"") + key + "\" (a plugin slot id), or \"track\" or \"clip\" and \"plugin\" (its name or index)");
+}
+
+juce::Uuid Api::chainOwner (const juce::var& p) const
+{
+    if (! has (p, "clip"))
+        return track (p).id;
+    auto& c = clip (p);
+    if (c.type != Clip::Type::audio)
+        throw ApiError ("Only audio clips have plugins of their own");
+    return c.id;
 }
 
 juce::AudioPluginInstance* Api::instance (const PluginSlot& s) const
@@ -461,6 +467,10 @@ juce::var clipJson (const Clip& c, const Track& t, bool notes)
     {
         o.set ("file", c.file.getFullPathName()).set ("offset", c.offset).set ("pitch", c.pitch)
             .set ("takes", (int) c.takes.size()).set ("stretchMarkers", (int) c.stretch.size());
+        juce::Array<juce::var> plugins;
+        for (auto& s : c.plugins)
+            plugins.add (juce::var (Obj().set ("id", s.id.toString()).set ("name", s.desc.name)));
+        o.set ("plugins", plugins);
     }
     else
     {

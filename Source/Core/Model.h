@@ -130,6 +130,15 @@ struct ChordMark
     juce::String name;
 };
 
+struct PluginSlot
+{
+    juce::Uuid id;
+    juce::PluginDescription desc;
+    juce::MemoryBlock state;   // saved with the project; refreshed from the live plugin before saving
+    bool bypassed = false;
+    std::vector<std::pair<juce::String, float>> initial;   // parameters (name, value) to set while there is no state yet; not saved
+};
+
 struct Clip
 {
     enum class Type { audio, midi };
@@ -164,19 +173,19 @@ struct Clip
     std::vector<CcEvent> repeatedCc() const;
     void bakeLoop();                               // MIDI: the copies become real notes, the clip stops looping
 
+    // Audio: the clip's own plugins, between its gain and fades and the track's chain. Every clip has its own instances, so a copy needs renew()
+    std::vector<PluginSlot> plugins;
+    void renew()   // new ids, for a copy
+    {
+        id = juce::Uuid();
+        for (auto& s : plugins)
+            s.id = juce::Uuid();
+    }
+
     double end() const { return start + length; }
     double sourceAt (double pos) const;
     double posAt (double src) const;      // audio: where in the clip (seconds after its start) the sound at src seconds of the file plays   // audio: seconds in the file that play pos seconds after the clip start
     void trimStart (double d);            // audio: the start moves d seconds later (earlier when negative); offset and markers follow
-};
-
-struct PluginSlot
-{
-    juce::Uuid id;
-    juce::PluginDescription desc;
-    juce::MemoryBlock state;   // saved with the project; refreshed from the live plugin before saving
-    bool bypassed = false;
-    std::vector<std::pair<juce::String, float>> initial;   // parameters (name, value) to set while there is no state yet; not saved
 };
 
 // Where a track's sound goes: the master, another track (a bus or group), or a pair of device output channels
@@ -451,6 +460,12 @@ public:
     mutable Track masterTrack;
     Track* findTrack (const juce::Uuid& id) const;
     Clip* findClip (const juce::Uuid& id, Track** owner = nullptr) const;
+    // A plugin chain belongs to a track, the master or an audio clip, and is named by the id of its owner
+    std::vector<PluginSlot>* findChain (const juce::Uuid& owner) const;
+    juce::String chainName (const juce::Uuid& owner) const;
+    bool chainLocked (const juce::Uuid& owner) const;   // on a frozen track
+    void eachChain (const std::function<void (std::vector<PluginSlot>&)>& use) const;   // every chain of the current branch
+    std::function<void()> syncClipPlugins;   // set by the engine: the live states go into the clips, as undo keeps the clips with their plugins
 
     Track& addTrack();
     void removeTrack (const juce::Uuid& id, bool withContents = false, bool undoStep = true);   // a folder: also the tracks inside it

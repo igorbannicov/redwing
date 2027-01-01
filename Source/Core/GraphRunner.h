@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ClipSleep.h"
 #include "RtSnapshot.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -38,6 +39,13 @@ public:
 
     // Message thread, after every change to the graph. maxBlock: the most samples process will be asked for.
     void update (const juce::AudioProcessorGraph&, int maxBlock, juce::AudioPlayHead*);
+    // The chains of clips, which sleep while the clip does not play: their nodes in order. Message thread, before update.
+    struct SleepingChain
+    {
+        std::shared_ptr<ClipSleep> sleep;
+        std::vector<juce::AudioProcessorGraph::NodeID> nodes;
+    };
+    void setSleeping (std::vector<SleepingChain> chains) { sleeping = std::move (chains); }
     // The controls that move while the project plays: a node with an entry runs in pieces of modulationStep samples, and its sink
     // sets the controls before each piece. Message thread.
     void setModulation (std::shared_ptr<const ModTable> table) { modulation.publish (std::move (table)); }
@@ -54,6 +62,7 @@ private:
     static void drain (const Plan&);
     static int runStep (const Plan&, int step);   // returns a step this one made ready, for the same thread, or -1
 
+    std::vector<SleepingChain> sleeping;
     RtSnapshot<Plan> plans;
     RtSnapshot<ModTable> modulation;
     std::vector<std::unique_ptr<Helper>> helpers;

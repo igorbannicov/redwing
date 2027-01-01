@@ -89,6 +89,7 @@ AppState::AppState()
 
     engine = std::make_unique<Engine>(project, formats, media);
     engine->onMidiMessage = [this] (const juce::MidiMessage& m) { midiControl.incoming (m); };
+    engine->onPluginGoing = [this] (const juce::Uuid& slot) { if (releasePluginEditor) releasePluginEditor (slot); };
     engine->onInsertMeasured = [this] (const juce::String& text) { if (notify) notify (text); };
     media.onLoaded = [this] { mediaLoaded.sendChangeMessage(); };
     project.listeners.add (this);
@@ -660,7 +661,7 @@ static Clip cutClip (Clip& clip, double time)
     if (c->type == Clip::Type::midi)
         c->bakeLoop();   // the repeats become notes, so that both halves keep what they play
     Clip right = *c;
-    right.id = juce::Uuid();
+    right.renew();
     const double d = time - c->start;
     right.start = time;
     right.length = c->length - d;
@@ -801,7 +802,7 @@ void AppState::duplicateSelected()
         if (auto* c = project.findClip (id, &owner))
         {
             Clip copy = *c;
-            copy.id = juce::Uuid();
+            copy.renew();
             copy.start += shift;
             created.push_back (copy.id);
             owner->clips.push_back (std::move (copy));
@@ -816,6 +817,7 @@ void AppState::copySelected()
 {
     clipboard.clear();
     clipboardArea = {};
+    engine->syncPluginStates();   // the clips' plugins are copied as they are set now
     for (auto& id : selectedClips)
     {
         Track* owner = nullptr;
@@ -882,7 +884,7 @@ void AppState::paste (double atTime)
         if (t == nullptr)
             continue;
         Clip copy = c;
-        copy.id = juce::Uuid();
+        copy.renew();
         copy.start = juce::jmax (0.0, atTime + (c.start - from));
         created.push_back (copy.id);
         t->clips.push_back (std::move (copy));
@@ -991,7 +993,7 @@ bool AppState::razorMove (double delta, const std::vector<juce::Uuid>& targets, 
                 auto clips = t->clips;
                 parts.back() = takeOut (clips, razor.start, razor.end);
                 for (auto& c : parts.back())
-                    c.id = juce::Uuid();
+                    c.renew();
             }
             else
                 parts.back() = takeOut (t->clips, razor.start, razor.end);
@@ -1047,6 +1049,7 @@ void AppState::razorCopy()
 {
     if (! hasRazor())
         return;
+    engine->syncPluginStates();
     std::vector<std::pair<juce::Uuid, Clip>> found;
     for (auto& id : razor.tracks)
         if (auto* t = project.findTrack (id))
@@ -1124,7 +1127,7 @@ void AppState::pasteRazor (double atTime)
         if (auto* t = target (id))
         {
             Clip copy = c;
-            copy.id = juce::Uuid();
+            copy.renew();
             copy.start = at + c.start - clipboardArea.start;
             created.push_back (copy.id);
             t->clips.push_back (std::move (copy));
@@ -1194,7 +1197,7 @@ std::vector<juce::Uuid> AppState::duplicateTracks (const std::vector<juce::Uuid>
         for (auto& slot : t->plugins)
             slot.id = juce::Uuid();
         for (auto& c : t->clips)
-            c.id = juce::Uuid();
+            c.renew();
         for (auto& e : t->envelopes)
             e.id = juce::Uuid();
         for (auto& s : t->sends)
@@ -2637,12 +2640,12 @@ juce::String AppState::saveChain (const juce::Uuid& trackId, const juce::String&
     if (name.trim().isEmpty())
         return TRANS ("Give the chain a name");
     engine->syncPluginStates();   // the plugin settings as they are now
-    auto* source = project.findTrack (trackId);
-    if (source == nullptr || source->plugins.empty())
+    auto* source = project.findChain (trackId);
+    if (source == nullptr || source->empty())
         return TRANS ("There are no plugins to save");
     Project one;   // a project of one track with these plugins, so that they are written exactly as in a session
     one.tracks.push_back (std::make_unique<Track>());
-    one.tracks.back()->plugins = source->plugins;
+    one.tracks.back()->plugins = *source;
     const auto folder = chainsFolder();
     folder.createDirectory();
     const auto file = folder.getChildFile (juce::File::createLegalFileName (name.trim()) + ".apchain");
@@ -2654,15 +2657,17 @@ juce::String AppState::loadChain (const juce::Uuid& trackId, const juce::File& f
     Project one;
     if (! one.fromVar (juce::JSON::parse (file.loadFileAsString())) || one.tracks.empty() || one.tracks[0]->plugins.empty())
         return TRANS ("Cannot read the chain ") + file.getFileName();
-    auto* target = project.findTrack (trackId);
-    if (target == nullptr || target->frozen)
+    auto* target = project.findChain (trackId);
+    if (target == nullptr || project.chainLocked (trackId))
         return TRANS ("Unfreeze the track first");
     engine->syncPluginStates();
     project.checkpoint (true, false, true);
     for (auto slot : one.tracks[0]->plugins)
     {
+        if (! engine->canHost (trackId, slot.desc))
+            continue;
         slot.id = juce::Uuid();
-        target->plugins.push_back (std::move (slot));
+        target->push_back (std::move (slot));
     }
     project.sendStructure();
     return {};
@@ -3247,7 +3252,7 @@ void AppState::moveTake (const juce::Uuid& id, int index, const juce::Uuid& trac
     project.checkpoint();
     auto moved = *c;
     const auto take = c->takes[(size_t) index];
-    moved.id = juce::Uuid();
+    moved.renew();
     moved.start = juce::jmax (0.0, at);
     moved.file = take.file;
     moved.offset = take.offset;

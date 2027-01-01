@@ -1528,6 +1528,29 @@ juce::Point<float> TimelineView::fadeHandle (int trackIndex, const Clip& c, bool
               : juce::Point<float> (r.getRight() - (float) (c.fadeOut * pps) - 5.0f, y);
 }
 
+juce::Rectangle<float> TimelineView::clipLabel (int trackIndex, const Clip& c) const
+{
+    const auto r = clipRect (trackIndex, c);
+    return { juce::jmax (r.getX() + (c.type == Clip::Type::audio ? 18.0f : 7.0f), (float) lanesArea().getX() + 5.0f), r.getY() + (r.getHeight() >= 34.0f ? 0.0f : 2.0f), 320.0f, 16.0f };
+}
+
+juce::Rectangle<float> TimelineView::fxButton (int trackIndex, const Clip& c) const
+{
+    const auto box = clipLabel (trackIndex, c).removeFromLeft (22.0f);
+    return c.type == Clip::Type::audio && box.getRight() + 12.0f <= clipRect (trackIndex, c).getRight() ? box : juce::Rectangle<float>();
+}
+
+bool TimelineView::hitFxButton (juce::Point<int> p, juce::Uuid& clipId) const
+{
+    Track* t = nullptr;
+    Clip* c = nullptr;
+    int idx = 0;
+    if (! lanesArea().contains (p) || ! hitClip (p, t, c, idx) || t->frozen || hitFadeHandle (p, idx, *c) != 0 || ! fxButton (idx, *c).contains (p.toFloat()))
+        return false;
+    clipId = c->id;
+    return true;
+}
+
 int TimelineView::hitFadeHandle (juce::Point<int> p, int trackIndex, const Clip& c) const
 {
     if (c.type != Clip::Type::audio)
@@ -1902,8 +1925,25 @@ void TimelineView::paintClip (juce::Graphics& g, const Track& track, int trackIn
         const auto onBand = (dark ? colour.darker (0.25f) : colour).getPerceivedBrightness() > 0.55f ? juce::Colour (0xff17202c) : juce::Colours::white;
         g.setColour (band > 0.0f ? onBand : ink.withAlpha (0.9f));
         g.setFont (font (12.0f, true));
-        g.drawText (c.name, juce::Rectangle<float> (juce::jmax (r.getX() + (c.type == Clip::Type::audio ? 18.0f : 7.0f), (float) lanes.getX() + 5.0f), r.getY() + (band > 0.0f ? 0.0f : 2.0f), 320.0f, 16.0f),
-                    juce::Justification::centredLeft, false);
+        auto label = clipLabel (trackIndex, c);
+        const bool hover = c.id == hoverClip;
+        if (const auto button = fxButton (trackIndex, c); ! button.isEmpty() && (hover || ! c.plugins.empty()))   // always there when the clip has plugins
+        {
+            label.removeFromLeft (button.getWidth());
+            const auto mark = button.withSizeKeepingCentre (20.0f, 12.0f);
+            if (hover)
+            {
+                juce::Graphics::ScopedSaveState fill (g);
+                g.setOpacity (hoverFx ? 0.45f : 0.2f);
+                g.fillRoundedRectangle (mark, 3.0f);
+            }
+            g.drawRoundedRectangle (mark, 3.0f, 1.0f);
+            g.setFont (font (9.0f, true));
+            g.drawText ("FX", mark, juce::Justification::centred, false);
+            g.setFont (font (12.0f, true));
+            label.removeFromLeft (4.0f);
+        }
+        g.drawText (c.name, label, juce::Justification::centredLeft, false);
     }
 
     if (const auto boxes = chordBoxes (trackIndex, c); ! boxes.empty())
@@ -2157,6 +2197,15 @@ void TimelineView::paintOverChildren (juce::Graphics& g)
 
 // ---------------------------------------------------------------- mouse
 
+void TimelineView::mouseExit (const juce::MouseEvent&)
+{
+    if (hoverClip.isNull())
+        return;
+    hoverClip = juce::Uuid::null();
+    hoverFx = false;
+    repaint();
+}
+
 void TimelineView::mouseMove (const juce::MouseEvent& e)
 {
     lastMouseX = (float) e.x;
@@ -2165,8 +2214,20 @@ void TimelineView::mouseMove (const juce::MouseEvent& e)
     int idx = 0;
     auto cursor = juce::MouseCursor::NormalCursor;
     EnvLane edge;
+    juce::Uuid fxClip, over = juce::Uuid::null();
+    if (lanesArea().contains (e.getPosition()) && hitClip (e.getPosition(), t, c, idx) && c->type == Clip::Type::audio && ! t->frozen)
+        over = c->id;
+    const bool onFx = hitFxButton (e.getPosition(), fxClip);
+    if (over != hoverClip || onFx != hoverFx)
+    {
+        hoverClip = over;
+        hoverFx = onFx;
+        repaint();
+    }
     if (std::abs (e.x - headerWidth) <= 4)
         cursor = juce::MouseCursor::LeftRightResizeCursor;
+    else if (onFx)
+        cursor = juce::MouseCursor::PointingHandCursor;
     else if (envEdgeAt (e.getPosition(), edge) || trackEdgeAt (e.getPosition()) >= 0)
         cursor = juce::MouseCursor::UpDownResizeCursor;
     else if (hitClip (e.getPosition(), t, c, idx))
@@ -2194,6 +2255,12 @@ void TimelineView::mouseDown (const juce::MouseEvent& e)
     if (std::abs (p.x - headerWidth) <= 4)
     {
         drag = Drag::resizeHeader;
+        return;
+    }
+    if (juce::Uuid clip; e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu() && hitFxButton (p, clip))
+    {
+        if (app.openPluginEditor)
+            app.openPluginEditor (clip, juce::Uuid::null());
         return;
     }
     if (razorMouseDown (e))
@@ -2606,6 +2673,8 @@ void TimelineView::mouseDoubleClick (const juce::MouseEvent& e)
     }
     if (markerDoubleClick (e) || envDoubleClick (e))
         return;
+    if (juce::Uuid clip; hitFxButton (e.getPosition(), clip))   // the first click opened the plugins
+        return;
     if (belowTracks (e.getPosition()))
     {
         if (! e.mods.isPopupMenu())
@@ -2760,6 +2829,8 @@ void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipI
     menu.addItem (43, TRANS ("Separate stems: drums, bass, vocals, other"));
     menu.addItem (44, TRANS ("Separate stems: 6, with guitar and piano"));
     menu.addItem (38, TRANS ("Item properties (rate, pitch)..."));
+    if (auto* chain = app.project.findChain (clipId))
+        menu.addItem (54, TRANS ("Clip plugins..."), ! app.project.chainLocked (clipId), ! chain->empty());
     menu.addItem (33, TRANS ("Next take"));
     menu.addItem (39, TRANS ("Combine the selected clips as takes"));
     menu.addItem (40, TRANS ("Export the MIDI clips to a .mid file..."));
@@ -2839,6 +2910,7 @@ void TimelineView::showClipMenu (juce::Point<int> where, const juce::Uuid& clipI
                 break;
             case 43: app.separateStemsSelected (false); break;
             case 44: app.separateStemsSelected (true); break;
+            case 54: if (app.openPluginEditor) app.openPluginEditor (clipId, juce::Uuid::null()); break;
             case 38: showItemProperties(); break;
             case 39: app.combineAsTakes(); break;
             case 40:

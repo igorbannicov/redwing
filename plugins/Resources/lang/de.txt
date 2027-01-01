@@ -40,6 +40,7 @@ countries: de at ch
 "Next take" = "Nächster Take"
 "Previous take" = "Vorheriger Take"
 "Item properties (rate, pitch)..." = "Clip-Eigenschaften (Tempo, Tonhöhe)..."
+"Clip plugins..." = "Clip-Plugins..."
 "Ripple editing: off" = "Ripple-Bearbeitung: aus"
 "Ripple editing: this track" = "Ripple-Bearbeitung: diese Spur"
 "Ripple editing: all tracks" = "Ripple-Bearbeitung: alle Spuren"

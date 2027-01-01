@@ -58,6 +58,12 @@ Engine::Engine (Project& p, juce::AudioPluginFormatManager& f, MediaPool& m) : p
 
     writerThread.startThread();
     project.listeners.add (this);
+    project.syncClipPlugins = [this]
+    {
+        for (auto& t : project.tracks)
+            for (auto& c : t->clips)
+                syncChain (c.plugins);
+    };
     rebuildGraph();
     prepare (sampleRate, blockSize);
     startTimerHz (10);
@@ -65,6 +71,7 @@ Engine::Engine (Project& p, juce::AudioPluginFormatManager& f, MediaPool& m) : p
 
 Engine::~Engine()
 {
+    project.syncClipPlugins = nullptr;
     *alive = false;
     stopTimer();
     cancelPendingUpdate();
@@ -285,7 +292,7 @@ void carveAudio (Track& track, double from, double to)
         if (c.end() > to + 1.0e-4)   // and what is after the punch-out
         {
             Clip right = c;
-            right.id = juce::Uuid();
+            right.renew();
             const double d = to - c.start;
             for (auto& tk : right.takes)
                 if (tk.stretch.empty())
@@ -508,14 +515,14 @@ std::vector<HardwareInsert*> Engine::insertsInto (const Node::Ptr& node) const
 
 PluginSlot* Engine::findSlot (const juce::String& slotId) const
 {
-    for (auto& s : project.masterTrack.plugins)
-        if (s.id.toString() == slotId)
-            return &s;
-    for (auto& t : project.tracks)
-        for (auto& s : t->plugins)
-            if (s.id.toString() == slotId)
-                return &s;
-    return nullptr;
+    PluginSlot* found = nullptr;
+    project.eachChain ([&] (auto& chain)
+    {
+        for (auto& s : chain)
+            if (found == nullptr && s.id.toString() == slotId)
+                found = &s;
+    });
+    return found;
 }
 
 juce::StringArray Engine::extraOutputs (const juce::Uuid& trackId) const
@@ -530,6 +537,43 @@ juce::StringArray Engine::extraOutputs (const juce::Uuid& trackId) const
                 break;
             }
     return names;
+}
+
+void Engine::setUpPlugin (juce::AudioPluginInstance& instance, PluginSlot& s)
+{
+    configureLayout (instance);
+    if (s.state.getSize() > 0)
+        instance.setStateInformation (s.state.getData(), (int) s.state.getSize());
+    else
+        for (auto& [name, value] : s.initial)
+            for (auto* p : instance.getParameters())
+                if (p->getName (100) == name)
+                    p->setValueNotifyingHost (p->getValueForText (juce::String (value)));
+    if (auto* power = powerParameter (&instance); power != nullptr && s.bypassed)
+    {
+        power->setValueNotifyingHost (0.0f);   // bypassed in an older session: that is its own switch now
+        s.bypassed = false;
+    }
+}
+
+juce::String Engine::clipChains() const
+{
+    juce::String all;
+    for (auto& t : project.tracks)
+        for (auto& c : t->clips)
+            if (! c.plugins.empty())
+            {
+                all << t->id.toString() << c.id.toString();
+                for (auto& s : c.plugins)
+                    all << s.id.toString();
+            }
+    return all;
+}
+
+const ClipSleep* Engine::clipSleep (const juce::Uuid& clipId) const
+{
+    auto it = clipNodes.find (clipId.toString());
+    return it == clipNodes.end() ? nullptr : it->second.sleep.get();
 }
 
 void Engine::loadPlugin (const PluginSlot& slot)
@@ -551,19 +595,7 @@ void Engine::loadPlugin (const PluginSlot& slot)
                 project.sendStructure();
                 return;
             }
-            configureLayout (*instance);
-            if (s->state.getSize() > 0)
-                instance->setStateInformation (s->state.getData(), (int) s->state.getSize());
-            else
-                for (auto& [name, value] : s->initial)
-                    for (auto* p : instance->getParameters())
-                        if (p->getName (100) == name)
-                            p->setValueNotifyingHost (p->getValueForText (juce::String (value)));
-            if (auto* power = powerParameter (instance.get()); power != nullptr && s->bypassed)
-            {
-                power->setValueNotifyingHost (0.0f);   // bypassed in an older session: that is its own switch now
-                s->bypassed = false;
-            }
+            setUpPlugin (*instance, *s);
             if (auto* hardware = dynamic_cast<HardwareInsert*> (instance.get()))
                 hardware->attach (rt);
             instance->addListener (this);
@@ -581,7 +613,8 @@ void Engine::rebuildGraph()
         armedMidi.clear();
     }
 
-    std::set<juce::String> liveTracks, liveSlots, liveSends;
+    builtChains = clipChains();
+    std::set<juce::String> liveTracks, liveSlots, liveSends, liveClips, liveSums;
     for (auto& t : project.tracks)
     {
         const auto key = t->id.toString();
@@ -604,12 +637,31 @@ void Engine::rebuildGraph()
             tn.strip = graph.addNode (std::move (strip));
             trackNodes[key] = tn;
         }
-        for (auto& s : t->plugins)
-            liveSlots.insert (s.id.toString());
+        for (auto& c : t->clips)
+            if (! c.plugins.empty())
+            {
+                const auto ck = c.id.toString();
+                liveClips.insert (ck);
+                liveSums.insert (key);
+                if (clipNodes.count (ck) == 0)
+                {
+                    auto player = std::make_unique<TrackPlayer> (rt);
+                    ClipNodes cn;
+                    cn.p = player.get();
+                    cn.player = graph.addNode (std::move (player));
+                    cn.sleep = std::make_shared<ClipSleep>();
+                    clipNodes[ck] = cn;
+                }
+                if (sumNodes.count (key) == 0)
+                    sumNodes[key] = graph.addNode (std::make_unique<SendGain>());
+            }
     }
 
-    for (auto& s : project.masterTrack.plugins)
-        liveSlots.insert (s.id.toString());
+    project.eachChain ([&] (auto& chain)
+    {
+        for (auto& s : chain)
+            liveSlots.insert (s.id.toString());
+    });
     for (auto& id : project.branchSlotIds())   // plugins of the other branches stay loaded, so switching to them is quick
         liveSlots.insert (id);
     for (auto& send : project.masterSends)
@@ -645,6 +697,8 @@ void Engine::rebuildGraph()
     {
         if (liveSlots.count (it->first) == 0)
         {
+            if (onPluginGoing)
+                onPluginGoing (juce::Uuid (it->first));
             graph.removeNode (it->second->nodeID);
             it = pluginNodes.erase (it);
         }
@@ -652,19 +706,37 @@ void Engine::rebuildGraph()
             ++it;
     }
 
-    for (auto& t : project.tracks)
-        for (auto& s : t->plugins)
+    for (auto it = clipNodes.begin(); it != clipNodes.end();)
+    {
+        if (liveClips.count (it->first) == 0)
+        {
+            graph.removeNode (it->second.player->nodeID);
+            it->second.sleep->attach ({});
+            it = clipNodes.erase (it);
+        }
+        else
+            ++it;
+    }
+    for (auto it = sumNodes.begin(); it != sumNodes.end();)
+    {
+        if (liveSums.count (it->first) == 0)
+        {
+            graph.removeNode (it->second->nodeID);
+            it = sumNodes.erase (it);
+        }
+        else
+            ++it;
+    }
+
+    project.eachChain ([&] (auto& chain)
+    {
+        for (auto& s : chain)
         {
             const auto key = s.id.toString();
             if (pluginNodes.count (key) == 0 && loadingPlugins.count (key) == 0 && failedPlugins.count (key) == 0)
                 loadPlugin (s);
         }
-    for (auto& s : project.masterTrack.plugins)
-    {
-        const auto key = s.id.toString();
-        if (pluginNodes.count (key) == 0 && loadingPlugins.count (key) == 0 && failedPlugins.count (key) == 0)
-            loadPlugin (s);
-    }
+    });
 
     for (auto& n : graph.getNodes())
         graph.disconnectNode (n->nodeID);
@@ -673,10 +745,37 @@ void Engine::rebuildGraph()
     std::map<juce::String, Node::Ptr> head, tail;   // where a track's sound comes in, and what feeds its strip
     std::map<juce::String, std::pair<Node::Ptr, Node::Ptr>> multiOut;   // instrument with extra outputs, and what follows it
     std::map<juce::String, std::vector<Node::Ptr>> chain;               // the plugins of a track that play
+    std::vector<GraphRunner::SleepingChain> sleeping;
     for (auto& t : project.tracks)
     {
         auto& tn = trackNodes[t->id.toString()];
         Node::Ptr prev = tn.player;
+        if (auto sum = sumNodes.find (t->id.toString()); sum != sumNodes.end())
+        {
+            connectAudio (tn.player, sum->second);
+            prev = sum->second;
+            for (auto& c : t->clips)
+            {
+                auto cn = clipNodes.find (c.id.toString());
+                if (c.plugins.empty() || cn == clipNodes.end())
+                    continue;
+                std::vector<Node::Ptr> plugins;
+                GraphRunner::SleepingChain nodes { cn->second.sleep, { cn->second.player->nodeID } };
+                auto last = cn->second.player;
+                for (auto& s : c.plugins)
+                    if (auto it = pluginNodes.find (s.id.toString()); it != pluginNodes.end() && ! s.bypassed)
+                    {
+                        connectAudio (last, it->second);
+                        last = it->second;
+                        plugins.push_back (last);
+                        nodes.nodes.push_back (last->nodeID);
+                    }
+                if (! t->frozen)   // the file of a frozen track has them: they sleep all the time
+                    connectAudio (last, sum->second);
+                cn->second.sleep->attach (std::move (plugins));
+                sleeping.push_back (std::move (nodes));
+            }
+        }
         Node::Ptr first, instrument, afterInstrument;
         for (auto& s : t->plugins)
         {
@@ -846,6 +945,7 @@ void Engine::rebuildGraph()
         wireSend ({}, send, masterNode, masterNode);
     }
     connectAudio (masterNode, outNode, masterPair.load());
+    runner.setSleeping (std::move (sleeping));
     runner.update (graph, blockSize, this);
     auto hardware = std::make_shared<std::vector<Node::Ptr>>();
     for (auto& [key, node] : pluginNodes)
@@ -986,13 +1086,35 @@ void Engine::rebuildSnapshots()
             frozen.length = t->frozenLength;
             frozen.fadeIn = frozen.fadeOut = 0.0;
             it->second.p->snapshot.publish (buildTrackRT ({ frozen }));
+            for (auto& c : t->clips)
+                if (auto cn = clipNodes.find (c.id.toString()); cn != clipNodes.end())
+                    cn->second.sleep->start = cn->second.sleep->end = 0;
         }
         else
-            it->second.p->snapshot.publish (buildTrackRT (t->clips));
+        {
+            auto all = buildTrackRT (t->clips);   // one ClipRT for each clip, in the same order; the crossfades need all of them
+            auto own = std::make_shared<TrackRT>();
+            for (size_t i = 0; i < t->clips.size(); ++i)
+            {
+                auto cn = t->clips[i].plugins.empty() ? clipNodes.end() : clipNodes.find (t->clips[i].id.toString());
+                if (cn == clipNodes.end())
+                {
+                    own->clips.push_back (std::move (all->clips[i]));
+                    continue;
+                }
+                cn->second.sleep->rate = sampleRate;
+                cn->second.sleep->start = all->clips[i].start;
+                cn->second.sleep->end = all->clips[i].end;
+                auto one = std::make_shared<TrackRT>();
+                one->clips.push_back (std::move (all->clips[i]));
+                cn->second.p->snapshot.publish (std::move (one));
+            }
+            it->second.p->snapshot.publish (std::move (own));
+        }
     }
 }
 
-bool Engine::renderClips (const std::vector<Clip>& clips, double startSec, double endSec, const juce::File& outFile)
+bool Engine::renderClips (const std::vector<Clip>& clips, double startSec, double endSec, const juce::File& outFile, double maxTail, double* tail)
 {
     auto rt = buildTrackRT (clips);
     for (auto& c : rt->clips)
@@ -1015,26 +1137,105 @@ bool Engine::renderClips (const std::vector<Clip>& clips, double startSec, doubl
     if (writer == nullptr)
         return false;
 
-    RtContext ctx;
-    ctx.sampleRate = sampleRate;
-    ctx.playing = true;
-    TrackPlayer player (ctx);
-    player.setPlayConfigDetails (0, 2, sampleRate, 512);
-    player.prepareToPlay (sampleRate, 512);
-    player.snapshot.publish (rt);
-
-    const auto first = (juce::int64) std::llround (startSec * sampleRate), last = (juce::int64) std::llround (endSec * sampleRate);
-    juce::AudioBuffer<float> buffer (2, 512);
-    juce::MidiBuffer midi;
-    for (auto pos = first; pos < last; pos += 512)
+    // One player for the clips without plugins, and one with a chain for each of the others. A chain runs ahead by its latency
+    constexpr int block = 512;
+    struct Voice
     {
-        const int n = (int) juce::jmin ((juce::int64) 512, last - pos);
-        juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), 2, 0, n);
-        ctx.pos = pos;
-        midi.clear();
-        player.processBlock (view, midi);
-        writer->writeFromAudioSampleBuffer (view, 0, n);
+        explicit Voice (double sr) : player (ctx)
+        {
+            ctx.sampleRate = sr;
+            ctx.playing = true;
+            player.setPlayConfigDetails (0, 2, sr, block);
+            player.prepareToPlay (sr, block);
+        }
+
+        void run (juce::AudioBuffer<float>& out, juce::int64 pos, int n)
+        {
+            juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), 0, n);
+            view.clear();
+            juce::AudioBuffer<float> sides (buffer.getArrayOfWritePointers(), 2, 0, n);
+            ctx.pos = pos;
+            midi.clear();
+            player.processBlock (sides, midi);
+            view.setNotClear();   // it was written through the other buffer
+            for (auto& p : plugins)
+            {
+                midi.clear();
+                p->processBlock (view, midi);
+                if (p->getTotalNumOutputChannels() == 1)
+                    view.copyFrom (1, 0, view, 0, 0, n);
+                for (int ch = 2; ch < view.getNumChannels(); ++ch)
+                    view.clear (ch, 0, n);
+            }
+            for (int ch = 0; ch < 2; ++ch)
+                out.addFrom (ch, 0, view, ch, 0, n);
+        }
+
+        RtContext ctx;
+        TrackPlayer player;
+        std::vector<std::unique_ptr<juce::AudioPluginInstance>> plugins;
+        juce::AudioBuffer<float> buffer { 2, block };
+        juce::MidiBuffer midi;
+        int latency = 0;
+    };
+    const auto first = (juce::int64) std::llround (startSec * sampleRate), last = (juce::int64) std::llround (endSec * sampleRate);
+    juce::AudioBuffer<float> mix (2, block);
+    std::vector<std::unique_ptr<Voice>> voices;
+    voices.push_back (std::make_unique<Voice> (sampleRate));
+    auto dry = std::make_shared<TrackRT>();
+    for (size_t i = 0; i < clips.size(); ++i)
+    {
+        if (clips[i].plugins.empty())
+        {
+            dry->clips.push_back (std::move (rt->clips[i]));
+            continue;
+        }
+        auto voice = std::make_unique<Voice> (sampleRate);
+        int channels = 2;
+        for (auto slot : clips[i].plugins)
+        {
+            juce::String error;
+            auto p = slot.bypassed ? nullptr : formats.createPluginInstance (slot.desc, sampleRate, block, error);
+            if (p == nullptr)   // a missing plugin lets the sound through, as in playback
+                continue;
+            setUpPlugin (*p, slot);
+            p->setNonRealtime (true);
+            p->prepareToPlay (sampleRate, block);
+            voice->latency += p->getLatencySamples();
+            channels = juce::jmax (channels, p->getTotalNumInputChannels(), p->getTotalNumOutputChannels());
+            voice->plugins.push_back (std::move (p));
+        }
+        voice->buffer.setSize (channels, block);
+        auto one = std::make_shared<TrackRT>();
+        one->clips.push_back (std::move (rt->clips[i]));
+        voice->player.snapshot.publish (std::move (one));
+        for (int done = 0; done < voice->latency;)
+        {
+            const int n = juce::jmin (block, voice->latency - done);
+            voice->run (mix, first + done, n);   // thrown away
+            done += n;
+        }
+        voices.push_back (std::move (voice));
     }
+    voices.front()->player.snapshot.publish (std::move (dry));
+
+    const auto limit = last + (juce::int64) std::llround (maxTail * sampleRate), hush = (juce::int64) (ClipSleep::silence * sampleRate);
+    auto loud = last;   // where the last sound of the tail is
+    for (auto pos = first; pos < (voices.size() > 1 ? juce::jmin (limit, loud + hush) : last);)
+    {
+        const auto stop = pos < last ? last : limit;
+        const int n = (int) juce::jmin ((juce::int64) block, stop - pos);
+        juce::AudioBuffer<float> view (mix.getArrayOfWritePointers(), 2, 0, n);
+        view.clear();
+        for (auto& v : voices)
+            v->run (view, pos + v->latency, n);
+        writer->writeFromAudioSampleBuffer (view, 0, n);
+        pos += n;
+        if (pos > last && view.getMagnitude (0, n) > 1.0e-5f)
+            loud = pos;
+    }
+    if (tail != nullptr)
+        *tail = (double) (loud - last) / sampleRate;
     return true;
 }
 
@@ -1395,7 +1596,16 @@ void Engine::applyAutomation (juce::int64 pos, bool playing)
     }
 }
 
-void Engine::clipsChanged() { rebuildSnapshots(); updateLoop(); }
+void Engine::clipsChanged()
+{
+    if (clipChains() != builtChains)   // a clip with plugins came, went or changed its track
+    {
+        rebuildGraph();
+        updateMix();   // the sums of the tracks are new nodes
+    }
+    rebuildSnapshots();
+    updateLoop();
+}
 
 void Engine::updateLoop()
 {
@@ -1470,6 +1680,8 @@ void Engine::timerCallback()
 #endif
     for (auto& [key, tn] : trackNodes)
         tn.p->snapshot.collect();
+    for (auto& [key, cn] : clipNodes)
+        cn.p->snapshot.collect();
     if (recording && recordEnd.load() > 0 && rt.pos.load() >= recordEnd.load())
         finishRecording (true);   // the punch-out
     metronomeTempo.collect();
@@ -1505,39 +1717,64 @@ void Engine::prepare (double sr, int bs)
 
 // ---------------------------------------------------------------- plugins
 
-void Engine::addPlugin (const juce::Uuid& trackId, const juce::PluginDescription& desc)
+bool Engine::canHost (const juce::Uuid& owner, const juce::PluginDescription& desc) const
 {
-    auto* t = project.findTrack (trackId);
-    if (t == nullptr)
+    return project.findClip (owner) == nullptr || desc.createIdentifierString() != HardwareInsert::description().createIdentifierString();
+}
+
+void Engine::addPlugin (const juce::Uuid& owner, const juce::PluginDescription& desc)
+{
+    const bool clip = project.findClip (owner) != nullptr;
+    if (project.findChain (owner) == nullptr || ! canHost (owner, desc) || (clip && project.chainLocked (owner)))
         return;
+    if (clip)
+        project.checkpoint();
     PluginSlot s;
     s.desc = desc;
-    t->plugins.push_back (std::move (s));
+    project.findChain (owner)->push_back (std::move (s));
     project.sendStructure();
 }
 
-void Engine::removePlugin (const juce::Uuid& trackId, const juce::Uuid& slotId)
+void Engine::removePlugin (const juce::Uuid& owner, const juce::Uuid& slotId)
 {
-    auto* t = project.findTrack (trackId);
-    if (t == nullptr)
+    auto* chain = project.findChain (owner);
+    if (chain == nullptr)
         return;
-    std::erase_if (t->plugins, [&] (auto& s) { return s.id == slotId; });
+    if (project.findClip (owner) != nullptr)
+        project.checkpoint();
+    std::erase_if (*chain, [&] (auto& s) { return s.id == slotId; });
     failedPlugins.erase (slotId.toString());
+    project.sendStructure();
+}
+
+void Engine::reorderPlugin (const juce::Uuid& owner, const juce::Uuid& slotId, int index)
+{
+    auto* chain = project.findChain (owner);
+    if (chain == nullptr || index < 0 || index >= (int) chain->size())
+        return;
+    auto it = std::find_if (chain->begin(), chain->end(), [&] (auto& s) { return s.id == slotId; });
+    if (it == chain->end() || it - chain->begin() == index)
+        return;
+    if (project.findClip (owner) != nullptr)
+        project.checkpoint();
+    auto moved = std::move (*it);
+    chain->erase (it);
+    chain->insert (chain->begin() + index, std::move (moved));
     project.sendStructure();
 }
 
 void Engine::movePlugin (const juce::Uuid& from, const juce::Uuid& slotId, const juce::Uuid& to, int index, bool copy, bool undoStep)
 {
-    auto* source = project.findTrack (from);
-    auto* target = project.findTrack (to);
-    if (source == nullptr || target == nullptr || source->frozen || target->frozen)
+    auto* source = project.findChain (from);
+    auto* target = project.findChain (to);
+    if (source == nullptr || target == nullptr || project.chainLocked (from) || project.chainLocked (to))
         return;
-    auto it = std::find_if (source->plugins.begin(), source->plugins.end(), [&] (auto& s) { return s.id == slotId; });
-    if (it == source->plugins.end())
+    auto it = std::find_if (source->begin(), source->end(), [&] (auto& s) { return s.id == slotId; });
+    if (it == source->end() || ! canHost (to, it->desc))
         return;
-    const int old = (int) (it - source->plugins.begin());
+    const int old = (int) (it - source->begin());
     if (index < 0)
-        index = (int) target->plugins.size();
+        index = (int) target->size();
     if (! copy && source == target && (index == old || index == old + 1))
         return;
     syncPluginStates();
@@ -1548,24 +1785,27 @@ void Engine::movePlugin (const juce::Uuid& from, const juce::Uuid& slotId, const
         slot.id = juce::Uuid();   // a new instance, loaded with the same state
     else
     {
-        source->plugins.erase (it);
+        source->erase (it);
         if (source == target && index > old)
             --index;
     }
-    target->plugins.insert (target->plugins.begin() + juce::jlimit (0, (int) target->plugins.size(), index), std::move (slot));
-    if (! copy && source != target)
+    target->insert (target->begin() + juce::jlimit (0, (int) target->size(), index), std::move (slot));
+    if (auto* a = project.findTrack (from); a != nullptr && ! copy && source != target)   // its envelopes and LFOs go along; a clip has none
     {
+        auto* b = project.findTrack (to);
         const auto prefix = "plugin:" + slotId.toString() + ":";
         auto belongs = [&] (auto& e) { return e.target.startsWith (prefix); };
-        for (auto& e : source->envelopes)
-            if (belongs (e))
-                target->envelopes.push_back (e);
-        std::erase_if (source->envelopes, belongs);
-        auto modBelongs = [&] (auto& m) { return m.target.startsWith (prefix); };
-        for (auto& m : source->modulators)
-            if (modBelongs (m))
-                target->modulators.push_back (m);
-        std::erase_if (source->modulators, modBelongs);
+        if (b != nullptr)
+        {
+            for (auto& e : a->envelopes)
+                if (belongs (e))
+                    b->envelopes.push_back (e);
+            for (auto& m : a->modulators)
+                if (belongs (m))
+                    b->modulators.push_back (m);
+        }
+        std::erase_if (a->envelopes, belongs);
+        std::erase_if (a->modulators, belongs);
     }
     project.sendStructure();
     rebuildAutomation();
@@ -1573,14 +1813,14 @@ void Engine::movePlugin (const juce::Uuid& from, const juce::Uuid& slotId, const
 
 void Engine::moveChain (const juce::Uuid& from, const juce::Uuid& to, bool copy)
 {
-    auto* source = project.findTrack (from);
-    auto* target = project.findTrack (to);
-    if (source == nullptr || target == nullptr || source == target || source->plugins.empty() || source->frozen || target->frozen)
+    auto* source = project.findChain (from);
+    auto* target = project.findChain (to);
+    if (source == nullptr || target == nullptr || source == target || source->empty() || project.chainLocked (from) || project.chainLocked (to))
         return;
     syncPluginStates();
     project.checkpoint (true, false, true);
     std::vector<juce::Uuid> slots;
-    for (auto& s : source->plugins)
+    for (auto& s : *source)
         slots.push_back (s.id);
     for (auto& slot : slots)
         movePlugin (from, slot, to, -1, copy, false);
@@ -1599,6 +1839,11 @@ void Engine::setBypassed (const juce::Uuid& slotId, bool bypassed)
         auto* power = powerParameter (getPluginInstance (slotId));
         if (power != nullptr)
             power->setValueNotifyingHost (bypassed ? 0.0f : 1.0f);
+        if (power == nullptr && s->bypassed != bypassed)   // a clip's chain is undone with the clip
+            for (auto& t : project.tracks)
+                for (auto& c : t->clips)
+                    if (std::any_of (c.plugins.begin(), c.plugins.end(), [&] (auto& x) { return x.id == slotId; }))
+                        project.checkpoint();
         s->bypassed = power == nullptr && bypassed;
         project.sendStructure();
     }
@@ -1618,19 +1863,17 @@ int Engine::lastTouchedParam (const juce::Uuid& slotId) const
 
 void Engine::syncPluginStates()
 {
-    for (auto& s : project.masterTrack.plugins)
+    project.eachChain ([this] (auto& chain) { syncChain (chain); });
+}
+
+void Engine::syncChain (std::vector<PluginSlot>& chain) const
+{
+    for (auto& s : chain)
         if (auto* p = getPluginInstance (s.id))
         {
             s.state.reset();
             p->getStateInformation (s.state);
         }
-    for (auto& t : project.tracks)
-        for (auto& s : t->plugins)
-            if (auto* p = getPluginInstance (s.id))
-            {
-                s.state.reset();
-                p->getStateInformation (s.state);
-            }
 }
 
 void Engine::applyPluginStates()
@@ -1647,11 +1890,11 @@ void Engine::applyPluginStates()
                 p->setStateInformation (s.state.getData(), (int) s.state.getSize());
         }
     };
-    for (auto& s : project.masterTrack.plugins)
-        apply (s);
-    for (auto& t : project.tracks)
-        for (auto& s : t->plugins)
+    project.eachChain ([&] (auto& chain)
+    {
+        for (auto& s : chain)
             apply (s);
+    });
 }
 
 void Engine::duckMaster (bool on)

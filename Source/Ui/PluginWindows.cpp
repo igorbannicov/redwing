@@ -156,8 +156,7 @@ public:
 
     juce::String title() const
     {
-        auto* t = app.project.findTrack (trackId);
-        return TRANS ("FX: ") + (t != nullptr ? t->name : juce::String());
+        return TRANS ("FX: ") + app.project.chainName (trackId);
     }
 
     void pick (const juce::Uuid& slot)
@@ -211,8 +210,8 @@ public:
         {
             g.setColour (inkDim);
             g.setFont (font (14.0f));
-            auto* t = app.project.findTrack (trackId);
-            const auto text = t == nullptr || t->plugins.empty() ? TRANS ("No plugins yet: click Add")
+            auto* t = app.project.findChain (trackId);
+            const auto text = t == nullptr || t->empty() ? TRANS ("No plugins yet: click Add")
                               : picked.isNull()                  ? TRANS ("Pick a plugin")
                               : app.engine->pluginFailed (picked) ? TRANS ("This plugin is missing")
                               : owner.heldElsewhere (picked) ? TRANS ("Open in another window")
@@ -225,16 +224,16 @@ private:
     // ListBoxModel
     int getNumRows() override
     {
-        auto* t = app.project.findTrack (trackId);
-        return t != nullptr ? (int) t->plugins.size() : 0;
+        auto* t = app.project.findChain (trackId);
+        return t != nullptr ? (int) t->size() : 0;
     }
 
     void paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected) override
     {
-        auto* t = app.project.findTrack (trackId);
-        if (t == nullptr || row >= (int) t->plugins.size())
+        auto* t = app.project.findChain (trackId);
+        if (t == nullptr || row >= (int) t->size())
             return;
-        auto& s = t->plugins[(size_t) row];
+        auto& s = (*t)[(size_t) row];
         const bool missing = app.engine->pluginFailed (s.id);
         if (selected)
         {
@@ -270,17 +269,17 @@ private:
 
     void listBoxItemClicked (int row, const juce::MouseEvent& e) override
     {
-        auto* t = app.project.findTrack (trackId);
-        if (t == nullptr || row < 0 || row >= (int) t->plugins.size())
+        auto* t = app.project.findChain (trackId);
+        if (t == nullptr || row < 0 || row >= (int) t->size())
             return;
         if (e.mods.isPopupMenu())
         {
-            pluginmenu::showSlotMenu (app, trackId, t->plugins[(size_t) row].id, nullptr);
+            pluginmenu::showSlotMenu (app, trackId, (*t)[(size_t) row].id, nullptr);
             return;
         }
         if (e.x < 28)   // the dot: bypass
         {
-            app.engine->setBypassed (t->plugins[(size_t) row].id, app.engine->isSlotOn (t->plugins[(size_t) row]));
+            app.engine->setBypassed ((*t)[(size_t) row].id, app.engine->isSlotOn ((*t)[(size_t) row]));
             list.repaint();
         }
     }
@@ -326,21 +325,21 @@ private:
 
     int slotCount() const
     {
-        auto* t = app.project.findTrack (trackId);
-        return t != nullptr ? (int) t->plugins.size() : 0;
+        auto* t = app.project.findChain (trackId);
+        return t != nullptr ? (int) t->size() : 0;
     }
 
     juce::Uuid slotAt (int row) const
     {
-        auto* t = app.project.findTrack (trackId);
-        return t != nullptr && row >= 0 && row < (int) t->plugins.size() ? t->plugins[(size_t) row].id : juce::Uuid::null();
+        auto* t = app.project.findChain (trackId);
+        return t != nullptr && row >= 0 && row < (int) t->size() ? (*t)[(size_t) row].id : juce::Uuid::null();
     }
 
     int rowOf (const juce::Uuid& slot) const
     {
-        if (auto* t = app.project.findTrack (trackId))
-            for (size_t i = 0; i < t->plugins.size(); ++i)
-                if (t->plugins[i].id == slot)
+        if (auto* t = app.project.findChain (trackId))
+            for (size_t i = 0; i < t->size(); ++i)
+                if ((*t)[i].id == slot)
                     return (int) i;
         return -1;
     }
@@ -426,12 +425,11 @@ private:
 
     void move (int by)
     {
-        auto* t = app.project.findTrack (trackId);
+        auto* t = app.project.findChain (trackId);
         const int i = rowOf (picked);
-        if (t == nullptr || i < 0 || i + by < 0 || i + by >= (int) t->plugins.size())
+        if (t == nullptr || i < 0 || i + by < 0 || i + by >= (int) t->size())
             return;
-        std::swap (t->plugins[(size_t) i], t->plugins[(size_t) (i + by)]);
-        app.project.sendStructure();
+        app.engine->reorderPlugin (trackId, picked, i + by);
     }
 
     PluginWindows& owner;
@@ -554,7 +552,7 @@ void PluginWindows::openFloat (const juce::Uuid& trackId, const juce::Uuid& slot
 
 void PluginWindows::show (const juce::Uuid& trackId, const juce::Uuid& slotId)
 {
-    if (app.project.findTrack (trackId) == nullptr)
+    if (app.project.findChain (trackId) == nullptr)
         return;
     for (auto& w : windows)
         if (w->trackId == trackId)
@@ -575,6 +573,11 @@ void PluginWindows::release (const juce::Uuid& slotId)
     std::erase_if (floats, [&] (auto& f) { return f->slotId == slotId; });
     for (auto& w : windows)
         w->panel->release (slotId);
+    juce::MessageManager::callAsync ([this, weak = std::weak_ptr<bool> (alive)]   // the chain of a deleted clip or track: its window has nothing to show
+    {
+        if (! weak.expired())
+            std::erase_if (windows, [this] (auto& w) { return app.project.findChain (w->trackId) == nullptr; });
+    });
 }
 
 void PluginWindows::closeFor (const juce::Uuid& trackId)
