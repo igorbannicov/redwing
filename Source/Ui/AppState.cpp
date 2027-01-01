@@ -89,6 +89,19 @@ AppState::AppState()
 
     engine = std::make_unique<Engine>(project, formats, media);
     engine->onMidiMessage = [this] (const juce::MidiMessage& m) { midiControl.incoming (m); };
+    engine->setKnownPlugins (&knownPlugins);
+    engine->onPluginMissing = [this]
+    {
+        juce::StringArray missing;
+        project.eachChain ([&] (auto& chain)
+        {
+            for (auto& s : chain)
+                if (engine->pluginFailed (s.id) && ! engine->scanned (s.desc))
+                    missing.addIfNotAlreadyThere (s.desc.name);
+        });
+        if (notify && ! missing.isEmpty())
+            notify (TRANS ("Plugins not found, scan for plugins in Options: ") + missing.joinIntoString (", "));
+    };
     engine->onPluginGoing = [this] (const juce::Uuid& slot) { if (releasePluginEditor) releasePluginEditor (slot); };
     engine->onInsertMeasured = [this] (const juce::String& text) { if (notify) notify (text); };
     media.onLoaded = [this] { mediaLoaded.sendChangeMessage(); };
@@ -3560,6 +3573,7 @@ juce::String AppState::scanPlugins()
 {
     ScanJob job (*this, props.getUserSettings()->getFile().getSiblingFile ("PluginScanCrash.txt"));
     job.runThread();
+    engine->retryPlugins();
     auto text = TRANS ("Found ") + juce::String (job.found) + TRANS (" new plugin(s), ") + juce::String (knownPlugins.getNumTypes()) + TRANS (" in total");
     if (! job.failed.isEmpty())
         text << TRANS (". Could not load: ") << job.failed.joinIntoString (", ");

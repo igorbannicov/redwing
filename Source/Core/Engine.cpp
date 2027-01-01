@@ -576,11 +576,62 @@ const ClipSleep* Engine::clipSleep (const juce::Uuid& clipId) const
     return it == clipNodes.end() ? nullptr : it->second.sleep.get();
 }
 
+std::optional<juce::PluginDescription> Engine::scanned (const juce::PluginDescription& wanted) const
+{
+    if (wanted.pluginFormatName == HardwareInsertFormat::formatName)
+        return HardwareInsert::description();
+    std::optional<juce::PluginDescription> found;
+    int best = 0;
+    if (knownPlugins != nullptr)
+        for (auto& d : knownPlugins->getTypes())
+        {
+            const bool same = d.pluginFormatName == wanted.pluginFormatName
+                && ((d.uniqueId != 0 && d.uniqueId == wanted.uniqueId) || (d.deprecatedUid != 0 && d.deprecatedUid == wanted.deprecatedUid));
+            // two copies of one plugin: the one the session was made with
+            const int score = ! same ? 0 : d.fileOrIdentifier == wanted.fileOrIdentifier ? 3 : d.name == wanted.name ? 2 : 1;
+            if (score > best)
+            {
+                best = score;
+                found = d;
+            }
+        }
+    return found;
+}
+
+void Engine::retryPlugins()
+{
+    if (failedPlugins.empty())
+        return;
+    failedPlugins.clear();
+    project.sendStructure();
+}
+
 void Engine::loadPlugin (const PluginSlot& slot)
 {
     const auto key = slot.id.toString();
     loadingPlugins.insert (key);
-    formats.createPluginInstanceAsync (slot.desc, sampleRate, blockSize,
+    bool onClip = false;
+    for (auto& t : project.tracks)
+        for (auto& c : t->clips)
+            onClip = onClip || std::any_of (c.plugins.begin(), c.plugins.end(), [&] (auto& s) { return s.id == slot.id; });
+    const auto desc = scanned (slot.desc);
+    if (! desc || (onClip && desc->pluginFormatName == HardwareInsertFormat::formatName))
+    {
+        juce::MessageManager::callAsync ([this, token = alive, key]
+        {
+            if (! *token)
+                return;
+            loadingPlugins.erase (key);
+            if (findSlot (key) == nullptr)
+                return;
+            failedPlugins.insert (key);
+            project.sendStructure();
+            if (onPluginMissing)
+                onPluginMissing();
+        });
+        return;
+    }
+    formats.createPluginInstanceAsync (*desc, sampleRate, blockSize,
         [this, token = alive, key] (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String&)
         {
             if (! *token)
@@ -1195,7 +1246,8 @@ bool Engine::renderClips (const std::vector<Clip>& clips, double startSec, doubl
         for (auto slot : clips[i].plugins)
         {
             juce::String error;
-            auto p = slot.bypassed ? nullptr : formats.createPluginInstance (slot.desc, sampleRate, block, error);
+            const auto desc = scanned (slot.desc);
+            auto p = slot.bypassed || ! desc || ! canHost (clips[i].id, *desc) ? nullptr : formats.createPluginInstance (*desc, sampleRate, block, error);
             if (p == nullptr)   // a missing plugin lets the sound through, as in playback
                 continue;
             setUpPlugin (*p, slot);
@@ -1719,7 +1771,7 @@ void Engine::prepare (double sr, int bs)
 
 bool Engine::canHost (const juce::Uuid& owner, const juce::PluginDescription& desc) const
 {
-    return project.findClip (owner) == nullptr || desc.createIdentifierString() != HardwareInsert::description().createIdentifierString();
+    return project.findClip (owner) == nullptr || desc.pluginFormatName != HardwareInsertFormat::formatName;
 }
 
 void Engine::addPlugin (const juce::Uuid& owner, const juce::PluginDescription& desc)

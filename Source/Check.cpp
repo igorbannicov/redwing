@@ -934,6 +934,7 @@ int runChecks (const juce::File& logFile)
     // Plugin scan and VST3 hosting: scan our plugins' builds, load its Compressor on a track and render through it
     plugins.addFormat (new juce::VST3PluginFormat());
     juce::KnownPluginList known;
+    engine.setKnownPlugins (&known);
     juce::StringArray failed;
     // Redwing is built into Builds/, the plugins into Builds/VST3
     const auto ours = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("VST3");
@@ -3138,6 +3139,79 @@ int runChecks (const juce::File& logFile)
                 for (auto& d : state.knownPlugins.getTypes())   // an installed copy has the same name: the ones just built are meant
                     if (! juce::File (d.fileOrIdentifier).isAChildOf (built))
                         state.knownPlugins.removeType (d);
+
+                // a session may come from anyone: a plugin loads only from the scanned list, never from the path in the file
+                {
+                    call ("session.new");
+                    call ("track.add", Obj().set ("name", "Foreign"));
+                    const auto clip = call ("clip.importAudio", Obj().set ("file", apiSine.getFullPathName()).set ("track", "Foreign"))["id"].toString();
+                    auto& engine = *state.engine;
+                    juce::PluginDescription utility;
+                    for (auto& d : state.knownPlugins.getTypes())
+                        if (d.name == "Utility")
+                            utility = d;
+                    const auto slots = [&]
+                    {
+                        std::vector<PluginSlot> all;
+                        state.project.eachChain ([&] (auto& chain) { all.insert (all.end(), chain.begin(), chain.end()); });
+                        return all;
+                    };
+                    const auto put = [&] (const juce::PluginDescription& desc)   // on the master, the track and the clip, as a session file does
+                    {
+                        PluginSlot s;
+                        s.desc = desc;
+                        s.state.append ("kept", 4);
+                        for (auto* chain : { &state.project.masterTrack.plugins, &state.project.tracks[0]->plugins, &state.project.tracks[0]->clips[0].plugins })
+                        {
+                            s.id = juce::Uuid();
+                            *chain = { s };
+                        }
+                        state.project.sendStructure();
+                    };
+                    const auto wait = [&]
+                    {
+                        for (int i = 0; i < 300 && ! [&] { auto a = slots(); return std::all_of (a.begin(), a.end(), [&] (auto& s) { return engine.getPluginInstance (s.id) != nullptr || engine.pluginFailed (s.id); }); }(); ++i)
+                            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+                    };
+                    const auto loaded = [&] { auto a = slots(); return std::count_if (a.begin(), a.end(), [&] (auto& s) { return engine.getPluginInstance (s.id) != nullptr; }); };
+                    const auto missing = [&] { auto a = slots(); return std::count_if (a.begin(), a.end(), [&] (auto& s) { return engine.pluginFailed (s.id); }); };
+
+                    state.knownPlugins.removeType (utility);
+                    put (utility);   // a real plugin at a real path, but not scanned
+                    wait();
+                    engine.syncPluginStates();
+                    const auto after = slots();
+                    rep.check (after.size() == 3 && loaded() == 0 && missing() == 3, "plugins: one that was not scanned does not load on a track, the master or a clip");
+                    rep.check (std::all_of (after.begin(), after.end(), [] (auto& s) { return s.state.getSize() == 4; }), "plugins: a missing one keeps its settings");
+
+                    state.knownPlugins.addType (utility);
+                    engine.retryPlugins();
+                    wait();
+                    rep.check (loaded() == 3 && missing() == 0, "plugins: the missing ones load once they are scanned");
+
+                    auto elsewhere = utility;
+                    elsewhere.fileOrIdentifier = work.getChildFile ("Elsewhere.vst3").getFullPathName();
+                    put (elsewhere);
+                    wait();
+                    const auto pick = engine.scanned (elsewhere);
+                    rep.check (loaded() == 3 && pick && pick->fileOrIdentifier == utility.fileOrIdentifier, "plugins: the path comes from the scan, not from the session");
+
+                    state.knownPlugins.removeType (utility);
+                    waitForMedia (state.media, apiSine);
+                    call ("clip.glue", Obj().set ("clips", juce::Array<juce::var> { clip }));
+                    const auto& left = state.project.tracks[0]->clips;
+                    Rendered glued;
+                    read (left[0].file, state.media.formatManager(), glued);
+                    rep.check (left.size() == 1 && left[0].plugins.empty() && glued.peak (0, 0.2, 0.8) > 0.05f, "plugins: glue passes the sound through one that was not scanned");
+                    state.knownPlugins.addType (utility);
+
+                    put (HardwareInsert::description());
+                    wait();
+                    const auto& onClip = state.project.tracks[0]->clips[0].plugins;
+                    rep.check (onClip.size() == 1 && engine.pluginFailed (onClip[0].id) && engine.getPluginInstance (state.project.tracks[0]->plugins[0].id) != nullptr,
+                               "plugins: a session cannot put a hardware insert on a clip");
+                    call ("session.new");
+                }
 
                 // the plugins of a clip: only its own sound goes through them, and they sleep while it does not play
                 {

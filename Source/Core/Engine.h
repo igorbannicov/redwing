@@ -97,6 +97,12 @@ public:
     int connectionsInto (const juce::Uuid& slotId) const;   // wires that end in the plugin's inputs (the self-check counts them)
     // The extra outputs of the track's instrument: element 0 is fedBus 1. Empty when it has none (or is not loaded yet).
     juce::StringArray extraOutputs (const juce::Uuid& trackId) const;
+    // A session, a chain or a template is a file that may come from anyone, so the plugin path in it is never used: a plugin loads
+    // only from the list of scanned plugins, from the place the scan found it in.
+    void setKnownPlugins (const juce::KnownPluginList* list) { knownPlugins = list; }
+    std::optional<juce::PluginDescription> scanned (const juce::PluginDescription& wanted) const;   // none: not in the list
+    void retryPlugins();   // after a scan: the missing ones may be there now
+    std::function<void()> onPluginMissing;   // a plugin of the session is not in the list
     bool pluginFailed (const juce::Uuid& slotId) const { return failedPlugins.count (slotId.toString()) > 0; }
     void syncPluginStates();   // copies the live plugin states into the project (before saving)
     void applyPluginStates();  // the other way: plugins whose live state differs from the project's get the project's (after a branch switch)
@@ -251,6 +257,7 @@ private:
     void syncChain (std::vector<PluginSlot>&) const;   // the live states go into the slots
     void setUpPlugin (juce::AudioPluginInstance&, PluginSlot&);   // a new instance: its channels and its saved state
     std::set<juce::String> loadingPlugins, failedPlugins;
+    const juce::KnownPluginList* knownPlugins = nullptr;   // without it only the hardware insert loads
     std::atomic<juce::AudioProcessor*> touchedPlugin { nullptr };   // only compared, never used
     std::atomic<int> touchedParam { -1 };
 

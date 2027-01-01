@@ -333,6 +333,8 @@ Click **+ plugin** (or the **FX** button on a track header) to add an effect or 
 
 For an instrument with several outputs (such as Drums), right-click its track → **New track for an instrument output**: one MIDI track plays the instrument, and every output gets a track with its own fader and plugins.
 
+**Missing plugins.** A session loads only plugins that Redwing has found in a scan, from the place where the scan found them. A session from someone else therefore cannot start a file of its own. A plugin that is not in the list is shown as missing, keeps its settings and lets the sound through; scan for plugins in the options and it loads.
+
 **Plugins on one clip.** An echo on the last word or an EQ on one bad take does not need a track of its own: point at an audio clip and press the **FX** button in its upper left corner (or right-click the clip → **Clip plugins...**), then add them in the window that opens. The button stays on a clip that has plugins. Its sound goes through its gain and fades, its own plugins, then the track's plugins and fader. Echoes and reverb ring on after the clip ends.
 
 Each piece of a split or copied clip has its own copies of the plugins, set the same. They run only while the clip plays and until its tail has been silent for 3 seconds (10 seconds at most), so the others cost memory but no CPU. **Glue clips** puts the plugins and the tail into the new file, up to the next clip on the track. MIDI clips, hardware inserts, automation and LFOs are not available here: use the track's chain.
