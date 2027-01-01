@@ -72,7 +72,8 @@ public:
     Clip& clipFrom (const juce::var& value) const;
     // The clips named in "clips" (a list of ids or one id), or the current selection when it is not given; they become the selection
     std::vector<juce::Uuid> useClips (const juce::var& params);
-    PluginSlot& slot (const juce::var& params, Track** owner = nullptr, const char* key = "slot") const;
+    PluginSlot& slot (const juce::var& params, juce::Uuid* owner = nullptr, const char* key = "slot") const;   // owner: whose chain it is in
+    juce::Uuid chainOwner (const juce::var& params) const;   // "clip" or "track" (the master too)
     juce::AudioPluginInstance* instance (const PluginSlot&) const;   // throws while the plugin is still loading
     juce::File file (const juce::var& params, const char* key = "file") const;
     static juce::var ok (juce::var extra = {});   // {"done": true}

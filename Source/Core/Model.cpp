@@ -199,6 +199,28 @@ double finiteOr (double x, double fallback)
     return std::isfinite (x) ? x : fallback;
 }
 
+juce::var slotToVar (const PluginSlot& s)
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("id", s.id.toString());
+    if (auto xml = s.desc.createXml())
+        o->setProperty ("desc", xml->toString());
+    o->setProperty ("state", s.state.toBase64Encoding());
+    o->setProperty ("bypassed", s.bypassed);
+    return juce::var (o);
+}
+
+bool slotFromVar (const juce::var& v, PluginSlot& s)
+{
+    s.id = juce::Uuid (v["id"].toString());
+    auto xml = juce::parseXML (v["desc"].toString());
+    if (xml == nullptr || ! s.desc.loadFromXml (*xml))
+        return false;
+    s.state.fromBase64Encoding (v["state"].toString());
+    s.bypassed = (bool) v["bypassed"];
+    return true;
+}
+
 juce::var clipToVar (const Clip& c, const juce::File& folder)
 {
     auto* o = new juce::DynamicObject();
@@ -208,6 +230,13 @@ juce::var clipToVar (const Clip& c, const juce::File& folder)
     o->setProperty ("start", c.start);
     o->setProperty ("length", c.length);
     o->setProperty ("offset", c.offset);
+    if (! c.plugins.empty())
+    {
+        juce::Array<juce::var> plugins;
+        for (auto& p : c.plugins)
+            plugins.add (slotToVar (p));
+        o->setProperty ("plugins", plugins);
+    }
     if (c.loopLength > 0.0)
     {
         o->setProperty ("loopLength", c.loopLength);
@@ -310,6 +339,10 @@ Clip clipFromVar (const juce::var& v, const juce::File& folder)
     if (c.type == Clip::Type::audio)
     {
         c.file = resolvePath (v["file"].toString(), folder);
+        if (auto* ps = v["plugins"].getArray())
+            for (auto& pv : *ps)
+                if (PluginSlot slot; slotFromVar (pv, slot))
+                    c.plugins.push_back (std::move (slot));
         if (auto* takes = v["takes"].getArray())
             for (auto& t : *takes)
                 c.takes.push_back ({ resolvePath (t["file"].toString(), folder), juce::jlimit (0.0, 1.0e6, finiteOr ((double) t["offset"], 0.0)), markersFromVar (t["stretch"]), juce::jlimit (-24.0, 24.0, (double) t["pitch"]), editsFromVar (t["edits"]) });
@@ -333,28 +366,6 @@ Clip clipFromVar (const juce::var& v, const juce::File& folder)
             if (Note note; noteFromVar (n, note))
                 c.notes.push_back (note);
     return c;
-}
-
-juce::var slotToVar (const PluginSlot& s)
-{
-    auto* o = new juce::DynamicObject();
-    o->setProperty ("id", s.id.toString());
-    if (auto xml = s.desc.createXml())
-        o->setProperty ("desc", xml->toString());
-    o->setProperty ("state", s.state.toBase64Encoding());
-    o->setProperty ("bypassed", s.bypassed);
-    return juce::var (o);
-}
-
-bool slotFromVar (const juce::var& v, PluginSlot& s)
-{
-    s.id = juce::Uuid (v["id"].toString());
-    auto xml = juce::parseXML (v["desc"].toString());
-    if (xml == nullptr || ! s.desc.loadFromXml (*xml))
-        return false;
-    s.state.fromBase64Encoding (v["state"].toString());
-    s.bypassed = (bool) v["bypassed"];
-    return true;
 }
 }
 
@@ -1238,6 +1249,8 @@ double Project::length() const
 
 Project::Snapshot Project::capture (bool withPluginStates, bool withMix, bool withChains, bool withRouting) const
 {
+    if (syncClipPlugins)
+        syncClipPlugins();
     Snapshot s;
     s.mix = withMix;
     s.routing = withRouting;
@@ -2298,6 +2311,42 @@ bool Project::mergeFromBranch (const juce::Uuid& branch, const juce::Uuid& track
     return true;
 }
 
+std::vector<PluginSlot>* Project::findChain (const juce::Uuid& owner) const
+{
+    if (auto* t = findTrack (owner))
+        return &t->plugins;
+    auto* c = findClip (owner);
+    return c != nullptr && c->type == Clip::Type::audio ? &c->plugins : nullptr;
+}
+
+juce::String Project::chainName (const juce::Uuid& owner) const
+{
+    if (auto* t = findTrack (owner))
+        return t->name;
+    auto* c = findClip (owner);
+    return c != nullptr ? c->name : juce::String();
+}
+
+bool Project::chainLocked (const juce::Uuid& owner) const
+{
+    Track* t = findTrack (owner);
+    if (t == nullptr)
+        findClip (owner, &t);
+    return t != nullptr && t->frozen;
+}
+
+void Project::eachChain (const std::function<void (std::vector<PluginSlot>&)>& use) const
+{
+    use (const_cast<Track&> (masterTrack).plugins);
+    for (auto& t : tracks)
+    {
+        use (t->plugins);
+        for (auto& c : t->clips)
+            if (! c.plugins.empty())
+                use (c.plugins);
+    }
+}
+
 std::set<juce::String> Project::branchSlotIds() const
 {
     std::set<juce::String> ids;
@@ -2305,9 +2354,18 @@ std::set<juce::String> Project::branchSlotIds() const
         if (b.id != currentBranch)
             if (auto* ts = b.data["tracks"].getArray())
                 for (auto& tv : *ts)
-                    if (auto* ps = tv["plugins"].getArray())
-                        for (auto& pv : *ps)
-                            ids.insert (pv["id"].toString());
+                {
+                    const auto add = [&ids] (const juce::var& chain)
+                    {
+                        if (auto* ps = chain.getArray())
+                            for (auto& pv : *ps)
+                                ids.insert (pv["id"].toString());
+                    };
+                    add (tv["plugins"]);
+                    if (auto* clips = tv["clips"].getArray())
+                        for (auto& cv : *clips)
+                            add (cv["plugins"]);
+                }
     return ids;
 }
 

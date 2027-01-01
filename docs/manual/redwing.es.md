@@ -339,6 +339,12 @@ Haga clic en **+ plugin** (o en el botón **FX** de un encabezado de pista) para
 
 Para un instrumento con varias salidas (como Drums), haga clic derecho en su pista → **New track for an instrument output**: una pista MIDI toca el instrumento y cada salida recibe una pista con su propio fader y plugins.
 
+**Plugins que faltan.** Una sesión solo carga plugins que Redwing ha encontrado al buscarlos, y desde el lugar donde los encontró. Así, una sesión ajena no puede ejecutar un archivo propio. Un plugin que no está en la lista aparece como ausente, conserva sus ajustes y deja pasar el sonido; busque plugins en las opciones y se cargará.
+
+**Plugins en un solo clip.** Un eco en la última palabra o un EQ en una toma mala no necesitan una pista propia: pase el ratón sobre un clip de audio y pulse el botón **FX** de su esquina superior izquierda (o clic derecho en el clip → **Clip plugins...**), y añádalos en la ventana que se abre. En un clip con plugins el botón está siempre visible. Su sonido pasa por la ganancia y los fundidos del clip, sus plugins y luego los plugins y el fader de la pista. Los ecos y la reverberación siguen sonando después del final del clip.
+
+Cada trozo de un clip dividido o copiado tiene sus propias copias de los plugins, con los mismos ajustes. Solo funcionan mientras el clip suena y hasta que su cola lleva 3 segundos en silencio (10 segundos como máximo), así que los demás ocupan memoria pero no CPU. **Glue clips** escribe los plugins y la cola en el archivo nuevo, hasta el siguiente clip de la pista. Los clips MIDI, los inserts de hardware, la automatización y los LFO no están disponibles aquí: use la cadena de la pista.
+
 ## Insertos de hardware
 
 **Hardware Insert**, en el menú **+ plugin**, pone en la cadena un compresor externo, un pedal o un amplificador de guitarra. Ponga **Send to output** y **Return from input** en los canales a los que está conectado el equipo (un par, o un solo canal para mono), y los niveles en ambos sentidos.

@@ -147,48 +147,44 @@ void registerPluginMethods (Api& api)
         return juce::var (list);
     });
 
-    api.add ("plugin.add", "Puts a plugin at the end of a track's chain (or the master's) and waits until it has loaded. params: track (or \"master\"), plugin (a name or the uid from plugin.list). Returns the slot",
+    api.add ("plugin.add", "Puts a plugin at the end of a track's chain (or the master's, or an audio clip's own) and waits until it has loaded. params: track (or \"master\") or clip, plugin (a name or the uid from plugin.list). Returns the slot",
              [self] (const juce::var& p)
     {
         auto& a = self->app;
-        auto& t = self->track (p);
+        const auto owner = self->chainOwner (p);
         const auto desc = findDescription (a, Api::needStr (p, "plugin"));
-        a.engine->addPlugin (t.id, desc);
-        const auto id = t.plugins.back().id;
+        if (! a.engine->canHost (owner, desc))
+            throw ApiError ("A clip cannot have a hardware insert: put it on the track");
+        if (a.project.findClip (owner) != nullptr && a.project.chainLocked (owner))
+            throw ApiError ("The track is frozen: unfreeze it first");
+        a.engine->addPlugin (owner, desc);
+        const auto id = a.project.findChain (owner)->back().id;
         waitLoaded (*self, id);
-        auto json = apijson::slotJson (t.plugins.back(), a.engine.get());
+        auto json = apijson::slotJson (a.project.findChain (owner)->back(), a.engine.get());
         if (a.engine->pluginFailed (id))
-            throw ApiError ("The plugin " + desc.name + " could not be loaded. The slot " + id.toString() + " stays on the track; remove it with plugin.remove.");
+            throw ApiError ("The plugin " + desc.name + " could not be loaded. The slot " + id.toString() + " stays in the chain; remove it with plugin.remove.");
         return json;
     });
 
     api.add ("plugin.remove", "Takes a plugin out of its chain. params: slot, or track + plugin (name or index)", [self] (const juce::var& p)
     {
-        Track* owner = nullptr;
+        juce::Uuid owner;
         auto& s = self->slot (p, &owner);
         if (self->app.closePluginWindows)
-            self->app.closePluginWindows (owner->id);
-        self->app.engine->removePlugin (owner->id, s.id);
+            self->app.closePluginWindows (owner);
+        self->app.engine->removePlugin (owner, s.id);
         return Api::ok();
     });
 
     api.add ("plugin.move", "Changes a plugin's place in its chain. params: slot (or track + plugin), to (the new index, from 0)", [self] (const juce::var& p)
     {
-        Track* owner = nullptr;
+        juce::Uuid owner;
         auto& s = self->slot (p, &owner);
         const int to = Api::integer (p, "to", -1);
-        if (to < 0 || to >= (int) owner->plugins.size())
-            throw ApiError ("to must be between 0 and " + juce::String ((int) owner->plugins.size() - 1));
-        const auto id = s.id;
-        auto it = std::find_if (owner->plugins.begin(), owner->plugins.end(), [&] (auto& x) { return x.id == id; });
-        const auto from = (int) (it - owner->plugins.begin());
-        if (from != to)
-        {
-            auto moved = std::move (*it);
-            owner->plugins.erase (it);
-            owner->plugins.insert (owner->plugins.begin() + to, std::move (moved));
-            self->app.project.sendStructure();
-        }
+        const int count = (int) self->app.project.findChain (owner)->size();
+        if (to < 0 || to >= count)
+            throw ApiError ("to must be between 0 and " + juce::String (count - 1));
+        self->app.engine->reorderPlugin (owner, s.id, to);
         return Api::ok();
     });
 
@@ -301,16 +297,16 @@ void registerPluginMethods (Api& api)
 
     api.add ("plugin.editor", "Opens or closes a plugin's window. params: slot (or track + plugin), open (default true)", [self] (const juce::var& p)
     {
-        Track* owner = nullptr;
+        juce::Uuid owner;
         auto& s = self->slot (p, &owner);
         if (Api::flag (p, "open", true))
         {
             self->instance (s);
             if (self->app.openPluginEditor)
-                self->app.openPluginEditor (owner->id, s.id);
+                self->app.openPluginEditor (owner, s.id);
         }
         else if (self->app.closePluginWindows)
-            self->app.closePluginWindows (owner->id);
+            self->app.closePluginWindows (owner);
         return Api::ok();
     });
 }

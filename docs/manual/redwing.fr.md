@@ -339,6 +339,12 @@ Cliquez sur **+ plugin** (ou sur le bouton **FX** d'un en-tête de piste) pour a
 
 Pour un instrument à plusieurs sorties (comme Drums), faites un clic droit sur sa piste → **New track for an instrument output** : une piste MIDI joue l'instrument, et chaque sortie reçoit une piste avec son propre fader et ses propres plugins.
 
+**Plugins manquants.** Une session ne charge que les plugins que Redwing a trouvés lors d'une recherche, et depuis l'endroit où il les a trouvés. Une session venue d'ailleurs ne peut donc pas lancer un fichier à elle. Un plugin absent de la liste est indiqué comme manquant, garde ses réglages et laisse passer le son ; lancez une recherche de plugins dans les options et il se charge.
+
+**Des plugins sur un seul clip.** Un écho sur le dernier mot ou un EQ sur une mauvaise prise ne demande pas de piste à part : survolez un clip audio et cliquez sur le bouton **FX** dans son coin supérieur gauche (ou clic droit sur le clip → **Clip plugins...**), puis ajoutez-les dans la fenêtre qui s'ouvre. Sur un clip qui a des plugins, le bouton reste visible. Son signal passe par le gain et les fondus du clip, ses plugins, puis les plugins et le fader de la piste. Les échos et la réverbération continuent après la fin du clip.
+
+Chaque morceau d'un clip divisé ou copié a ses propres copies des plugins, avec les mêmes réglages. Elles ne tournent que pendant que le clip joue et jusqu'à ce que sa queue soit restée silencieuse 3 secondes (10 secondes au plus) : les autres occupent de la mémoire, mais pas le processeur. **Glue clips** écrit les plugins et la queue dans le nouveau fichier, jusqu'au clip suivant de la piste. Les clips MIDI, les inserts matériels, l'automation et les LFO ne sont pas disponibles ici : utilisez la chaîne de la piste.
+
 ## Inserts matériels
 
 **Hardware Insert**, dans le menu **+ plugin**, place dans la chaîne un compresseur externe, une pédale ou un ampli de guitare. Réglez **Send to output** et **Return from input** sur les canaux où l'appareil est branché (une paire, ou un seul canal en mono), ainsi que les niveaux dans les deux sens.

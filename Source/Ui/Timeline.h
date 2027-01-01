@@ -131,6 +131,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
     bool isInterestedInFileDrag (const juce::StringArray&) override { return true; }
@@ -239,6 +240,9 @@ private:
     juce::Rectangle<float> clipRect (int trackIndex, const Clip&) const;
     bool hitClip (juce::Point<int> p, Track*& track, Clip*& clip, int& trackIndex) const;
     juce::Point<float> fadeHandle (int trackIndex, const Clip&, bool in) const;   // where the fade handle sits
+    juce::Rectangle<float> clipLabel (int trackIndex, const Clip&) const;   // the line with the clip's name; stays in view when the clip begins off screen
+    juce::Rectangle<float> fxButton (int trackIndex, const Clip&) const;    // at the start of that line: opens the clip's plugins. Empty when there is no room
+    bool hitFxButton (juce::Point<int> p, juce::Uuid& clipId) const;
     int hitFadeHandle (juce::Point<int> p, int trackIndex, const Clip&) const;     // 1 = fade in, 2 = fade out, 0 = none
     void paintCrossfades (juce::Graphics&, const Track&, int trackIndex);
     int fadeZone (juce::Point<int> p, int trackIndex, const Clip&) const;   // right-click zone of a fade: 1 in, 2 out, 0 none
@@ -292,5 +296,7 @@ private:
     bool following = true;
     bool checkpointed = false;
     float lastMouseX = 0.0f;
+    juce::Uuid hoverClip = juce::Uuid::null();   // the audio clip under the mouse: it shows its FX button
+    bool hoverFx = false;                        // the mouse is on the button itself
 };
 }

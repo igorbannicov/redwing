@@ -118,6 +118,7 @@ countries: ro md
 "Next take" = "Dubla următoare"
 "Previous take" = "Dubla anterioară"
 "Item properties (rate, pitch)..." = "Proprietăți clip (viteză, înălțime)..."
+"Clip plugins..." = "Pluginurile clipului..."
 "Ripple editing: off" = "Editare ripple: oprită"
 "Ripple editing: this track" = "Editare ripple: această pistă"
 "Ripple editing: all tracks" = "Editare ripple: toate pistele"

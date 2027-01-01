@@ -32,7 +32,7 @@ The answer is `{"ok": true, "result": ..., "messages": [...]}` (`messages` are t
 - Times are **seconds** on the timeline; `time.convert` and `transport.seek` also take a bar and a beat (counted from 1).
 - Levels are dB, pans -1..1, plugin parameters 0..1 (or `text` as the plugin shows it, e.g. `"-6 dB"`).
 - A **track** is named by its id, its exact name, `"master"`, or its index (a number, from 0). A **clip** by its id (6 characters or
-  more are enough). A plugin by its slot id, or by `track` + `plugin` (name or index). A marker by id, index or name.
+  more are enough). A plugin by its slot id, or by `track` (or `clip`, for an audio clip's own plugins) + `plugin` (name or index). A marker by id, index or name.
 - MIDI notes: `{start, length, note, velocity}` in seconds from the clip's start; `note` is 0..127 or a name (`"C4"` is 60, `"F#3"`, `"Bb2"`).
 - File paths must be full paths.
 - Methods that act on clips take `clips` (a list of ids) or fall back to the current selection; destructive ones (`clip.delete`,

@@ -33,11 +33,11 @@ juce::String groupOf (const juce::PluginDescription& d)
 
 void askChainName (AppState& app, const juce::Uuid& trackId)
 {
-    auto* track = app.project.findTrack (trackId);
+    auto* track = app.project.findChain (trackId);
     if (track == nullptr)
         return;
     auto* w = new juce::AlertWindow (TRANS ("FX chain"), TRANS ("The plugins and their settings are kept for any track"), juce::MessageBoxIconType::NoIcon);
-    w->addTextEditor ("name", track->name, TRANS ("Name"));
+    w->addTextEditor ("name", app.project.chainName (trackId), TRANS ("Name"));
     w->addButton (TRANS ("Save"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     w->addButton (TRANS ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
     w->enterModalState (true, juce::ModalCallbackFunction::create ([&app, trackId, w] (int r)
@@ -67,8 +67,8 @@ void drop (AppState& app, const juce::var& description, const juce::Uuid& trackI
     {
         juce::MessageManager::callAsync ([&app, from, trackId, copy]
         {
-            if (auto* t = app.project.findTrack (from); t != nullptr && ! copy && from != trackId && app.releasePluginEditor)
-                for (auto& s : t->plugins)
+            if (auto* t = app.project.findChain (from); t != nullptr && ! copy && from != trackId && app.releasePluginEditor)
+                for (auto& s : (*t))
                     app.releasePluginEditor (s.id);
             app.engine->moveChain (from, trackId, copy);
         });
@@ -84,7 +84,7 @@ void drop (AppState& app, const juce::var& description, const juce::Uuid& trackI
 
 void showAddMenu (AppState& app, const juce::Uuid& trackId, juce::Component* target)
 {
-    auto* track = app.project.findTrack (trackId);
+    auto* track = app.project.findChain (trackId);
     if (track == nullptr)
         return;
 
@@ -97,7 +97,8 @@ void showAddMenu (AppState& app, const juce::Uuid& trackId, juce::Component* tar
     }
 
     std::vector<juce::PluginDescription> list (types.begin(), types.end());
-    list.push_back (HardwareInsert::description());
+    if (app.engine->canHost (trackId, HardwareInsert::description()))
+        list.push_back (HardwareInsert::description());
     std::sort (list.begin(), list.end(), [] (auto& a, auto& b) { return a.name.compareIgnoreCase (b.name) < 0; });
 
     std::map<juce::String, juce::PopupMenu> byGroup;
@@ -123,8 +124,8 @@ void showAddMenu (AppState& app, const juce::Uuid& trackId, juce::Component* tar
     int chainId = 100010;
     for (auto& f : chainFiles)
         chainMenu.addItem (chainId++, f.getFileNameWithoutExtension());
-    menu.addSubMenu (TRANS ("Load chain"), chainMenu, ! chainFiles.empty() && ! track->frozen);
-    menu.addItem (100001, TRANS ("Save chain as..."), ! track->plugins.empty());
+    menu.addSubMenu (TRANS ("Load chain"), chainMenu, ! chainFiles.empty() && ! app.project.chainLocked (trackId));
+    menu.addItem (100001, TRANS ("Save chain as..."), ! track->empty());
     menu.addItem (100000, TRANS ("Manage plugins..."));
 
     menu.showMenuAsync (optionsFor (target), [&app, trackId, list, chainFiles] (int result)
@@ -149,11 +150,11 @@ void showAddMenu (AppState& app, const juce::Uuid& trackId, juce::Component* tar
 
 void showSlotMenu (AppState& app, const juce::Uuid& trackId, const juce::Uuid& slotId, juce::Component* target)
 {
-    auto* track = app.project.findTrack (trackId);
+    auto* track = app.project.findChain (trackId);
     if (track == nullptr)
         return;
     const PluginSlot* slot = nullptr;
-    for (auto& s : track->plugins)
+    for (auto& s : (*track))
         if (s.id == slotId)
             slot = &s;
     if (slot == nullptr)
@@ -191,28 +192,22 @@ void showSlotMenu (AppState& app, const juce::Uuid& trackId, const juce::Uuid& s
 
     menu.showMenuAsync (optionsFor (target), [&app, trackId, slotId] (int result)
     {
-        auto* t = app.project.findTrack (trackId);
+        auto* t = app.project.findChain (trackId);
         if (t == nullptr)
             return;
-        auto it = std::find_if (t->plugins.begin(), t->plugins.end(), [&] (auto& s) { return s.id == slotId; });
-        if (it == t->plugins.end())
+        auto it = std::find_if (t->begin(), t->end(), [&] (auto& s) { return s.id == slotId; });
+        if (it == t->end())
             return;
-        const auto index = (size_t) (it - t->plugins.begin());
+        const auto index = (size_t) (it - t->begin());
 
         if (result == 1 && app.openPluginEditor)
             app.openPluginEditor (trackId, slotId);
         else if (result == 2)
             app.engine->setBypassed (slotId, app.engine->isSlotOn (*it));
         else if (result == 3 && index > 0)
-        {
-            std::swap (t->plugins[index], t->plugins[index - 1]);
-            app.project.sendStructure();
-        }
-        else if (result == 4 && index + 1 < t->plugins.size())
-        {
-            std::swap (t->plugins[index], t->plugins[index + 1]);
-            app.project.sendStructure();
-        }
+            app.engine->reorderPlugin (trackId, slotId, (int) index - 1);
+        else if (result == 4 && index + 1 < t->size())
+            app.engine->reorderPlugin (trackId, slotId, (int) index + 1);
         else if (result == 5)
         {
             if (app.closePluginWindows)
