@@ -338,9 +338,9 @@ juce::String AppState::makeSubproject (const std::vector<juce::Uuid>& ids, const
 juce::String AppState::openSubproject (const juce::Uuid& clipId)
 {
     const auto* c = project.findClip (clipId);
-    const auto session = c != nullptr ? project.subprojectOf (*c) : juce::File();
-    if (session == juce::File())
+    if (c == nullptr || project.subprojectOf (*c) == juce::File())
         return TRANS ("This clip is not a subproject");
+    const auto session = project.subprojectOf (*c);
     if (! session.existsAsFile())
         return TRANS ("The subproject is gone: ") + session.getFullPathName();
     if (engine->isRecording() || mlPool.getNumJobs() > 0)
